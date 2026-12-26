@@ -60,13 +60,13 @@ def tests : List TestCase :=
         for a in oneOfEach do
           let types := declaredTypes (typeString a)
           let fields := signedFields a 5 7 {}
-          assert (types.length == fields.length && (types.zip fields).all fun (t, f) => fits t f)
+          assertThat (types.length == fields.length && (types.zip fields).all fun (t, f) => fits t f)
             s!"{typeString a} does not describe its members"
     }
   , { name := "every kind has its own name"
     , body := do
         let names := oneOfEach.map typeString
-        assert (names.eraseDups.length == liveActionTags.length) "two kinds share a type"
+        assertThat (names.eraseDups.length == liveActionTags.length) "two kinds share a type"
     }
   , { name := "a transfer reads as one"
     , body := assertEq
@@ -90,7 +90,7 @@ def tests : List TestCase :=
           , signingInput (.transfer 1 10 20 30) 10 0 { lastTurn := 5 } ⟨#[1]⟩
           , signingInput (.transfer 1 10 20 30) 10 0 { relayOnly := true } ⟨#[1]⟩
           , signingInput (.transfer 1 10 20 30) 10 0 {} ⟨#[2]⟩ ] do
-          assert (base ≠ other) "two different messages have the same bytes"
+          assertThat (base ≠ other) "two different messages have the same bytes"
     }
   , { name := "signingInputWith_size API"
     , body := do

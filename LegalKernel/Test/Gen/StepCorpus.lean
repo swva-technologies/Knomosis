@@ -328,7 +328,7 @@ def tests : List TestCase :=
               | .honest | .permuted => if FaultProofAdjudicable c.st.action then some published
                                        else none
               | _ => none
-            assert (a.verdict == wanted) s!"kind {k}, {reprStr a.shape}: \
+            assertThat (a.verdict == wanted) s!"kind {k}, {reprStr a.shape}: \
               verdict {a.verdict.map hexFromBytes}, wanted {wanted.map hexFromBytes}"
     }
   , { name := "ABI: a struct's encoding"

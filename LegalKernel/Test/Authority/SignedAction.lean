@@ -86,9 +86,9 @@ def admissibilityTests : List TestCase :=
         --
         -- For value-level checking, we just verify that the
         -- AUTHORIZATION + NONCE + PRE conditions are decidable.
-        assert (decide (Pall.authorized st.signer st.action)) "auth holds"
-        assert (decide (st.nonce = expectsNonce es st.signer)) "nonce matches"
-        assert (decide ((Action.toTransition st.action st.signer).pre es.base))
+        assertThat (decide (Pall.authorized st.signer st.action)) "auth holds"
+        assertThat (decide (st.nonce = expectsNonce es st.signer)) "nonce matches"
+        assertThat (decide ((Action.toTransition st.action st.signer).pre es.base))
           "kernel pre holds"
     }
   , { name := "Admissible: transfer fails pre at empty state (kernel pre)"
@@ -97,7 +97,7 @@ def admissibilityTests : List TestCase :=
           { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0, limits := {} }
         let es : ExtendedState := ExtendedState.empty
         -- transfer.pre at emptyState = False (sender has 0 balance).
-        assert (! decide ((Action.toTransition st.action st.signer).pre es.base))
+        assertThat (! decide ((Action.toTransition st.action st.signer).pre es.base))
           "kernel pre fails at empty"
     }
   , { name := "Admissible: nonce mismatch fails condition 4"
@@ -106,7 +106,7 @@ def admissibilityTests : List TestCase :=
         -- Pre nonce = 0; action has nonce 1.  Mismatch.
         let st : SignedAction :=
           { action := .transfer 1 10 20 30, signer := 10, nonce := 1, sig := sig0, limits := {} }
-        assert (! decide (st.nonce = expectsNonce es st.signer)) "nonce mismatch"
+        assertThat (! decide (st.nonce = expectsNonce es st.signer)) "nonce mismatch"
     }
   , { name := "Admissible: stale nonce fails condition 4 (signer already advanced)"
     , body := do
@@ -115,21 +115,21 @@ def admissibilityTests : List TestCase :=
         let es := advanceNonce fundedExtendedState 10
         let st : SignedAction :=
           { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0, limits := {} }
-        assert (! decide (st.nonce = expectsNonce es st.signer)) "stale nonce rejected"
+        assertThat (! decide (st.nonce = expectsNonce es st.signer)) "stale nonce rejected"
     }
   , { name := "Admissible: unauthorized signer fails condition 2 (empty policy)"
     , body := do
         -- The empty policy rejects every (signer, action) pair.
         let st : SignedAction :=
           { action := .transfer 1 10 20 30, signer := 10, nonce := 0, sig := sig0, limits := {} }
-        assert (! decide (AuthorityPolicy.empty.authorized st.signer st.action))
+        assertThat (! decide (AuthorityPolicy.empty.authorized st.signer st.action))
           "empty policy rejects all"
     }
   , { name := "Admissible: signer not registered ⇒ no pk in registry (condition 1 fails)"
     , body := do
         -- Actor 99 isn't registered in fundedExtendedState (only actor 10 is).
         let es := fundedExtendedState
-        assert (es.registry.lookup 99 = none) "actor 99 not registered"
+        assertThat (es.registry.lookup 99 = none) "actor 99 not registered"
         -- The conjunct ∃ pk, registry[99]? = some pk ∧ ... is therefore false.
     }
   , { name := "Admissible: insufficient balance fails kernel pre (condition 5)"
@@ -138,7 +138,7 @@ def admissibilityTests : List TestCase :=
         let es := fundedExtendedState
         let st : SignedAction :=
           { action := .transfer 1 10 20 200, signer := 10, nonce := 0, sig := sig0, limits := {} }
-        assert (! decide ((Action.toTransition st.action st.signer).pre es.base))
+        assertThat (! decide ((Action.toTransition st.action st.signer).pre es.base))
           "insufficient balance rejected"
     }
   ]
@@ -152,7 +152,7 @@ def admissibilityTests : List TestCase :=
     supply a `Verify`-true witness externally, but the builder
     packages the `∧`-chain correctly so no test needs to know the
     conjunct order. -/
-def mkAdmissible
+theorem mkAdmissible
     (P : AuthorityPolicy) (es : ExtendedState) (st : SignedAction)
     (hauth : P.authorized st.signer st.action)
     (hnonce : st.nonce = expectsNonce es st.signer)
@@ -222,49 +222,49 @@ def applyTests : List TestCase :=
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.replaceKey 1 k2)
-        assert (kr'.lookup 1 = some k2) "replaceKey wrote new key"
+        assertThat (kr'.lookup 1 = some k2) "replaceKey wrote new key"
     }
   , { name := "applyActionToRegistry: non-replaceKey is identity"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.transfer 1 2 3 4)
-        assert (kr'.lookup 1 = some k1) "transfer doesn't touch registry"
+        assertThat (kr'.lookup 1 = some k1) "transfer doesn't touch registry"
     }
   , { name := "applyActionToRegistry: mint is identity"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.mint 1 2 3)
-        assert (kr'.lookup 1 = some k1) "mint doesn't touch registry"
+        assertThat (kr'.lookup 1 = some k1) "mint doesn't touch registry"
     }
   , { name := "applyActionToRegistry: burn is identity"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.burn 1 2 3)
-        assert (kr'.lookup 1 = some k1) "burn doesn't touch registry"
+        assertThat (kr'.lookup 1 = some k1) "burn doesn't touch registry"
     }
   , { name := "applyActionToRegistry: freezeResource is identity"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.freezeResource 5)
-        assert (kr'.lookup 1 = some k1) "freeze doesn't touch registry"
+        assertThat (kr'.lookup 1 = some k1) "freeze doesn't touch registry"
     }
   , { name := "applyActionToRegistry: reward is identity"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.reward 1 2 3)
-        assert (kr'.lookup 1 = some k1) "reward doesn't touch registry"
+        assertThat (kr'.lookup 1 = some k1) "reward doesn't touch registry"
     }
   , { name := "applyActionToRegistry: distributeOthers is identity"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.distributeOthers 1 99 5)
-        assert (kr'.lookup 1 = some k1) "distributeOthers doesn't touch registry"
+        assertThat (kr'.lookup 1 = some k1) "distributeOthers doesn't touch registry"
     }
   , { name := "applyActionToRegistry: proportionalDilute is identity"
     , body := do
         let kr := KeyRegistry.empty.register 1 k1
         let kr' := applyActionToRegistry kr (.proportionalDilute 1 99 10)
-        assert (kr'.lookup 1 = some k1) "proportionalDilute doesn't touch registry"
+        assertThat (kr'.lookup 1 = some k1) "proportionalDilute doesn't touch registry"
     }
 
   -- Field extractor term-level checks.
@@ -333,7 +333,7 @@ def replayProtectionTests : List TestCase :=
         let es := fundedExtendedState
         let pre_nonce := expectsNonce es 10
         let es' := advanceNonce es 10
-        assert (! decide (expectsNonce es' 10 = pre_nonce))
+        assertThat (! decide (expectsNonce es' 10 = pre_nonce))
           "post-advance ≠ pre nonce"
     }
   , { name := "cross-actor isolation: advancing actor A doesn't change actor B's nonce"
@@ -384,14 +384,14 @@ def keyRotationTests : List TestCase :=
         let kr := KeyRegistry.empty.register 10 k1
         -- Apply the registry mutation.
         let kr' := applyActionToRegistry kr (.replaceKey 10 k2)
-        assert (kr'.lookup 10 = some k2) "k1 replaced by k2"
+        assertThat (kr'.lookup 10 = some k2) "k1 replaced by k2"
     }
   , { name := "WU 3.10: replaceKey doesn't affect other actors"
     , body := do
         let kr := (KeyRegistry.empty.register 10 k1).register 11 k1
         let kr' := applyActionToRegistry kr (.replaceKey 10 k2)
-        assert (kr'.lookup 10 = some k2) "actor 10 rotated"
-        assert (kr'.lookup 11 = some k1) "actor 11 unchanged"
+        assertThat (kr'.lookup 10 = some k2) "actor 10 rotated"
+        assertThat (kr'.lookup 11 = some k1) "actor 11 unchanged"
     }
   , { name := "WU 3.10 / replaceKey_updates_registry: term-level check"
     , body := do
@@ -419,14 +419,14 @@ def keyRotationTests : List TestCase :=
         let kr0 := KeyRegistry.empty.register 10 k1
         -- Rotate: actor 10 now has k2.
         let kr1 := applyActionToRegistry kr0 (.replaceKey 10 k2)
-        assert (kr1.lookup 10 = some k2) "after rotation"
+        assertThat (kr1.lookup 10 = some k2) "after rotation"
         -- Rotate back to k1 (re-rotation for completeness).
         let kr2 := applyActionToRegistry kr1 (.replaceKey 10 k1)
-        assert (kr2.lookup 10 = some k1) "back to k1"
+        assertThat (kr2.lookup 10 = some k1) "back to k1"
         -- Verify that this would not have changed any other actor.
         let kr_with_other := (KeyRegistry.empty.register 10 k1).register 99 k2
         let kr3 := applyActionToRegistry kr_with_other (.replaceKey 10 k2)
-        assert (kr3.lookup 99 = some k2) "actor 99 untouched"
+        assertThat (kr3.lookup 99 = some k2) "actor 99 untouched"
     }
   ]
 

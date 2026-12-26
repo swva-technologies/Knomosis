@@ -163,7 +163,7 @@ def fixtureEncodeDeterministic : TestCase := {
       let bm := genTreeMap sz
       let b1 := BalanceMap.encode bm
       let b2 := BalanceMap.encode bm
-      assert (b1 == b2) s!"BalanceMap.encode non-deterministic at size {repr sz}"
+      assertThat (b1 == b2) s!"BalanceMap.encode non-deterministic at size {repr sz}"
 }
 
 /-! ## EI.1 — Helper / atomic-injectivity foundation
@@ -235,7 +235,7 @@ def test_cborHeadEncode_distinguishes_major : TestCase := {
   body := do
     let e1 := cborHeadEncode cbeTagUint 0
     let e2 := cborHeadEncode cbeTagBytes 0
-    assert (e1 != e2) "cborHeadEncode collided on different major tags"
+    assertThat (e1 != e2) "cborHeadEncode collided on different major tags"
 }
 
 /-- Value-level (contrapositive): two `cborHeadEncode` invocations with
@@ -245,11 +245,11 @@ def test_cborHeadEncode_distinguishes_payload : TestCase := {
   body := do
     let e1 := cborHeadEncode cbeTagUint 0
     let e2 := cborHeadEncode cbeTagUint 1
-    assert (e1 != e2) "cborHeadEncode collided on payloads 0 vs 1"
+    assertThat (e1 != e2) "cborHeadEncode collided on payloads 0 vs 1"
     let e3 := cborHeadEncode cbeTagUint 256
-    assert (e1 != e3) "cborHeadEncode collided on payloads 0 vs 256"
+    assertThat (e1 != e3) "cborHeadEncode collided on payloads 0 vs 256"
     let e4 := cborHeadEncode cbeTagUint 65535
-    assert (e3 != e4) "cborHeadEncode collided on payloads 256 vs 65535"
+    assertThat (e3 != e4) "cborHeadEncode collided on payloads 256 vs 65535"
 }
 
 /-! ### EI.1.d — `encodeAsBytes` framing injectivity -/
@@ -292,7 +292,7 @@ def test_encodeAsBytes_distinguishes : TestCase := {
     let s2 : Stream := [0, 0, 1]
     let b1 : ByteArray := ByteArray.mk s1.toArray
     let b2 : ByteArray := ByteArray.mk s2.toArray
-    assert (b1 != b2) "framing collided on distinct streams"
+    assertThat (b1 != b2) "framing collided on distinct streams"
 }
 
 /-! ### EI.1.e — `encodeSortedPairs_injective` -/
@@ -352,7 +352,7 @@ def test_encodeSortedPairs_distinguishes_value : TestCase := {
     let pairs2 : List (Nat × Nat) := [(1, 20)]
     let e1 := encodeSortedPairs pairs1
     let e2 := encodeSortedPairs pairs2
-    assert (e1 != e2) "encodeSortedPairs collided on distinct values"
+    assertThat (e1 != e2) "encodeSortedPairs collided on distinct values"
 }
 
 /-- Value-level (contrapositive): two pair lists differing on a key
@@ -364,7 +364,7 @@ def test_encodeSortedPairs_distinguishes_key : TestCase := {
     let pairs2 : List (Nat × Nat) := [(2, 10)]
     let e1 := encodeSortedPairs pairs1
     let e2 := encodeSortedPairs pairs2
-    assert (e1 != e2) "encodeSortedPairs collided on distinct keys"
+    assertThat (e1 != e2) "encodeSortedPairs collided on distinct keys"
 }
 
 /-- Value-level (contrapositive): two pair lists of differing length
@@ -377,7 +377,7 @@ def test_encodeSortedPairs_distinguishes_length : TestCase := {
     let pairs2 : List (Nat × Nat) := [(1, 10), (2, 20)]
     let e1 := encodeSortedPairs pairs1
     let e2 := encodeSortedPairs pairs2
-    assert (e1 != e2) "encodeSortedPairs collided on distinct lengths"
+    assertThat (e1 != e2) "encodeSortedPairs collided on distinct lengths"
 }
 
 /-- Term-level API stability for the bounded variant
@@ -478,19 +478,19 @@ def test_uInt64_encode_injective_api : TestCase := {
 def test_uIntN_distinguishes : TestCase := {
   name := "UIntN encoders distinguish distinct inputs"
   body := do
-    assert (Encodable.encode (T := UInt8)  0 != Encodable.encode (T := UInt8)  1)
+    assertThat (Encodable.encode (T := UInt8)  0 != Encodable.encode (T := UInt8)  1)
       "UInt8 encoder collided on 0 vs 1"
-    assert (Encodable.encode (T := UInt8)  0 != Encodable.encode (T := UInt8)  255)
+    assertThat (Encodable.encode (T := UInt8)  0 != Encodable.encode (T := UInt8)  255)
       "UInt8 encoder collided on 0 vs 255"
-    assert (Encodable.encode (T := UInt16) 0 != Encodable.encode (T := UInt16) 1)
+    assertThat (Encodable.encode (T := UInt16) 0 != Encodable.encode (T := UInt16) 1)
       "UInt16 encoder collided on 0 vs 1"
-    assert (Encodable.encode (T := UInt16) 256 != Encodable.encode (T := UInt16) 257)
+    assertThat (Encodable.encode (T := UInt16) 256 != Encodable.encode (T := UInt16) 257)
       "UInt16 encoder collided on 256 vs 257"
-    assert (Encodable.encode (T := UInt32) 0 != Encodable.encode (T := UInt32) 1)
+    assertThat (Encodable.encode (T := UInt32) 0 != Encodable.encode (T := UInt32) 1)
       "UInt32 encoder collided on 0 vs 1"
-    assert (Encodable.encode (T := UInt64) 0 != Encodable.encode (T := UInt64) 1)
+    assertThat (Encodable.encode (T := UInt64) 0 != Encodable.encode (T := UInt64) 1)
       "UInt64 encoder collided on 0 vs 1"
-    assert (Encodable.encode (T := UInt64) 0 !=
+    assertThat (Encodable.encode (T := UInt64) 0 !=
             Encodable.encode (T := UInt64) 18446744073709551615)
       "UInt64 encoder collided on 0 vs UInt64.max"
 }
@@ -541,29 +541,29 @@ def test_project_wrapper_distinguishes : TestCase := {
   name := "project-wrapper encoders distinguish distinct inputs"
   body := do
     -- ActorId / ResourceId (UInt64).
-    assert (Encodable.encode (T := ActorId)    0 !=
+    assertThat (Encodable.encode (T := ActorId)    0 !=
             Encodable.encode (T := ActorId)    1)
       "ActorId encoder collided"
-    assert (Encodable.encode (T := ResourceId) 0 !=
+    assertThat (Encodable.encode (T := ResourceId) 0 !=
             Encodable.encode (T := ResourceId) 1)
       "ResourceId encoder collided"
     -- Amount / Nonce / DepositId / WithdrawalId (Nat).
-    assert (Encodable.encode (T := Amount)     0 !=
+    assertThat (Encodable.encode (T := Amount)     0 !=
             Encodable.encode (T := Amount)     1)
       "Amount encoder collided"
-    assert (Encodable.encode (T := Nonce)      0 !=
+    assertThat (Encodable.encode (T := Nonce)      0 !=
             Encodable.encode (T := Nonce)      1)
       "Nonce encoder collided"
-    assert (Encodable.encode (T := Bridge.DepositId)    0 !=
+    assertThat (Encodable.encode (T := Bridge.DepositId)    0 !=
             Encodable.encode (T := Bridge.DepositId)    1)
       "DepositId encoder collided"
-    assert (Encodable.encode (T := Bridge.WithdrawalId) 0 !=
+    assertThat (Encodable.encode (T := Bridge.WithdrawalId) 0 !=
             Encodable.encode (T := Bridge.WithdrawalId) 1)
       "WithdrawalId encoder collided"
     -- PublicKey (ByteArray).
     let k1 : PublicKey := ByteArray.mk #[0xAA, 0xBB]
     let k2 : PublicKey := ByteArray.mk #[0xAA, 0xCC]
-    assert (Encodable.encode (T := PublicKey) k1 !=
+    assertThat (Encodable.encode (T := PublicKey) k1 !=
             Encodable.encode (T := PublicKey) k2)
       "PublicKey encoder collided"
 }
@@ -604,17 +604,17 @@ def test_list_encode_distinguishes : TestCase := {
   body := do
     let xs1 : List Bool := [true]
     let xs2 : List Bool := [false]
-    assert (Encodable.encode (T := List Bool) xs1 !=
+    assertThat (Encodable.encode (T := List Bool) xs1 !=
             Encodable.encode (T := List Bool) xs2)
       "list encoder collided on [true] vs [false]"
     let ys1 : List Bool := [true, false]
     let ys2 : List Bool := [true, true]
-    assert (Encodable.encode (T := List Bool) ys1 !=
+    assertThat (Encodable.encode (T := List Bool) ys1 !=
             Encodable.encode (T := List Bool) ys2)
       "list encoder collided on [true,false] vs [true,true]"
     let zs1 : List Bool := [true]
     let zs2 : List Bool := [true, true]
-    assert (Encodable.encode (T := List Bool) zs1 !=
+    assertThat (Encodable.encode (T := List Bool) zs1 !=
             Encodable.encode (T := List Bool) zs2)
       "list encoder collided on distinct lengths"
 }
@@ -627,10 +627,10 @@ def test_option_encode_distinguishes : TestCase := {
     let o_none : Option Bool := none
     let o_t    : Option Bool := some true
     let o_f    : Option Bool := some false
-    assert (Encodable.encode (T := Option Bool) o_none !=
+    assertThat (Encodable.encode (T := Option Bool) o_none !=
             Encodable.encode (T := Option Bool) o_t)
       "option encoder collided on none vs some true"
-    assert (Encodable.encode (T := Option Bool) o_t !=
+    assertThat (Encodable.encode (T := Option Bool) o_t !=
             Encodable.encode (T := Option Bool) o_f)
       "option encoder collided on some true vs some false"
 }
@@ -696,7 +696,7 @@ def test_balanceMap_encode_distinguishes_value : TestCase := {
     let bm2 : BalanceMap := (∅ : BalanceMap).insert (5 : ActorId) (200 : Amount)
     let e1 := BalanceMap.encode bm1
     let e2 := BalanceMap.encode bm2
-    assert (e1 != e2) "BalanceMap.encode collided on distinct values"
+    assertThat (e1 != e2) "BalanceMap.encode collided on distinct values"
 }
 
 /-- Value-level (positive): two `BalanceMap`s differing on one
@@ -708,7 +708,7 @@ def test_balanceMap_encode_distinguishes_actor : TestCase := {
     let bm2 : BalanceMap := (∅ : BalanceMap).insert (6 : ActorId) (100 : Amount)
     let e1 := BalanceMap.encode bm1
     let e2 := BalanceMap.encode bm2
-    assert (e1 != e2) "BalanceMap.encode collided on distinct actors"
+    assertThat (e1 != e2) "BalanceMap.encode collided on distinct actors"
 }
 
 /-- Value-level (positive): two `BalanceMap`s of different sizes
@@ -720,7 +720,7 @@ def test_balanceMap_encode_distinguishes_size : TestCase := {
     let bm2 := genTreeMap .three
     let e1 := BalanceMap.encode bm1
     let e2 := BalanceMap.encode bm2
-    assert (e1 != e2) "BalanceMap.encode collided on distinct sizes"
+    assertThat (e1 != e2) "BalanceMap.encode collided on distinct sizes"
 }
 
 /-- Value-level (negative — determinism direction): two structurally
@@ -784,7 +784,7 @@ def test_balanceMap_encodeAsBytes_distinguishes : TestCase := {
     let bm2 := genTreeMap .three
     let b1 := BalanceMap.encodeAsBytes bm1
     let b2 := BalanceMap.encodeAsBytes bm2
-    assert (b1 != b2) "BalanceMap.encodeAsBytes collided on distinct maps"
+    assertThat (b1 != b2) "BalanceMap.encodeAsBytes collided on distinct maps"
 }
 
 /-! ### EI.2.d — `State.Equiv` + `State.encode_injective` -/
@@ -856,7 +856,7 @@ def test_state_encode_distinguishes_cell : TestCase := {
   body := do
     let e1 := State.encode genState
     let e2 := State.encode genState_alt
-    assert (e1 != e2) "State.encode collided on distinct cells"
+    assertThat (e1 != e2) "State.encode collided on distinct cells"
 }
 
 /-- Value-level (positive): two `State`s with different outer key
@@ -872,7 +872,7 @@ def test_state_encode_distinguishes_outerKey : TestCase := {
                              (2 : ResourceId) (5 : ActorId) (100 : Amount)
     let e1 := State.encode s1
     let e2 := State.encode s2
-    assert (e1 != e2) "State.encode collided on distinct outer keys"
+    assertThat (e1 != e2) "State.encode collided on distinct outer keys"
 }
 
 /-- Value-level (negative — determinism direction): two structurally
@@ -1023,7 +1023,7 @@ def test_nonceState_encode_distinguishes_nonce : TestCase := {
       { next := (∅ : Std.TreeMap ActorId Nonce compare).insert (5 : ActorId) (4 : Nonce) }
     let e1 := NonceState.encode n1
     let e2 := NonceState.encode n2
-    assert (e1 != e2) "NonceState.encode collided on distinct nonces"
+    assertThat (e1 != e2) "NonceState.encode collided on distinct nonces"
 }
 
 /-- Distinct actors produce distinct encodings. -/
@@ -1035,7 +1035,7 @@ def test_nonceState_encode_distinguishes_actor : TestCase := {
       { next := (∅ : Std.TreeMap ActorId Nonce compare).insert (6 : ActorId) (3 : Nonce) }
     let e1 := NonceState.encode n1
     let e2 := NonceState.encode n2
-    assert (e1 != e2) "NonceState.encode collided on distinct actors"
+    assertThat (e1 != e2) "NonceState.encode collided on distinct actors"
 }
 
 /-- NonceState.encode is order-of-insertion invariant. -/
@@ -1101,7 +1101,7 @@ def test_keyRegistry_encode_distinguishes_key : TestCase := {
         (ByteArray.mk #[9, 9, 9, 9] : LegalKernel.Authority.PublicKey)
     let e1 := KeyRegistry.encodeMap kr1
     let e2 := KeyRegistry.encodeMap kr2
-    assert (e1 != e2) "KeyRegistry.encodeMap collided on distinct keys"
+    assertThat (e1 != e2) "KeyRegistry.encodeMap collided on distinct keys"
 }
 
 /-- Distinct actors produce distinct encodings. -/
@@ -1114,7 +1114,7 @@ def test_keyRegistry_encode_distinguishes_actor : TestCase := {
         (ByteArray.mk #[1, 2, 3, 4] : LegalKernel.Authority.PublicKey)
     let e1 := KeyRegistry.encodeMap kr1
     let e2 := KeyRegistry.encodeMap kr2
-    assert (e1 != e2) "KeyRegistry.encodeMap collided on distinct actors"
+    assertThat (e1 != e2) "KeyRegistry.encodeMap collided on distinct actors"
 }
 
 /-- KeyRegistry encoding is order-of-insertion invariant. -/
@@ -1207,7 +1207,7 @@ def test_localPolicies_encode_distinguishes_policy : TestCase := {
         ({ clauses := [.denyTags [0, 2]] } : LegalKernel.Authority.LocalPolicy)
     let e1 := LocalPolicies.encodeMap lp1
     let e2 := LocalPolicies.encodeMap lp2
-    assert (e1 != e2) "LocalPolicies.encodeMap collided on distinct policies"
+    assertThat (e1 != e2) "LocalPolicies.encodeMap collided on distinct policies"
 }
 
 /-! ### EI.6.a — `Bridge.DepositRecord.encode_injective` -/
@@ -1232,9 +1232,9 @@ def test_depositRecord_encode_distinguishes : TestCase := {
   body := do
     let base : LegalKernel.Bridge.DepositRecord := { resource := 1, amount := 100 }
     for other in [{ base with resource := 2 }, { base with amount := 200 }] do
-      assert (Bridge.DepositRecord.encode base != Bridge.DepositRecord.encode other)
+      assertThat (Bridge.DepositRecord.encode base != Bridge.DepositRecord.encode other)
         s!"encode collided on {repr other}"
-      assert (Bridge.DepositRecord.encodeAsBytes base != Bridge.DepositRecord.encodeAsBytes other)
+      assertThat (Bridge.DepositRecord.encodeAsBytes base != Bridge.DepositRecord.encodeAsBytes other)
         s!"encodeAsBytes collided on {repr other}"
 }
 
@@ -1249,8 +1249,8 @@ def test_depositRecord_roundtrip_value : TestCase := {
     for dr in cases do
       match Bridge.DepositRecord.decode (Bridge.DepositRecord.encode dr) with
       | .ok (dr', rest) =>
-          assert (decide (dr = dr')) s!"round-trip mismatch for {repr dr}"
-          assert rest.isEmpty s!"trailing bytes for {repr dr}"
+          assertThat (decide (dr = dr')) s!"round-trip mismatch for {repr dr}"
+          assertThat rest.isEmpty s!"trailing bytes for {repr dr}"
       | .error e => throw <| IO.userError s!"decode failed for {repr dr}: {repr e}"
 }
 
@@ -1325,7 +1325,7 @@ def test_bridgeState_encodeConsumed_distinguishes : TestCase := {
         nextWdId := 0 }
     let e1 := Bridge.BridgeState.encodeConsumed bs1
     let e2 := Bridge.BridgeState.encodeConsumed bs2
-    assert (e1 != e2) "encodeConsumed collided on distinct amounts"
+    assertThat (e1 != e2) "encodeConsumed collided on distinct amounts"
 }
 
 /-- Distinct EthAddresses produce distinct byte serialisations. -/
@@ -1336,7 +1336,7 @@ def test_ethAddress_toBytes_distinguishes : TestCase := {
     let e2 : LegalKernel.Bridge.EthAddress := ⟨1, by decide⟩
     let b1 := Bridge.EthAddress.toBytes e1
     let b2 := Bridge.EthAddress.toBytes e2
-    assert (b1 != b2) "EthAddress.toBytes collided on distinct addresses"
+    assertThat (b1 != b2) "EthAddress.toBytes collided on distinct addresses"
 }
 
 /-! ### EI.7.b — `Bridge.PendingWithdrawal.encode_injective` -/
@@ -1372,7 +1372,7 @@ def test_pendingWithdrawal_encode_distinguishes : TestCase := {
       { resource := 1, recipient := ⟨0, by decide⟩, amount := 200, maxFee := 2, position := 0 }
     let e1 := Bridge.PendingWithdrawal.encode wd1
     let e2 := Bridge.PendingWithdrawal.encode wd2
-    assert (e1 != e2) "PendingWithdrawal.encode collided on distinct amounts"
+    assertThat (e1 != e2) "PendingWithdrawal.encode collided on distinct amounts"
 }
 
 /-! ### EI.7.c — `Bridge.PendingWithdrawal.encodeAsBytes_injective` -/
@@ -1463,7 +1463,7 @@ def test_bridgeState_encode_distinguishes : TestCase := {
     let bs2 : LegalKernel.Bridge.BridgeState := { bs1 with nextWdId := 1 }
     let e1 := Bridge.BridgeState.encode bs1
     let e2 := Bridge.BridgeState.encode bs2
-    assert (e1 != e2) "BridgeState.encode collided on distinct nextWdId"
+    assertThat (e1 != e2) "BridgeState.encode collided on distinct nextWdId"
 }
 
 /-! ## Suite registration
@@ -1499,7 +1499,7 @@ def test_amountHead_separates_the_2_64_collision : TestCase := {
       (Encodable.encode (T := Nat) hi)
       "the 8-byte uint head collides on values differing by 2^64"
     -- The wide amount head does.
-    assert
+    assertThat
       (encodeAmount lo != encodeAmount hi)
       "the amount head must separate them"
 }
@@ -1519,11 +1519,11 @@ def test_amountHead_separates_the_2_128_collision : TestCase := {
   body := do
     for k in [1, 2, 7] do
       let v : Nat := k * 2 ^ 128
-      assert
+      assertThat
         (encodeAmount v != encodeAmount 0)
         s!"a balance at {k}*2^128 must not encode as the absent value"
     -- And the ordinary same-modulus pair.
-    assert
+    assertThat
       (encodeAmount 100 != encodeAmount (100 + 2 ^ 128))
       "the amount head must separate values differing by 2^128"
 }
@@ -1550,7 +1550,7 @@ def test_amountHead_never_aliases_uint_head : TestCase := {
   name := "amount head is tag-disjoint from the uint head"
   body := do
     for n in [0, 1, 42, 2 ^ 63] do
-      assert
+      assertThat
         (encodeAmount n != Encodable.encode (T := Nat) n)
         s!"amount head must not equal the uint head for {n}"
     let _proof : ∀ a b : Nat, encodeAmount a ≠ Encodable.encode (T := Nat) b :=

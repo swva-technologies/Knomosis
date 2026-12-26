@@ -130,7 +130,7 @@ private theorem open_next {R : Refuter Root} {L : Ledger Root} {c f : ClaimChain
       · have := h_settle h_time
         rw [h_c'] at this; cases this
       · unfold step at h_c'
-        rw [if_pos h_block] at h_c'
+        rw [ite_eq_left h_block] at h_c'
         simp only [act] at h_c'
         obtain ⟨k', h_k', h_c'⟩ := Option.bind_eq_some_iff.mp h_c'
         obtain ⟨⟨h_since', h_m, h_seg, h_ref⟩, -⟩ := guard_bind_eq_some.mp h_c'

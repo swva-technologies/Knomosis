@@ -47,19 +47,19 @@ def tests : List TestCase :=
             s!"kind {c.st.action.tag}, signer {c.st.signer}"
           verdicts := c.verdict :: verdicts
         for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected, .pastLimits] do
-          assert (verdicts.contains v) s!"the cases reach {repr v}"
+          assertThat (verdicts.contains v) s!"the cases reach {repr v}"
     }
   , { name := "a cell left out admits nothing"
     , body := do
         for c in (genCases 7 300).filter (FaultProofAdjudicable ·.st.action) do
           let cells := (admissionCells c.st).eraseDups
           for t in cells do
-            assert (!check c (opens c (cells.erase t))) s!"without {repr t}"
+            assertThat (!check c (opens c (cells.erase t))) s!"without {repr t}"
     }
   , { name := "a bulk action is never admitted"
     , body := do
         for c in (genCases 11 600).filter (!FaultProofAdjudicable ·.st.action) do
-          assert (!check c fun t => some (getCellValue c.es t)) s!"kind {c.st.action.tag}"
+          assertThat (!check c fun t => some (getCellValue c.es t)) s!"kind {c.st.action.tag}"
     }
   , { name := "API stability: verifierAdmissible_iff"
     , body := do

@@ -45,7 +45,7 @@ def main : IO UInt32 := do
       IO.eprintln f
     return 1
   let counts ← aggregate
-  let total := counts.foldl (fun acc p => acc + p.snd) 0
+  let total := counts.foldl (fun acc p => acc + p.snd) (0 : Nat)
   IO.println s!"count_sorries: {total} sorry/sorries across {counts.length} file(s)."
   for (path, n) in counts do
     IO.println s!"  {path}: {n}"

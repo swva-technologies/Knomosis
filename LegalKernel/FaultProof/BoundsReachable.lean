@@ -218,7 +218,7 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   | room a =>
       unfold Action.toTransition at hpre ⊢
       cases hp : a.payment? with
-      | none => simpa only [hp] using hs
+      | none => simp only [hp]; exact hs
       | some p =>
         simp only [hp] at hpre ⊢
         exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
@@ -263,8 +263,8 @@ theorem balancesBounded_step_impl (a : Action) (signer : ActorId) (s : State)
       (step_impl s (Action.toTransition a signer)) r a' < Laws.maxAmount := by
   unfold step_impl
   by_cases hpre : (Action.toTransition a signer).pre s
-  · rw [if_pos hpre]; exact balancesBounded_apply_impl a signer s hs hpre
-  · rw [if_neg hpre]; exact hs
+  · rw [ite_eq_left hpre]; exact balancesBounded_apply_impl a signer s hs hpre
+  · rw [ite_eq_right hpre]; exact hs
 
 /-! ## Reachability over the whole action set -/
 

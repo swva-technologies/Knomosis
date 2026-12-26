@@ -66,37 +66,37 @@ def runtimeConfig (deploymentId : ByteArray) : RuntimeConfig where
 
 /-- The keys a command runs under: given ones must be the log's, compared
     as registries, so that the order of the flags does not matter. -/
-def resolveKeys (given persisted : List GenesisKeySidecar.GenesisKey) :
+def resolveKeys (flags persisted : List GenesisKeySidecar.GenesisKey) :
     Except String (List GenesisKeySidecar.GenesisKey) :=
-  if given.isEmpty then .ok persisted
-  else if persisted.isEmpty then .ok given
-  else if (GenesisKeySidecar.registryOf given).toList ==
+  if flags.isEmpty then .ok persisted
+  else if persisted.isEmpty then .ok flags
+  else if (GenesisKeySidecar.registryOf flags).toList ==
       (GenesisKeySidecar.registryOf persisted).toList then .ok persisted
   else .error s!"genesis-key mismatch: this log was created with \
     `{GenesisKeySidecar.describeFlags persisted}`, but the current invocation uses \
-    `{GenesisKeySidecar.describeFlags given}`.  The keys decide the log's states and \
+    `{GenesisKeySidecar.describeFlags flags}`.  The keys decide the log's states and \
     cannot change for an existing log; repeat the original flags or omit them."
 
 /-- A resolution that succeeds on a log with recorded keys yields those: no
     flag can change them. -/
-@[api] theorem resolveKeys_ok_persisted (given persisted r : List GenesisKeySidecar.GenesisKey)
-    (h_some : persisted ≠ []) (h : resolveKeys given persisted = .ok r) : r = persisted := by
+@[api] theorem resolveKeys_ok_persisted (flags persisted r : List GenesisKeySidecar.GenesisKey)
+    (h_some : persisted ≠ []) (h : resolveKeys flags persisted = .ok r) : r = persisted := by
   unfold resolveKeys at h
   have h_nonempty : persisted.isEmpty = false := by simpa [List.isEmpty_iff] using h_some
   rw [h_nonempty] at h
   split at h
   · cases h; rfl
-  · simp only [Bool.false_eq_true, if_false] at h
+  · simp only [Bool.false_eq_true, ite_false] at h
     split at h <;> cases h
     rfl
 
 /-- IO: the configuration a command on `logPath` runs under, given the
     settings on its command line (`{}` for none).  An error on keys that
     differ from the log's, or on a corrupt sidecar. -/
-def resolve (logPath : System.FilePath) (given : LogConfig) :
+def resolve (logPath : System.FilePath) (asked : LogConfig) :
     IO (Except String LogConfig) := do
   let persisted ← GenesisKeySidecar.load logPath
-  return do return { genesisKeys := ← resolveKeys given.genesisKeys (← persisted) }
+  return do return { genesisKeys := ← resolveKeys asked.genesisKeys (← persisted) }
 
 /-- IO: record the settings next to the log, after a successful
     bootstrap.  Never overwrites an existing sidecar. -/

@@ -463,7 +463,7 @@ def logPathOf? : List String → Option String
     dispatcher (Audit-3.1 + AR.2.6). -/
 def main (args : List String) : IO UInt32 := do
   let flags := parseGlobalFlags args
-  let given ← match flags.logConfig with
+  let asked ← match flags.logConfig with
     | .error msg =>
       IO.eprintln s!"error: {msg}"
       return 2
@@ -476,9 +476,9 @@ def main (args : List String) : IO UInt32 := do
   -- On a log-touching subcommand the settings are the log's: a flag must
   -- agree with its sidecar, and a setting without a flag is read back.
   let cfg ← match logPathOf? flags.rest with
-    | none => pure given
+    | none => pure asked
     | some log =>
-      match ← given.resolve (System.FilePath.mk log) with
+      match ← asked.resolve (System.FilePath.mk log) with
       | .error msg =>
         IO.eprintln s!"error: {msg}"
         return 2

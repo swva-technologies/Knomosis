@@ -59,18 +59,18 @@ def tests : List TestCase :=
     }
   , { name := "CellTag DecidableEq distinguishes balance keys"
     , body := do
-        assert (CellTag.balance 1 2 = CellTag.balance 1 2) "self equality"
-        assert (¬ (CellTag.balance 1 2 = CellTag.balance 1 3))
+        assertThat (CellTag.balance 1 2 = CellTag.balance 1 2) "self equality"
+        assertThat (¬ (CellTag.balance 1 2 = CellTag.balance 1 3))
           "distinct actor distinguishable"
-        assert (¬ (CellTag.balance 1 2 = CellTag.balance 2 2))
+        assertThat (¬ (CellTag.balance 1 2 = CellTag.balance 2 2))
           "distinct resource distinguishable"
     }
   , { name := "CellTag DecidableEq across variants"
     , body := do
-        assert (¬ (CellTag.balance 1 2 = CellTag.nonce 2)) "balance ≠ nonce"
-        assert (¬ (CellTag.registry 2 = CellTag.localPolicy 2))
+        assertThat (¬ (CellTag.balance 1 2 = CellTag.nonce 2)) "balance ≠ nonce"
+        assertThat (¬ (CellTag.registry 2 = CellTag.localPolicy 2))
           "registry ≠ localPolicy"
-        assert (¬ (CellTag.bridgeConsumed 1 = CellTag.bridgePending 1))
+        assertThat (¬ (CellTag.bridgeConsumed 1 = CellTag.bridgePending 1))
           "bridgeConsumed ≠ bridgePending"
     }
   , { name := "setCell writes the nonce cell (was a no-op)"
@@ -87,9 +87,9 @@ def tests : List TestCase :=
         let es' := setCell es t v
         assertEq (expected := v.toList) (actual := (getCellValue es' t).toList)
           "the written value reads back"
-        assert ((getCellValue es t).toList != (getCellValue es' t).toList)
+        assertThat ((getCellValue es t).toList != (getCellValue es' t).toList)
           "and the write is not inert"
-        assert ((commitExtendedState es).toList != (commitExtendedState es').toList)
+        assertThat ((commitExtendedState es).toList != (commitExtendedState es').toList)
           "so it moves the published root"
     }
   , { name := "setCell round-trips every value-carrying cell kind"
@@ -117,12 +117,12 @@ def tests : List TestCase :=
                 { resource := 1, recipient := LegalKernel.Bridge.EthAddress.zero
                 , amount := 25, maxFee := 2, position := 9 } } }
         let pwBytes := getCellValue esWith (.bridgePending 4)
-        assert (pwBytes.size != 0) "the fixture state really holds the withdrawal"
+        assertThat (pwBytes.size != 0) "the fixture state really holds the withdrawal"
         assertEq (expected := pwBytes.toList)
           (actual := (getCellValue (setCell es (.bridgePending 4) pwBytes)
                        (.bridgePending 4)).toList)
           "round-trip for bridgePending"
-        assert ((commitExtendedState (setCell es (.bridgePending 4) pwBytes)).toList
+        assertThat ((commitExtendedState (setCell es (.bridgePending 4) pwBytes)).toList
                   != (commitExtendedState es).toList)
           "and the pending write moves the published root"
     }

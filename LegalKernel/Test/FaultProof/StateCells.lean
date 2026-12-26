@@ -83,13 +83,13 @@ def tests : List TestCase :=
   , { name := "stateCellTags enumerates the live keyed entries"
     , body := do
         let tags := stateCellTags populated
-        assert (tags.contains (.balance 1 7)) "live balance enumerated"
-        assert (tags.contains (.nonce 7)) "live nonce enumerated"
-        assert (tags.contains (.registry 7)) "live registry entry enumerated"
-        assert (tags.contains (.localPolicy 7)) "live policy enumerated"
-        assert (tags.contains (.budget 7)) "live budget enumerated"
-        assert (tags.contains (.bridgeConsumed 11)) "live deposit enumerated"
-        assert (tags.contains (.bridgePending 4)) "live withdrawal enumerated"
+        assertThat (tags.contains (.balance 1 7)) "live balance enumerated"
+        assertThat (tags.contains (.nonce 7)) "live nonce enumerated"
+        assertThat (tags.contains (.registry 7)) "live registry entry enumerated"
+        assertThat (tags.contains (.localPolicy 7)) "live policy enumerated"
+        assertThat (tags.contains (.budget 7)) "live budget enumerated"
+        assertThat (tags.contains (.bridgeConsumed 11)) "live deposit enumerated"
+        assertThat (tags.contains (.bridgePending 4)) "live withdrawal enumerated"
     }
   , { name := "absent entries are not enumerated"
     , body := do
@@ -98,8 +98,8 @@ def tests : List TestCase :=
         -- mirrors.  Enumerating absent cells would change the root
         -- without changing the state.
         let tags := stateCellTags populated
-        assert (!(tags.contains (.balance 1 999))) "absent balance not enumerated"
-        assert (!(tags.contains (.nonce 999))) "absent nonce not enumerated"
+        assertThat (!(tags.contains (.balance 1 999))) "absent balance not enumerated"
+        assertThat (!(tags.contains (.nonce 999))) "absent nonce not enumerated"
     }
   , { name := "every enumerated cell has a distinct SMT key"
     , body := do
@@ -131,7 +131,7 @@ def tests : List TestCase :=
         let inflated : ExtendedState :=
           { populated with
               budgets := populated.budgets.insert 7 999_999 }
-        assert ((commitExtendedState populated).toList
+        assertThat ((commitExtendedState populated).toList
                   != (commitExtendedState inflated).toList)
           "inflating a budget must change the SMT root"
     }
@@ -139,7 +139,7 @@ def tests : List TestCase :=
     , body := do
         let moved : ExtendedState :=
           { populated with base := LegalKernel.setBalance populated.base 1 7 101 }
-        assert ((commitExtendedState populated).toList
+        assertThat ((commitExtendedState populated).toList
                   != (commitExtendedState moved).toList)
           "changing a balance must change the SMT root"
     }

@@ -55,10 +55,10 @@ def withNextId (n : Nat) : ExtendedState :=
 def keyLength : TestCase := {
   name := "BD.2a, DA.6a: a key has 33 bytes, or none"
   body := do
-    assert (gateAdmits (.replaceKey 9 (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
+    assertThat (gateAdmits (.replaceKey 9 (keyOf 33)) nonceWitnessGenesis) "33 bytes admitted"
     for n in [20, 32, 34, 64, 65] do
-      assert (! gateAdmits (.replaceKey 9 (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
-    assert (gateAdmits (.replaceKey 9 .empty) nonceWitnessGenesis) "a key can be switched off"
+      assertThat (! gateAdmits (.replaceKey 9 (keyOf n)) nonceWitnessGenesis) s!"{n} bytes refused"
+    assertThat (gateAdmits (.replaceKey 9 .empty) nonceWitnessGenesis) "a key can be switched off"
 }
 
 /-- The declared policy fits its encoding, and a wei cap above `2^64`
@@ -68,9 +68,9 @@ def policyWidth : TestCase := {
   body := do
     let declare (c : List LocalPolicyClause) : Bool :=
       gateAdmits (.declareLocalPolicy { clauses := c }) nonceWitnessGenesis
-    assert (declare [.capAmount 0 (2 ^ 64)]) "a cap of 2^64 wei is admitted"
-    assert (declare [.capAmount 0 (2 ^ 256 - 1)]) "the widest cap is admitted"
-    assert (! declare [.capAmount 0 (2 ^ 256)]) "a cap of 2^256 is refused"
+    assertThat (declare [.capAmount 0 (2 ^ 64)]) "a cap of 2^64 wei is admitted"
+    assertThat (declare [.capAmount 0 (2 ^ 256 - 1)]) "the widest cap is admitted"
+    assertThat (! declare [.capAmount 0 (2 ^ 256)]) "a cap of 2^256 is refused"
     let deny (n : Nat) : LocalPolicyClause := .denyTags (List.replicate n 1)
     let size (c : List LocalPolicyClause) : Nat :=
       (Encoding.LocalPolicy.encode { clauses := c }).length
@@ -78,10 +78,10 @@ def policyWidth : TestCase := {
     let largest : List LocalPolicyClause := [.capAmount 0 1, deny 105]
     assertEq (expected := 1023) (actual := size largest)
     assertEq (expected := 1026) (actual := size [deny 111])
-    assert (declare largest) "1,023 bytes admitted"
-    assert (! declare [deny 111]) "1,026 bytes refused"
+    assertThat (declare largest) "1,023 bytes admitted"
+    assertThat (! declare [deny 111]) "1,026 bytes refused"
     match Encoding.LocalPolicy.decode (Encoding.LocalPolicy.encode { clauses := [deny 111] }) with
-    | .ok _ => assert false "the decoder refuses an oversized policy"
+    | .ok _ => assertThat false "the decoder refuses an oversized policy"
     | .error _ => pure ()
 }
 
@@ -91,11 +91,11 @@ def capEncoding : TestCase := {
   body := do
     let lo : LocalPolicyClause := .capAmount 0 5
     let hi : LocalPolicyClause := .capAmount 0 (2 ^ 64 + 5)
-    assert (Encoding.LocalPolicyClause.encode lo ≠ Encoding.LocalPolicyClause.encode hi)
+    assertThat (Encoding.LocalPolicyClause.encode lo ≠ Encoding.LocalPolicyClause.encode hi)
       "distinct caps have distinct encodings"
     match Encoding.LocalPolicyClause.decode (Encoding.LocalPolicyClause.encode hi) with
-    | .ok (c, rest) => assert (c == hi && rest.isEmpty) "the wide cap round-trips"
-    | .error _ => assert false "the wide cap decodes"
+    | .ok (c, rest) => assertThat (c == hi && rest.isEmpty) "the wide cap round-trips"
+    | .error _ => assertThat false "the wide cap decodes"
 }
 
 /-- Deposit ids and the sum of a fee deposit's amounts fit their heads. -/
@@ -104,13 +104,13 @@ def depositWidths : TestCase := {
   body := do
     let fee (user pool id : Nat) : Bool :=
       gateAdmits (.depositWithFee 9 user pool id pool) nonceWitnessGenesis
-    assert (gateAdmits (.deposit 0 9 1 (2 ^ 64 - 1)) nonceWitnessGenesis)
+    assertThat (gateAdmits (.deposit 0 9 1 (2 ^ 64 - 1)) nonceWitnessGenesis)
       "the last deposit id is admitted"
-    assert (! gateAdmits (.deposit 0 9 1 (2 ^ 64)) nonceWitnessGenesis)
+    assertThat (! gateAdmits (.deposit 0 9 1 (2 ^ 64)) nonceWitnessGenesis)
       "deposit id 2^64 refused"
-    assert (fee 1 (2 ^ 256 - 2) 1) "the widest sum is admitted"
-    assert (! fee 1 (2 ^ 256 - 1) 1) "a sum of 2^256 refused"
-    assert (! fee 1 1 (2 ^ 64)) "fee deposit id 2^64 refused"
+    assertThat (fee 1 (2 ^ 256 - 2) 1) "the widest sum is admitted"
+    assertThat (! fee 1 (2 ^ 256 - 1) 1) "a sum of 2^256 refused"
+    assertThat (! fee 1 1 (2 ^ 64)) "fee deposit id 2^64 refused"
 }
 
 /-- The credited balance, not only the grant, stays under the head. -/
@@ -121,8 +121,8 @@ def budgetCeiling : TestCase := {
       [ fun n => .depositWithFee 9 1 (n * weiPerBudgetUnit) 1 0
       , fun n => .topUpActionBudget 9 n ]
     for mk in grants do
-      assert (gateAdmits (mk 5) (withBudget (2 ^ 64 - 6))) "2^64 - 1 is admitted"
-      assert (! gateAdmits (mk 6) (withBudget (2 ^ 64 - 6))) "2^64 is refused"
+      assertThat (gateAdmits (mk 5) (withBudget (2 ^ 64 - 6))) "2^64 - 1 is admitted"
+      assertThat (! gateAdmits (mk 6) (withBudget (2 ^ 64 - 6))) "2^64 is refused"
 }
 
 /-- The withdrawal counter stays under its head after the bump. -/
@@ -130,8 +130,8 @@ def withdrawalCounter : TestCase := {
   name := "BD.2a: a withdrawal that would lift the counter to 2^64 is refused"
   body := do
     let w : Action := .withdraw 0 9 1 ⟨1, by decide⟩ 2
-    assert (gateAdmits w (withNextId (2 ^ 64 - 2))) "counter 2^64 - 1 is admitted"
-    assert (! gateAdmits w (withNextId (2 ^ 64 - 1))) "counter 2^64 is refused"
+    assertThat (gateAdmits w (withNextId (2 ^ 64 - 2))) "counter 2^64 - 1 is admitted"
+    assertThat (! gateAdmits w (withNextId (2 ^ 64 - 1))) "counter 2^64 is refused"
 }
 
 /-- Actor `7` declares a policy capping resource `0` at `cap`. -/
@@ -147,17 +147,17 @@ def crossingIsNoOp : TestCase := {
     let bad := declareCap (2 ^ 256)
     let good := declareCap (2 ^ 256 - 1)
     match runtimeStep acceptAllCfg nonceWitnessGenesis 0 bad with
-    | .error e => assert (e == .budgetRejected) "the gate chain refuses it"
-    | .ok _ => assert false "a crossing write must not be applied"
+    | .error e => assertThat (e == .budgetRejected) "the gate chain refuses it"
+    | .ok _ => assertThat false "a crossing write must not be applied"
     let p := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [(0, bad)]
     assertEq (0 : Nat) p.idx "nothing is logged"
     assertEq (0 : Nat) (expectsNonce p.state 7) "the nonce is not consumed"
-    assert (p.state.localPolicies[(7 : ActorId)]?.isNone) "no policy is stored"
+    assertThat (p.state.localPolicies[(7 : ActorId)]?.isNone) "no policy is stored"
     let q := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [(0, bad), (1, good)]
     assertEq (2 : Nat) q.idx "the in-range action still goes through"
     let es := nonceWitnessGenesis
-    assert (! FaultProof.stepGatesAdmit es bad 0) "the fault-proof core refuses it"
-    assert (FaultProof.stepGatesAdmit es good 0) "and admits the in-range action"
+    assertThat (! FaultProof.stepGatesAdmit es bad 0) "the fault-proof core refuses it"
+    assertThat (FaultProof.stepGatesAdmit es good 0) "and admits the in-range action"
 }
 
 /-- A request past the signed-action limit is a no-op.  Only a key or a
@@ -166,7 +166,7 @@ def oversizedIsNoOp : TestCase := {
   name := "BD.4a: an action past MAX_SIGNED_ACTION_BYTES is a no-op"
   body := do
     let bad : SignedAction := { declareCap 5 with action := .replaceKey 7 (keyOf 2048) }
-    assert (decide (Encoding.MAX_SIGNED_ACTION_BYTES
+    assertThat (decide (Encoding.MAX_SIGNED_ACTION_BYTES
       < (Encoding.Encodable.encode (T := SignedAction) bad).length)) "it is past the limit"
     let p := runtimeFold acceptAllCfg ⟨0, nonceWitnessGenesis⟩ [(0, bad)]
     assertEq (0 : Nat) p.idx "nothing is logged"

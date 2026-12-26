@@ -72,10 +72,10 @@ theorem roomDatum_apply_of_not_written {now : Turn} {signer : ActorId} {g g' : G
     (ht : t ∉ RoomAction.writeCells signer a) : roomDatum g' t = roomDatum g t := by
   have insert_ne {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp] [Std.LawfulEqCmp cmp]
       (m : Std.TreeMap κ α cmp) {k k' : κ} (v : α) (hk : k' ≠ k) : (m.insert k v)[k']? = m[k']? := by
-    rw [Std.TreeMap.getElem?_insert, if_neg fun he => hk (Std.LawfulEqCmp.eq_of_compare he).symm]
+    rw [Std.TreeMap.getElem?_insert, ite_eq_right fun he => hk (Std.LawfulEqCmp.eq_of_compare he).symm]
   have erase_ne {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp] [Std.LawfulEqCmp cmp]
       (m : Std.TreeMap κ α cmp) {k k' : κ} (hk : k' ≠ k) : (m.erase k)[k']? = m[k']? := by
-    rw [Std.TreeMap.getElem?_erase, if_neg fun he => hk (Std.LawfulEqCmp.eq_of_compare he).symm]
+    rw [Std.TreeMap.getElem?_erase, ite_eq_right fun he => hk (Std.LawfulEqCmp.eq_of_compare he).symm]
   rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _⟩
   all_goals
     simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard,

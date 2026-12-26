@@ -293,7 +293,7 @@ def tests : List TestCase :=
         assertEq (expected := [0]) (actual := siblings "loneLeaf") "loneLeaf sends no sibling"
         assertEq (expected := [1]) (actual := witnesses "loneLeaf") "loneLeaf names one neighbour"
         for n in ["single", "pair", "triple", "absent", "wide"] do
-          assert ((siblings n).all (· > 0)) s!"{n} sends siblings"
+          assertThat ((siblings n).all (· > 0)) s!"{n} sends siblings"
     }
   , { name := "every probe writes a cell its own wire opens"
     , body := do

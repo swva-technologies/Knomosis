@@ -36,8 +36,8 @@ def canonicalAxioms : List Name := [`propext, `Classical.choice, `Quot.sound]
 
 /-- The axioms `decl` depends on, in `env`. -/
 def axiomsOf (env : Environment) (decl : Name) : Array Name :=
-  let ((), s) := (CollectAxioms.collect decl).run env |>.run {}
-  s.axioms
+  let _ : MonadEnv (StateM Environment) := { getEnv := get, modifyEnv := modify }
+  (collectAxioms (m := StateM Environment) decl).run' env
 
 /-- One theorem whose footprint leaves the canonical set. -/
 structure Violation where

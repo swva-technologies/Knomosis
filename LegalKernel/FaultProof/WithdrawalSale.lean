@@ -324,7 +324,7 @@ theorem sale_leaves_escrow (calls : List Call) (h : ∀ c ∈ calls, c.OfLedger 
   obtain ⟨h_once, h_real⟩ := withdrawal_paid_once calls h
   have h_sum := sum_le_of_subset (fun p : WithdrawalId × PendingWithdrawal => p.2.amountAt r)
     (l := (run H {} calls).paid.map fun p => (p.wd.wdId, p.wd)) (m := es.bridge.pending.toList)
-    (List.Pairwise.of_map (S := (· ≠ ·)) Prod.fst (fun _ _ h e => h (congrArg _ e)) (by simpa [List.map_map, Function.comp_def] using h_once))
+    (List.Pairwise.of_map (S := (· ≠ ·)) Prod.fst (fun _ _ h e => h (congrArg _ e)) (by simpa [List.map_map, Function.comp_def, List.Nodup] using h_once))
     fun x hx => by
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
       exact Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr (h_real p hp).1

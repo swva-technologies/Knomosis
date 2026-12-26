@@ -164,7 +164,7 @@ def requestsDecode : TestCase := {
   name := "requests decode by kind and body length"
   body := do
     let ok (frame : ByteArray) (r : Request) (what : String) :=
-      assert (Request.decode frame = some r) what
+      assertThat (Request.decode frame = some r) what
     ok (request 0 "abc".toUTF8) (.submit "abc".toUTF8) "submit"
     ok (question 1 [7]) (.query (.stateRoot 7)) "state root"
     let slot : Stream := List.replicate 124 5
@@ -220,7 +220,7 @@ def requestsDecode : TestCase := {
         (turnFrame 2 [] 3273, "an end past the turn"),
         ((turnFrame 2 [(9, .inl [slot])]).extract 0 100, "a cut slot"),
         ((turnHead 2 16 0 ++ entryBytes 9 7 entry).extract 0 38, "a cut entry")] do
-      assert (Request.decode frame).isNone what
+      assertThat (Request.decode frame).isNone what
 }
 
 /-- A session: submissions are logged, refusals name their reason and
@@ -262,15 +262,15 @@ def keptStates : TestCase := {
       assertEq [1, 2] h.kept.keys "kept at 4 and 8"
       -- A verifier that refuses everything shows where a replay starts.
       let refusing := { cfg with verify := fun _ _ _ => false }
-      assert (h.stateAt refusing 8 matches .ok _) "a kept state needs no replay"
-      assert (h.stateAt refusing 9 matches .error (.notAdmissible _)) "replay starts at 8"
-      assert (h.stateAt refusing 3 matches .error (.notAdmissible 0)) "replay starts at 0"
+      assertThat (h.stateAt refusing 8 matches .ok _) "a kept state needs no replay"
+      assertThat (h.stateAt refusing 9 matches .error (.notAdmissible _)) "replay starts at 8"
+      assertThat (h.stateAt refusing 3 matches .error (.notAdmissible 0)) "replay starts at 0"
       -- What is forgotten is reached from the start again.
       assertEq [1, 2] (h.forget 7).kept.keys "4 is before 7"
       let late := h.forget 8
       assertEq [2] late.kept.keys "4 is not needed from 8 on"
-      assert (late.stateAt refusing 8 matches .ok _) "8 is still kept"
-      assert (late.stateAt refusing 7 matches .error (.notAdmissible 0)) "7 is not"
+      assertThat (late.stateAt refusing 8 matches .ok _) "8 is still kept"
+      assertThat (late.stateAt refusing 7 matches .error (.notAdmissible 0)) "7 is not"
 }
 
 /-- A restart replays from the snapshot a session left, to the same
@@ -279,19 +279,19 @@ def restartFromSnapshot : TestCase := {
   name := "a restart starts from the saved snapshot and continues"
   body := withLog fun log => do
     writeLog log 6
-    assert (← (snapshotPath log).pathExists) "the session saved a snapshot"
+    assertThat (← (snapshotPath log).pathExists) "the session saved a snapshot"
     let entries ← entriesOf log
     match ← loadSnapshot (snapshotPath log) with
     | .error e => throw <| IO.userError s!"{repr e}"
     | .ok snap =>
       assertEq 4 snap.logIndex "at the interval"
-      assert (usableSnapshot entries interval snap matches .ok (1, _)) "usable"
-      assert (usableSnapshot (entries.extract 0 4) interval snap matches .error _)
+      assertThat (usableSnapshot entries interval snap matches .ok (1, _)) "usable"
+      assertThat (usableSnapshot (entries.extract 0 4) interval snap matches .error _)
         "with no entry after it, nothing would check the deployment id"
-      assert (usableSnapshot entries 3 snap matches .error _) "not at a multiple of 3"
+      assertThat (usableSnapshot entries 3 snap matches .error _) "not at a multiple of 3"
       let other := entries.modify 3 ({ · with postStateHash := zeroHash })
-      assert (usableSnapshot other interval snap matches .error _) "another log's"
-      assert (usableSnapshot entries interval
+      assertThat (usableSnapshot other interval snap matches .error _) "another log's"
+      assertThat (usableSnapshot entries interval
         { snap with encodedState := Encodable.encodeBytes (T := ExtendedState) es0 }
           matches .error _) "a state without the recorded root"
     let sv ← serverOn log
@@ -311,7 +311,7 @@ def snapshotIsChecked : TestCase := {
   body := withLog fun log => do
     writeLog log 6
     let foreign := { cfg with deploymentId := ByteArray.mk #[1] }
-    assert ((← openLog foreign es0 log interval) matches .error _) "another deployment"
+    assertThat ((← openLog foreign es0 log interval) matches .error _) "another deployment"
     IO.FS.writeBinFile (snapshotPath log) "junk".toUTF8
     let sv ← serverOn log
     assertEq [1] sv.history.kept.keys "replayed from genesis"
@@ -322,7 +322,7 @@ def oneWriter : TestCase := {
   name := "a second writer on a log is refused"
   body := withLog fun log => do
     let first ← serverOn log
-    assert ((← openLog cfg es0 log interval) matches .error _) "while the first runs"
+    assertThat ((← openLog cfg es0 log interval) matches .error _) "while the first runs"
     let _ ← talk first []
 }
 
@@ -487,7 +487,7 @@ def laterTurnsRunAgain : TestCase := {
       (submitted (sts.take 2) ++ [turnFrame 0 (list 2), opened 1] ++ submitted ((sts.drop 2).take 2) ++
         [turnFrame 1 (list 4 |>.map fun (s, _) => (s, .inl (pay 2 ++ pay 3))), opened 2] ++
         submitted (sts.drop 4))
-    assert (replies.all (·.1 == 0)) s!"accepted: {replies}"
+    assertThat (replies.all (·.1 == 0)) s!"accepted: {replies}"
     let before ← entriesOf log
     assertEq [0, 0, 1, 1, 2] (before.toList.map (·.position / 3272)) "turns"
     -- L1 has one action more in turn 0, account 20's: the others still run.
@@ -542,7 +542,7 @@ def provesWithdrawals : TestCase := {
     let some wd := es.bridge.pending[0]? | throw <| IO.userError "no withdrawal"
     assertEq (1, 0xb0b, 7) (wd.resource.toNat, wd.recipient.val, wd.amount) "the record"
     let proof := proveStateCells hashBytes es [.bridgePending 0]
-    assert (withdrawalOpens hashBytes (commitExtendedState es) wd proof) "it opens"
+    assertThat (withdrawalOpens hashBytes (commitExtendedState es) wd proof) "it opens"
     let claim := ((0 : UInt8), HexFormat.bytesHex (withdrawalCall 0 wd proof))
     assertEq [(0, "1 0 5"), refused] (replies.drop 5 |>.take 2) "the period has not ended"
     assertEq [refused, (0, "61 0 6"), (0, "61 0 6"), claim, refused] (replies.drop 68) "it has"
@@ -698,12 +698,12 @@ def submissionsNeedAnOpenTurn : TestCase := {
     let (_, _, replies) ← talk sv
       (submitted ((sts.drop 2).take 1) ++ [turnFrame 2 [] 0 60, turnFrame 1 entries 8 60])
     assertEq [(3, "NoTurnOpen"), ok "1 0 4", ok "2 0 4"] replies "after a restart"
-    assert ((← IO.FS.readBinFile log) == before) "the log is as it was"
+    assertThat ((← IO.FS.readBinFile log) == before) "the log is as it was"
     -- An action of two slots does not start in a turn's last one.
     let long : Action :=
       .declareLocalPolicy { clauses := [.requireRecipientIn 1 ((List.range 20).map (2 ^ 63 + ·.toUInt64))] }
     let wide : SignedAction := ⟨long, 10, 2, sign (signingInput long 10 2 {} testDeploymentId), {}⟩
-    assert (1 < (wide : LedgerAction).slots) "it is that long"
+    assertThat (1 < (wide : LedgerAction).slots) "it is that long"
     let sv ← serverOn log
     let (_, _, replies) ← talk { sv with rs := { sv.rs with next := 2 * 3272 - 1 } }
       (submitted [wide] ++ [opened 2] ++ submitted [wide])
@@ -756,7 +756,7 @@ def postsWhatItRan : TestCase := {
     let before ← IO.FS.readBinFile log
     let sv ← step sv (turnFrame 0 (entries ++ [(8, .inl slots)]))
     assertEq places (sv.history.entries.toList.map (·.position)) "nothing moved"
-    assert ((← IO.FS.readBinFile log) == before) "the log is as it was"
+    assertThat ((← IO.FS.readBinFile log) == before) "the log is as it was"
     -- An empty turn needs no blob, and an entry of the inbox is not posted.
     assertEq [] (← postedBy sv 1 0 0) "nothing to post"
     let (_, reply) ← handle sv (request 3 (beU64 0 ++ beU32 0 ++ beU32 0))
@@ -773,7 +773,7 @@ def badFrames : TestCase := {
     assertEq (1 : UInt32) (← session (beU32 (maxRequestBytes + 1))) "oversized"
     for cut in [beU32 5, beU32 5 ++ "abc".toUTF8, ByteArray.mk #[0, 0]] do
       let ended ← try let _ ← session cut; pure false catch _ => pure true
-      assert ended "cut"
+      assertThat ended "cut"
 }
 
 /-- The statements the server rests on. -/

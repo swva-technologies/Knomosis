@@ -33,7 +33,7 @@ def tests : List TestCase :=
                 LegalKernel.getBalance ((LegalKernel.Laws.mint r to amount).apply_impl s) r to =
                   amount :=
           @mint_creates_balance_cell
-        assert true "API exists"
+        assertThat true "API exists"
     }
   , { name := "#261.reward API stable"
     , body := do
@@ -45,7 +45,7 @@ def tests : List TestCase :=
                     to =
                   amount :=
           @reward_creates_balance_cell
-        assert true "API exists"
+        assertThat true "API exists"
     }
   , { name := "#261.deposit API stable"
     , body := do
@@ -59,7 +59,7 @@ def tests : List TestCase :=
                     recipient =
                   amount :=
           @deposit_creates_balance_cell
-        assert true "API exists"
+        assertThat true "API exists"
     }
   , { name := "#261.transfer API stable"
     , body := do
@@ -73,7 +73,7 @@ def tests : List TestCase :=
                       receiver =
                     amount :=
           @transfer_credits_receiver_from_fresh_actor
-        assert true "API exists"
+        assertThat true "API exists"
     }
   , { name := "#261.mint value-level: minting to fresh actor creates balance"
     , body := do
@@ -85,7 +85,7 @@ def tests : List TestCase :=
         let _proof :
             getBalance ((Laws.mint 1 10 42).apply_impl s) 1 10 = 42 :=
           mint_creates_balance_cell s 1 10 42 h_absent
-        assert true "theorem holds at value level"
+        assertThat true "theorem holds at value level"
     }
   , { name := "#261.transfer value-level: transfer to fresh receiver credits amount"
     , body := do
@@ -105,7 +105,7 @@ def tests : List TestCase :=
         let _proof :=
           transfer_credits_receiver_from_fresh_actor
             s 1 10 20 5 h_distinct h_receiver_absent
-        assert true "theorem holds at value level"
+        assertThat true "theorem holds at value level"
     }
   ]
 

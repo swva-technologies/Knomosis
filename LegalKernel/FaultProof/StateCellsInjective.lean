@@ -276,7 +276,7 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     | none    =>
       simp only [getCellValue, canonicalAbsentValue,
         Std.TreeMap.contains_eq_isSome_getElem?, h_d, Option.isSome_none,
-        Bool.false_eq_true, if_false]
+        Bool.false_eq_true, ite_false]
     | some dr => exact absurd (bridgeConsumed_tag_enumerated es d dr h_d) h
   | bridgePending w =>
     match h_w : es.bridge.pending[w]? with

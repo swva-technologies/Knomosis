@@ -898,7 +898,7 @@ theorem depositRecord_roundtrip
   unfold Bridge.DepositRecord.encode Bridge.DepositRecord.decode
   rw [List.append_assoc, nat_roundtrip rec.resource.toNat _ h.1]
   dsimp only
-  rw [if_pos (show rec.resource.toNat < 18446744073709551616 from h.1),
+  rw [ite_eq_left (show rec.resource.toNat < 18446744073709551616 from h.1),
     amount_roundtrip rec.amount rest h.2]
   simp
 
@@ -942,7 +942,7 @@ theorem pendingWithdrawal_roundtrip
   have hp_res : wd.resource.toNat < 18446744073709551616 := by
     have h_eq : (256 : Nat) ^ 8 = 18446744073709551616 := by decide
     omega
-  rw [dif_pos hp_res]
+  rw [dite_eq_left hp_res]
   -- Segment 2: recipient bytes (ByteArray).  `EthAddress.toBytes` is
   -- always 20 bytes; well below 2^64.
   have h_size : (Bridge.EthAddress.toBytes wd.recipient).size < 256 ^ 8 := by

@@ -54,8 +54,8 @@ def cleanup (log : System.FilePath) : IO Unit := do
   if ← p.pathExists then IO.FS.removeFile p
 
 /-- `resolve`, as an IO failure on error. -/
-def resolved (log : System.FilePath) (given : LogConfig) : IO LogConfig := do
-  match ← given.resolve log with
+def resolved (log : System.FilePath) (asked : LogConfig) : IO LogConfig := do
+  match ← asked.resolve log with
   | .ok c => pure c
   | .error e => throw <| IO.userError s!"resolve refused: {e}"
 
@@ -90,9 +90,9 @@ def submitRange (rs0 : RuntimeState) (lo hi : Nat) : IO RuntimeState := do
       rs := rs.advance next entry
   return rs
 
-/-- Bootstrap from the log at `log` with the settings `given`. -/
-def start (log : System.FilePath) (given : LogConfig) : IO RuntimeState := do
-  let c ← resolved log given
+/-- Bootstrap from the log at `log` with the settings `asked`. -/
+def start (log : System.FilePath) (asked : LogConfig) : IO RuntimeState := do
+  let c ← resolved log asked
   let run := LogConfig.runtimeConfig (ByteArray.mk #[7])
   match ← bootstrapWith mockVerify run.policy c.genesis log run.deploymentId with
   | .ok (rs, none) => c.writeSidecarsIfAbsent log; pure rs
@@ -118,8 +118,8 @@ def tests : List TestCase :=
         let differing : List (String × LogConfig) :=
           [ ("genesis key", { genesisKeys := [(10, key 3), (11, key 2)] })
           , ("missing genesis key", { genesisKeys := [(10, key 1)] }) ]
-        for (what, given) in differing do
-          match ← given.resolve log with
+        for (what, asked) in differing do
+          match ← asked.resolve log with
           | .ok _ => throw <| IO.userError s!"BUG: a different {what} was accepted"
           | .error _ => pure ()
         cleanup log
@@ -134,8 +134,8 @@ def tests : List TestCase :=
     , body := do
         let log ← tmpLog
         IO.FS.writeFile (GenesisKeySidecar.sidecarPath log) "garbage\n"
-        for given in [({} : LogConfig), full] do
-          match ← given.resolve log with
+        for asked in [({} : LogConfig), full] do
+          match ← asked.resolve log with
           | .ok _ => throw <| IO.userError "BUG: a corrupt sidecar was accepted"
           | .error _ => pure ()
         cleanup log
@@ -157,7 +157,7 @@ def tests : List TestCase :=
           -- A new process: it is given the path of the log and no flag.
           rs ← submitRange (← start log {}) (100 * k) (100 * (k + 1))
         assertEq straight.logIndex rs.logIndex "log length"
-        assert (straight.logIndex > 800 && straight.logIndex < 1000)
+        assertThat (straight.logIndex > 800 && straight.logIndex < 1000)
           "most submissions are accepted and some are refused"
         assertEq straight.prevHash.toList rs.prevHash.toList "log head hash"
         assertEq (hashEncodable straight.state).toList (hashEncodable rs.state).toList "state"

@@ -350,8 +350,8 @@ def tests : List TestCase :=
             | some c' => c := c'; taken := taken.modify (kindOf t) (· + 1)
             | none => refused := refused.modify (kindOf t) (· + 1)
         for (kind, i) in kinds.zipIdx do
-          assert (taken[i]! ≥ 3) s!"{kind} is taken {taken[i]!} times"
-          assert (refused[i]! ≥ 3) s!"{kind} is refused {refused[i]!} times"
+          assertThat (taken[i]! ≥ 3) s!"{kind} is taken {taken[i]!} times"
+          assertThat (refused[i]! ≥ 3) s!"{kind} is refused {refused[i]!} times"
     }
   , { name := "whoever is watched settles nothing false, and an honest bond survives"
     , body := do
@@ -359,23 +359,23 @@ def tests : List TestCase :=
         let mut cheated := 0
         for r in genRuns 32 150 do
           let c := (init 0).run (refuter (ledger r.final)) r.ts
-          assert (c.marker = r.final.marker ∧ c.bonds = r.final.bonds) "the last chain judges alike"
+          assertThat (c.marker = r.final.marker ∧ c.bonds = r.final.bonds) "the last chain judges alike"
           let wrong := c.settled.zipIdx.any fun (x, p) => x.root ≠ trueRoot (ledger r.final) r.final (p + 1) ||
             (x.elements ≠ [] && (c.segmentsOf p).any fun s => x.elements[s.place]?.join ≠
               (elementsFrom (ledger r.final) r.final p (trueRoot (ledger r.final) r.final p))[s.place]?)
           if r.watched then
-            assert (!wrong) "a false root settled"
-            assert (0 ∈ c.bonds ∨ r.ts.any (·.2 = .release 0)) "an honest bond burned"
+            assertThat (!wrong) "a false root settled"
+            assertThat (0 ∈ c.bonds ∨ r.ts.any (·.2 = .release 0)) "an honest bond burned"
             settled := settled + (c.settled.filter (·.elements ≠ [])).length
           else if wrong then cheated := cheated + 1
-        assert (settled ≥ 50) s!"{settled} claims settled"
-        assert (cheated ≥ 5) s!"{cheated} runs without a watcher settled a false root"
+        assertThat (settled ≥ 50) s!"{settled} claims settled"
+        assertThat (cheated ≥ 5) s!"{cheated} runs without a watcher settled a false root"
     }
   , { name := "a run's first word is where its steps start"
     , body := do
         for r in genRuns 33 5 do
           let line := runLine r
-          assert (line.length % 64 = 2) "whole words"
+          assertThat (line.length % 64 = 2) "whole words"
           assertEq (actual := (line.take (2 + 64 * 5)).toString) "the head and the number of steps"
             (expected := hexFromBytes <|
               [32, 64, 96, 0, r.ts.length].foldl (fun bytes n => bytes ++ uint256BE n) .empty)

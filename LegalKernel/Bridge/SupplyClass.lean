@@ -78,7 +78,7 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     TotalSupply (step_impl s t) r = TotalSupply s r := by
   by_cases hpre : t.pre s
   · exact IsConservative.conserves r s hpre
-  · rw [step_impl, if_neg hpre]
+  · rw [step_impl, ite_eq_right hpre]
 
 /-- A neutral action leaves total supply unchanged at every resource.
     Strategy: case on the action; each neutral action compiles to a law

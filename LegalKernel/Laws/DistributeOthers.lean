@@ -198,12 +198,12 @@ theorem distributeOthers_other_resource_untouched
     s.balances[r']? := by
   rw [step_impl]
   by_cases hpre : (distributeOthers r excluded amount).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     show (((distributeOthers r excluded amount).apply_impl s)).balances[r']?
        = s.balances[r']?
     simp only [distributeOthers]
     exact foldl_setBalance_other_resource_untouched _ s r r' amount h
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 /-- Pointwise per-actor balance preservation at any `r' ≠ r`. -/
 theorem distributeOthers_does_not_touch_other_resources
@@ -235,7 +235,7 @@ theorem distributeOthers_excluded_unchanged
     getBalance (step_impl s (distributeOthers r excluded amount)) r excluded =
     getBalance s r excluded := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show getBalance ((distributeOthers r excluded amount).apply_impl s) r excluded
      = getBalance s r excluded
   simp only [distributeOthers]
@@ -283,7 +283,7 @@ theorem totalSupply_after_distributeOthers
     TotalSupply (step_impl s (distributeOthers r excluded amount)) r =
     TotalSupply s r + amount * (bulkRecipients s r excluded).length := by
   rw [step_impl]
-  simp only [if_pos hpre]
+  simp only [ite_eq_left hpre]
   show TotalSupply ((distributeOthers r excluded amount).apply_impl s) r = _
   simp only [distributeOthers]
   exact foldl_setBalance_totalSupply _ s r amount
@@ -334,8 +334,8 @@ theorem distributeOthers_not_conservative
   have h_neq : non_excluded ≠ excluded := by
     show (if excluded = 0 then (1 : ActorId) else (0 : ActorId)) ≠ excluded
     by_cases h : excluded = 0
-    · rw [if_pos h, h]; decide
-    · rw [if_neg h]; exact Ne.symm h
+    · rw [ite_eq_left h, h]; decide
+    · rw [ite_eq_right h]; exact Ne.symm h
   let s : State := setBalance genesisState r non_excluded amount
   -- The fixture state holds exactly one entry at `r`, so the
   -- recipient bound is satisfied with room to spare.

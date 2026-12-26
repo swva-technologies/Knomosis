@@ -86,99 +86,99 @@ def sampleSigners : List ActorId := [gasPoolActor, ammReserveActor, 7, 8, 99]
 def tests : List TestCase :=
   [ { name := "a row permits only its kinds and resources"
     , body := do
-        assert (backedTable.permits 7 (.mint 9 1 5)) "mint of the scoped resource"
-        assert (!backedTable.permits 7 (.mint 0 1 5)) "mint outside the scope"
-        assert (!backedTable.permits 7 (.burn 9 1 5)) "unlisted kind"
-        assert (backedTable.permits 8 (.transfer 0 8 2 5)) "unscoped transfer"
+        assertThat (backedTable.permits 7 (.mint 9 1 5)) "mint of the scoped resource"
+        assertThat (!backedTable.permits 7 (.mint 0 1 5)) "mint outside the scope"
+        assertThat (!backedTable.permits 7 (.burn 9 1 5)) "unlisted kind"
+        assertThat (backedTable.permits 8 (.transfer 0 8 2 5)) "unscoped transfer"
     }
   , { name := "a signer with no row gets the default"
     , body := do
-        assert (!backedTable.permits 99 (.transfer 0 99 2 5)) "default deny"
-        assert (unrestrictedTable.permits 99 (.mint 0 1 5)) "default allow"
+        assertThat (!backedTable.permits 99 (.transfer 0 99 2 5)) "default deny"
+        assertThat (unrestrictedTable.permits 99 (.mint 0 1 5)) "default allow"
     }
   , { name := "transfer row: sender, receiver and cap"
     , body := do
         let t := cappedTable
-        assert (t.permits 7 (.transfer 0 7 2 100)) "at the ETH cap"
-        assert (!t.permits 7 (.transfer 0 7 2 101)) "over the ETH cap"
-        assert (!t.permits 7 (.transfer 1 7 2 51)) "over the BOLD cap"
-        assert (!t.permits 7 (.transfer 0 7 99 1)) "wrong receiver"
-        assert (!t.permits 7 (.transfer 0 99 2 1)) "sender not signer"
-        assert (!t.permits 7 (.transfer 2 7 2 1)) "resource outside scope"
+        assertThat (t.permits 7 (.transfer 0 7 2 100)) "at the ETH cap"
+        assertThat (!t.permits 7 (.transfer 0 7 2 101)) "over the ETH cap"
+        assertThat (!t.permits 7 (.transfer 1 7 2 51)) "over the BOLD cap"
+        assertThat (!t.permits 7 (.transfer 0 7 99 1)) "wrong receiver"
+        assertThat (!t.permits 7 (.transfer 0 99 2 1)) "sender not signer"
+        assertThat (!t.permits 7 (.transfer 2 7 2 1)) "resource outside scope"
     }
   , { name := "WellFormed is decidable and rejects duplicate signers"
     , body := do
-        assert (decide backedTable.WellFormed) "distinct signers"
+        assertThat (decide backedTable.WellFormed) "distinct signers"
         let dup : PolicyTable :=
           { rows := [{ signer := 7, rule := .deny }, { signer := 7, rule := .allowAll }]
           , default := .deny }
-        assert (!decide dup.WellFormed) "duplicate signer"
+        assertThat (!decide dup.WellFormed) "duplicate signer"
     }
   , { name := "BridgeBackedPolicy evaluates"
     , body := do
-        assert (decide (BridgeBackedPolicy [0, 1] backedTable)) "backed table passes"
-        assert (!decide (BridgeBackedPolicy [0, 1] unbackedTable)) "unscoped mint fails"
-        assert (!decide (BridgeBackedPolicy [0, 1] unrestrictedTable)) "default allow fails"
-        assert (!decide (BridgeBackedPolicy [9] backedTable)) "minting a bridged resource fails"
+        assertThat (decide (BridgeBackedPolicy [0, 1] backedTable)) "backed table passes"
+        assertThat (!decide (BridgeBackedPolicy [0, 1] unbackedTable)) "unscoped mint fails"
+        assertThat (!decide (BridgeBackedPolicy [0, 1] unrestrictedTable)) "default allow fails"
+        assertThat (!decide (BridgeBackedPolicy [9] backedTable)) "minting a bridged resource fails"
         -- A burn destroys bridged supply as surely as a mint creates it.
         let burnTable : PolicyTable :=
           { rows := [{ signer := 7, rule := { grants := [{ kind := 2 }], otherKinds := false } }]
           , default := .deny }
-        assert (!decide (BridgeBackedPolicy [0, 1] burnTable)) "unscoped burn fails"
-        assert (decide (BridgeBackedPolicy [0, 1]
+        assertThat (!decide (BridgeBackedPolicy [0, 1] burnTable)) "unscoped burn fails"
+        assertThat (decide (BridgeBackedPolicy [0, 1]
           { burnTable with rows := [{ signer := 7, rule :=
               { grants := [{ kind := 2, resources := some [9] }], otherKinds := false } }] }))
           "a burn scoped off the bridged resources passes"
     }
   , { name := "faultProofOnly refuses the bulk kinds whatever the rules grant (AD.5)"
     , body := do
-        assert (adjudicableTable.permits 7 (.transfer 0 7 8 1)) "a granted kind passes"
-        assert (bulkTable.permits 7 (.transfer 0 7 8 1)) "the flag leaves other grants alone"
-        assert (!bulkTable.permits 7 (.distributeOthers 0 7 1)) "a granted bulk kind is refused"
+        assertThat (adjudicableTable.permits 7 (.transfer 0 7 8 1)) "a granted kind passes"
+        assertThat (bulkTable.permits 7 (.transfer 0 7 8 1)) "the flag leaves other grants alone"
+        assertThat (!bulkTable.permits 7 (.distributeOthers 0 7 1)) "a granted bulk kind is refused"
         -- Negative control: the same grants without the flag admit it.
-        assert ({ bulkTable with faultProofOnly := false }.permits 7 (.distributeOthers 0 7 1))
+        assertThat ({ bulkTable with faultProofOnly := false }.permits 7 (.distributeOthers 0 7 1))
           "without the flag the grant decides"
-        assert (unrestrictedTable.permits 7 (.proportionalDilute 0 7 1))
+        assertThat (unrestrictedTable.permits 7 (.proportionalDilute 0 7 1))
           "the unrestricted table admits bulk kinds"
-        assert (!{ unrestrictedTable with faultProofOnly := true }.permits 7
+        assertThat (!{ unrestrictedTable with faultProofOnly := true }.permits 7
           (.proportionalDilute 0 7 1)) "the flag refuses them on an allow-all table"
-        assert (bulkTable.toPolicy.faultProofOnly) "toPolicy carries the flag"
-        assert (!unrestrictedTable.toPolicy.faultProofOnly) "and its absence"
+        assertThat (bulkTable.toPolicy.faultProofOnly) "toPolicy carries the flag"
+        assertThat (!unrestrictedTable.toPolicy.faultProofOnly) "and its absence"
     }
   , { name := "bulkTags is the complement of FaultProofAdjudicable on the sample"
     , body := do
         for act in sampleActions do
-          assert (FaultProofAdjudicable act == !bulkTags.contains act.tag)
+          assertThat (FaultProofAdjudicable act == !bulkTags.contains act.tag)
             s!"tag {act.tag}"
     }
   , { name := "a default grant binds every signer's transfer"
     , body := do
-        assert (boundTransferTable.permits 7 (.transfer 0 7 3 5)) "own balance to the receiver"
-        assert (!boundTransferTable.permits 7 (.transfer 0 8 3 5)) "someone else's balance"
-        assert (!boundTransferTable.permits 7 (.transfer 0 7 4 5)) "another receiver"
-        assert (boundTransferTable.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero 0)) "other kinds stay open"
+        assertThat (boundTransferTable.permits 7 (.transfer 0 7 3 5)) "own balance to the receiver"
+        assertThat (!boundTransferTable.permits 7 (.transfer 0 8 3 5)) "someone else's balance"
+        assertThat (!boundTransferTable.permits 7 (.transfer 0 7 4 5)) "another receiver"
+        assertThat (boundTransferTable.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero 0)) "other kinds stay open"
     }
   , { name := "the binary's table: what it authorises, and what it refuses"
     , body := do
         let t := binaryTable
         for a in sampleSigners do
           for act in sampleActions do
-            assert (unrestrictedTable.permits a act) "unrestricted"
-            assert (t.permits a act == decide (a ≠ gasPoolActor ∧ a ≠ ammReserveActor ∧
+            assertThat (unrestrictedTable.permits a act) "unrestricted"
+            assertThat (t.permits a act == decide (a ≠ gasPoolActor ∧ a ≠ ammReserveActor ∧
                 act.tag ∉ unbackedMoverTags ∧ signerBinding a act)) s!"binary table, signer {a}"
-        assert (decide (BridgeBackedPolicy bridgedResources t)) "bridge-backed"
-        assert (!t.permits 7 (.mint 0 7 5)) "no minting of bridged ETH"
-        assert (!t.permits 7 (.mint 9 7 5)) "nor of any other resource"
-        assert (!t.permits 7 (.burn 1 7 5)) "no burning of bridged BOLD"
-        assert (t.permits 7 (.transfer 0 7 8 5)) "control: transfers pass"
-        assert (!t.permits 7 (.transfer 0 8 7 5)) "no transfer of another actor's balance"
-        assert (!t.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero 2))
+        assertThat (decide (BridgeBackedPolicy bridgedResources t)) "bridge-backed"
+        assertThat (!t.permits 7 (.mint 0 7 5)) "no minting of bridged ETH"
+        assertThat (!t.permits 7 (.mint 9 7 5)) "nor of any other resource"
+        assertThat (!t.permits 7 (.burn 1 7 5)) "no burning of bridged BOLD"
+        assertThat (t.permits 7 (.transfer 0 7 8 5)) "control: transfers pass"
+        assertThat (!t.permits 7 (.transfer 0 8 7 5)) "no transfer of another actor's balance"
+        assertThat (!t.permits 7 (.withdraw 0 8 5 Bridge.EthAddress.zero 2))
           "no withdrawal of another actor's balance"
-        assert (!t.permits 7 (.replaceKey 8 ByteArray.empty)) "no rotation of another actor's key"
-        assert (t.permits 7 (.replaceKey 7 ByteArray.empty)) "control: own key rotation passes"
-        assert (t.permits 7 (.sellBudget 5)) "anyone sells its own budget"
+        assertThat (!t.permits 7 (.replaceKey 8 ByteArray.empty)) "no rotation of another actor's key"
+        assertThat (t.permits 7 (.replaceKey 7 ByteArray.empty)) "control: own key rotation passes"
+        assertThat (t.permits 7 (.sellBudget 5)) "anyone sells its own budget"
         for a in [gasPoolActor, ammReserveActor] do
-          assert (!t.permits a (.transfer 0 a 7 1) && !t.permits a (.sellBudget 1))
+          assertThat (!t.permits a (.transfer 0 a 7 1) && !t.permits a (.sellBudget 1))
             "the pool and the reserve sign nothing"
     }
   , { name := "API pins"

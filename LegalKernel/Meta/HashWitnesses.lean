@@ -736,8 +736,9 @@ theorem transferSegment_ready : SegmentReady oneHolder transferSegment where
 theorem transferSegment_keys : CollisionFreeOn
     (segmentKeyPreimages provableConfig [] oneHolder transferSegment) checksumHash :=
   oneTransfer_honest.keys.mono fun x hx => by
-    simpa only [segmentKeyPreimages, transferSegment, ListEntry.action?, transferSlots_read,
-      Option.map_some, Option.getD_some, List.append_nil] using hx
+    simp only [segmentKeyPreimages, transferSegment, ListEntry.action?, transferSlots_read,
+      Option.map_some, Option.getD_some, List.append_nil] at hx
+    exact hx
 
 /-- The transfer runs; the empty string, which is no root, is refuted. -/
 @[witness_for refute_complete]
@@ -752,9 +753,10 @@ theorem transferSegment_collisionFree :
         (segmentBundles checksumHash provableConfig [] oneHolder transferSegment))
       (cutHash checksumHash) :=
   oneTransfer_honest.collisionFree.mono fun x hx => by
-    simpa only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
+    simp only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
       segmentBundles, entryBundle, List.headD_cons,
-      Option.map_some, Option.getD_some, List.append_nil] using hx
+      Option.map_some, Option.getD_some, List.append_nil] at hx
+    exact hx
 
 /-- The honest bundles for the transfer, and the root it leaves. -/
 @[witness_for refute_sound]
@@ -767,7 +769,7 @@ theorem refute_sound_witness : witness_type% refute_sound :=
    by
      rw [refute_complete checksumHash_size provableConfig provableTable rfl rfl [] oneHolder
        transferSegment _ transferSegment_ready (by simp [transferSegment, ListEntry.Fits])
-       transferSegment_keys, if_pos rfl]
+       transferSegment_keys, ite_eq_left rfl]
      decide,
    trivial⟩
 

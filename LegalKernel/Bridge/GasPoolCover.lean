@@ -48,8 +48,8 @@ theorem step_impl_nondecreasing_of_apply_nondecreasing
     getBalance s r a ≤ getBalance (step_impl s t) r a := by
   unfold step_impl
   by_cases hpre : t.pre s
-  · rw [if_pos hpre]; exact happly
-  · rw [if_neg hpre]; exact Nat.le_refl _
+  · rw [ite_eq_left hpre]; exact happly
+  · rw [ite_eq_right hpre]; exact Nat.le_refl _
 
 /-- Crediting `(rWrite, to)` by `δ` does not decrease the `(rRead, a)`
     cell: either the credited cell is the read cell (balance rises by
@@ -204,7 +204,7 @@ theorem pool_pays_only_for_sales
   | sellBudget units =>
       intro _ hpre
       unfold step_impl
-      rw [if_pos hpre]
+      rw [ite_eq_left hpre]
       show _ ≤ getBalance ((Laws.transfer 0 gasPoolActor st.signer
         (weiPerBudgetUnit * units)).apply_impl es.base) 0 gasPoolActor + weiPerBudgetUnit * units
       simp only [Laws.transfer]
@@ -246,7 +246,7 @@ theorem pool_paid_for_credit
   have hpre : (Action.toTransition st.action st.signer).pre es.base := h.2.2.1
   rw [apply_admissible_with_base]
   unfold step_impl
-  rw [if_pos hpre]
+  rw [ite_eq_left hpre]
   revert hpre hgate hsold
   cases st.action with
   | depositWithFee recipient userAmount poolAmount depositId seedAmount =>

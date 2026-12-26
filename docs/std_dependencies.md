@@ -275,11 +275,11 @@ EI.0.a (`docs/dev_history/encoder_injectivity_plan.md` §4.0).  It
 records the exact `Std.Data.TreeMap` lemma signatures the
 encoder-injectivity proof recipe (§2.2 of that plan) relies on, as
 observed in the **pinned** toolchain (`lean-toolchain` ⇒
-`leanprover/lean4:v4.29.1`).  The audit is read-only: no source
+`leanprover/lean4:v4.37.1`).  The audit is read-only: no source
 change is implied.
 
-**Toolchain inspected.**  `leanprover/lean4:v4.29.1`, source path
-`~/.elan/toolchains/leanprover-lean4-v4.29.1/src/lean/Std/Data/TreeMap/Lemmas.lean`.
+**Toolchain inspected.**  `leanprover/lean4:v4.37.1`, source path
+`~/.elan/toolchains/leanprover-lean4-v4.37.1/src/lean/Std/Data/TreeMap/Lemmas.lean`.
 
 **Audit result.**  Every lemma the plan's §2.2 lift-chain calls out
 is present in the pinned Std core under the literal name the plan
@@ -291,14 +291,14 @@ TCB-tier `RBMapLemmas.lean` is **not** touched by Workstream EI.
 
 | Plan-side name (EI §2.2) | Actual Std-core name | Source location (Lemmas.lean) | Signature summary |
 |--------------------------|----------------------|--------------------------------|-------------------|
-| `equiv_iff_toList_eq` | `Std.TreeMap.equiv_iff_toList_eq` | line 4348 | `[TransCmp cmp] : t₁ ~m t₂ ↔ t₁.toList = t₂.toList` |
-| `getElem?_eq_of_Equiv` | `Std.TreeMap.Equiv.getElem?_eq` | line 3958 | `[TransCmp cmp] {k : α} (h : t₁ ~m t₂) : t₁[k]? = t₂[k]?` |
-| `toList_isSorted` (sortedness) | `Std.TreeMap.ordered_keys_toList` | line 885 | `[TransCmp cmp] : (toList t).Pairwise (fun a b => cmp a.1 b.1 = .lt)` |
-| `toList_nodup` (distinctness) | `Std.TreeMap.distinct_keys_toList` | line 881 | `[TransCmp cmp] : (toList t).Pairwise (fun a b => ¬ cmp a.1 b.1 = .eq)` |
-| `equiv_refl` | `Std.TreeMap.Equiv.rfl` | line 3927 | `Equiv t t` (`@[refl, simp]`) |
-| `equiv_symm` | `Std.TreeMap.Equiv.symm` | line 3929 | `Equiv t₁ t₂ → Equiv t₂ t₁` (`@[symm]`) |
-| `equiv_trans` | `Std.TreeMap.Equiv.trans` | line 3932 | `Equiv t₁ t₂ → Equiv t₂ t₃ → Equiv t₁ t₃` (`instTrans` instance) |
-| `Equiv.toList_eq` | `Std.TreeMap.Equiv.toList_eq` | line 3989 | `[TransCmp cmp] (h : t₁ ~m t₂) : t₁.toList = t₂.toList` |
+| `equiv_iff_toList_eq` | `Std.TreeMap.equiv_iff_toList_eq` | line 4385 | `[TransCmp cmp] : t₁ ~m t₂ ↔ t₁.toList = t₂.toList` |
+| `getElem?_eq_of_Equiv` | `Std.TreeMap.Equiv.getElem?_eq` | line 3971 | `[TransCmp cmp] {k : α} (h : t₁ ~m t₂) : t₁[k]? = t₂[k]?` |
+| `toList_isSorted` (sortedness) | `Std.TreeMap.ordered_keys_toList` | line 961 | `[TransCmp cmp] : (toList t).Pairwise (fun a b => cmp a.1 b.1 = .lt)` |
+| `toList_nodup` (distinctness) | `Std.TreeMap.distinct_keys_toList` | line 957 | `[TransCmp cmp] : (toList t).Pairwise (fun a b => ¬ cmp a.1 b.1 = .eq)` |
+| `equiv_refl` | `Std.TreeMap.Equiv.rfl` | line 3940 | `Equiv t t` (`@[refl, simp]`) |
+| `equiv_symm` | `Std.TreeMap.Equiv.symm` | line 3942 | `Equiv t₁ t₂ → Equiv t₂ t₁` (`@[symm]`) |
+| `equiv_trans` | `Std.TreeMap.Equiv.trans` | line 3945 | `Equiv t₁ t₂ → Equiv t₂ t₃ → Equiv t₁ t₃` (`instTrans` instance) |
+| `Equiv.toList_eq` | `Std.TreeMap.Equiv.toList_eq` | line 4002 | `[TransCmp cmp] (h : t₁ ~m t₂) : t₁.toList = t₂.toList` |
 | `Equiv.foldl_eq` (already in use) | `Std.TreeMap.Equiv.foldl_eq` | (per `RBMapLemmas.lean` line 225) | bridges `~m` to fold equality |
 
 **Notes.**
@@ -310,7 +310,7 @@ TCB-tier `RBMapLemmas.lean` is **not** touched by Workstream EI.
   The two existing call sites already invoke the
   `equiv_iff_toList_eq.mp` direction, which factors through
   `Equiv.toList_eq` and therefore exercises the same surface.
-* `Std.TreeMap.Equiv.toList_eq` (line 3989) is a strictly stronger
+* `Std.TreeMap.Equiv.toList_eq` (line 4002) is a strictly stronger
   direction than `equiv_iff_toList_eq.mp` because it does not
   require the iff packaging — it is the direct
   `~m → toList = toList` arrow.  EI's per-sub-state proofs will
@@ -346,23 +346,23 @@ to the resulting TCB-tier change.
 This subsection records the *additional* Std-core lemmas that EI.2's
 shipped proofs (`LegalKernel/Encoding/StateInjective.lean`) consume
 beyond the EI.0.a audit set.  All entries are present in the pinned
-toolchain (`leanprover/lean4:v4.29.1`).  Re-audit on toolchain bump
+toolchain (`leanprover/lean4:v4.37.1`).  Re-audit on toolchain bump
 mirrors the EI.0.a obligation above.
 
 | Std-core name | Source location | Role in EI.2 |
 |---------------|------------------|---------------|
-| `Std.TreeMap.equiv_iff_toList_eq` | `Std/Data/TreeMap/Lemmas.lean:4348` | EI.2.a final step: lift `toList = toList` to `Equiv`. |
-| `Std.TreeMap.Equiv.rfl` | `Std/Data/TreeMap/Lemmas.lean:3927` | `State.Equiv.refl` discharges inner-map case. |
-| `Std.TreeMap.Equiv.symm` | `Std/Data/TreeMap/Lemmas.lean:3929` | `State.Equiv.symm` flips inner-map orientation. |
-| `Std.TreeMap.Equiv.getElem?_eq` | `Std/Data/TreeMap/Lemmas.lean:3958` | `State.Equiv.getBalance_eq` derives `bm₁[a]? = bm₂[a]?` from `bm₁.Equiv bm₂`. |
-| `Std.TreeMap.mem_toList_iff_getElem?_eq_some` | `Std/Data/TreeMap/Lemmas.lean:853` | EI.2.d: bridges `t[k]? = some v` to `(k, v) ∈ t.toList`. |
-| `Std.TreeMap.mem_keys` | `Std/Data/TreeMap/Lemmas.lean:818` | EI.2.d outer-key agreement: `r ∈ t.keys ↔ r ∈ t`. |
-| `Std.TreeMap.map_fst_toList_eq_keys` | `Std/Data/TreeMap/Lemmas.lean:838` | EI.2.d outer-key derivation: rewrites `keys` as `toList.map Prod.fst`. |
-| `UInt64.toNat_inj` | `Init/Data/UInt/Lemmas.lean:169` | EI.2.a key bijection: `a.toNat = b.toNat → a = b`. |
-| `UInt64.toNat_lt` | `Init/Data/UInt/Lemmas.lean:332` | EI.2.a / EI.2.d key bound: `a.toNat < 2^64`. |
-| `List.map_inj_right` | `Init/Data/List/Lemmas.lean:1138` | EI.2.a inner-list lift: `map f l = map f l' ↔ l = l'` (under `f` injective). |
-| `List.mem_map` | `Init/Data/List/Lemmas.lean:1113` | EI.2.a / EI.2.d per-pair bound discharge. |
-| `List.length_map` | `Init/Data/List/Lemmas.lean:1069` | Length-preservation under `map`. |
+| `Std.TreeMap.equiv_iff_toList_eq` | `Std/Data/TreeMap/Lemmas.lean:4385` | EI.2.a final step: lift `toList = toList` to `Equiv`. |
+| `Std.TreeMap.Equiv.rfl` | `Std/Data/TreeMap/Lemmas.lean:3940` | `State.Equiv.refl` discharges inner-map case. |
+| `Std.TreeMap.Equiv.symm` | `Std/Data/TreeMap/Lemmas.lean:3942` | `State.Equiv.symm` flips inner-map orientation. |
+| `Std.TreeMap.Equiv.getElem?_eq` | `Std/Data/TreeMap/Lemmas.lean:3971` | `State.Equiv.getBalance_eq` derives `bm₁[a]? = bm₂[a]?` from `bm₁.Equiv bm₂`. |
+| `Std.TreeMap.mem_toList_iff_getElem?_eq_some` | `Std/Data/TreeMap/Lemmas.lean:900` | EI.2.d: bridges `t[k]? = some v` to `(k, v) ∈ t.toList`. |
+| `Std.TreeMap.mem_keys` | `Std/Data/TreeMap/Lemmas.lean:842` | EI.2.d outer-key agreement: `r ∈ t.keys ↔ r ∈ t`. |
+| `Std.TreeMap.map_fst_toList_eq_keys` | `Std/Data/TreeMap/Lemmas.lean:870` | EI.2.d outer-key derivation: rewrites `keys` as `toList.map Prod.fst`. |
+| `UInt64.toNat_inj` | `Init/Data/UInt/Lemmas.lean:168` | EI.2.a key bijection: `a.toNat = b.toNat → a = b`. |
+| `UInt64.toNat_lt` | `Init/Data/UInt/Lemmas.lean:348` | EI.2.a / EI.2.d key bound: `a.toNat < 2^64`. |
+| `List.map_inj_right` | `Init/Data/List/Lemmas.lean:1150` | EI.2.a inner-list lift: `map f l = map f l' ↔ l = l'` (under `f` injective). |
+| `List.mem_map` | `Init/Data/List/Lemmas.lean:1125` | EI.2.a / EI.2.d per-pair bound discharge. |
+| `List.length_map` | `Init/Data/List/Lemmas.lean:1081` | Length-preservation under `map`. |
 | `List.getElem_map` | core | Per-index projection of `map`. |
 | `List.ext_getElem` | core | EI.2.d outer-key derivation: extensional list equality. |
 | `List.mem_iff_getElem` | core | EI.2.d locates `(r, bm)` at an index in `toList`. |

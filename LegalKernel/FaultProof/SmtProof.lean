@@ -150,7 +150,7 @@ theorem byteArray_getElem_set_self (a : ByteArray) (i : Nat) (h : i < a.size) (v
 theorem maskBit_eq_testBit (m : ByteArray) (g : Nat) (h : g / 8 < m.size) :
     maskBit m g = (m[g / 8]'h).toNat.testBit (g % 8) := by
   unfold maskBit
-  rw [dif_pos h, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
+  rw [dite_eq_left h, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
 
 /-- Setting a bit keeps the mask's size. -/
 theorem setBitmaskBit_size (m : ByteArray) (d : Nat) :
@@ -159,8 +159,8 @@ theorem setBitmaskBit_size (m : ByteArray) (d : Nat) :
           m.set (d / 8) (UInt8.ofNat ((m[d / 8]'h).toNat ||| 1 <<< (d % 8))) h
         else m).size = m.size
   by_cases h : d / 8 < m.size
-  · rw [dif_pos h, byteArray_size_set]
-  · rw [dif_neg h]
+  · rw [dite_eq_left h, byteArray_size_set]
+  · rw [dite_eq_right h]
 
 /-- The OR's bit is set exactly at the position it names. -/
 theorem testBit_or_shift (x : Nat) (j k : Nat) (hj : j < 8) :
@@ -180,7 +180,7 @@ theorem maskBit_setBitmaskBit (m : ByteArray) (d g : Nat) (hd : d / 8 < m.size) 
     show (if h : d / 8 < m.size then
             m.set (d / 8) (UInt8.ofNat ((m[d / 8]'h).toNat ||| 1 <<< (d % 8))) h
           else m) = _
-    rw [dif_pos hd]
+    rw [dite_eq_left hd]
   rw [hset]
   have hsize : (m.set (d / 8)
       (UInt8.ofNat ((m[d / 8]'hd).toNat ||| 1 <<< (d % 8))) hd).size = m.size :=
@@ -222,8 +222,8 @@ theorem maskBit_setBitmaskBit (m : ByteArray) (d g : Nat) (hd : d / 8 < m.size) 
   · -- Past the mask both readers are `false`.
     have h1 : maskBit (m.set (d / 8)
         (UInt8.ofNat ((m[d / 8]'hd).toNat ||| 1 <<< (d % 8))) hd) g = false := by
-      unfold maskBit; rw [dif_neg (by rw [hsize]; exact hg)]
-    have h2 : maskBit m g = false := by unfold maskBit; rw [dif_neg hg]
+      unfold maskBit; rw [dite_eq_right (by rw [hsize]; exact hg)]
+    have h2 : maskBit m g = false := by unfold maskBit; rw [dite_eq_right hg]
     have hne : g ≠ d := fun he => hg (he ▸ hd)
     rw [h1, h2, Bool.or_false, show (g == d) = false from by simp [hne]]
 
@@ -247,13 +247,13 @@ theorem maskBit_replicate (n g : Nat) :
     maskBit (ByteArray.mk (Array.replicate n (0 : UInt8))) g = false := by
   unfold maskBit
   by_cases h : g / 8 < (ByteArray.mk (Array.replicate n (0 : UInt8))).size
-  · rw [dif_pos h]
+  · rw [dite_eq_left h]
     have : (ByteArray.mk (Array.replicate n (0 : UInt8)))[g / 8]'h = 0 := by
       show (Array.replicate n (0 : UInt8))[g / 8]'h = 0
       simp
     rw [this]
     simp
-  · rw [dif_neg h]
+  · rw [dite_eq_right h]
 
 /-- How many gaps below `g` carry a sibling — the wire cursor's value
     when the walk reaches gap `g`. -/
@@ -310,13 +310,13 @@ theorem expandMultiProof_eq_map (n : Nat) (p : SmtMultiProof) :
     rw [List.range_succ, List.foldl_append, ih, List.map_append]
     simp only [List.foldl_cons, List.foldl_nil, List.map_cons, List.map_nil]
     by_cases hb : p.gapBit k
-    · rw [if_pos hb, if_pos hb]
+    · rw [ite_eq_left hb, ite_eq_left hb]
       refine Prod.ext rfl ?_
       show cursorAt p k + 1 = cursorAt p (k + 1)
       unfold cursorAt
       rw [List.range_succ, List.filter_append]
       simp [hb]
-    · rw [if_neg hb, if_neg hb]
+    · rw [ite_eq_right hb, ite_eq_right hb]
       refine Prod.ext rfl ?_
       show cursorAt p k = cursorAt p (k + 1)
       unfold cursorAt
@@ -359,7 +359,7 @@ theorem expandMultiProof_buildMultiProof (ws : List (ByteArray × ByteArray)) (g
         (buildMultiProof ws gaps).gapBit i = keptOf gaps i :=
       fun i hi => gapBit_buildMultiProof ws gaps i hi
     by_cases hk : keptOf gaps g
-    · rw [if_pos (by rw [hbit g hg]; exact hk)]
+    · rw [ite_eq_left (by rw [hbit g hg]; exact hk)]
       -- The cursor counts kept gaps below `g`, and the sibling list is
       -- the kept gaps' values in order.
       have hcur : cursorAt (buildMultiProof ws gaps) g
@@ -374,7 +374,7 @@ theorem expandMultiProof_buildMultiProof (ws : List (ByteArray × ByteArray)) (g
       rw [List.getElem?_toArray, List.getElem?_map,
         filter_range_getElem? (keptOf gaps) gaps.length g hg hk]
       rfl
-    · rw [if_neg (by rw [hbit g hg]; simpa using hk)]
+    · rw [ite_eq_right (by rw [hbit g hg]; simpa using hk)]
       exact (by simpa [keptOf] using hk : gaps[g]! = emptyHash).symm
   -- Pointwise agreement plus equal length is list equality.
   have hmap : (List.range gaps.length).map (fun g => gaps[g]!) = gaps := by

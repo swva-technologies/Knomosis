@@ -69,20 +69,20 @@ def tests : List TestCase :=
         -- counter bumps to 5.
         let (b', id) := AddressBook.empty.assign EthAddress.zero
         assertEq (expected := (4 : ActorId)) (actual := id) "first assigned id"
-        assert (decide (id ≠ bridgeActor)) "first id ≠ bridgeActor"
-        assert (decide (id ≠ gasPoolActor)) "first id ≠ gasPoolActor"
-        assert (decide (id ≠ ammReserveActor)) "first id ≠ ammReserveActor"
+        assertThat (decide (id ≠ bridgeActor)) "first id ≠ bridgeActor"
+        assertThat (decide (id ≠ gasPoolActor)) "first id ≠ gasPoolActor"
+        assertThat (decide (id ≠ ammReserveActor)) "first id ≠ ammReserveActor"
         assertEq (expected := (5 : ActorId)) (actual := b'.nextActorId) "nextActorId bumped"
     }
   , { name := "GP.7.1+GP.11.5: every reserved id is below the genesis nextActorId"
     , body := do
         -- Each reserved slot is strictly less than the first issuable
         -- id, so no `assign` chain can ever re-issue one.
-        assert (decide (bridgeActor < AddressBook.empty.nextActorId))
+        assertThat (decide (bridgeActor < AddressBook.empty.nextActorId))
           "bridgeActor < nextActorId"
-        assert (decide (gasPoolActor < AddressBook.empty.nextActorId))
+        assertThat (decide (gasPoolActor < AddressBook.empty.nextActorId))
           "gasPoolActor < nextActorId"
-        assert (decide (ammReserveActor < AddressBook.empty.nextActorId))
+        assertThat (decide (ammReserveActor < AddressBook.empty.nextActorId))
           "ammReserveActor < nextActorId"
     }
   , { name := "GP.7.1+GP.11.5: empty_assign_id_avoids_reserved (value-level)"
@@ -90,9 +90,9 @@ def tests : List TestCase :=
         -- The id `assign` issues for a fresh address is none of the
         -- three reserved slots — the direct reservation guarantee.
         let id := (AddressBook.empty.assign EthAddress.zero).snd
-        assert (decide (id ≠ bridgeActor)) "assigned id ≠ bridgeActor"
-        assert (decide (id ≠ gasPoolActor)) "assigned id ≠ gasPoolActor"
-        assert (decide (id ≠ ammReserveActor)) "assigned id ≠ ammReserveActor"
+        assertThat (decide (id ≠ bridgeActor)) "assigned id ≠ bridgeActor"
+        assertThat (decide (id ≠ gasPoolActor)) "assigned id ≠ gasPoolActor"
+        assertThat (decide (id ≠ ammReserveActor)) "assigned id ≠ ammReserveActor"
     }
   , { name := "GP.7.1+GP.11.5: empty_assign_id_avoids_reserved term-level API"
     , body := do
@@ -128,8 +128,8 @@ def tests : List TestCase :=
     }
   , { name := "GP.11.5: ammReserveActor distinct from the GP.7.1 reserved actors"
     , body := do
-        assert (decide (ammReserveActor ≠ bridgeActor)) "ammReserveActor ≠ bridgeActor"
-        assert (decide (ammReserveActor ≠ gasPoolActor)) "ammReserveActor ≠ gasPoolActor"
+        assertThat (decide (ammReserveActor ≠ bridgeActor)) "ammReserveActor ≠ bridgeActor"
+        assertThat (decide (ammReserveActor ≠ gasPoolActor)) "ammReserveActor ≠ gasPoolActor"
     }
   , { name := "GP.11.5: ammReserveActor_ne_bridgeActor term-level API"
     , body := do
@@ -144,7 +144,7 @@ def tests : List TestCase :=
   , { name := "GP.11.5 chain: empty_nextActorId_ge_reserved (genesis base case)"
     , body := do
         -- The genesis book satisfies the reservation lower bound 4 ≤ nextActorId.
-        assert (decide (4 ≤ AddressBook.empty.nextActorId.toNat))
+        assertThat (decide (4 ≤ AddressBook.empty.nextActorId.toNat))
           "genesis nextActorId.toNat ≥ 4"
         let _f : 4 ≤ AddressBook.empty.nextActorId.toNat :=
           empty_nextActorId_ge_reserved
@@ -163,9 +163,9 @@ def tests : List TestCase :=
         -- b1.nextActorId = 5 ≥ 4, and addrB is fresh in b1.
         let id := (b1.assign addrB).snd
         assertEq (expected := (5 : ActorId)) (actual := id) "second fresh id is 5"
-        assert (decide (id ≠ bridgeActor)) "id ≠ bridgeActor"
-        assert (decide (id ≠ gasPoolActor)) "id ≠ gasPoolActor"
-        assert (decide (id ≠ ammReserveActor)) "id ≠ ammReserveActor"
+        assertThat (decide (id ≠ bridgeActor)) "id ≠ bridgeActor"
+        assertThat (decide (id ≠ gasPoolActor)) "id ≠ gasPoolActor"
+        assertThat (decide (id ≠ ammReserveActor)) "id ≠ ammReserveActor"
     }
   , { name := "GP.11.5 chain: 3-assign chain never issues a reserved slot"
     , body := do
@@ -178,8 +178,8 @@ def tests : List TestCase :=
         let mut book := AddressBook.empty
         for a in addrs do
           let (book', id) := book.assign a
-          assert (decide (4 ≤ id.toNat)) "issued id.toNat ≥ 4"
-          assert (decide (id ≠ bridgeActor ∧ id ≠ gasPoolActor ∧
+          assertThat (decide (4 ≤ id.toNat)) "issued id.toNat ≥ 4"
+          assertThat (decide (id ≠ bridgeActor ∧ id ≠ gasPoolActor ∧
                           id ≠ ammReserveActor))
             "issued id avoids every reserved slot"
           book := book'

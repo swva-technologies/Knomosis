@@ -113,7 +113,7 @@ def tests : List TestCase :=
           , ("refused by the horizon", count fun c e => e.isNone && c.latest == 10000)
           , ("one slot", count fun c e => e.isSome && c.entry.slots == 1)
           , ("eight slots", count fun c e => e.isSome && c.entry.slots == 8) ] do
-          assert (n ≥ 10) s!"{what}: {n}" }
+          assertThat (n ≥ 10) s!"{what}: {n}" }
   , { name := "write inbox_queue.json fixture file"
     , body := CrossCheck.writeFixture "inbox_queue.json" buildFixture.encodeIndented } ]
 

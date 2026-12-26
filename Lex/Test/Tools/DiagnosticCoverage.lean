@@ -237,14 +237,14 @@ def tests : List TestCase :=
   [ { name := "every M1-implemented code has a non-empty L<NNN>: prefix sample"
     , body := do
         for entry in m1CodeRegistry do
-          assert (!entry.sample.isEmpty) s!"sample for {entry.code} is empty"
-          assert (entry.sample.startsWith (entry.code ++ ":"))
+          assertThat (!entry.sample.isEmpty) s!"sample for {entry.code} is empty"
+          assertThat (entry.sample.startsWith (entry.code ++ ":"))
             s!"sample for {entry.code} does not begin with `{entry.code}:`"
     }
   , { name := "m1CodeRegistry covers every M1-implemented code in m1ImplementedCodes"
     , body := do
         for code in m1ImplementedCodes do
-          assert (m1CodeRegistry.any (fun e => e.code == code))
+          assertThat (m1CodeRegistry.any (fun e => e.code == code))
             s!"m1CodeRegistry missing entry for {code}"
         assertEq (expected := m1ImplementedCodes.length)
                  (actual := m1CodeRegistry.length)
@@ -253,13 +253,13 @@ def tests : List TestCase :=
   , { name := "every v1 L-code is either M1-implemented or M2/M3-deferred"
     , body := do
         for code in allV1Codes do
-          assert (isM1Implemented code || isDeferred code)
+          assertThat (isM1Implemented code || isDeferred code)
             s!"{code} is neither implemented nor explicitly deferred — gap in coverage gate"
     }
   , { name := "M1-implemented and deferred sets are disjoint"
     , body := do
         for code in m1ImplementedCodes do
-          assert (!isDeferred code)
+          assertThat (!isDeferred code)
             s!"{code} is in BOTH the implemented and deferred set — contradiction"
     }
   , { name := "deferredCodeRegistry totals 6 codes (M3-completion: L008 / L016 / L018 moved to implemented)"
@@ -278,32 +278,32 @@ def tests : List TestCase :=
   , { name := "L003Message produces L003-prefixed string"
     , body := do
         let msg := L003Message "(¬ ∀ x, P x)"
-        assert (msg.startsWith "L003:") "prefix"
+        assertThat (msg.startsWith "L003:") "prefix"
     }
   , { name := "L004Message produces L004-prefixed string"
     , body := do
         let msg := L004Message "monotonic" (.unsupportedStatementKind .bareTerm)
-        assert (msg.startsWith "L004:") "prefix"
+        assertThat (msg.startsWith "L004:") "prefix"
     }
   , { name := "L010Message produces L010-prefixed string"
     , body := do
         let msg := L010Message "setBalance s r a 0"
-        assert (msg.startsWith "L010:") "prefix"
+        assertThat (msg.startsWith "L010:") "prefix"
     }
   , { name := "L011Message produces L011-prefixed string"
     , body := do
         let msg := L011Message "alice" "setBalance bob 100"
-        assert (msg.startsWith "L011:") "prefix"
+        assertThat (msg.startsWith "L011:") "prefix"
     }
   , { name := "L013Message produces L013-prefixed string"
     , body := do
         let msg := L013Message "[r, a]"
-        assert (msg.startsWith "L013:") "prefix"
+        assertThat (msg.startsWith "L013:") "prefix"
     }
   , { name := "L014Message produces L014-prefixed string"
     , body := do
         let msg := L014Message "balanceChanged"
-        assert (msg.startsWith "L014:") "prefix"
+        assertThat (msg.startsWith "L014:") "prefix"
     }
   -- L019 / L023 message-formatter tests: these formatters ship in
   -- M1 (consumed by `lex_lint` once the M2 walker lands), but the
@@ -312,35 +312,35 @@ def tests : List TestCase :=
   , { name := "L019Message produces L019-prefixed string (formatter ships in M1; detection M2)"
     , body := do
         let msg := L019Message "myUnknownIter"
-        assert (msg.startsWith "L019:") "prefix"
+        assertThat (msg.startsWith "L019:") "prefix"
     }
   , { name := "L020Message produces L020-prefixed string"
     , body := do
         let msg := L020Message "myProp"
-        assert (msg.startsWith "L020:") "prefix"
+        assertThat (msg.startsWith "L020:") "prefix"
     }
   , { name := "L022Message produces L022-prefixed string"
     , body := do
         let msg := L022Message "alice"
-        assert (msg.startsWith "L022:") "prefix"
+        assertThat (msg.startsWith "L022:") "prefix"
     }
   , { name := "L023Message produces L023-prefixed string (formatter ships in M1; detection M2)"
     , body := do
         let msg := L023Message "myHelper"
-        assert (msg.startsWith "L023:") "prefix"
+        assertThat (msg.startsWith "L023:") "prefix"
     }
   , { name := "L024Message produces L024-prefixed string"
     , body := do
-        assert (L024Message.startsWith "L024:") "prefix"
+        assertThat (L024Message.startsWith "L024:") "prefix"
     }
   , { name := "L025Message produces L025-prefixed string"
     , body := do
         let msg := L025Message "conservative"
-        assert (msg.startsWith "L025:") "prefix"
+        assertThat (msg.startsWith "L025:") "prefix"
     }
   , { name := "L027Message produces L027-prefixed string"
     , body := do
-        assert (L027Message.startsWith "L027:") "prefix"
+        assertThat (L027Message.startsWith "L027:") "prefix"
     }
   -- L005/L006/L007 are emitted by Lex.Tools.Common's registry
   -- validator.  They have no dedicated `L<NNN>Message` helper
@@ -354,9 +354,9 @@ def tests : List TestCase :=
         let l007 := m1CodeRegistry.find? (fun e => e.code == "L007")
         match l005, l006, l007 with
         | some e5, some e6, some e7 =>
-            assert (e5.sample.startsWith "L005:") "L005 prefix"
-            assert (e6.sample.startsWith "L006:") "L006 prefix"
-            assert (e7.sample.startsWith "L007:") "L007 prefix"
+            assertThat (e5.sample.startsWith "L005:") "L005 prefix"
+            assertThat (e6.sample.startsWith "L006:") "L006 prefix"
+            assertThat (e7.sample.startsWith "L007:") "L007 prefix"
         | _, _, _ => throw (IO.userError "missing registry-validator entries")
     }
   -- L013 and L014 are warnings; the gate confirms severity is
@@ -383,16 +383,16 @@ def tests : List TestCase :=
         -- and the offending text.  We don't pin the full string
         -- (that would be brittle) but pin the structural anchors.
         let msg := L010Message "setBalance"
-        assert (msg.startsWith "L010:") "prefix"
+        assertThat (msg.startsWith "L010:") "prefix"
         let parts := msg.splitOn "setBalance"
-        assert (parts.length > 1) "mentions setBalance"
+        assertThat (parts.length > 1) "mentions setBalance"
     }
   , { name := "L024Message has stable shape (regression pin)"
     , body := do
         -- L024's emitter is a constant string (no parameters).
-        assert (L024Message.startsWith "L024:") "prefix"
+        assertThat (L024Message.startsWith "L024:") "prefix"
         let parts := L024Message.splitOn "local"
-        assert (parts.length > 1) "mentions `local`"
+        assertThat (parts.length > 1) "mentions `local`"
     }
   -- Audit-2 regression: forall/exists nodes (added to parsePreExpr)
   -- properly satisfy `isFullyRecognised`.  Pre-audit-2 the AST
@@ -407,7 +407,7 @@ def tests : List TestCase :=
           .forallIn (Lean.Name.mkSimple "x")
                     (.toListExpr "myList")
                     inner
-        assert node.isFullyRecognised
+        assertThat node.isFullyRecognised
           "forallIn with True body should be fully recognised"
     }
   , { name := "audit-2: PreNode.existsIn over a recognised body is fully recognised"
@@ -417,7 +417,7 @@ def tests : List TestCase :=
           .existsIn (Lean.Name.mkSimple "x")
                     (.toListExpr "myList")
                     inner
-        assert node.isFullyRecognised
+        assertThat node.isFullyRecognised
           "existsIn with True body should be fully recognised"
     }
   , { name := "audit-2: PreNode.forallIn over an unknown body is NOT fully recognised"
@@ -427,7 +427,7 @@ def tests : List TestCase :=
           .forallIn (Lean.Name.mkSimple "x")
                     (.toListExpr "myList")
                     inner
-        assert (!node.isFullyRecognised)
+        assertThat (!node.isFullyRecognised)
           "forallIn with unknown body should NOT be fully recognised"
     }
   ]

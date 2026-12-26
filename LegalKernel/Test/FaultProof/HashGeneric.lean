@@ -51,9 +51,9 @@ def cellsWith (H : ByteArray → ByteArray) : List CellTag :=
 def tests : List TestCase :=
   [ { name := "a second hash gives a different root"
     , body := do
-        assert ((commitExtendedStateWith otherHash base).toList
+        assertThat ((commitExtendedStateWith otherHash base).toList
                   != (commitExtendedState base).toList) "the root depends on H"
-        assert ((smtCellKey otherHash (.balance 1 7)).toList
+        assertThat ((smtCellKey otherHash (.balance 1 7)).toList
                   != (smtCellKey hashBytes (.balance 1 7)).toList) "the keys depend on H"
     }
   , { name := "under a second hash the honest proof reaches that hash's root"
@@ -65,7 +65,7 @@ def tests : List TestCase :=
           (actual := (p.root H true (openedOf H base ts)).map ByteArray.toList)
           "walk = root under H"
         -- Negative control: the proof is `H`'s and nothing else's.
-        assert (p.root hashBytes true (openedOf hashBytes base ts) != some (commitExtendedState base))
+        assertThat (p.root hashBytes true (openedOf hashBytes base ts) != some (commitExtendedState base))
           "it does not open the tree of hashBytes"
     }
   , { name := "under a second hash the verifier accepts the honest bundle"

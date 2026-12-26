@@ -71,63 +71,63 @@ def tests : List TestCase :=
         let a := (genCases seed 40).map fingerprint
         let b := (genCases seed 40).map fingerprint
         let c := (genCases (seed + 1) 40).map fingerprint
-        assert (a == b) "same seed, same cases"
-        assert (a != c) "different seed, different cases"
+        assertThat (a == b) "same seed, same cases"
+        assertThat (a != c) "different seed, different cases"
     }
   , { name := "Gen: every generated state is well formed"
     , body := do
         for c in corpus do
-          assert (wellFormed c.es) s!"ill-formed state: {fingerprint c}"
+          assertThat (wellFormed c.es) s!"ill-formed state: {fingerprint c}"
     }
   , { name := "Gen: every live kind is drawn, accepted and refused"
     , body := do
         for k in liveActionTags do
           let ks := ofKind k
-          assert (ks.any (·.verdict == .accepted)) s!"kind {k} never accepted"
-          assert (ks.any (·.verdict != .accepted)) s!"kind {k} never refused"
-        assert (corpus.all (liveActionTags.contains ·.st.action.tag)) "a retired index was drawn"
+          assertThat (ks.any (·.verdict == .accepted)) s!"kind {k} never accepted"
+          assertThat (ks.any (·.verdict != .accepted)) s!"kind {k} never refused"
+        assertThat (corpus.all (liveActionTags.contains ·.st.action.tag)) "a retired index was drawn"
         for v in [StepVerdict.accepted, .notAdmissible, .budgetRejected, .pastLimits] do
-          assert (corpus.any (·.verdict == v)) s!"verdict {reprStr v} never reached"
+          assertThat (corpus.any (·.verdict == v)) s!"verdict {reprStr v} never reached"
     }
   , { name := "Gen: both precondition outcomes for every kind that has one"
     , body := do
         for k in liveActionTags do
           let ks := ofKind k
-          assert (ks.any (·.preHolds)) s!"kind {k}: precondition never holds"
+          assertThat (ks.any (·.preHolds)) s!"kind {k}: precondition never holds"
           if k ∈ kindsWithPrecondition then
-            assert (ks.any (!·.preHolds)) s!"kind {k}: precondition never fails"
+            assertThat (ks.any (!·.preHolds)) s!"kind {k}: precondition never fails"
           else
-            assert (ks.all (·.preHolds)) s!"kind {k}: a trivial precondition failed"
+            assertThat (ks.all (·.preHolds)) s!"kind {k}: a trivial precondition failed"
     }
   , { name := "Gen: frontiers hold present and absent cells together"
     , body := do
         let both (c : GenCase) := let (p, a) := c.presentAbsent; p > 0 && a > 0
-        assert (corpus.any both) "no frontier mixes present and absent cells"
-        assert (corpus.any (fun c => both c && c.verdict == .accepted))
+        assertThat (corpus.any both) "no frontier mixes present and absent cells"
+        assertThat (corpus.any (fun c => both c && c.verdict == .accepted))
           "no accepted step mixes present and absent cells"
-        assert (corpus.any (fun c => c.presentAbsent.2 == 0)) "no frontier is fully present"
+        assertThat (corpus.any (fun c => c.presentAbsent.2 == 0)) "no frontier is fully present"
     }
   , { name := "Gen: duplicate-cell shapes for every kind that can make one"
     , body := do
         for k in kindsWithDuplicates do
-          assert ((ofKind k).any (·.duplicateCells)) s!"kind {k}: no duplicate-cell shape"
-        assert (corpus.any (fun c => c.duplicateCells && c.verdict == .accepted))
+          assertThat ((ofKind k).any (·.duplicateCells)) s!"kind {k}: no duplicate-cell shape"
+        assertThat (corpus.any (fun c => c.duplicateCells && c.verdict == .accepted))
           "no accepted step has a duplicate-cell shape"
-        assert (corpus.any (fun c => c.st.terms.poster == c.st.signer && c.verdict == .accepted))
+        assertThat (corpus.any (fun c => c.st.terms.poster == c.st.signer && c.verdict == .accepted))
           "nobody posts an action of its own"
-        assert (corpus.all (fun c => !c.duplicateCells || c.st.action.tag ∈ kindsWithDuplicates))
+        assertThat (corpus.all (fun c => !c.duplicateCells || c.st.action.tag ∈ kindsWithDuplicates))
           "a kind outside the list produced a duplicate"
     }
   , { name := "Gen: crossing writes for every kind that can make one"
     , body := do
         for k in liveActionTags do
           let ks := ofKind k
-          assert (ks.any (!·.actionCrosses)) s!"kind {k}: every write crosses its width"
-          assert (ks.any (·.actionCrosses) == kindsWithWidths.contains k)
+          assertThat (ks.any (!·.actionCrosses)) s!"kind {k}: every write crosses its width"
+          assertThat (ks.any (·.actionCrosses) == kindsWithWidths.contains k)
             s!"kind {k}: crossing writes {if k ∈ kindsWithWidths then "missing" else "unexpected"}"
-        assert (corpus.any (fun c => c.crossing && !c.actionCrosses))
+        assertThat (corpus.any (fun c => c.crossing && !c.actionCrosses))
           "no poster's pay crosses its width"
-        assert (corpus.all (fun c => !c.crossing || c.verdict != .accepted))
+        assertThat (corpus.all (fun c => !c.crossing || c.verdict != .accepted))
           "a crossing write was accepted"
     }
   ]

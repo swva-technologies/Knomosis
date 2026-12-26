@@ -66,12 +66,12 @@ theorem depositWithFee_other_resource_untouched
     s.balances[r']? := by
   rw [step_impl]
   by_cases hpre : (depositWithFee r recipient poolActor userAmount poolAmount seedAmount reserveActor).pre s
-  · simp only [if_pos hpre]
+  · simp only [ite_eq_left hpre]
     simp [depositWithFee, setBalance]
     rw [RBMap.find?_insert_other _ r r' _ h]
     rw [RBMap.find?_insert_other _ r r' _ h]
     rw [RBMap.find?_insert_other _ r r' _ h]
-  · simp only [if_neg hpre]
+  · simp only [ite_eq_right hpre]
 
 end Laws
 end LegalKernel

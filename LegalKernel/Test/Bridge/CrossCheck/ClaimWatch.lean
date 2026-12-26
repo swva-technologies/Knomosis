@@ -102,7 +102,7 @@ def tests : List TestCase :=
         let encoded := rows.map Json.encode
         for (verdict, least) in [("[]", 20), ("[0]", 5), ("[1,", 10)] do
           let have_ := encoded.countP fun row => (row.splitOn s!"\"verdict\":{verdict}").length > 1
-          assert (have_ ≥ least) s!"{have_} rows with {verdict}"
+          assertThat (have_ ≥ least) s!"{have_} rows with {verdict}"
         writeFixture "claim_watch.json" ((buildFixture rows).encode ++ "\n")
     } ]
 

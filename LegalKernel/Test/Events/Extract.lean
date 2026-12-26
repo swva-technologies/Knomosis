@@ -507,14 +507,14 @@ def distributeOthersEmitsPerRecipient : TestCase := {
     assertEq (expected := (3 : Nat)) (actual := balEvs.length)
       "one balanceChanged per recipient (actors 1, 2, 3)"
     -- Named explicitly, so a silent membership change fails here.
-    assert (balEvs.any (fun e => match e with
+    assertThat (balEvs.any (fun e => match e with
               | .balanceChanged r a o n => r == 1 && a == 1 && o == 10 && n == 17
               | _ => false))
       "actor 1 is credited 10 -> 17"
-    assert (!balEvs.any (fun e => match e with
+    assertThat (!balEvs.any (fun e => match e with
               | .balanceChanged _ a _ _ => a == 4 | _ => false))
       "the LIVE-ZERO actor gets no event — it is not a recipient"
-    assert (!balEvs.any (fun e => match e with
+    assertThat (!balEvs.any (fun e => match e with
               | .balanceChanged _ a _ _ => a == 5 | _ => false))
       "the excluded actor gets no event"
 }
@@ -538,7 +538,7 @@ def affectedActorsIsTheRecipientList : TestCase := {
     -- equality above is not vacuous on this fixture.
     let retired :=
       ((pre.base.balances[(1 : ResourceId)]?.getD ∅).toList.map (·.1)).filter (· ≠ 5)
-    assert (retired.length > (affectedActors pre.base 1 5).length)
+    assertThat (retired.length > (affectedActors pre.base 1 5).length)
       "the retired spelling really did over-approximate here"
 }
 
@@ -563,12 +563,12 @@ def proportionalDiluteEmitsPerChangedRecipient : TestCase := {
     let evs := extractEvents pre post st
     let balEvs := evs.filter (fun e => match e with | .balanceChanged .. => true | _ => false)
     -- Actor 3 IS a recipient (balance 1 > 0) but its credit floors to 0.
-    assert ((Laws.bulkRecipients pre.base 1 5).any (fun p => p.1 == 3))
+    assertThat ((Laws.bulkRecipients pre.base 1 5).any (fun p => p.1 == 3))
       "actor 3 really is a recipient"
     assertEq (expected := (0 : Nat))
       (actual := LegalKernel.getBalance post.base 1 3 - LegalKernel.getBalance pre.base 1 3)
       "...whose floor-divided credit is zero"
-    assert (!balEvs.any (fun e => match e with
+    assertThat (!balEvs.any (fun e => match e with
               | .balanceChanged _ a _ _ => a == 3 | _ => false))
       "so the delta filter suppresses its event"
     assertEq (expected := (1 : Nat)) (actual := balEvs.length)

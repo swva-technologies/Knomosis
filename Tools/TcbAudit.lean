@@ -64,8 +64,7 @@ open LegalKernel.Tools (tcbCoreFiles tcbInternalImports tcbAllowlistPath readFil
     `String.ofList`, the modern non-deprecated entry point.  All of
     the line-manipulation logic below operates on `List Char`
     intermediates and re-converts only at the very end, sidestepping
-    the `String.Slice` / `String.Pos`-with-path-dependent-type
-    changes that arrived in Lean 4.29.1. -/
+    `String.Slice` and the dependent types of `String.Pos`. -/
 def listToString (l : List Char) : String := String.ofList l
 
 /-- Manual whitespace trim implemented directly on `List Char`. -/

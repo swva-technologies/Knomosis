@@ -162,7 +162,7 @@ theorem productionApplyBudget_expectsNonce_signer
   have h_n : Authority.expectsNonce (productionApplyBudget es st idx) st.signer
       = Authority.expectsNonce (st.useNonce es) st.signer :=
     congrArg (fun n : NonceState => n.next[st.signer]?.getD 0) (kernelCoreApply_nonces es st)
-  rw [h_n, LedgerAction.expectsNonce_useNonce, if_pos rfl]
+  rw [h_n, LedgerAction.expectsNonce_useNonce, ite_eq_left rfl]
   rfl
 
 /-- The signer's nonce cell after `st`, from its proven pre-value. -/
@@ -211,11 +211,11 @@ theorem deriveBudget_correct
     es.budgets).balance a
   unfold deriveBudget
   cases h : nextBudgets st.terms st.action st.signer es.budgets with
-  | none => rw [if_pos ((nextBudgets_eq_none_iff _ _ _ _).mp h)]; rfl
+  | none => rw [ite_eq_left ((nextBudgets_eq_none_iff _ _ _ _).mp h)]; rfl
   | some b' =>
     have h_ne : ¬ nextBudgets st.terms st.action st.signer es.budgets = none := by
       simp [h]
-    rw [if_neg fun hc => h_ne ((nextBudgets_eq_none_iff _ _ _ _).mpr hc)]
+    rw [ite_eq_right fun hc => h_ne ((nextBudgets_eq_none_iff _ _ _ _).mpr hc)]
     have := budget_changes_only_by_grant_or_charge h a
     show _ = b'.balance a
     omega
@@ -338,8 +338,8 @@ theorem deriveTransferBalances_correct
       = (if sender = receiver then LegalKernel.getBalance es.base r sender - amount
          else LegalKernel.getBalance es.base r receiver) := by
     by_cases h : sender = receiver
-    · subst h; rw [getBalance_setBalance_same, if_pos rfl]
-    · rw [getBalance_setBalance_other _ r r sender receiver _ (Or.inr h), if_neg h]
+    · subst h; rw [getBalance_setBalance_same, ite_eq_left rfl]
+    · rw [getBalance_setBalance_other _ r r sender receiver _ (Or.inr h), ite_eq_right h]
   -- `Laws.transfer.pre` is `getBalance ≥ amount ∧ amount > 0 ∧ …`; the
   -- derivation orders the first two the other way, so the two guards
   -- agree only after commuting them.
@@ -357,7 +357,7 @@ theorem deriveTransferBalances_correct
   by_cases h_pre : amount > 0 ∧ amount ≤ LegalKernel.getBalance es.base r sender ∧
       (if sender = receiver then LegalKernel.getBalance es.base r sender - amount
        else LegalKernel.getBalance es.base r receiver) + amount < Laws.maxAmount
-  · rw [if_pos h_pre, if_pos (h_iff.mp h_pre)]
+  · rw [ite_eq_left h_pre, ite_eq_left (h_iff.mp h_pre)]
     show _ = some [((r, sender), LegalKernel.getBalance
                       ((Laws.transfer r sender receiver amount).apply_impl es.base) r sender),
                    ((r, receiver), LegalKernel.getBalance
@@ -365,7 +365,7 @@ theorem deriveTransferBalances_correct
     simp only [Laws.transfer]
     by_cases h_self : sender = receiver
     · subst h_self
-      rw [if_pos rfl]
+      rw [ite_eq_left rfl]
       -- Debit then credit at the SAME cell: the credit reads the
       -- debited value, so the net is the pre-balance.
       rw [getBalance_setBalance_same]
@@ -374,7 +374,7 @@ theorem deriveTransferBalances_correct
       have : LegalKernel.getBalance es.base r sender - amount + amount
           = LegalKernel.getBalance es.base r sender := Nat.sub_add_cancel h_ge
       rw [this]
-    · rw [if_neg h_self]
+    · rw [ite_eq_right h_self]
       -- Distinct cells: the credit misses the sender, and the
       -- receiver's pre-value is read from the debited state (same
       -- value, since the debit missed it).
@@ -382,7 +382,7 @@ theorem deriveTransferBalances_correct
       rw [getBalance_setBalance_other _ r r receiver sender _ (Or.inr (fun h => h_self h.symm))]
       rw [getBalance_setBalance_same]
       rw [getBalance_setBalance_other _ r r sender receiver _ (Or.inr h_self)]
-  · rw [if_neg h_pre, if_neg (fun h => h_pre (h_iff.mpr h))]
+  · rw [ite_eq_right h_pre, ite_eq_right (fun h => h_pre (h_iff.mpr h))]
 
 /-- **`mint` / `reward`'s balance write.**
 
@@ -425,12 +425,12 @@ theorem deriveCreditBalance_correct_mint
         else some [((r, to), LegalKernel.getBalance es.base r to)]) = _
   unfold step_impl
   by_cases h : amount > 0 ∧ LegalKernel.getBalance es.base r to + amount < Laws.maxAmount
-  · rw [if_pos h, if_pos (show (Action.toTransition (.mint r to amount) st.signer).pre es.base from h)]
+  · rw [ite_eq_left h, ite_eq_left (show (Action.toTransition (.mint r to amount) st.signer).pre es.base from h)]
     show _ = some [((r, to), LegalKernel.getBalance
                       ((Laws.mint r to amount).apply_impl es.base) r to)]
     simp only [Laws.mint]
     rw [getBalance_setBalance_same]
-  · rw [if_neg h, if_neg (show ¬ (Action.toTransition (.mint r to amount) st.signer).pre es.base from h)]
+  · rw [ite_eq_right h, ite_eq_right (show ¬ (Action.toTransition (.mint r to amount) st.signer).pre es.base from h)]
 
 /-- ...and the verifier's `reward` balance likewise.  Stated separately
     because the two are different `Action` constructors even though the
@@ -449,14 +449,14 @@ theorem deriveCreditBalance_correct_reward
         else some [((r, to), LegalKernel.getBalance es.base r to)]) = _
   unfold step_impl
   by_cases h : amount > 0 ∧ LegalKernel.getBalance es.base r to + amount < Laws.maxAmount
-  · rw [if_pos h,
-      if_pos (show (Action.toTransition (.reward r to amount) st.signer).pre es.base from h)]
+  · rw [ite_eq_left h,
+      ite_eq_left (show (Action.toTransition (.reward r to amount) st.signer).pre es.base from h)]
     show _ = some [((r, to), LegalKernel.getBalance
                       ((Laws.reward r to amount).apply_impl es.base) r to)]
     simp only [Laws.reward]
     rw [getBalance_setBalance_same]
-  · rw [if_neg h,
-      if_neg (show ¬ (Action.toTransition (.reward r to amount) st.signer).pre es.base from h)]
+  · rw [ite_eq_right h,
+      ite_eq_right (show ¬ (Action.toTransition (.reward r to amount) st.signer).pre es.base from h)]
 
 /-- The verifier's `burn` balance is the sequencer's. -/
 theorem deriveBurnBalance_correct
@@ -475,12 +475,12 @@ theorem deriveBurnBalance_correct
     ⟨fun h => ⟨h.2, h.1⟩, fun h => ⟨h.2, h.1⟩⟩
   unfold step_impl
   by_cases h : amount > 0 ∧ amount ≤ LegalKernel.getBalance es.base r fromActor
-  · rw [if_pos h, if_pos (h_iff.mp h)]
+  · rw [ite_eq_left h, ite_eq_left (h_iff.mp h)]
     show _ = some [((r, fromActor), LegalKernel.getBalance
                       ((Laws.burn r fromActor amount).apply_impl es.base) r fromActor)]
     simp only [Laws.burn]
     rw [getBalance_setBalance_same]
-  · rw [if_neg h, if_neg (fun hc => h (h_iff.mpr hc))]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h (h_iff.mpr hc))]
 
 /-- **`deposit`'s balance write** — an UNCONDITIONAL credit.
 
@@ -526,13 +526,13 @@ theorem deriveDepositBalance_correct
         else some [((r, recipient), LegalKernel.getBalance es.base r recipient)]) = _
   unfold step_impl
   by_cases h : LegalKernel.getBalance es.base r recipient + amount < Laws.maxAmount
-  · rw [if_pos h, if_pos (show (Action.toTransition (.deposit r recipient amount d)
+  · rw [ite_eq_left h, ite_eq_left (show (Action.toTransition (.deposit r recipient amount d)
       st.signer).pre es.base from h)]
     show _ = some [((r, recipient), LegalKernel.getBalance
                       ((Laws.deposit r recipient amount d).apply_impl es.base) r recipient)]
     simp only [Laws.deposit]
     rw [getBalance_setBalance_same]
-  · rw [if_neg h, if_neg (show ¬ (Action.toTransition (.deposit r recipient amount d)
+  · rw [ite_eq_right h, ite_eq_right (show ¬ (Action.toTransition (.deposit r recipient amount d)
       st.signer).pre es.base from h)]
 
 /-- The verifier's `withdraw` balance is the sequencer's. -/
@@ -553,12 +553,12 @@ theorem deriveWithdrawBalance_correct
     ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.1, h.2⟩⟩
   unfold step_impl
   by_cases h : 0 < amount ∧ amount ≤ LegalKernel.getBalance es.base r sender
-  · rw [if_pos h, if_pos (h_iff.mp h)]
+  · rw [ite_eq_left h, ite_eq_left (h_iff.mp h)]
     show _ = some [((r, sender), LegalKernel.getBalance
                       ((Laws.withdraw r sender amount rcp).apply_impl es.base) r sender)]
     simp only [Laws.withdraw]
     rw [getBalance_setBalance_same]
-  · rw [if_neg h, if_neg (fun hc => h (h_iff.mpr hc))]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h (h_iff.mpr hc))]
 
 /-! ### The two-cell chain
 
@@ -588,8 +588,8 @@ theorem getBalance_one_write_read (s : State) (r : ResourceId) (x w : ActorId)
     LegalKernel.getBalance (setBalance s r x vx) r w
       = (if x = w then vx else LegalKernel.getBalance s r w) := by
   by_cases h : x = w
-  · subst h; rw [getBalance_setBalance_same, if_pos rfl]
-  · rw [getBalance_setBalance_other _ r r x w _ (Or.inr h), if_neg h]
+  · subst h; rw [getBalance_setBalance_same, ite_eq_left rfl]
+  · rw [getBalance_setBalance_other _ r r x w _ (Or.inr h), ite_eq_right h]
 
 /-- Reading through two same-resource writes, value form: the LATER
     write wins on a coincidence. -/
@@ -599,8 +599,8 @@ theorem getBalance_two_writes_read (s : State) (r : ResourceId) (x y w : ActorId
       = (if y = w then vy else if x = w then vx
          else LegalKernel.getBalance s r w) := by
   by_cases h : y = w
-  · subst h; rw [getBalance_setBalance_same, if_pos rfl]
-  · rw [getBalance_setBalance_other _ r r y w _ (Or.inr h), if_neg h,
+  · subst h; rw [getBalance_setBalance_same, ite_eq_left rfl]
+  · rw [getBalance_setBalance_other _ r r y w _ (Or.inr h), ite_eq_right h,
       getBalance_one_write_read]
 
 /-- Reading through three same-resource writes, value form. -/
@@ -611,8 +611,8 @@ theorem getBalance_three_writes_read (s : State) (r : ResourceId)
       = (if z = w then vz else if y = w then vy else if x = w then vx
          else LegalKernel.getBalance s r w) := by
   by_cases h : z = w
-  · subst h; rw [getBalance_setBalance_same, if_pos rfl]
-  · rw [getBalance_setBalance_other _ r r z w _ (Or.inr h), if_neg h,
+  · subst h; rw [getBalance_setBalance_same, ite_eq_left rfl]
+  · rw [getBalance_setBalance_other _ r r z w _ (Or.inr h), ite_eq_right h,
       getBalance_two_writes_read]
 
 /-- **The chained triple's derivation.**  `fx`/`fy`/`fz` are the law's
@@ -772,10 +772,10 @@ theorem deriveDepositWithFeeBalances_correct
          LegalKernel.getBalance es.base 0 recipient + userAmount
        else LegalKernel.getBalance es.base 0 Bridge.ammReserveActor)
         + sa < Laws.maxAmount
-  · rw [if_pos h, if_pos (h_iff.mp h)]
+  · rw [ite_eq_left h, ite_eq_left (h_iff.mp h)]
     exact deriveChainTriple_correct es 0 recipient Bridge.gasPoolActor
       Bridge.ammReserveActor _ _ _
-  · rw [if_neg h, if_neg (fun hc => h (h_iff.mpr hc))]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h (h_iff.mpr hc))]
 
 /-! ## Registry and local-policy cells
 
@@ -966,7 +966,7 @@ theorem deriveConsumedCellValue_correct
               | some rec => ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
               | none     => ByteArray.empty
             else ByteArray.empty)
-  rw [Std.TreeMap.contains_insert_self, if_pos rfl,
+  rw [Std.TreeMap.contains_insert_self, ite_eq_left rfl,
     LegalKernel.RBMap.find?_insert_self _ d _]
   rfl
 
@@ -1157,18 +1157,18 @@ theorem deriveTransferBalances_alias_consistent (read : BalanceReader)
       by_cases hpre : amount > 0 ∧ amount ≤ sBal ∧
           (if sender = receiver then sBal - amount else rBal) + amount
             < Laws.maxAmount
-      · rw [if_pos hpre] at h
+      · rw [ite_eq_left hpre] at h
         by_cases hsr : sender = receiver
-        · rw [if_pos hsr] at h
+        · rw [ite_eq_left hsr] at h
           simp only [Option.some.injEq] at h
           subst h
           exact aliasConsistent_pair _ _ _ _ (fun _ => rfl)
-        · rw [if_neg hsr] at h
+        · rw [ite_eq_right hsr] at h
           simp only [Option.some.injEq] at h
           subst h
           refine aliasConsistent_pair _ _ _ _ (fun hk => ?_)
           exact absurd ((Prod.mk.injEq ..).mp hk).2 hsr
-      · rw [if_neg hpre] at h
+      · rw [ite_eq_right hpre] at h
         simp only [Option.some.injEq] at h
         subst h
         exact aliasConsistent_read_pair read r r sender receiver sBal rBal hs hr
@@ -1277,10 +1277,10 @@ theorem deriveDepositWithFeeBalances_alias_consistent (read : BalanceReader)
                + (poolAmount - seedAmount)
            else if recipient = reserveActor then recipBal + userAmount
            else resBal) + seedAmount < Laws.maxAmount
-      · rw [if_pos hpre] at h
+      · rw [ite_eq_left hpre] at h
         exact deriveChainTriple_alias_consistent read r recipient poolActor
           reserveActor _ _ _ plan h
-      · rw [if_neg hpre] at h
+      · rw [ite_eq_right hpre] at h
         simp only [Option.some.injEq] at h
         subst h
         refine aliasConsistent_triple _ _ _ _ _ _
@@ -1312,9 +1312,9 @@ theorem deriveCreditBalance_alias_consistent (read : BalanceReader)
     rw [hb] at h
     simp only [] at h
     by_cases hpos : amount > 0 ∧ bal + amount < Laws.maxAmount
-    · rw [if_pos hpos] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_left hpos] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
-    · rw [if_neg hpos] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_right hpos] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
 
 /-- `deriveBurnBalance` writes one cell. -/
@@ -1330,9 +1330,9 @@ theorem deriveBurnBalance_alias_consistent (read : BalanceReader)
     rw [hb] at h
     simp only [] at h
     by_cases hpre : amount > 0 ∧ amount ≤ bal
-    · rw [if_pos hpre] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_left hpre] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
-    · rw [if_neg hpre] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_right hpre] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
 
 /-- `deriveDepositBalance` writes one cell. -/
@@ -1348,9 +1348,9 @@ theorem deriveDepositBalance_alias_consistent (read : BalanceReader)
     rw [hb] at h
     simp only [] at h
     by_cases hpre : bal + amount < Laws.maxAmount
-    · rw [if_pos hpre] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_left hpre] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
-    · rw [if_neg hpre] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_right hpre] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
 
 /-- `deriveWithdrawBalance` writes one cell. -/
@@ -1366,9 +1366,9 @@ theorem deriveWithdrawBalance_alias_consistent (read : BalanceReader)
     rw [hb] at h
     simp only [] at h
     by_cases hpre : 0 < amount ∧ amount ≤ bal
-    · rw [if_pos hpre] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_left hpre] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
-    · rw [if_neg hpre] at h; simp only [Option.some.injEq] at h; subst h
+    · rw [ite_eq_right hpre] at h; simp only [Option.some.injEq] at h; subst h
       exact aliasConsistent_singleton _ _
 
 /-! ## Reader congruence

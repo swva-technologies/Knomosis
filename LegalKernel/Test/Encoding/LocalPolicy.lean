@@ -177,7 +177,7 @@ def tests : List TestCase :=
     , body := do
         let p : LocalPolicy := { clauses := [.denyTags (List.range 110)] }
         match Encodable.decode (T := LocalPolicy) (Encodable.encode p) with
-        | .ok (p', []) => assert (p' == p) "round-trip mismatch"
+        | .ok (p', []) => assertThat (p' == p) "round-trip mismatch"
         | _ => throw <| IO.userError "decoder rejected a policy under the limit"
     }
   , { name := "LocalPolicies decoder rejects an oversized inner policy"

@@ -72,16 +72,16 @@ def refusals : TestCase := {
   name := "an entry too large, empty, too late for its sender or past the horizon is refused"
   body := do
     let refused (placed : List Placement) (e : InboxEntry) : Bool := queueLane.record placed e == placed
-    assert (refused [] (entry 0 11)) "eleven slots"
-    assert (refused [] (entry 0 0)) "no slots"
-    assert (refused [] ⟨0, 1, 2⟩) "its sender accepts turn 2"
-    assert (! refused [] ⟨0, 1, 3⟩) "its sender accepts turn 3"
+    assertThat (refused [] (entry 0 11)) "eleven slots"
+    assertThat (refused [] (entry 0 0)) "no slots"
+    assertThat (refused [] ⟨0, 1, 2⟩) "its sender accepts turn 2"
+    assertThat (! refused [] ⟨0, 1, 3⟩) "its sender accepts turn 3"
     -- Ten entries of ten slots fill a turn, so 580 fill turns 3 to 60.
     let flood := queueLane.schedule (List.replicate 580 (entry 0 10))
     assertEq 60 (lastTurn flood) "the last turn of the flood"
-    assert (refused flood (entry 0 10)) "turn 61 is past the horizon"
-    assert (! refused flood (entry 0 4)) "what still fits turn 60 is taken"
-    assert (! refused flood (entry 30 10)) "a turn later the horizon has moved"
+    assertThat (refused flood (entry 0 10)) "turn 61 is past the horizon"
+    assertThat (! refused flood (entry 0 4)) "what still fits turn 60 is taken"
+    assertThat (! refused flood (entry 30 10)) "a turn later the horizon has moved"
 }
 
 /-- Accounts and callers. -/
@@ -95,11 +95,11 @@ def callers : TestCase := {
     -- The slot an entry starts at holds it; no other holds anything.
     for (slot, signer) in [(0, some 4), (1, some 5), (2, some 4), (3, some 5), (4, none)] do
       assertEq signer ((inbox.actionAt 3 slot).map (·.signer)) s!"slot {slot}"
-    assert ((inbox.actionAt 4 0).isNone) "the next turn is empty"
+    assertThat ((inbox.actionAt 4 0).isNone) "the next turn is empty"
     -- A refused call gives no number out.
     let late : InboxCall := { call 13 mine with latest := 0 }
     let inbox := Inbox.ofCalls queueLane (calls ++ [late, call 14 mine])
-    assert (inbox.book.lookup (address 13)).isNone "a refused caller has no account"
+    assertThat (inbox.book.lookup (address 13)).isNone "a refused caller has no account"
     assertEq (some 6) (inbox.book.lookup (address 14)) "the next caller gets the next number"
 }
 
@@ -121,12 +121,12 @@ def stolenKey : TestCase := {
     -- The thief signs until the budget of ten is spent.
     let es ← (List.range 10).foldlM (fun es nonce => step es (signed nonce)) nonceWitnessGenesis
     assertEq 0 (es.budgets.balance 7) "the budget is spent"
-    assert (refuses es (signed 10)) "a signed action needs a budget"
+    assertThat (refuses es (signed 10)) "a signed action needs a budget"
     let disabled ← step es ⟨.replaceKey 7 .empty, 7, .queued⟩
     assertEq 10 (expectsNonce disabled 7) "the nonce stays"
     assertEq 0 (disabled.budgets.balance 7) "the budget stays"
     let funded := { disabled with budgets := disabled.budgets.credit 7 5 }
-    assert (refuses funded (signed 10)) "the disabled key signs nothing"
+    assertThat (refuses funded (signed 10)) "the disabled key signs nothing"
     -- The owner still acts through the inbox, and can set a new key.
     let es ← step funded ⟨.freezeResource 1, 7, .queued⟩
     let es ← step es ⟨.replaceKey 7 ⟨Array.replicate 33 3⟩, 7, .queued⟩
@@ -140,9 +140,9 @@ def queuedPolicy : TestCase := {
   body := do
     let es ← step nonceWitnessGenesis
       ⟨.declareLocalPolicy { clauses := [.denyTags [3]] }, 7, .queued⟩
-    assert (refuses es ⟨.freezeResource 0, 7, .queued⟩) "the policy denies it"
-    assert (refuses es ⟨.replaceKey 7 ⟨#[1, 2]⟩, 7, .queued⟩) "a key of two bytes"
-    assert (! refuses es ⟨.revokeLocalPolicy, 7, .queued⟩) "the owner can take the policy back"
+    assertThat (refuses es ⟨.freezeResource 0, 7, .queued⟩) "the policy denies it"
+    assertThat (refuses es ⟨.replaceKey 7 ⟨#[1, 2]⟩, 7, .queued⟩) "a key of two bytes"
+    assertThat (! refuses es ⟨.revokeLocalPolicy, 7, .queued⟩) "the owner can take the policy back"
 }
 
 /-- The statements downstream units rely on. -/

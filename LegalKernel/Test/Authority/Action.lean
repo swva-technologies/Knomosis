@@ -101,18 +101,18 @@ def tests : List TestCase :=
   [ -- WU 3.1: Action constructors are value-level distinguishable.
     { name := "Action.transfer ≠ Action.mint (DecidableEq)"
     , body := do
-        assert (! decide (Action.transfer 1 2 3 4 = Action.mint 1 2 4))
+        assertThat (! decide (Action.transfer 1 2 3 4 = Action.mint 1 2 4))
           "two distinct constructors should be unequal"
     }
   , { name := "Action.transfer with different params unequal"
     , body := do
-        assert (! decide (Action.transfer 1 2 3 4 = Action.transfer 1 2 3 5))
+        assertThat (! decide (Action.transfer 1 2 3 4 = Action.transfer 1 2 3 5))
           "transfer with different amount should be unequal"
     }
   , { name := "Action.replaceKey with different actor unequal"
     , body := do
         let k : PublicKey := ⟨#[0xAA, 0xBB]⟩
-        assert (! decide (Action.replaceKey 1 k = Action.replaceKey 2 k))
+        assertThat (! decide (Action.replaceKey 1 k = Action.replaceKey 2 k))
           "replaceKey with different actor should be unequal"
     }
 
@@ -160,12 +160,12 @@ def tests : List TestCase :=
     , body := do
         let s := setBalance emptyState 1 10 100
         let a : Action := .transfer 1 10 20 30
-        assert (decide ((Action.toTransition a 10).pre s)) "pre holds at funded state"
+        assertThat (decide ((Action.toTransition a 10).pre s)) "pre holds at funded state"
     }
   , { name := "toTransition pre: transfer fails at empty state"
     , body := do
         let a : Action := .transfer 1 10 20 30
-        assert (! decide ((Action.toTransition a 10).pre emptyState)) "pre fails at empty"
+        assertThat (! decide ((Action.toTransition a 10).pre emptyState)) "pre fails at empty"
     }
   , { name := "toTransition apply_impl: transfer matches step_impl on legal step"
     , body := do
@@ -179,19 +179,19 @@ def tests : List TestCase :=
     , body := do
         let a₁ : Action := .reward 1 5 10
         let a₂ : Action := .reward 1 5 11
-        assert (decide (a₁ ≠ a₂)) "different amounts ⇒ distinct"
+        assertThat (decide (a₁ ≠ a₂)) "different amounts ⇒ distinct"
     }
   , { name := "Action.distributeOthers constructor distinguishability"
     , body := do
         let a₁ : Action := .distributeOthers 1 2 50
         let a₂ : Action := .distributeOthers 1 3 50
-        assert (decide (a₁ ≠ a₂)) "different excluded ⇒ distinct"
+        assertThat (decide (a₁ ≠ a₂)) "different excluded ⇒ distinct"
     }
   , { name := "Action.proportionalDilute constructor distinguishability"
     , body := do
         let a₁ : Action := .proportionalDilute 1 2 10
         let a₂ : Action := .proportionalDilute 1 2 11
-        assert (decide (a₁ ≠ a₂)) "different totalReward ⇒ distinct"
+        assertThat (decide (a₁ ≠ a₂)) "different totalReward ⇒ distinct"
     }
   -- Critical: reward and mint share scalar shape but must remain
   -- constructor-distinct so authority policies can grant them
@@ -200,26 +200,26 @@ def tests : List TestCase :=
     , body := do
         let a₁ : Action := .reward 1 5 10
         let a₂ : Action := .mint 1 5 10
-        assert (decide (a₁ ≠ a₂)) "reward ≠ mint at the Action layer"
+        assertThat (decide (a₁ ≠ a₂)) "reward ≠ mint at the Action layer"
     }
   -- Workstream LP / LP.4 — declareLocalPolicy / revokeLocalPolicy tests:
   , { name := "Action.declareLocalPolicy ≠ Action.revokeLocalPolicy (DecidableEq)"
     , body := do
         let p : LocalPolicy := { clauses := [] }
-        assert (! decide (Action.declareLocalPolicy p = Action.revokeLocalPolicy))
+        assertThat (! decide (Action.declareLocalPolicy p = Action.revokeLocalPolicy))
           "declareLocalPolicy and revokeLocalPolicy should be unequal"
     }
   , { name := "Action.declareLocalPolicy distinguishes by policy"
     , body := do
         let p₁ : LocalPolicy := { clauses := [.denyTags [0]] }
         let p₂ : LocalPolicy := { clauses := [.denyTags [1]] }
-        assert (! decide (Action.declareLocalPolicy p₁ = Action.declareLocalPolicy p₂))
+        assertThat (! decide (Action.declareLocalPolicy p₁ = Action.declareLocalPolicy p₂))
           "declareLocalPolicy with distinct policies should be unequal"
     }
   , { name := "Action.declareLocalPolicy ≠ Action.transfer (DecidableEq)"
     , body := do
         let p : LocalPolicy := { clauses := [] }
-        assert (! decide (Action.declareLocalPolicy p = Action.transfer 1 1 2 50))
+        assertThat (! decide (Action.declareLocalPolicy p = Action.transfer 1 1 2 50))
           "different action ctors should be unequal"
     }
   , { name := "declareLocalPolicy/revokeLocalPolicy run freezeResource 0"
@@ -236,12 +236,12 @@ def tests : List TestCase :=
   , { name := "toTransition: a top-up's precondition is the payer's gas balance"
     , body := do
         let a : Action := .topUpActionBudget 20 5
-        assert (! decide ((Action.toTransition a 10).pre emptyState))
+        assertThat (! decide ((Action.toTransition a 10).pre emptyState))
           "an unfunded payer fails the law's precondition"
         let s := setBalance emptyState 0 10 (5 * weiPerBudgetUnit)
-        assert (decide ((Action.toTransition a 10).pre s))
+        assertThat (decide ((Action.toTransition a 10).pre s))
           "a funded payer passes it"
-        assert (! decide ((Action.toTransition a 20).pre s))
+        assertThat (! decide ((Action.toTransition a 20).pre s))
           "the signer, not the recipient, is the payer"
     }
   , { name := "toTransition: a top-up whose pool credit overflows is refused"
@@ -251,10 +251,10 @@ def tests : List TestCase :=
         let a : Action := .topUpActionBudget 10 5
         let price := 5 * weiPerBudgetUnit
         let s := setBalance (setBalance emptyState 0 10 price) 0 1 (Laws.maxAmount - 10)
-        assert (! decide ((Action.toTransition a 10).pre s))
+        assertThat (! decide ((Action.toTransition a 10).pre s))
           "a credit past maxAmount fails the law's precondition"
         let s' := setBalance (setBalance emptyState 0 10 price) 0 1 (Laws.maxAmount - price - 1)
-        assert (decide ((Action.toTransition a 10).pre s'))
+        assertThat (decide ((Action.toTransition a 10).pre s'))
           "a credit just under maxAmount passes it"
     }
   ]

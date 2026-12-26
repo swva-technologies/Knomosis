@@ -31,20 +31,20 @@ def tests : List TestCase :=
   [ { name := "a balance changes the state root"
     , body := do
         let es0 := ExtendedState.empty
-        assert (commitExtendedState es0 ≠
+        assertThat (commitExtendedState es0 ≠
             commitExtendedState { es0 with base := setBalance es0.base 1 42 100 })
           "a differing balance must change the state root"
     }
   , { name := "a nonce changes the state root"
     , body := do
         let es0 := ExtendedState.empty
-        assert (commitExtendedState es0 ≠ commitExtendedState (advanceNonce es0 5))
+        assertThat (commitExtendedState es0 ≠ commitExtendedState (advanceNonce es0 5))
           "a differing nonce must change the state root"
     }
   , { name := "a registered key changes the state root"
     , body := do
         let es0 := ExtendedState.empty
-        assert (commitExtendedState es0 ≠ commitExtendedState { es0 with
+        assertThat (commitExtendedState es0 ≠ commitExtendedState { es0 with
             registry := es0.registry.insert 7 ByteArray.empty })
           "a differing registry must change the state root"
     }
@@ -56,7 +56,7 @@ def tests : List TestCase :=
         let es1 : ExtendedState := { es0 with bridge := bs1 }
         let c0 := commitExtendedState es0
         let c1 := commitExtendedState es1
-        assert (c0 ≠ c1) "post-deposit commit differs from genesis"
+        assertThat (c0 ≠ c1) "post-deposit commit differs from genesis"
     }
   , { name := "state root reflects budgets"
     , body := do
@@ -67,7 +67,7 @@ def tests : List TestCase :=
         let withBudget : Authority.ExtendedState :=
           { base with
             budgets := Authority.BudgetState.empty.credit 7 500 }
-        Test.assert
+        Test.assertThat
           (commitExtendedState base != commitExtendedState withBudget)
           "a differing budgets ledger must change the state root"
     }

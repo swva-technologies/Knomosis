@@ -41,7 +41,7 @@ def run : TestCase := {
     for (c, votes) in [(Choice.approve, 2), (.reject, 1), (.abstain, 0)] do
       assertEq votes (pr.count c) "tally"
       assertEq votes (logged.filter (isBallot 1 0 c)).length "votes logged"
-    assert (pr.outcome = .enacted) "enacted"
+    assertThat (pr.outcome = .enacted) "enacted"
     assertEq [(0, 40)] (logged.filterMap (payoutFrom 1 0)) "one payout"
     assertEq [] (logged.filterMap (payoutFrom 1 1)) "none of another resource"
     assertEq [] (logged.filterMap (payoutFrom 2 0)) "none from another room"

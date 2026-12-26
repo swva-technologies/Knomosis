@@ -96,7 +96,7 @@ def tests : List TestCase :=
         let kr := KeyRegistry.empty.register 1 (⟨#[0xAA]⟩ : PublicKey)
         let es : ExtendedState := { ExtendedState.empty with registry := kr }
         let es' := advanceNonce es 1
-        assert (es'.registry.lookup 1 = some (⟨#[0xAA]⟩ : PublicKey))
+        assertThat (es'.registry.lookup 1 = some (⟨#[0xAA]⟩ : PublicKey))
           "registry preserved"
     }
 

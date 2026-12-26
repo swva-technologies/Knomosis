@@ -142,7 +142,7 @@ def tests : List TestCase :=
         -- u64-truncating derivation would collapse these two.
         let a := cellKeyPreimage (.bridgeConsumed 0)
         let b := cellKeyPreimage (.bridgeConsumed 0x1_0000_0000_0000_0000)
-        assert (a.toList != b.toList)
+        assertThat (a.toList != b.toList)
           "deposit ids differing by exactly 2^64 must not alias"
     }
   , { name := "cell-key: write cell_key.json fixture file"

@@ -44,7 +44,7 @@ def trailingWhitespaceStripped : TestCase := {
       let chars := line.toList
       if !chars.isEmpty then
         let last := chars[chars.length - 1]!
-        assert (last != ' ' && last != '\t' && last != '\r')
+        assertThat (last != ' ' && last != '\t' && last != '\r')
           s!"line `{line}` has trailing whitespace `{last}`"
 }
 
@@ -55,17 +55,17 @@ def singleTrailingNewline : TestCase := {
     -- Test 1: input with no trailing newline gets one added.
     let input1 := "lex_id ex"
     let output1 := formatLexSource input1
-    assert (output1.endsWith "\n") "output ends with newline"
+    assertThat (output1.endsWith "\n") "output ends with newline"
     -- Test 2: input with multiple trailing newlines is normalised.
     let input2 := "lex_id ex\n\n\n\n"
     let output2 := formatLexSource input2
-    assert (output2.endsWith "\n") "output ends with one newline"
+    assertThat (output2.endsWith "\n") "output ends with one newline"
     -- Verify we don't have multiple trailing newlines: the second-
     -- to-last char should not be '\n'.
     let chars := output2.toList
     if chars.length ≥ 2 then
       let secondToLast := chars[chars.length - 2]!
-      assert (secondToLast != '\n')
+      assertThat (secondToLast != '\n')
         s!"second-to-last char is `{secondToLast}` (should not be newline)"
 }
 
@@ -80,9 +80,9 @@ def canonicaliseEventsPureUnit : TestCase := {
   body := do
     let input := "lexlaw t where\n  lex_events := do pure ()\n"
     let output := formatLexSource input
-    assert (output.contains '[' && output.contains ']')
+    assertThat (output.contains '[' && output.contains ']')
       "output contains `[]`"
-    assert (!output.contains '(')
+    assertThat (!output.contains '(')
       "output does not contain `()`"
 }
 
@@ -92,12 +92,12 @@ def canonicaliseEventsDoNothing : TestCase := {
   body := do
     let input := "lexlaw t where\n  lex_events := do nothing\n"
     let output := formatLexSource input
-    assert (output.contains '[' && output.contains ']')
+    assertThat (output.contains '[' && output.contains ']')
       "output contains `[]`"
     let containsNothing :=
       "nothing".isPrefixOf output ||
       (output.splitOn "nothing").length > 1
-    assert (!containsNothing)
+    assertThat (!containsNothing)
       "output does not contain `nothing`"
 }
 
@@ -107,7 +107,7 @@ def canonicalEventsPreserved : TestCase := {
   body := do
     let input := "  lex_events := []\n"
     let output := formatLexSource input
-    assert (output.contains '[' && output.contains ']')
+    assertThat (output.contains '[' && output.contains ']')
       "output preserves the `[]`"
 }
 
@@ -143,7 +143,7 @@ def clauseRecognition : TestCase := {
   body := do
     for kw in canonicalClauseOrder do
       let line := s!"  {kw} foo"
-      assert (isClauseStartLine line)
+      assertThat (isClauseStartLine line)
         s!"`{kw}` should be recognised as a clause-start"
 }
 
@@ -159,7 +159,7 @@ def nonClauseRecognition : TestCase := {
       ""
     ]
     for line in lines do
-      assert (!isClauseStartLine line)
+      assertThat (!isClauseStartLine line)
         s!"`{line}` should NOT be flagged as a clause-start"
 }
 
@@ -209,7 +209,7 @@ def crlfHandling : TestCase := {
   body := do
     let input := "lex_id ex\r\nlex_version \"1.0\"\r\n"
     let output := formatLexSource input
-    assert (!output.contains '\r')
+    assertThat (!output.contains '\r')
       "output contains no CR characters"
 }
 
@@ -237,9 +237,9 @@ def clauseOrderCanonicalisation : TestCase := {
       lines.idxOf? "  lex_intent \"foo\"" |>.getD 999
     let satIdx :=
       lines.idxOf? "  lex_satisfies := []" |>.getD 999
-    assert (idIdx < versionIdx) s!"lex_id at {idIdx} should precede lex_version at {versionIdx}"
-    assert (versionIdx < intentIdx) s!"lex_version should precede lex_intent"
-    assert (intentIdx < satIdx) s!"lex_intent should precede lex_satisfies"
+    assertThat (idIdx < versionIdx) s!"lex_id at {idIdx} should precede lex_version at {versionIdx}"
+    assertThat (versionIdx < intentIdx) s!"lex_version should precede lex_intent"
+    assertThat (intentIdx < satIdx) s!"lex_intent should precede lex_satisfies"
 }
 
 /-- Idempotency on a multi-clause out-of-order input. -/
@@ -277,7 +277,7 @@ def commentPreservationOnReorder : TestCase := {
       lines.idxOf? "  -- comment for lex_id" |>.getD 999
     let idIdx :=
       lines.idxOf? "  lex_id legalkernel.t" |>.getD 999
-    assert (commentIdx + 1 == idIdx)
+    assertThat (commentIdx + 1 == idIdx)
       s!"comment at {commentIdx} should immediately precede lex_id at {idIdx}"
 }
 
@@ -292,12 +292,12 @@ def commentPreludePreserved : TestCase := {
       "  lex_id legalkernel.t\n" ++
       "  lex_version \"1.0\"\n"
     let output := formatLexSource input
-    assert (output.contains '-')
+    assertThat (output.contains '-')
       "output preserves comment characters"
     let containsPrelude :=
       ("prelude comment".splitOn output.toList.toString).length > 1 ||
       (output.splitOn "prelude").length > 1
-    assert containsPrelude
+    assertThat containsPrelude
       "output contains the prelude comment"
 }
 
@@ -312,12 +312,12 @@ def multiLineEmptyEventsPureUnit : TestCase := {
       "  lex_events := do\n" ++
       "    pure ()\n"
     let output := formatLexSource input
-    assert (output.contains '[' && output.contains ']')
+    assertThat (output.contains '[' && output.contains ']')
       "output contains `[]`"
     let outputLines := output.splitOn "\n"
     let hasEventsCanonical := outputLines.any
       (fun line => stripWhitespace line == "lex_events := []")
-    assert hasEventsCanonical
+    assertThat hasEventsCanonical
       "output has canonicalised lex_events := []"
 }
 
@@ -333,7 +333,7 @@ def multiLineEmptyEventsNothing : TestCase := {
     let outputLines := output.splitOn "\n"
     let hasEventsCanonical := outputLines.any
       (fun line => stripWhitespace line == "lex_events := []")
-    assert hasEventsCanonical
+    assertThat hasEventsCanonical
       "output has canonicalised lex_events := []"
 }
 
@@ -355,7 +355,7 @@ def indentationPreserved : TestCase := {
     let outputLines := output.splitOn "\n"
     let hasIndentedContinuation := outputLines.any
       (fun line => line.startsWith "    True")
-    assert hasIndentedContinuation
+    assertThat hasIndentedContinuation
       "continuation line preserved with its indentation"
 }
 
@@ -369,15 +369,15 @@ def nonBlockContentPreserved : TestCase := {
     let input :=
       "import Foo\n\nnamespace Bar\n\nlexlaw t where\n  lex_id x\n\nend Bar\n"
     let output := formatLexSource input
-    assert (output.contains 'i' && output.contains 'B')
+    assertThat (output.contains 'i' && output.contains 'B')
       "import + namespace preserved"
     let lines := output.splitOn "\n"
     let hasImport := lines.any (fun l => l == "import Foo")
     let hasNamespace := lines.any (fun l => l == "namespace Bar")
     let hasEnd := lines.any (fun l => l == "end Bar")
-    assert hasImport "import preserved"
-    assert hasNamespace "namespace preserved"
-    assert hasEnd "end preserved"
+    assertThat hasImport "import preserved"
+    assertThat hasNamespace "namespace preserved"
+    assertThat hasEnd "end preserved"
 }
 
 /-! ## Audit-4 amendment: trailing-newline regression -/
@@ -417,10 +417,10 @@ def noSpuriousTrailingBlank : TestCase := {
       prev := line
     let nonEmpty := lines.filter (fun l => !l.isEmpty)
     -- Verify all 4 entries are present in canonical order.
-    assert (nonEmpty.contains "lexlaw foo where") "opener present"
-    assert (nonEmpty.contains "  lex_id x") "lex_id present"
-    assert (nonEmpty.contains "  lex_version \"1.0\"") "lex_version present"
-    assert (nonEmpty.contains "  lex_pre := True") "lex_pre present"
+    assertThat (nonEmpty.contains "lexlaw foo where") "opener present"
+    assertThat (nonEmpty.contains "  lex_id x") "lex_id present"
+    assertThat (nonEmpty.contains "  lex_version \"1.0\"") "lex_version present"
+    assertThat (nonEmpty.contains "  lex_pre := True") "lex_pre present"
     -- Verify they're contiguous (no blank between them) by
     -- checking the position-difference is 1.
     let idIdx := nonEmpty.idxOf? "  lex_id x" |>.getD 999
@@ -432,7 +432,7 @@ def noSpuriousTrailingBlank : TestCase := {
     assertEq (expected := 3) (actual := preIdx) "lex_pre at position 3"
     -- And verify NO internal blanks (indicates the audit-4 fix
     -- correctly stripped the trailing newline before segmenting).
-    assert (!hasInternalBlank)
+    assertThat (!hasInternalBlank)
       "no internal blank lines between sorted clauses"
 }
 

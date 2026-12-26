@@ -30,7 +30,7 @@ def tests : List TestCase :=
     , body := do
         let s := emptyState
         let t := deposit 1 10 50 0
-        assert (decide (t.pre s)) "deposit's pre is True"
+        assertThat (decide (t.pre s)) "deposit's pre is True"
     }
   , { name := "deposit adds amount to recipient's balance"
     , body := do

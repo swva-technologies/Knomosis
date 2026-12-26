@@ -354,8 +354,8 @@ def tests : List TestCase :=
               if n.toNat > rest.length + 1 && n.toNat ≤ 10 then cut := cut + 1
           if (g.batches.head?.map (·.first)).any (· < segmentSlots * g.segment) then early := early + 1
         for k in liveActionTags do
-          assert (kinds.contains k) s!"kind {k} is never read"
-        assert (early ≥ 10 && late ≥ 3 && cut ≥ 3)
+          assertThat (kinds.contains k) s!"kind {k} is never read"
+        assertThat (early ≥ 10 && late ≥ 3 && cut ≥ 3)
           s!"{early} begin early, {late} actions run on, {cut} are cut off"
     }
   , { name := "the kernel process shows the bundles that the corpus has"
@@ -363,7 +363,7 @@ def tests : List TestCase :=
         for g in genSegments 43 60 do
           let shown := bundlesFrom config (.of g.es) (readEntries g.record g.seg)
           let asked := (askedSteps g.record g.es g.seg).map fun (position, b) => (position, (stepAbi b).encode)
-          assert (shown.map (fun (position, b) => (position, (stepAbi b).encode)) == asked)
+          assertThat (shown.map (fun (position, b) => (position, (stepAbi b).encode)) == asked)
             s!"segment {g.segment} of turn {g.turn}"
         let _ : ∀ (es : ExtendedState) (st : LedgerAction), KeyInjectiveOn hashBytes (stateCellTags es) →
             (CommittedState.of es).bundle st = stepMultiBundle es st := @CommittedState.bundle_of

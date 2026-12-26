@@ -91,7 +91,7 @@ def tests : List TestCase :=
           (actual := bytes (p.root hashBytes true (openedOf hashBytes base ts))) "the pre-state's root"
         assertEq (expected := bytes (some (commitExtendedState post)))
           (actual := bytes (p.root hashBytes false (openedOf hashBytes post ts))) "the post-state's root"
-        assert (commitExtendedState base != commitExtendedState post) "the write moved the root"
+        assertThat (commitExtendedState base != commitExtendedState post) "the write moved the root"
     }
   , { name := "a write can empty a cell"
     , body := do
@@ -187,7 +187,7 @@ def tests : List TestCase :=
         let cs := [opened a, opened b]
         let p := proveCells hashBytes [a, b] cs
         let n := gapCount smtDepth cs
-        assert (n % 8 != 0) "the mask has padding"
+        assertThat (n % 8 != 0) "the mask has padding"
         assertEq (expected := rootOf [a, b]) (actual := bytes (p.root hashBytes true cs)) "honest"
         assertEq (expected := none)
           (actual := bytes ({ p with gapMask := setBitmaskBit p.gapMask n }.root hashBytes true cs))
@@ -200,11 +200,11 @@ def tests : List TestCase :=
         let root := rootOf tree
         for i in List.range p.siblings.size do
           let q := { p with siblings := p.siblings.set! i (hashBytes (p.siblings[i]!)) }
-          assert (bytes (q.root hashBytes true cs) != root) s!"sibling {i} moved"
+          assertThat (bytes (q.root hashBytes true cs) != root) s!"sibling {i} moved"
         let other := cs.set 0 ((cs[0]!).1, some (hashBytes (ByteArray.mk #[42])))
-        assert (bytes (p.root hashBytes true other) != root) "another value"
-        assert (bytes (p.root hashBytes true (cs.set 0 ((cs[0]!).1, none))) != root) "no value"
-        assert (bytes (p.root hashBytes true (cs.set 0 (key 3 3, (cs[0]!).2))) != root)
+        assertThat (bytes (p.root hashBytes true other) != root) "another value"
+        assertThat (bytes (p.root hashBytes true (cs.set 0 ((cs[0]!).1, none))) != root) "no value"
+        assertThat (bytes (p.root hashBytes true (cs.set 0 (key 3 3, (cs[0]!).2))) != root)
           "another key"
     }
   , { name := "the wire carries only the siblings that hold something"
@@ -212,7 +212,7 @@ def tests : List TestCase :=
         let cs := (tree.take 1).map opened
         let p := proveCells hashBytes tree cs
         assertEq (expected := smtDepth) (actual := gapCount smtDepth cs) "one gap per level"
-        assert (p.siblings.size ≤ 12) "a path among 20 entries is a few siblings"
+        assertThat (p.siblings.size ≤ 12) "a path among 20 entries is a few siblings"
         assertEq (expected := 32) (actual := p.gapMask.size) "and one mask bit per gap"
     }
   , { name := "one cell opens on its own"

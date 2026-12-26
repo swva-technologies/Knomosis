@@ -75,7 +75,7 @@ def slotOfElements (els : List Stream) : Stream :=
   have hall : (slotToElements slot).all
       (fun e => e.length == elementContentBytes + 1 && e.head? == some 0) = true := by
     simp [slotToElements, elementsPerSlot, elementContentBytes, List.range_succ, hlen]
-  rw [slotOfElements, if_pos hall]
+  rw [slotOfElements, ite_eq_left hall]
   have e0 := List.take_append_drop 31 slot
   have e1 := List.take_append_drop 31 (slot.drop 31)
   have e2 := List.take_append_drop 31 (slot.drop 62)
@@ -305,7 +305,7 @@ theorem headResult_toSlots {α : Type} (c : SlotCodec α) (a : α) (h : c.Writes
   simp only [hhead]
   obtain ⟨n, hn⟩ : ∃ n, slotCount (c.encode a) = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos hcount.1).symm⟩
   rw [hn] at hwindow ⊢
-  simp only [hwindow, toSlots_content _ hne, hdec, if_true]
+  simp only [hwindow, toSlots_content _ hne, hdec, ite_true]
 
 /-- Continuation slots add nothing. -/
 theorem blobDecode_continuationSlots {α : Type} (c : SlotCodec α) (n : Nat) (bs : Stream)

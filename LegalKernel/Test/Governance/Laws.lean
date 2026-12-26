@@ -80,7 +80,7 @@ private def accepts (label : String) (steps : List (Turn × ActorId × RoomActio
 private def refuses (label : String) (steps : List (Turn × ActorId × RoomAction))
     (last : Turn × ActorId × RoomAction) : IO Unit := do
   let g ← accepts label steps
-  assert (run g [last]).isNone s!"{label}: accepted"
+  assertThat (run g [last]).isNone s!"{label}: accepted"
 
 /-- Test cases for the room actions. -/
 def tests : List TestCase :=
@@ -190,10 +190,10 @@ def tests : List TestCase :=
         let treasury := treasuryOf 1
         for a in [Action.transfer 1 treasury 9 5, .withdraw 1 treasury 5 exitAddress 2,
             .burn 1 treasury 5, .replaceKey treasury (ByteArray.mk #[1])] do
-          assert (nextGovernance 0 a 9 .empty).isNone s!"{repr a} was accepted"
-        assert (nextGovernance 0 (.topUpActionBudget 9 1) treasury .empty).isNone "a top-up"
-        assert (nextGovernance 0 (.transfer 1 9 treasury 5) 9 .empty).isSome "paying one in"
-        assert (nextGovernance 0 (.transfer 1 (firstTreasury - 1) 9 5) 9 .empty).isSome
+          assertThat (nextGovernance 0 a 9 .empty).isNone s!"{repr a} was accepted"
+        assertThat (nextGovernance 0 (.topUpActionBudget 9 1) treasury .empty).isNone "a top-up"
+        assertThat (nextGovernance 0 (.transfer 1 9 treasury 5) 9 .empty).isSome "paying one in"
+        assertThat (nextGovernance 0 (.transfer 1 (firstTreasury - 1) 9 5) 9 .empty).isSome
           "the last ordinary account"
     }
   , { name := "a payout names the treasury it is paid from"

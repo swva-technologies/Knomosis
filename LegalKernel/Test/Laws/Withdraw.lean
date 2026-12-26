@@ -35,19 +35,19 @@ def tests : List TestCase :=
     , body := do
         let s := setBalance emptyState 1 10 100
         let t := withdraw 1 10 50 rcp0
-        assert (decide (t.pre s)) "withdraw with sufficient balance"
+        assertThat (decide (t.pre s)) "withdraw with sufficient balance"
     }
   , { name := "precondition: insufficient balance ⇒ false"
     , body := do
         let s := setBalance emptyState 1 10 30
         let t := withdraw 1 10 50 rcp0
-        assert (! decide (t.pre s)) "withdraw with insufficient balance"
+        assertThat (! decide (t.pre s)) "withdraw with insufficient balance"
     }
   , { name := "precondition: zero balance ⇒ false (when amount > 0)"
     , body := do
         let s := emptyState
         let t := withdraw 1 10 1 rcp0
-        assert (! decide (t.pre s)) "withdraw with zero balance"
+        assertThat (! decide (t.pre s)) "withdraw with zero balance"
     }
   -- AR.21: zero-amount withdrawals are now INADMISSIBLE (positivity
   -- clause added to `withdraw.pre`).  The pre-AR test admitted them
@@ -56,7 +56,7 @@ def tests : List TestCase :=
     , body := do
         let s := emptyState
         let t := withdraw 1 10 0 rcp0
-        assert (! decide (t.pre s)) "zero-amount withdraw must be inadmissible"
+        assertThat (! decide (t.pre s)) "zero-amount withdraw must be inadmissible"
     }
   , { name := "withdraw decreases sender's balance"
     , body := do

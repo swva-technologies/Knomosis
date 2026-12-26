@@ -46,7 +46,7 @@ def hashEncodable {T : Type} [LegalKernel.Encoding.Encodable T] (v : T) :
 structure TestCase where
   /-- Human-readable test name printed alongside the PASS / FAIL banner. -/
   name : String
-  /-- The test body.  Throw `IO.userError msg` (typically via `assert`
+  /-- The test body.  Throw `IO.userError msg` (typically via `assertThat`
       or `assertEq`) to signal failure. -/
   body : IO Unit
 
@@ -85,7 +85,7 @@ def runAll (suite : String) (ts : List TestCase) : IO Nat := do
   pure failures
 
 /-- Throw `IO.userError msg` if `cond` is false; otherwise no-op. -/
-def assert (cond : Bool) (msg : String) : IO Unit :=
+def assertThat (cond : Bool) (msg : String) : IO Unit :=
   if cond then pure () else throw (IO.userError msg)
 
 /-- Throw `IO.userError` if `actual ≠ expected`.  `expected` and

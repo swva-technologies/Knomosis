@@ -173,7 +173,7 @@ theorem signedAction_roundtrip (st : SignedAction) (rest : Stream)
   dsimp only
   rw [byteArray_roundtrip st.sig rest (by rw [hSig]; decide)]
   dsimp only
-  rw [if_pos hSig]
+  rw [ite_eq_left hSig]
 
 /-- Empty-suffix round-trip for `SignedAction`. -/
 theorem signedAction_roundtrip_empty (st : SignedAction)

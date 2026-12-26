@@ -64,26 +64,26 @@ def tests : List TestCase :=
   [ { name := "parseOptions recognises --check"
     , body := do
         let opts := parseOptions ["--check"]
-        assert opts.checkOnly "checkOnly should be set"
-        assert (!opts.canonical) "canonical should be unset"
+        assertThat opts.checkOnly "checkOnly should be set"
+        assertThat (!opts.canonical) "canonical should be unset"
     }
   , { name := "parseOptions recognises --canonical"
     , body := do
         let opts := parseOptions ["--canonical"]
-        assert opts.canonical "canonical should be set"
-        assert (!opts.checkOnly) "checkOnly should be unset"
+        assertThat opts.canonical "canonical should be set"
+        assertThat (!opts.checkOnly) "checkOnly should be unset"
     }
   , { name := "parseOptions accepts both flags simultaneously"
     , body := do
         let opts := parseOptions ["--check", "--canonical"]
-        assert opts.checkOnly "checkOnly should be set"
-        assert opts.canonical "canonical should be set"
+        assertThat opts.checkOnly "checkOnly should be set"
+        assertThat opts.canonical "canonical should be set"
     }
   , { name := "parseOptions returns defaults on empty argv"
     , body := do
         let opts := parseOptions []
-        assert (!opts.checkOnly) "default checkOnly is false"
-        assert (!opts.canonical) "default canonical is false"
+        assertThat (!opts.checkOnly) "default checkOnly is false"
+        assertThat (!opts.canonical) "default canonical is false"
     }
   -- locateFence.
   , { name := "locateFence finds well-formed fence pair"
@@ -91,7 +91,7 @@ def tests : List TestCase :=
         let contents := "header\n" ++ beginFenceMarker ++ "\nbody\n" ++ endFenceMarker ++ "\nfooter"
         match locateFence contents with
         | .ok (b, e) =>
-            assert (b < e) "begin should precede end"
+            assertThat (b < e) "begin should precede end"
             assertEq (expected := (1 : Nat)) (actual := b) "begin at line 1"
         | .error _ => throw (IO.userError "expected ok locate")
     }
@@ -136,9 +136,9 @@ def tests : List TestCase :=
         let contents := "header line\n" ++ beginFenceMarker ++ "\nold body\n" ++ endFenceMarker ++ "\nfooter line"
         match replaceFenceContent contents "new body\n" with
         | .ok newContents =>
-            assert (newContents.startsWith "header line\n") "header preserved"
-            assert (newContents.endsWith "footer line") "footer preserved"
-            assert (!containsSubstr newContents "old body") "old body removed"
+            assertThat (newContents.startsWith "header line\n") "header preserved"
+            assertThat (newContents.endsWith "footer line") "footer preserved"
+            assertThat (!containsSubstr newContents "old body") "old body removed"
         | .error _ => throw (IO.userError "expected ok replacement")
     }
   -- Renderers (determinism).  M1 emission policy returns `false`
@@ -209,7 +209,7 @@ def tests : List TestCase :=
     }
   , { name := "requiresEmission returns false on every input (M1 scope)"
     , body := do
-        assert (!requiresEmission fixtureLaw) "fixtureLaw"
+        assertThat (!requiresEmission fixtureLaw) "fixtureLaw"
         assertEq (expected := (0 : Nat)) (actual := (emittedDecls [fixtureLaw]).length)
           "emittedDecls is empty in M1"
     }
@@ -230,9 +230,9 @@ def tests : List TestCase :=
                       ++ "\nm\n" ++ beginFenceMarker ++ "\nb2\n" ++ endFenceMarker ++ "\nfoot"
         match locateAllFences contents with
         | .ok [(b1, e1), (b2, e2)] =>
-            assert (b1 < e1) "first pair ordered"
-            assert (e1 < b2) "fence 1 ends before fence 2 begins"
-            assert (b2 < e2) "second pair ordered"
+            assertThat (b1 < e1) "first pair ordered"
+            assertThat (e1 < b2) "fence 1 ends before fence 2 begins"
+            assertThat (b2 < e2) "second pair ordered"
         | _ => throw (IO.userError "expected two fence pairs")
     }
   , { name := "locateAllFences returns empty list for fenceless file"
@@ -261,8 +261,8 @@ def tests : List TestCase :=
         | .ok (b, e) =>
             let rewritten := replaceFenceAt contents b e ""
             -- The BEGIN/END markers should still have their 2-space indentation.
-            assert (containsSubstr rewritten ("  " ++ beginFenceMarker)) "BEGIN indentation preserved"
-            assert (containsSubstr rewritten ("  " ++ endFenceMarker)) "END indentation preserved"
+            assertThat (containsSubstr rewritten ("  " ++ beginFenceMarker)) "BEGIN indentation preserved"
+            assertThat (containsSubstr rewritten ("  " ++ endFenceMarker)) "END indentation preserved"
         | .error _ => throw (IO.userError "expected ok locate")
     }
   -- extractFenceContent.
@@ -298,8 +298,8 @@ def tests : List TestCase :=
   , { name := "validateAgainstRegistry catches unregistered identifier"
     , body := do
         let violations := validateAgainstRegistry [fixtureLaw] []
-        assert (violations.length > 0) "should detect missing entry"
-        assert (violations.any (fun v => containsSubstr v "example.demo"))
+        assertThat (violations.length > 0) "should detect missing entry"
+        assertThat (violations.any (fun v => containsSubstr v "example.demo"))
           "diagnostic mentions identifier"
     }
   , { name := "validateAgainstRegistry catches action_index mismatch"
@@ -310,7 +310,7 @@ def tests : List TestCase :=
             firstRelease := "v0.7.0"
             sourceLine := 1 }
         let violations := validateAgainstRegistry [fixtureLaw] [entry]
-        assert (violations.length > 0) "should detect mismatch"
+        assertThat (violations.length > 0) "should detect mismatch"
     }
   -- Audit-2: advisory-lock acquire / release semantics.  Pre-fix
   -- `appendToTargetFile`'s early-return paths (e.g. on a fence-
@@ -327,11 +327,11 @@ def tests : List TestCase :=
           System.FilePath.mk (testPath.toString ++ ".lex_codegen.lock")
         if (← lockPath.pathExists) then IO.FS.removeFile lockPath
         let acquired ← tryAcquireLock testPath
-        assert acquired "first acquire should succeed"
+        assertThat acquired "first acquire should succeed"
         -- Cleanup.
         releaseLock testPath
         let stillLocked ← lockPath.pathExists
-        assert (!stillLocked) "lock file should be removed after release"
+        assertThat (!stillLocked) "lock file should be removed after release"
     }
   , { name := "audit-2: tryAcquireLock returns false when lock is held"
     , body := do
@@ -341,7 +341,7 @@ def tests : List TestCase :=
         if (← lockPath.pathExists) then IO.FS.removeFile lockPath
         let _ ← tryAcquireLock testPath
         let secondTry ← tryAcquireLock testPath
-        assert (!secondTry) "second acquire should fail while first held"
+        assertThat (!secondTry) "second acquire should fail while first held"
         releaseLock testPath
     }
   , { name := "audit-2: releaseLock is idempotent (missing file silently OK)"
@@ -365,7 +365,7 @@ def tests : List TestCase :=
         assertEq (expected := some 42) (actual := result)
           "body ran and returned its result"
         let stillLocked ← lockPath.pathExists
-        assert (!stillLocked)
+        assertThat (!stillLocked)
           "lock file should be removed after withFileLock returns"
     }
   , { name := "audit-2: withFileLock releases on exception path"
@@ -378,9 +378,9 @@ def tests : List TestCase :=
           let _ ← withFileLock (α := Unit) testPath (throw (IO.userError "test error"))
           pure false
         catch _ => pure true
-        assert caught "exception was propagated"
+        assertThat caught "exception was propagated"
         let stillLocked ← lockPath.pathExists
-        assert (!stillLocked)
+        assertThat (!stillLocked)
           "lock file should be removed even on exception"
     }
   , { name := "audit-2: withFileLock returns none when lock is already held"
@@ -404,14 +404,14 @@ def tests : List TestCase :=
     , body := do
         let manifest1 := emitCanonicalManifest []
         let manifest2 := emitCanonicalManifest []
-        assert (manifest1 == manifest2) "manifest output is deterministic"
+        assertThat (manifest1 == manifest2) "manifest output is deterministic"
     }
   , { name := "emitCanonicalManifest contains the law-count header"
     , body := do
         let manifest := emitCanonicalManifest []
         -- Must contain the canonical header preamble for downstream
         -- diff tooling to recognise the file.
-        assert (manifest.startsWith "# Knomosis — Lex law canonical manifest")
+        assertThat (manifest.startsWith "# Knomosis — Lex law canonical manifest")
           "manifest has stable header"
     }
   , { name := "emitCanonicalManifest sorts laws by action_index"
@@ -431,10 +431,10 @@ def tests : List TestCase :=
         let aPos := manifest.splitOn "test.a"
         let bPos := manifest.splitOn "test.b"
         -- "test.a" must appear before "test.b" in the output.
-        assert (aPos.length > 1) "test.a appears in manifest"
-        assert (bPos.length > 1) "test.b appears in manifest"
+        assertThat (aPos.length > 1) "test.a appears in manifest"
+        assertThat (bPos.length > 1) "test.b appears in manifest"
         let aPrefix := aPos.headD ""
-        assert (!aPrefix.contains 'b' ||
+        assertThat (!aPrefix.contains 'b' ||
                 aPrefix.length < (bPos.headD "").length)
           "test.a appears before test.b (sorted by action_index)"
     }
@@ -446,15 +446,15 @@ def tests : List TestCase :=
     , body := do
         match (← loadCodegenInputs codegenInputsDir) with
         | .ok decls =>
-          assert (decls.length ≥ 13)
+          assertThat (decls.length ≥ 13)
             s!"expected ≥ 13 codegen inputs, got {decls.length}"
           let m1 := emitCanonicalManifest decls
           let m2 := emitCanonicalManifest decls
           let m3 := emitCanonicalManifest decls
-          assert (m1 == m2) "manifest is deterministic (1 vs 2)"
-          assert (m2 == m3) "manifest is deterministic (2 vs 3)"
+          assertThat (m1 == m2) "manifest is deterministic (1 vs 2)"
+          assertThat (m2 == m3) "manifest is deterministic (2 vs 3)"
           -- Manifest is non-trivially long (more than just header).
-          assert (m1.length > 1000)
+          assertThat (m1.length > 1000)
             s!"manifest should be > 1000 bytes for 17 laws, got {m1.length}"
         | .error msg => throw (IO.userError s!"loadCodegenInputs: {msg}")
     }
@@ -500,12 +500,12 @@ def tests : List TestCase :=
         match parseRegistry regContents with
         | .ok entries =>
           let violations := validateAgainstRegistry [decl] entries
-          assert (violations.length ≥ 1)
+          assertThat (violations.length ≥ 1)
             "expected ≥ 1 violation for mismatched action_index"
           -- Verify the diagnostic mentions the wrong index.
           let v := violations.headD ""
           let parts := v.splitOn "999"
-          assert (parts.length > 1) s!"violation should mention 999: {v}"
+          assertThat (parts.length > 1) s!"violation should mention 999: {v}"
         | .error errs => throw (IO.userError s!"registry parse failed: {errs}")
     }
   -- Audit-5 (H1): emitCanonicalManifest must produce a totally
@@ -544,9 +544,9 @@ def tests : List TestCase :=
         let alphaIdx := (m1.splitOn "alpha.law").headD ""
         let muIdx    := (m1.splitOn "mu.law").headD ""
         let zetaIdx  := (m1.splitOn "zeta.law").headD ""
-        assert (alphaIdx.length < muIdx.length)
+        assertThat (alphaIdx.length < muIdx.length)
           "alpha.law appears before mu.law in lexicographic order"
-        assert (muIdx.length < zetaIdx.length)
+        assertThat (muIdx.length < zetaIdx.length)
           "mu.law appears before zeta.law in lexicographic order"
     }
   -- Audit-5: validateAgainstRegistry catches an unknown identifier.
@@ -573,7 +573,7 @@ def tests : List TestCase :=
         match parseRegistry regContents with
         | .ok entries =>
           let violations := validateAgainstRegistry [decl] entries
-          assert (violations.length ≥ 1)
+          assertThat (violations.length ≥ 1)
             "expected ≥ 1 violation for unknown identifier"
         | .error errs => throw (IO.userError s!"registry parse failed: {errs}")
     }
@@ -592,10 +592,10 @@ def tests : List TestCase :=
             sourceLocation := { fileName := "T.lean", startPos := { line := 1, column := 0 } } }
         ]
         let src := emitAutoGenLean decls
-        assert (!src.isEmpty) "auto-gen output is non-empty"
+        assertThat (!src.isEmpty) "auto-gen output is non-empty"
         let containsTransfer :=
           (src.splitOn "legalkernel_transferConservativeProperty").length > 1
-        assert containsTransfer
+        assertThat containsTransfer
           "auto-gen output contains the expected test name"
     }
   , { name := "LX.38: emitAutoGenLean is deterministic on equal input"
@@ -632,7 +632,7 @@ def tests : List TestCase :=
         let src := emitAutoGenLean decls
         let containsCoverageNote :=
           (src.splitOn "out-of-scope for v1 auto-generator").length > 1
-        assert containsCoverageNote
+        assertThat containsCoverageNote
           "unsupported pair recorded in coverage notes"
     }
   , { name := "LX.38: emitAutoGenLean handles laws with no satisfies claims"
@@ -649,11 +649,11 @@ def tests : List TestCase :=
             sourceLocation := { fileName := "T.lean", startPos := { line := 1, column := 0 } } }
         ]
         let src := emitAutoGenLean decls
-        assert (!src.isEmpty) "output non-empty even with no claims"
+        assertThat (!src.isEmpty) "output non-empty even with no claims"
         -- Should NOT contain a per-property test for this law.
         let containsTransferTest :=
           (src.splitOn "legalkernel_transferConservativeProperty").length > 1
-        assert (!containsTransferTest)
+        assertThat (!containsTransferTest)
           "no test emitted for a law with no satisfies"
     }
   ]

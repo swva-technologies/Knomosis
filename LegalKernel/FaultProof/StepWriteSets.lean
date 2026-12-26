@@ -99,7 +99,7 @@ theorem productionApplyBudget_expectsNonce_of_ne
     congrArg (fun n : NonceState => n.next[a]?.getD 0) (kernelCoreApply_nonces es st)
   rw [h_n, LedgerAction.expectsNonce_useNonce]
   split
-  · exact if_neg (Ne.symm h_ne)
+  · exact ite_eq_right (Ne.symm h_ne)
   all_goals rfl
 
 
@@ -116,13 +116,13 @@ theorem productionApplyBudget_budget_of_ne
   | some b =>
     have hmove := budget_changes_only_by_grant_or_charge hn a
     have h1 : budgetChargeTo (st.terms.charge + budgetSold st.action) st.signer a = 0 :=
-      if_neg (Ne.symm h_signer)
+      ite_eq_right (Ne.symm h_signer)
     have h2 : budgetCreditTo st.action a = 0 := by
       unfold budgetCreditTo
       cases hc : budgetCredit st.action with
       | none => rfl
-      | some p => exact if_neg (fun h => h_credit p.1 p.2 hc h.symm)
-    rw [h1, h2, show st.terms.payTo a = 0 from if_neg (Ne.symm h_poster)] at hmove
+      | some p => exact ite_eq_right (fun h => h_credit p.1 p.2 hc h.symm)
+    rw [h1, h2, show st.terms.payTo a = 0 from ite_eq_right (Ne.symm h_poster)] at hmove
     exact hmove
 
 /-! ## Registry and local policies

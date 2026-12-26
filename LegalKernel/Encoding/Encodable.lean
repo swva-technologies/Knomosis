@@ -394,7 +394,7 @@ theorem boundedNat_roundtrip (v : BoundedNat) (rest : Stream) :
     | .error e => Except.error e) = .ok (v, rest)
   rw [cborHeadRoundtrip_append cbeTagUint v.val rest v.bound]
   dsimp only
-  rw [dif_pos v.bound]
+  rw [dite_eq_left v.bound]
 
 /-- Unconditional `BoundedNat` injectivity. -/
 theorem boundedNat_encode_injective :
@@ -482,7 +482,7 @@ theorem byteArray_roundtrip (bs : ByteArray) (rest : Stream) (h : bs.size < 256 
   dsimp only
   have hle : bs.data.toList.length ≤ (bs.data.toList ++ rest).length := by
     rw [List.length_append]; omega
-  rw [dif_pos hle]
+  rw [dite_eq_left hle]
   rw [List.take_append_of_le_length (Nat.le_refl _)]
   rw [List.drop_append_of_le_length (Nat.le_refl _)]
   rw [list_take_self_length, list_drop_self_length]
@@ -767,7 +767,7 @@ theorem uInt8_roundtrip (n : UInt8) (rest : Stream) :
   have h256 : n.toNat < 256 := by
     have h4 : (2 : Nat) ^ 8 = 256 := by decide
     omega
-  rw [dif_pos h256]
+  rw [dite_eq_left h256]
   congr 1
   congr 1
   show UInt8.ofNat n.toNat = n
@@ -792,7 +792,7 @@ theorem uInt16_roundtrip (n : UInt16) (rest : Stream) :
   have h65k : n.toNat < 65536 := by
     have h4 : (2 : Nat) ^ 16 = 65536 := by decide
     omega
-  rw [dif_pos h65k]
+  rw [dite_eq_left h65k]
   congr 1
   congr 1
   show UInt16.ofNat n.toNat = n
@@ -817,7 +817,7 @@ theorem uInt32_roundtrip (n : UInt32) (rest : Stream) :
   have h4g : n.toNat < 4294967296 := by
     have h4 : (2 : Nat) ^ 32 = 4294967296 := by decide
     omega
-  rw [dif_pos h4g]
+  rw [dite_eq_left h4g]
   congr 1
   congr 1
   show UInt32.ofNat n.toNat = n
@@ -842,7 +842,7 @@ theorem uInt64_roundtrip (n : UInt64) (rest : Stream) :
   have hp : n.toNat < 18446744073709551616 := by
     have h2 : (2 : Nat) ^ 64 = 18446744073709551616 := by decide
     omega
-  rw [dif_pos hp]
+  rw [dite_eq_left hp]
   congr 1
   congr 1
   show UInt64.ofNat n.toNat = n

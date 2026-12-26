@@ -54,7 +54,7 @@ private def withRooms : ExtendedState := { ExtendedState.empty with governance }
 /-- `v` reads back from its own bytes, with nothing left. -/
 private def readsBack {α : Type} [Encodable α] [BEq α] (v : α) (label : String) : IO Unit :=
   match Encodable.decode (T := α) (Encodable.encode v) with
-  | .ok (v', []) => assert (v == v') label
+  | .ok (v', []) => assertThat (v == v') label
   | .ok _        => throw <| IO.userError s!"{label}: bytes left over"
   | .error e     => throw <| IO.userError s!"{label}: {repr e}"
 
@@ -70,10 +70,10 @@ def tests : List TestCase :=
           readsBack c "choice"
         match Encodable.decode (T := GovernanceState) (Encodable.encode governance) with
         | .ok (g, []) =>
-          assert (g.rooms.toList == governance.rooms.toList) "rooms"
-          assert (g.roles.toList == governance.roles.toList) "roles"
-          assert (g.proposals.toList == governance.proposals.toList) "proposals"
-          assert (g.votes.toList == governance.votes.toList) "votes"
+          assertThat (g.rooms.toList == governance.rooms.toList) "rooms"
+          assertThat (g.roles.toList == governance.roles.toList) "roles"
+          assertThat (g.proposals.toList == governance.proposals.toList) "proposals"
+          assertThat (g.votes.toList == governance.votes.toList) "votes"
         | _ => throw <| IO.userError "the component does not read back"
     }
   , { name := "a hash of another length is refused"
@@ -93,27 +93,27 @@ def tests : List TestCase :=
     }
   , { name := "an empty component has no cell, a used one has one per entry"
     , body := do
-        assert (governanceCellTags .empty == []) "empty"
+        assertThat (governanceCellTags .empty == []) "empty"
         assertEq (expected := stateCellTags ExtendedState.empty |>.length)
           (actual := (stateCellTags withRooms).length - 9) "one cell per entry"
         for t in governanceCellTags governance do
-          assert (getCellValue withRooms t != canonicalAbsentValue t) s!"{repr t} has a value"
+          assertThat (getCellValue withRooms t != canonicalAbsentValue t) s!"{repr t} has a value"
     }
   , { name := "every entry moves the root"
     , body := do
         let root := commitExtendedState withRooms
         for t in governanceCellTags governance do
           let without := setCell withRooms t (canonicalAbsentValue t)
-          assert (commitExtendedState without != root) s!"{repr t} is not in the root"
+          assertThat (commitExtendedState without != root) s!"{repr t} is not in the root"
     }
   , { name := "cells written one by one rebuild the state"
     , body := do
         let copy := (governanceCellTags governance).foldl
           (fun es t => setCell es t (getCellValue withRooms t)) ExtendedState.empty
-        assert (commitExtendedState copy == commitExtendedState withRooms) "same root"
+        assertThat (commitExtendedState copy == commitExtendedState withRooms) "same root"
         let erased := (governanceCellTags governance).foldl
           (fun es t => setCell es t (canonicalAbsentValue t)) withRooms
-        assert (commitExtendedState erased == commitExtendedState ExtendedState.empty)
+        assertThat (commitExtendedState erased == commitExtendedState ExtendedState.empty)
           "erasing every cell gives the root with no rooms"
     }
   , { name := "API: one encoding names one record"

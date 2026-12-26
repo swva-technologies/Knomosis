@@ -200,11 +200,11 @@ def World.move (w : World) (block : Nat) : Move → Option World
 
 /-- The address with an account number, or the next to get one. -/
 def addressOf (w : World) (account : ActorId) : Gen EthAddress := do
-  let given := (List.range 8).map fun i => address (101 + i)
-  let fresh := given.find? fun a => (w.inbox.queue.book.lookup a).isNone
-  match given.find? fun a => w.inbox.queue.book.lookup a = some account with
+  let users := (List.range 8).map fun i => address (101 + i)
+  let fresh := users.find? fun a => (w.inbox.queue.book.lookup a).isNone
+  match users.find? fun a => w.inbox.queue.book.lookup a = some account with
   | some a => pure a
-  | none => pick (fresh.getD (address 101)) given
+  | none => pick (fresh.getD (address 101)) users
 
 /-- A call to the inbox. -/
 def genCall (w : World) (block : Nat) : Gen L1Call := do
@@ -413,13 +413,13 @@ def tests : List TestCase :=
           , ("refuted where the ledger moved", judged true)
           , ("not refuted where the ledger moved", judged false)
           , ("settled", (runs.map fun r => r.final.chain.settled.countP (·.elements ≠ [])).sum) ] do
-          assert (n ≠ 0) s!"never {what}"
+          assertThat (n ≠ 0) s!"never {what}"
         for r in runs do
           if r.watched then
             let c := r.final.chain
             for (x, p) in c.settled.zipIdx do
               assertEq (trueRoot r.final.ledger c (p + 1)) x.root s!"the root of period {p}"
-            assert (0 ∈ c.bonds ∨ r.moves.any fun m => m.move matches .chain (.release 0))
+            assertThat (0 ∈ c.bonds ∨ r.moves.any fun m => m.move matches .chain (.release 0))
               "an honest bond burned"
     }
   ]

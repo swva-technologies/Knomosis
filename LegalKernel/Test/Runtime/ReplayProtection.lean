@@ -50,7 +50,7 @@ def transferReplay : TestCase := {
     let st := mkSignedAction (.transfer 1 10 20 5) 10 es0
     let log := runtimeFoldLogged cfg ⟨0, es0⟩ [(0, st), (1, st)]
     assertEq (1 : Nat) log.length "one copy logged"
-    assert (decide ((log.filterMap LedgerAction.usedNonce?).Nodup)) "logged pairs distinct"
+    assertThat (decide ((log.filterMap LedgerAction.usedNonce?).Nodup)) "logged pairs distinct"
     let st' := signedAt (.transfer 1 10 20 5) 10 1
     let log' := runtimeFoldLogged cfg ⟨0, es0⟩ [(0, st), (1, st')]
     assertEq (2 : Nat) log'.length "control: the next nonce is logged"

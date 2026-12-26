@@ -110,9 +110,9 @@ def tests : List TestCase :=
         let r2 : DepositRecord := { resource := 1, amount := 100 }
         let r3 : DepositRecord := { resource := 2, amount := 100 }
         let r4 : DepositRecord := { resource := 1, amount := 105 }
-        assert (r1 == r2) "equal records"
-        assert (! (r1 == r3)) "distinct resources"
-        assert (! (r1 == r4)) "distinct amounts"
+        assertThat (r1 == r2) "equal records"
+        assertThat (! (r1 == r3)) "distinct resources"
+        assertThat (! (r1 == r4)) "distinct amounts"
     }
   , { name := "PendingWithdrawal equality is decidable"
     , body := do
@@ -125,8 +125,8 @@ def tests : List TestCase :=
         let w3 : PendingWithdrawal :=
           { resource := 2, recipient := EthAddress.zero, amount := 50,
             maxFee := 2, position := 0 }
-        assert (w1 == w2) "equal pending"
-        assert (! (w1 == w3)) "distinct pending"
+        assertThat (w1 == w2) "equal pending"
+        assertThat (! (w1 == w3)) "distinct pending"
     }
   -- Audit-1: encoding determinism API stability (§7.1.4 deliverable)
 

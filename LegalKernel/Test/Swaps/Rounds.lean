@@ -68,7 +68,7 @@ private def accepts (label : String) (l : Ledger) (steps : List (Turn × ActorId
 private def refuses (label : String) (l : Ledger) (steps : List (Turn × ActorId × SwapAction))
     (last : Turn × ActorId × SwapAction) : IO Unit := do
   let l ← accepts label l steps
-  assert (step l last).isNone s!"{label}: accepted"
+  assertThat (step l last).isNone s!"{label}: accepted"
 
 /-- Round 1, turns 2 and 3: 7 sells ETH twice, 8 sells BOLD. -/
 private def ordered : List (Turn × ActorId × SwapAction) :=
@@ -92,7 +92,7 @@ def tests : List TestCase :=
         let l ← accepts "both" l settled
         assertEq [490000, 519940, 509970, 480000, 1000030, 2000060] (balances l) "balances"
         assertEq (some ⟨1, .zero, 0, 0⟩) l.swaps.pool "nothing is owed"
-        assert (l.swaps.rounds.isEmpty && l.swaps.orders.isEmpty) "nothing is left"
+        assertThat (l.swaps.rounds.isEmpty && l.swaps.orders.isEmpty) "nothing is left"
     }
   , { name := "the next round trades against what the pool does not owe"
     , body := do
@@ -140,11 +140,11 @@ def tests : List TestCase :=
         let root := commitExtendedState es
         assertEq 6 (swapCellTags l.swaps).length "the pool, two rounds and three orders"
         for t in swapCellTags l.swaps do
-          assert (commitExtendedState (setCell es t (canonicalAbsentValue t)) != root)
+          assertThat (commitExtendedState (setCell es t (canonicalAbsentValue t)) != root)
             s!"{repr t} is not in the root"
         let copy := (swapCellTags l.swaps).foldl
           (fun to t => setCell to t (getCellValue es t)) ExtendedState.empty
-        assert (commitExtendedState copy == root) "cells written one by one rebuild the state"
+        assertThat (commitExtendedState copy == root) "cells written one by one rebuild the state"
     }
   ]
 

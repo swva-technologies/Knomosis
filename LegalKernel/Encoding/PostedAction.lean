@@ -80,7 +80,7 @@ theorem readShort_encodeShort (n k : Nat) (rest : Stream)
   have hw := shortWidth_le n k h
   have hbyte : (UInt8.ofNat (shortWidth n)).toNat = shortWidth n := by
     rw [UInt8.toNat_ofNat']; exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt hw hk)
-  simp only [encodeShort, List.cons_append, readShort, hbyte, if_pos hw,
+  simp only [encodeShort, List.cons_append, readShort, hbyte, ite_eq_left hw,
     natFromBytesLE_append_natToBytesLE n _ rest (lt_pow_shortWidth n), Except.toOption]
 
 /-- A short number's length. -/
@@ -137,7 +137,7 @@ theorem readKey_encodeKey (key : PublicKey) (rest : Stream) (h : key.size ≤ co
   have hw : (UInt8.ofNat key.size).toNat = key.size := by
     rw [UInt8.toNat_ofNat']
     exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt h (by decide))
-  simp only [encodeKey, List.cons_append, readKey, hw, if_pos h,
+  simp only [encodeKey, List.cons_append, readKey, hw, ite_eq_left h,
     readBytes_append _ _ key.size (show key.data.toList.length = key.size from rfl),
     Option.map_some]
 

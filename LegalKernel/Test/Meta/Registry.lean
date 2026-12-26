@@ -58,7 +58,7 @@ private def probeThm : Name := `RegistryProbe.probeThm
 private def withAxiomConsumer (env : Environment) : IO Environment := do
   let ty : Expr := mkApp3 (.const ``Eq [1]) (.const ``Nat []) (mkNatLit 0) (mkNatLit 0)
   let addOrThrow (e : Environment) (d : Declaration) : IO Environment :=
-    match e.addDeclCore 0 d none with
+    match e.addDeclCore 0 1000 d none with
     | .ok e' => pure e'
     | .error _ => throw (IO.userError s!"could not add {d.getNames}")
   let env ← addOrThrow env <| .axiomDecl

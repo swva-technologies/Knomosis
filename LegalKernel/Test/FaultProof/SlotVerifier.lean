@@ -65,14 +65,14 @@ def tests : List TestCase :=
         for c in genCases 31 400 do
           let p := postedOf c
           let slots := toSlots p.encode
-          assert (settles c.es c.idx slots) s!"kind {p.action.tag}, signer {p.signer}"
+          assertThat (settles c.es c.idx slots) s!"kind {p.action.tag}, signer {p.signer}"
           match runtimeStep config c.es c.idx (p.toLedger c.es rates) with
           | .ok es' =>
             assertEq (commitExtendedState es')
               (commitExtendedState (slotStep config c.es c.idx rates slots)) "the ledger ran it"
             moved := moved + 1
           | .error _ => still := still + 1
-        assert (moved ≥ 50 && still ≥ 50) s!"{moved} run, {still} refused"
+        assertThat (moved ≥ 50 && still ≥ 50) s!"{moved} run, {still} refused"
     }
   , { name := "spoiled bytes get a root, and leave the state alone"
     , body := do
@@ -80,7 +80,7 @@ def tests : List TestCase :=
         let windows := (liveActionTags.flatMapM fun k => replicateGen 6 (wireWindow k)).run' 17
         for els in windows do
           let slots := slotsOfElements els
-          assert (settles c.es c.idx slots) "a verdict"
+          assertThat (settles c.es c.idx slots) "a verdict"
           if (headResult postedCodec slots).isNone then
             assertEq (some (commitExtendedState c.es))
               (verdict c.es c.idx slots ⟨[], ⟨[], .empty, #[]⟩⟩) "no cells needed"
@@ -92,7 +92,7 @@ def tests : List TestCase :=
           let slots := toSlots p.encode
           if (headResult postedCodec slots).isSome then
             let b := slotBundle hashBytes c.es rates slots
-            assert ((verdict c.es c.idx slots { b with cells := b.cells.drop 1 }).isNone)
+            assertThat ((verdict c.es c.idx slots { b with cells := b.cells.drop 1 }).isNone)
               s!"kind {p.action.tag}"
     }
   , { name := "API stability: the two theorems about a slot"

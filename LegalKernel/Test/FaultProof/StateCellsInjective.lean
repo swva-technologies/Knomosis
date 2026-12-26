@@ -122,14 +122,14 @@ def tests : List TestCase :=
   , { name := "live entries in every keyed sub-state are enumerated"
     , body := do
         let tags := stateCellTags populated
-        assert (tags.contains (.nonce 7)) "nonce"
-        assert (tags.contains (.registry 7)) "registry"
-        assert (tags.contains (.localPolicy 7)) "localPolicy"
-        assert (tags.contains (.bridgeConsumed 11)) "bridgeConsumed"
-        assert (tags.contains (.bridgePending 4)) "bridgePending"
-        assert (tags.contains (.budget 7)) "budget"
-        assert (tags.contains (.balance 1 7)) "balance, resource 1"
-        assert (tags.contains (.balance 2 7)) "balance, resource 2"
+        assertThat (tags.contains (.nonce 7)) "nonce"
+        assertThat (tags.contains (.registry 7)) "registry"
+        assertThat (tags.contains (.localPolicy 7)) "localPolicy"
+        assertThat (tags.contains (.bridgeConsumed 11)) "bridgeConsumed"
+        assertThat (tags.contains (.bridgePending 4)) "bridgePending"
+        assertThat (tags.contains (.budget 7)) "budget"
+        assertThat (tags.contains (.balance 1 7)) "balance, resource 1"
+        assertThat (tags.contains (.balance 2 7)) "balance, resource 2"
     }
   , { name := "a present-empty registry key is not an absent one"
     , body := do
@@ -140,10 +140,10 @@ def tests : List TestCase :=
         -- different states and must be different cells.
         let withEmpty : ExtendedState :=
           { populated with registry := populated.registry.insert 8 ByteArray.empty }
-        assert ((getCellValue withEmpty (.registry 8)).toList
+        assertThat ((getCellValue withEmpty (.registry 8)).toList
                   != (getCellValue populated (.registry 8)).toList)
           "present-empty must differ from absent"
-        assert ((commitExtendedState withEmpty).toList
+        assertThat ((commitExtendedState withEmpty).toList
                   != (commitExtendedState populated).toList)
           "and must move the root"
     }
@@ -178,7 +178,7 @@ def tests : List TestCase :=
           let live : OpenedCell :=
             (smtCellKey hashBytes t, some (hashBytes (getCellValue populated t)))
           let root := (proveStateCells hashBytes populated [t]).root hashBytes true [live]
-          assert (root != some (commitExtendedState populated))
+          assertThat (root != some (commitExtendedState populated))
             s!"a live leaf must not reach the root for {repr t}"
     }
   , { name := "a live cell opens against the published root"
@@ -200,7 +200,7 @@ def tests : List TestCase :=
         -- verifier could not decide present-vs-absent from the value.
         let zeroed : ExtendedState :=
           { populated with base := LegalKernel.setBalance populated.base 3 9 0 }
-        assert ((stateCellTags zeroed).contains (.balance 3 9))
+        assertThat ((stateCellTags zeroed).contains (.balance 3 9))
           "the zero balance IS a live map entry"
         assertEq (expected := (canonicalAbsentValue (CellTag.balance 3 9)).toList)
           (actual := (getCellValue zeroed (.balance 3 9)).toList)

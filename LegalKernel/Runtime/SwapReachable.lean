@@ -102,7 +102,7 @@ private theorem transfer_moves {s : State} {r : ResourceId} {source to : ActorId
   have h_le : amount ≤ getBalance s r source := h.1
   dsimp only
   unfold step_impl
-  rw [if_pos h]
+  rw [ite_eq_left h]
   simp only [Laws.transfer]
   refine ⟨?_, ?_, fun r' hr a => ?_⟩
   · rw [getBalance_setBalance_other _ _ _ _ _ _ (.inr hne.symm), getBalance_setBalance_same]
@@ -181,7 +181,7 @@ private theorem runtimeFold_bounded (cfg : RuntimeConfig) (p : ReplayPoint)
   intro r a
   rw [(runtimeStep_fields cfg p.state es' pos st hok).1]
   unfold step_impl
-  rw [if_pos hpre]
+  rw [ite_eq_left hpre]
   exact balancesBounded_apply_impl st.action st.signer p.state.base h hpre r a
 
 /-- **One price for a round.**  After any run from a state without swaps,

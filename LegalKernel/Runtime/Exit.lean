@@ -238,7 +238,7 @@ private theorem shown_eq {H : ByteArray → ByteArray} {book : AddressBook}
   obtain ⟨es', h_es', h_datum⟩ := openedState_of_reads es h_bounds _ (c.cells record)
     (lookup_openings es _ openings h_len h)
   unfold shown
-  simp only [h_es', guard, h_len, h_all, and_self, if_true]
+  simp only [h_es', guard, h_len, h_all, and_self, ite_true]
   exact payment_congr book record c h_datum
 
 /-- **The bridge pays only what the ledger owes.**  If a claim's openings pass

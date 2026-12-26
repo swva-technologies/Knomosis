@@ -66,7 +66,7 @@ def emptyDiffOnEqual : TestCase := {
   name := "LX.34: equal LawDecls produce all-none clause diffs"
   body := do
     let diff := computeLawDiff fixtureLawDecl fixtureLawDecl
-    assert diff.isEmpty "diff is empty (all clauses unchanged)"
+    assertThat diff.isEmpty "diff is empty (all clauses unchanged)"
 }
 
 /-- A `pre` change produces exactly `preDiff = some _`. -/
@@ -76,8 +76,8 @@ def preChangeDiff : TestCase := {
     let after := { fixtureLawDecl with
       preExpr := "amount > 0 ∧ amount ≤ 2^32" }
     let diff := computeLawDiff fixtureLawDecl after
-    assert diff.preDiff.isSome "preDiff is some"
-    assert diff.implDiff.isNone "implDiff is none"
+    assertThat diff.preDiff.isSome "preDiff is some"
+    assertThat diff.implDiff.isNone "implDiff is none"
 }
 
 /-- An `intent` change produces `intentDiff`. -/
@@ -87,8 +87,8 @@ def intentChangeDiff : TestCase := {
     let after := { fixtureLawDecl with
       intent := "Move balance with new constraint." }
     let diff := computeLawDiff fixtureLawDecl after
-    assert diff.intentDiff.isSome "intentDiff is some"
-    assert diff.preDiff.isNone "preDiff is none"
+    assertThat diff.intentDiff.isSome "intentDiff is some"
+    assertThat diff.preDiff.isNone "preDiff is none"
 }
 
 /-- An `action_index` change produces `actionIndexDiff`. -/
@@ -97,7 +97,7 @@ def actionIndexChangeDiff : TestCase := {
   body := do
     let after := { fixtureLawDecl with actionIndex := 18 }
     let diff := computeLawDiff fixtureLawDecl after
-    assert diff.actionIndexDiff.isSome "actionIndexDiff is some"
+    assertThat diff.actionIndexDiff.isSome "actionIndexDiff is some"
 }
 
 /-- Multiple clause changes produce multiple diffs. -/
@@ -109,10 +109,10 @@ def multipleClauseChangeDiff : TestCase := {
       implBlock := "fun s => setBalance s 0 0 0",
       intent := "completely rewritten" }
     let diff := computeLawDiff fixtureLawDecl after
-    assert diff.preDiff.isSome "preDiff is some"
-    assert diff.implDiff.isSome "implDiff is some"
-    assert diff.intentDiff.isSome "intentDiff is some"
-    assert diff.actionIndexDiff.isNone "actionIndexDiff is none"
+    assertThat diff.preDiff.isSome "preDiff is some"
+    assertThat diff.implDiff.isSome "implDiff is some"
+    assertThat diff.intentDiff.isSome "intentDiff is some"
+    assertThat diff.actionIndexDiff.isNone "actionIndexDiff is none"
 }
 
 /-! ## AR.7 / M-6 — widened paramsDiff and proofOverridesDiff
@@ -134,7 +134,7 @@ def paramsTypeChangeDiff : TestCase := {
     let after := { fixtureLawDecl with
       params := [{ name := "amount", type := "Nat",    kind := .explicit }] }
     let diff := computeLawDiff before after
-    assert diff.paramsDiff.isSome "paramsDiff is some on type change"
+    assertThat diff.paramsDiff.isSome "paramsDiff is some on type change"
 }
 
 /-- AR.7: a param-kind-only change populates `paramsDiff`. -/
@@ -146,7 +146,7 @@ def paramsKindChangeDiff : TestCase := {
     let after := { fixtureLawDecl with
       params := [{ name := "α", type := "Type", kind := .implicit }] }
     let diff := computeLawDiff before after
-    assert diff.paramsDiff.isSome "paramsDiff is some on kind change"
+    assertThat diff.paramsDiff.isSome "paramsDiff is some on kind change"
 }
 
 /-- AR.7: a proof-override-body-only change (same property, different
@@ -163,7 +163,7 @@ def proofOverridesBodyChangeDiff : TestCase := {
       proofOverrides :=
         [{ property := "conservative", tacticBlock := "by simp" }] }
     let diff := computeLawDiff before after
-    assert diff.proofOverridesDiff.isSome
+    assertThat diff.proofOverridesDiff.isSome
       "proofOverridesDiff is some on body change"
 }
 
@@ -275,7 +275,7 @@ def refinementProofPresent : TestCase := {
     let after := { fixtureLawDecl with
       proofOverrides := [{ property := "refinement_v1_0",
                            tacticBlock := "by intro h; exact h.left" }] }
-    assert (hasRefinementProof "1.0.0" after)
+    assertThat (hasRefinementProof "1.0.0" after)
       "refinement_v1_0 should be present"
 }
 
@@ -283,7 +283,7 @@ def refinementProofPresent : TestCase := {
 def refinementProofMissing : TestCase := {
   name := "LX.35: hasRefinementProof returns false when proof is missing"
   body := do
-    assert (!hasRefinementProof "1.0.0" fixtureLawDecl)
+    assertThat (!hasRefinementProof "1.0.0" fixtureLawDecl)
       "refinement_v1_0 should be missing"
 }
 
@@ -308,9 +308,9 @@ def checkRefinementProofIO : TestCase := {
       proofOverrides := [{ property := "refinement_v1_0",
                            tacticBlock := "by exact h.left" }] }
     let result ← checkRefinementProof "1.0.0" after
-    assert result "checkRefinementProof returns true"
+    assertThat result "checkRefinementProof returns true"
     let result2 ← checkRefinementProof "1.0.0" fixtureLawDecl
-    assert (!result2) "checkRefinementProof returns false on missing proof"
+    assertThat (!result2) "checkRefinementProof returns false on missing proof"
 }
 
 /-- `checkVersionDeclaration` returns `.ok ()` when declared bump
@@ -429,8 +429,8 @@ def formatLawDiffNonEmpty : TestCase := {
     let diff := computeDeploymentDiff [fixtureLawDecl] [after]
     let modified := diff.lawsModified.head!
     let output := formatLawDiff modified
-    assert (!output.isEmpty) "format output is non-empty"
-    assert (output.contains '\n') "format output contains newlines"
+    assertThat (!output.isEmpty) "format output is non-empty"
+    assertThat (output.contains '\n') "format output contains newlines"
 }
 
 /-! ## Reformatting invariance -/
@@ -444,7 +444,7 @@ def reformattingProducesEmptyDiff : TestCase := {
     match LawDecl.fromJson json with
     | .ok decoded =>
       let diff := computeLawDiff fixtureLawDecl decoded
-      assert diff.isEmpty "round-tripped diff is empty"
+      assertThat diff.isEmpty "round-tripped diff is empty"
     | .error msg =>
       throw (IO.userError s!"unexpected decode failure: {msg}")
 }
@@ -598,11 +598,11 @@ def combineDiffsTest : TestCase := {
 def gitRefRejectsFlagInjection : TestCase := {
   name := "audit: isSafeGitRef rejects flag-shaped refs"
   body := do
-    assert (!isSafeGitRef "--upload-pack=evil")
+    assertThat (!isSafeGitRef "--upload-pack=evil")
       "should reject --upload-pack=evil"
-    assert (!isSafeGitRef "-rf")
+    assertThat (!isSafeGitRef "-rf")
       "should reject -rf"
-    assert (!isSafeGitRef "--exec=cmd")
+    assertThat (!isSafeGitRef "--exec=cmd")
       "should reject --exec=cmd"
 }
 
@@ -610,20 +610,20 @@ def gitRefRejectsFlagInjection : TestCase := {
 def gitRefRejectsControlChars : TestCase := {
   name := "audit: isSafeGitRef rejects empty + control-char refs"
   body := do
-    assert (!isSafeGitRef "") "should reject empty"
-    assert (!isSafeGitRef "ref\nwith\nnewlines") "should reject newlines"
-    assert (!isSafeGitRef "ref\twith\ttabs") "should reject tabs"
+    assertThat (!isSafeGitRef "") "should reject empty"
+    assertThat (!isSafeGitRef "ref\nwith\nnewlines") "should reject newlines"
+    assertThat (!isSafeGitRef "ref\twith\ttabs") "should reject tabs"
 }
 
 /-- `isSafeGitRef` accepts canonical ref formats. -/
 def gitRefAcceptsCanonical : TestCase := {
   name := "audit: isSafeGitRef accepts canonical ref formats"
   body := do
-    assert (isSafeGitRef "main") "main branch"
-    assert (isSafeGitRef "v1.0.0") "tag"
-    assert (isSafeGitRef "feature/foo") "branch with slash"
-    assert (isSafeGitRef "abc123def456") "hash"
-    assert (isSafeGitRef "HEAD~1") "relative ref"
+    assertThat (isSafeGitRef "main") "main branch"
+    assertThat (isSafeGitRef "v1.0.0") "tag"
+    assertThat (isSafeGitRef "feature/foo") "branch with slash"
+    assertThat (isSafeGitRef "abc123def456") "hash"
+    assertThat (isSafeGitRef "HEAD~1") "relative ref"
 }
 
 /-- `parseLawDeclFromGitRef` rejects unsafe refs without invoking git. -/
@@ -637,7 +637,7 @@ def gitRefValidationInParseLawDeclFromGitRef : TestCase := {
     catch e =>
       let msg := e.toString
       let hasSecurityMsg := (msg.splitOn "unsafe").length > 1
-      assert hasSecurityMsg s!"expected 'unsafe' in error msg; got `{msg}`"
+      assertThat hasSecurityMsg s!"expected 'unsafe' in error msg; got `{msg}`"
 }
 
 /-! ## Audit-4 amendment: additional git-attack-vector regression tests -/
@@ -650,10 +650,10 @@ def gitRefValidationInParseLawDeclFromGitRef : TestCase := {
 def gitRefRejectsColons : TestCase := {
   name := "audit-4: isSafeGitRef rejects refs containing `:`"
   body := do
-    assert (!isSafeGitRef "HEAD~1:../../../etc/passwd")
+    assertThat (!isSafeGitRef "HEAD~1:../../../etc/passwd")
       "should reject `:` in ref"
-    assert (!isSafeGitRef "main:malicious") "should reject ref:path syntax"
-    assert (!isSafeGitRef ":./trick") "should reject leading colon"
+    assertThat (!isSafeGitRef "main:malicious") "should reject ref:path syntax"
+    assertThat (!isSafeGitRef ":./trick") "should reject leading colon"
 }
 
 /-- `isSafeGitPath` rejects empty paths, parent-directory
@@ -662,21 +662,21 @@ def gitPathValidator : TestCase := {
   name := "audit-4: isSafeGitPath rejects unsafe paths"
   body := do
     -- Empty.
-    assert (!isSafeGitPath "") "should reject empty"
+    assertThat (!isSafeGitPath "") "should reject empty"
     -- Parent-directory escapes.
-    assert (!isSafeGitPath "../etc/passwd") "should reject leading ../"
-    assert (!isSafeGitPath "foo/../bar") "should reject embedded /../"
-    assert (!isSafeGitPath "foo/..") "should reject trailing /.."
+    assertThat (!isSafeGitPath "../etc/passwd") "should reject leading ../"
+    assertThat (!isSafeGitPath "foo/../bar") "should reject embedded /../"
+    assertThat (!isSafeGitPath "foo/..") "should reject trailing /.."
     -- Control characters.
-    assert (!isSafeGitPath "foo\nbar") "should reject newline"
-    assert (!isSafeGitPath "foo\x00bar") "should reject NUL"
+    assertThat (!isSafeGitPath "foo\nbar") "should reject newline"
+    assertThat (!isSafeGitPath "foo\x00bar") "should reject NUL"
     -- Canonical paths accepted.
-    assert (isSafeGitPath "Lex/Inputs/foo.json")
+    assertThat (isSafeGitPath "Lex/Inputs/foo.json")
       "should accept canonical path"
-    assert (isSafeGitPath "Tools/Foo.lean") "should accept Lean source path"
+    assertThat (isSafeGitPath "Tools/Foo.lean") "should accept Lean source path"
     -- Paths starting with `-` are SAFE because they're prefixed
     -- with `<ref>:` in `git show`'s arg.
-    assert (isSafeGitPath "-rf") "should accept dash-prefixed path"
+    assertThat (isSafeGitPath "-rf") "should accept dash-prefixed path"
 }
 
 /-- `gitShow` returns `none` for unsafe paths without
@@ -703,7 +703,7 @@ def gitLsTreeRejectsUnsafeDir : TestCase := {
     | .ok _ => throw (IO.userError "expected .error, got .ok")
     | .error msg =>
       let hasSec := (msg.splitOn "unsafe").length > 1
-      assert hasSec s!"expected 'unsafe' in error msg; got `{msg}`"
+      assertThat hasSec s!"expected 'unsafe' in error msg; got `{msg}`"
 }
 
 /-- Regression: `satisfiesDiff` includes args.  Pre-audit-4, a
@@ -718,7 +718,7 @@ def satisfiesDiffIncludesArgs : TestCase := {
     let after := { fixtureLawDecl with
       satisfies := [{ name := "local", args := ["[r, s]"] }] }
     let diff := computeLawDiff before after
-    assert diff.satisfiesDiff.isSome
+    assertThat diff.satisfiesDiff.isSome
       "differing args MUST produce a satisfies diff"
 }
 
@@ -781,14 +781,14 @@ def classifyMajorOnRegistryEffectOnly : TestCase := {
 def gitPathRejectsAbsolute : TestCase := {
   name := "audit-5: isSafeGitPath rejects absolute paths"
   body := do
-    assert (!isSafeGitPath "/etc/passwd") "should reject /etc/passwd"
-    assert (!isSafeGitPath "/usr/local/bin") "should reject /usr/..."
-    assert (!isSafeGitPath "/") "should reject root"
+    assertThat (!isSafeGitPath "/etc/passwd") "should reject /etc/passwd"
+    assertThat (!isSafeGitPath "/usr/local/bin") "should reject /usr/..."
+    assertThat (!isSafeGitPath "/") "should reject root"
     -- Backslash defense: Windows-style paths should be rejected.
-    assert (!isSafeGitPath "Foo\\Bar.lean") "should reject backslash"
+    assertThat (!isSafeGitPath "Foo\\Bar.lean") "should reject backslash"
     -- Canonical relative paths still accepted.
-    assert (isSafeGitPath "Tools/Foo.lean") "should accept relative"
-    assert (isSafeGitPath "Lex/Inputs/foo.json")
+    assertThat (isSafeGitPath "Tools/Foo.lean") "should accept relative"
+    assertThat (isSafeGitPath "Lex/Inputs/foo.json")
       "should accept canonical sidecar path"
 }
 
@@ -806,7 +806,7 @@ def lawDiffIsEmptyChecksVersion : TestCase := {
   body := do
     let after := { fixtureLawDecl with version := "1.0.1" }
     let diff := computeLawDiff fixtureLawDecl after
-    assert (!diff.isEmpty)
+    assertThat (!diff.isEmpty)
       "version-only change should NOT be reported as empty diff"
 }
 
@@ -879,7 +879,7 @@ def manifestHashAdditionDistinguishable : TestCase := {
     let h2 := LegalKernel.DSL.computeManifestHash
       "ex" ByteArray.empty "1.0" []
       [("A", "A", "1.0"), ("B", "B", "1.0")] [] []
-    assert (h1.toList != h2.toList)
+    assertThat (h1.toList != h2.toList)
       "adding a law changes the hash"
 }
 
@@ -894,7 +894,7 @@ def manifestHashLawIdentDistinguishable : TestCase := {
     let h2 := LegalKernel.DSL.computeManifestHash
       "ex" ByteArray.empty "1.0" []
       [("Transfer", "LegalKernel.Laws.somethingElse", "1.0")] [] []
-    assert (h1.toList != h2.toList)
+    assertThat (h1.toList != h2.toList)
       "different lawIdent for same localName produces different hash"
 }
 

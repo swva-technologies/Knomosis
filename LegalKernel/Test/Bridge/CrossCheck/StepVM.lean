@@ -541,7 +541,7 @@ def tests : List Test.TestCase :=
           match j with
           | .obj fields => (fields.find? (fun p => p.1 = k)).map Prod.snd
           | _           => none
-        Test.assert (multiProofGoldens.length > 0)
+        Test.assertThat (multiProofGoldens.length > 0)
           "the multiproof goldens must be non-empty"
         for g in multiProofGoldens do
           match get g "variant", get g "postStateRootHex",
@@ -550,7 +550,7 @@ def tests : List Test.TestCase :=
             some (.str pre) =>
             Test.assertEq (expected := published) (actual := fold)
               s!"{v}: the fold must land on the production advance's root"
-            Test.assert ((fold != pre) == (v != "replaceKeyWrongLength"))
+            Test.assertThat ((fold != pre) == (v != "replaceKeyWrongLength"))
               s!"{v}: the fold must move the root unless the width gate refuses the action"
           | _, _, _, _ => throw <| IO.userError "malformed multiproof golden"
     }

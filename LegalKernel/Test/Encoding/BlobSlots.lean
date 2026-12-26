@@ -69,11 +69,11 @@ def generatedRoundTrip : TestCase := {
   name := "a blob gives back generated actions of every kind"
   body := do
     let ps := generated 12 7
-    assert (liveActionTags.all fun k => ps.any fun p => p.action.tag == k) "every kind drawn"
+    assertThat (liveActionTags.all fun k => ps.any fun p => p.action.tag == k) "every kind drawn"
     let slots := blobEncode postedCodec ps 9
-    assert (slots.all (·.length == slotContentBytes + 1)) "slot width"
+    assertThat (slots.all (·.length == slotContentBytes + 1)) "slot width"
     let wire := slots.map slotToElements
-    assert (wire.all fun els => els.length == elementsPerSlot &&
+    assertThat (wire.all fun els => els.length == elementsPerSlot &&
       els.all fun e => e.length == 32 && e.head? == some 0) "element shape"
     assertEq ps (blobDecode postedCodec (wire.map slotOfElements)) "actions"
     assertEq slots.length (slotResults postedCodec slots).length "one result a slot"
@@ -86,7 +86,7 @@ def largestPolicy : TestCase := {
   body := do
     let p : LocalPolicy :=
       { clauses := [.requireRecipientIn 1 ((List.range 109).map UInt64.ofNat)] }
-    assert (decide (Action.fieldsBounded (.declareLocalPolicy p))) "policy inside its limit"
+    assertThat (decide (Action.fieldsBounded (.declareLocalPolicy p))) "policy inside its limit"
     let a := { posted (.declareLocalPolicy p) with signer := 0xFFFFFFFFFFFFFFFF, limits := {} }
     assertEq maxActionSlots (toSlots a.encode).length "slots"
     assertEq [a] (blobDecode postedCodec (blobEncode postedCodec [a] 3)) "round trip"
@@ -140,7 +140,7 @@ def randomSlots : TestCase := {
       let row := slots.set i ((slots[i]!).set j b)
       let as := blobDecode postedCodec row
       pure (as.all fun a => (toSlots a.encode).all (row.contains ·)))).run' 3
-    assert (hits.all id) "a result with another spelling"
+    assertThat (hits.all id) "a result with another spelling"
     let noise := (Gen.replicateGen 64 (wireBytes 124)).run' 5
     assertEq [] (blobDecode postedCodec (noise.map (·.data.toList))) "random slots"
 }
@@ -190,13 +190,13 @@ def openings : TestCase := {
       let n := slotsToOpen size s 8
       let first := 64 * (elementsPerSlot * s / 64)
       let last := (elementsPerSlot * (s + n) + 63) / 64 * 64
-      assert (last - first ≤ 128) "at most two cells"
+      assertThat (last - first ≤ 128) "at most two cells"
       let values := (data.drop first).take (last - first)
-      assert (openList.verifyOpen (openList.commit data) first values ()) "opens"
+      assertThat (openList.verifyOpen (openList.commit data) first values ()) "opens"
       let slots := openedSlots first values s n
       assertEq ((whole.drop s).take 8)
         ((List.range 8).map (slotResult postedCodec slots)) s!"segment {j}"
-      assert (!openList.verifyOpen data first (values.set 3 [1]) ()) "a false opening"
+      assertThat (!openList.verifyOpen data first (values.set 3 [1]) ()) "a false opening"
     -- The theorem's hypotheses hold together: segment 0 of this batch.
     let _ : ∀ (data values : List Stream),
         openList.verifyOpen (openList.commit data) 0 values () = true →

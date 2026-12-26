@@ -125,7 +125,7 @@ def hasSourceRange (env : Environment) (decl : Name) : Bool :=
 def theorems (env : Environment) : Array DeclInfo := Id.run do
   let tagged := allTags env
   let mut out : Array DeclInfo := #[]
-  for (name, info) in env.constants.map₁.toList do
+  for (name, info) in env.constants.map₁ do
     if let .thmInfo _ := info then
       if name.isInternalDetail then continue
       -- Keep only declarations written in source: equation lemmas,

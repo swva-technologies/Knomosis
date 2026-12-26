@@ -279,7 +279,6 @@ private theorem governance_cases {now : Governance.Turn} {action : Action} {sign
       exact ⟨hroom (hr _ r h'), hprop (hp _ p h)⟩
   | _ =>
     unfold nextGovernance at h
-    dsimp only at h
     split at h
     · cases h; exact ⟨hr, hp⟩
     · cases h

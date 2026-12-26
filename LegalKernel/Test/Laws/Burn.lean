@@ -31,19 +31,19 @@ def tests : List TestCase :=
     , body := do
         let s := setBalance emptyState 1 10 100
         let t := burn 1 10 30
-        assert (decide (t.pre s)) "burn with sufficient balance should accept"
+        assertThat (decide (t.pre s)) "burn with sufficient balance should accept"
     }
   , { name := "precondition: insufficient balance ⇒ false"
     , body := do
         let s := setBalance emptyState 1 10 5
         let t := burn 1 10 30
-        assert (! decide (t.pre s)) "burn beyond balance should reject"
+        assertThat (! decide (t.pre s)) "burn beyond balance should reject"
     }
   , { name := "precondition: zero amount ⇒ false"
     , body := do
         let s := setBalance emptyState 1 10 100
         let t := burn 1 10 0
-        assert (! decide (t.pre s)) "zero-amount burn should reject"
+        assertThat (! decide (t.pre s)) "zero-amount burn should reject"
     }
   , { name := "burn subtracts amount from balance"
     , body := do

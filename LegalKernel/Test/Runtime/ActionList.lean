@@ -109,10 +109,10 @@ def relayed : TestCase := {
     assertEq [(120, 0, 12), (120, 12, 4), (120, 16, 1008), (121, 0, 4)] (turnsOf full) "a full range"
     -- What the inbox does not take.
     let refused (c : L1Call) : Bool := turnsOf (quiet ++ [c]) == turnsOf quiet
-    assert (refused (call 31 3535 (.relay [] 200))) "nothing"
-    assert (refused (call 31 3535 (.relay (blank 1025) 200))) "more than a blob"
-    assert (refused (call 31 3535 (.relay (blank 1009) 120))) "later than its caller accepts"
-    assert (refused (call 31 3680 (.relay (blank 1) 200))) "a paused turn"
+    assertThat (refused (call 31 3535 (.relay [] 200))) "nothing"
+    assertThat (refused (call 31 3535 (.relay (blank 1025) 200))) "more than a blob"
+    assertThat (refused (call 31 3535 (.relay (blank 1009) 120))) "later than its caller accepts"
+    assertThat (refused (call 31 3680 (.relay (blank 1) 200))) "a paused turn"
 }
 
 /-- A relayed batch costs what L1 took for its place too, more when it had to
@@ -138,21 +138,21 @@ def refusals : TestCase := {
     let posts (c : L1Call) (before := seated) : Bool :=
       (L1Inbox.ofCalls rules (before ++ [c])).postings.length >
         (L1Inbox.ofCalls rules before).postings.length
-    assert (posts (call 21 3601 (.post 120 (blank 8)))) "the holder"
-    assert (!posts (call 20 3601 (.post 120 (blank 8)))) "somebody else's seat"
-    assert (!posts (call 21 3600 (.post 120 (blank 8)))) "the turn's opening block"
-    assert (posts (call 21 3654 (.post 120 (blank 8)))) "its last block"
-    assert (!posts (call 21 3655 (.post 120 (blank 8)))) "too late"
-    assert (!posts (call 21 3601 (.post 120 []))) "nothing"
-    assert (posts (call 21 3601 (.post 120 (blank 9)))) "part of a segment"
-    assert (posts (call 21 3601 (.post 120 (blank 3272)))) "a whole turn"
-    assert (!posts (call 21 3602 (.post 120 (blank 8))) filled) "twice"
+    assertThat (posts (call 21 3601 (.post 120 (blank 8)))) "the holder"
+    assertThat (!posts (call 20 3601 (.post 120 (blank 8)))) "somebody else's seat"
+    assertThat (!posts (call 21 3600 (.post 120 (blank 8)))) "the turn's opening block"
+    assertThat (posts (call 21 3654 (.post 120 (blank 8)))) "its last block"
+    assertThat (!posts (call 21 3655 (.post 120 (blank 8)))) "too late"
+    assertThat (!posts (call 21 3601 (.post 120 []))) "nothing"
+    assertThat (posts (call 21 3601 (.post 120 (blank 9)))) "part of a segment"
+    assertThat (posts (call 21 3601 (.post 120 (blank 3272)))) "a whole turn"
+    assertThat (!posts (call 21 3602 (.post 120 (blank 8))) filled) "twice"
     let entries := filled.dropLast
-    assert (posts (call 21 3601 (.post 120 (blank 3264))) entries) "what the entries leave"
-    assert (!posts (call 21 3601 (.post 120 (blank 3265))) entries) "one more than that"
-    assert (posts (call 20 3691 (.post 123 (blank 8)))) "a later turn"
-    assert (!posts (call 20 3751 (.post 125 (blank 8)))) "a paused turn"
-    assert (!posts (call 21 5401 (.post 180 (blank 8)))) "a period nobody drew for"
+    assertThat (posts (call 21 3601 (.post 120 (blank 3264))) entries) "what the entries leave"
+    assertThat (!posts (call 21 3601 (.post 120 (blank 3265))) entries) "one more than that"
+    assertThat (posts (call 20 3691 (.post 123 (blank 8)))) "a later turn"
+    assertThat (!posts (call 20 3751 (.post 125 (blank 8)))) "a paused turn"
+    assertThat (!posts (call 21 5401 (.post 180 (blank 8)))) "a period nobody drew for"
     let deposits (caller : Nat) : Nat := (L1Inbox.ofCalls rules
       [call caller 0 (.deposit (address 12) 0 7 0 0)]).deposits.length
     assertEq (1, 0) (deposits 1, deposits 2) "only the bridge records deposits"
@@ -169,7 +169,7 @@ def pricing : TestCase := {
     assertEq ((fees bridgeActor).rates 100) (ratesOf seated 100) "a caller without an account"
     let known := seated ++ [call 21 3500 (.queue .revokeLocalPolicy 200)]
     assertEq ((fees 4).rates 100) (ratesOf known 100) "one with an account"
-    assert ((ratesOf known 1).price > (ratesOf known 100).price) "slots share the cost"
+    assertThat ((ratesOf known 1).price > (ratesOf known 100).price) "slots share the cost"
     let inbox := L1Inbox.ofCalls rules
       (known ++ [call 21 3601 (.post 120 (blank 100)), ⟨address 9, 3602, 5, 10 ^ 12, 10 ^ 12, .draw⟩])
     assertEq ((fees 4).rates 100) (inbox.postedIn 120).rates "later fees do not touch it"

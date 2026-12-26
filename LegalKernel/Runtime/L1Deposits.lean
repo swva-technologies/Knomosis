@@ -449,7 +449,7 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     have h2 := h_record.bounded d.resource
     have h3 := h.total d.resource
     simp only [List.map_cons, List.sum_cons, creditAt, h_taken, DepositRecord.amountAt,
-      L1Deposit.entry, if_true] at h1
+      L1Deposit.entry, ite_true] at h1
     omega
   have h_adm : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es
       (d.ledgerAction id) := by
@@ -479,8 +479,9 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     · next h_pool =>
       simp only [widthGate, widthGateAt, registeredKeyFits, withdrawalIdFits, budgetCreditFits,
         budgetCredit, budgetCreditTo, Terms.payTo, LedgerAction.terms, Action.fieldsBounded, Bool.and_true, Bool.true_or,
-        BEq.rfl, if_true, ite_self, Nat.add_zero, Bool.and_eq_true, decide_eq_true_eq]
-      exact ⟨⟨h_a, h_both, h_id, Nat.lt_of_le_of_lt (h_fee h_pool).2 h_pool'⟩, h_budget⟩
+        BEq.rfl, ite_true, ite_self, Nat.add_zero, Bool.and_eq_true, decide_eq_true_eq]
+      exact ⟨⟨h_a, h_both, h_id, Nat.lt_of_le_of_lt (h_fee h_pool).2 h_pool'⟩,
+        Nat.lt_of_le_of_lt (Nat.le_of_eq (congrArg (_ + ·) (ite_self 0))) h_budget⟩
   have h_top : topUpGate (d.action id) bridgeActor es = true := by
     unfold L1Deposit.action; split <;> rfl
   have h_gov : nextGovernance (Governance.turnOf idx) (d.action id) bridgeActor es.governance =

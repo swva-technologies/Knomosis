@@ -193,13 +193,13 @@ def tests : List TestCase :=
   [ { name := "policy-table: every corpus table is canonical"
     , body := do
         for (n, t) in corpusTables do
-          assert (PolicyTable.isCanonical t) s!"{n} canonical"
+          assertThat (PolicyTable.isCanonical t) s!"{n} canonical"
     }
   , { name := "policy-table: every corpus table round-trips"
     , body := do
         for (n, t) in corpusTables do
           match decodeAll (PolicyTable.encodeAsBytes t) with
-          | .ok t' => assert (PolicyTable.encode t' == PolicyTable.encode t) s!"{n} round-trip"
+          | .ok t' => assertThat (PolicyTable.encode t' == PolicyTable.encode t) s!"{n} round-trip"
           | .error e => throw <| IO.userError s!"{n} failed to decode: {repr e}"
     }
   , { name := "policy-table: the size cases sit on either side of the limit"
@@ -223,7 +223,7 @@ def tests : List TestCase :=
           | [] => pure ()
           | (n, e) :: rest => do
             for (n', e') in rest do
-              assert (e != e') s!"{n} and {n'} share an encoding"
+              assertThat (e != e') s!"{n} and {n'} share an encoding"
             check rest
         check encs
     }

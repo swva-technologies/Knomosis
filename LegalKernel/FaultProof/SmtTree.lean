@@ -232,7 +232,7 @@ private theorem set_succ (d : Nat) (t : SmtTree) (key : ByteArray) (v : Option B
       have h_self : set H key v d (leaf k h') = single H key v := set_of_onlyKey v d h
       obtain rfl : k = key := by simpa [onlyKey] using h
       cases h_b : keyBit k d <;> cases v <;>
-        simp only [halves, h_b, Bool.false_eq_true, if_true, if_false, h_self] <;> rfl
+        simp only [halves, h_b, Bool.false_eq_true, ite_true, ite_false, h_self] <;> rfl
     | node _ _ _ => cases h
   · rfl
 
@@ -314,14 +314,14 @@ theorem set_ofEntries (key : ByteArray) (v : Option ByteArray) :
         rw [← h, (mem_lowHalf.mp he).2] at h_b; cases h_b
       have h_sub : SeparatedBelow d [(key, ())] (highHalf d entries) := by
         have h := h_sep.high; simpa [highHalf, h_b] using h
-      simp only [if_true]
+      simp only [ite_true]
       rw [set_ofEntries key v d _ h_sub, setEntry_none h_off]
     | false =>
       have h_off : ∀ e ∈ highHalf d entries, e.1 ≠ key := fun e he h => by
         rw [← h, (mem_highHalf.mp he).2] at h_b; cases h_b
       have h_sub : SeparatedBelow d [(key, ())] (lowHalf d entries) := by
         have h := h_sep.low; simpa [lowHalf, h_b] using h
-      simp only [Bool.false_eq_true, if_false]
+      simp only [Bool.false_eq_true, ite_false]
       rw [set_ofEntries key v d _ h_sub, setEntry_none h_off]
 
 end SmtTree

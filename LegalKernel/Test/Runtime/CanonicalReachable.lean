@@ -45,11 +45,11 @@ def indexRoom : TestCase := {
   body := do
     for (idx, fits) in [(0, true), (2 ^ 64 - 1, true), (2 ^ 64, false)] do
       match runtimeStep acceptAllCfg funded idx withdrawOne with
-      | .error _ => assert false s!"the withdrawal at index {idx} is accepted"
+      | .error _ => assertThat false s!"the withdrawal at index {idx} is accepted"
       | .ok es' =>
         match es'.bridge.pending[(0 : WithdrawalId)]? with
-        | none => assert false "the withdrawal is recorded"
-        | some w => assert (decide (w.position < 256 ^ 8) == fits) s!"index {idx}"
+        | none => assertThat false "the withdrawal is recorded"
+        | some w => assertThat (decide (w.position < 256 ^ 8) == fits) s!"index {idx}"
 }
 
 /-- Term-level API pins. -/
