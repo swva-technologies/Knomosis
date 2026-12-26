@@ -247,7 +247,10 @@ fn every_slot_does_what_it_may() {
     };
     let next = |from: u64, holds: &dyn Fn(u64) -> bool| {
         let turn = (from..first_turn + PERIOD_TURNS).find(|turn| holds(*turn));
-        turn.expect("the draw gives nobody such a turn")
+        turn.unwrap_or_else(|| {
+            let holders: Vec<_> = (from..first_turn + PERIOD_TURNS).map(holder).collect();
+            panic!("the draw has no such turn from {from} on: {holders:?}")
+        })
     };
     let has_node = |turn: u64| holder(turn) < 2;
     let root = |node: &Node, position: u64| {

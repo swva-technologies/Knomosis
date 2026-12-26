@@ -230,13 +230,19 @@ fn only_true_roots_settle() {
     until("empty periods do not settle", &|| 5 < marker());
     assert!(bonds.iter().all(|bond| l1.is_locked(*bond)));
 
-    // Somebody that has claimed but does not go on is paid a day later.
+    collects(l1);
+    everybody_leaves(l1, dir);
+}
+
+/// Somebody that has claimed but does not go on is paid a day later.
+fn collects(l1: &L1) {
     let pot = || l1.ask("KnomosisInbox", "pot()", &[]);
     let full = pot();
     l1.mine_to(l1.inbox.head().unwrap() + 5 * PERIOD_BLOCKS);
-    until("nobody collects", &|| pot() != full);
-
-    everybody_leaves(l1, dir);
+    wait_for("nobody collects", || {
+        l1.tell("anvil_mine", &json!(["0x1"]));
+        pot() != full
+    });
 }
 
 /// Two withdrawals that the buyer does not want, since they give nothing for

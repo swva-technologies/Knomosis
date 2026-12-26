@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "86518960657b3c8a2702fce48f12010533f6e3a96b39b06103f23d05df1480e7"
+    "source_digest": "ef50cf38ef938adb327463ebe91a530c1fba3914e3a163e6b19456483994126a"
   },
   "summary": {
     "module_count": 195,
-    "declaration_count": 4382
+    "declaration_count": 4383
   },
   "modules": [
     {
@@ -45906,7 +45906,7 @@
     {
       "module": "runtime::knomosis-l1::tests::live_claims",
       "path": "runtime/knomosis-l1/tests/live_claims.rs",
-      "declaration_count": 16,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "mod",
@@ -46073,7 +46073,6 @@
             "FINAL",
             "LITTLE_GAS",
             "PAID",
-            "PERIOD_BLOCKS",
             "Purse",
             "STAND_BLOCKS",
             "Value",
@@ -46091,6 +46090,7 @@
             "claim",
             "claim_logs",
             "claimed",
+            "collects",
             "count",
             "elements",
             "enrich",
@@ -46134,8 +46134,24 @@
         },
         {
           "kind": "fn",
+          "name": "collects",
+          "line": 237,
+          "called": [
+            "L1",
+            "PERIOD_BLOCKS",
+            "ask",
+            "head",
+            "inbox",
+            "json",
+            "mine_to",
+            "tell",
+            "wait_for"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "withdraw_more",
-          "line": 243,
+          "line": 249,
           "called": [
             "L1",
             "OWNER",
@@ -46148,7 +46164,7 @@
         {
           "kind": "fn",
           "name": "buy_by_hand",
-          "line": 252,
+          "line": 258,
           "called": [
             "HOLDER",
             "MadeRequest",
@@ -46174,7 +46190,7 @@
         {
           "kind": "fn",
           "name": "everybody_leaves",
-          "line": 271,
+          "line": 277,
           "called": [
             "Err",
             "HOLDER",
