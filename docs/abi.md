@@ -2282,9 +2282,10 @@ corpus.
     with `Paused` if that turn takes no blobs.
   * `deposit(address owner, uint64 resource, uint256 forOwner, uint256 forPool, uint256 seed) payable`
     — records a deposit.  Only the bridge, whose deposit functions call it.
-  * `quote(uint256 slots) view returns (uint256 turn, uint256 first, uint256 fee)`,
-    `relayQuote(uint256 slots)` with the same results,
-    `depositFee() view returns (uint256)`,
+  * `quote(uint256 slots, uint256 baseFee) view returns (uint256 turn, uint256 first, uint256 fee)`,
+    `relayQuote(uint256 slots, uint256 baseFee)` with the same results,
+    `depositFee(uint256 baseFee) view returns (uint256)` (name the next
+    block's base fee: a node runs a call without a gas price at zero),
     `accountOf(address) view returns (uint64)`,
     `hasDeposit(uint256 turn, uint256 first, Deposit) view returns (bool)` (§13.4)
   * `draw()` — draws the holders of the next period from L1's randomness,

@@ -116,7 +116,10 @@ contract DepositFeeSplitCrossCheck is CrossCheckFramework, DepositEventDecoder, 
             string memory base = string.concat(".entries[", vm.toString(i), "]");
             beginEntry(vm.parseJsonString(raw, string.concat(base, ".category")));
             Entry memory e = _load(raw, base);
+            // A test may not use the gas of that many deployments.
+            vm.pauseGasMetering();
             KnomosisBridge bridge = _deployBridge(uint16(e.seedRatio));
+            vm.resumeGasMetering();
             vm.deal(e.sender, e.msgValue);
             vm.recordLogs();
             vm.prank(e.sender);

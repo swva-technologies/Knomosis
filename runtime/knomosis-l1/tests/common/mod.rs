@@ -133,7 +133,10 @@ impl Chain {
                 let (selector, argument) = params[0]["data"].as_str().unwrap().split_at(10);
                 let one = |bytes: &[u8]| json!(format!("0x{:0>64}", hex::encode(bytes)));
                 let place = || {
-                    let slots = u64::from_str_radix(&argument[48..], 16).unwrap();
+                    let number = |word: &str| u64::from_str_radix(&word[48..], 16).unwrap();
+                    let (slots, fee) = argument.split_at(64);
+                    let slots = number(slots);
+                    assert_eq!(number(fee), base_fee(self.head));
                     let (turn, fee) = self.place;
                     let words = [turn, 0, fee * slots.div_ceil(4)].map(word);
                     json!(hex(&words.concat()))
@@ -146,7 +149,7 @@ impl Chain {
                     "0x00dde10e" | "0x3acddfc1" => (CLAIMS, one(&[0])),
                     "0x82f4eab1" => (ADDRESS, one(&[self.drawn.into()])),
                     "0x387dd9e9" => (ADDRESS, one(&self.slots.to_be_bytes())),
-                    "0x83a02ab0" => (ADDRESS, place()),
+                    "0x8a8100e7" => (ADDRESS, place()),
                     "0x8086b8ba" => (ADDRESS, one(&ACCOUNT.to_be_bytes())),
                     "0x039ac391" => (SEATS, one(&self.holder)),
                     other => panic!("the follower called {other}"),

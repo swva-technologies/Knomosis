@@ -288,6 +288,8 @@ library SignInput {
             (typeHash, words) = _packedWords(kind, fields);
         }
         bytes32 structHash = keccak256(
+            // Only words, so a string has one reading.
+            // forge-lint: disable-next-line(encode-packed-collision)
             abi.encodePacked(typeHash, words, uint256(signer), uint256(nonce), abi.encode(limits)));
         return keccak256(
             abi.encodePacked(hex"1901", domainSeparator(deploymentId), structHash));

@@ -142,7 +142,7 @@ makes the case-split unnecessary at the conservation level.  See
 
 ### Why `transfer_arithmetic`?
 
-`omega` in Lean 4.29.1 has trouble parsing deeply-nested
+`omega` has trouble parsing deeply-nested
 `TotalSupply (setBalance (setBalance …))` terms as atomic `Nat`
 variables.  Lifting the proof to a pure-arithmetic helper that takes
 six `Nat` parameters (`T0`, `T1`, `T2`, `B`, `R1`, `amount`) and

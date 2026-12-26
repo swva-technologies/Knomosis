@@ -44,8 +44,9 @@ interface IKnomosisDepositInbox {
         view
         returns (bool);
 
-    /// @notice The fee of a deposit now.  Reverts if there is no place for one.
-    function depositFee() external view returns (uint256 fee);
+    /// @notice The fee of a deposit in a block with the base fee `baseFee`.
+    ///         Reverts if there is no place for one.
+    function depositFee(uint256 baseFee) external view returns (uint256 fee);
 
     /// @notice Record a deposit that the bridge took.  The bridge has checked
     ///         that the ledger will accept it (Lean's `BridgeAccepts`), and it

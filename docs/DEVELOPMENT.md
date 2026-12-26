@@ -72,10 +72,10 @@ topic:
 | Attribute | Value |
 |-----------|-------|
 | Project version | `v0.14.2` (Lean + Rust in lockstep; `kernelVersion` in `LegalKernel.lean`) |
-| Lean toolchain | `leanprover/lean4:v4.29.1` (pinned in [`../lean-toolchain`](../lean-toolchain)) |
-| Rust toolchain | stable **1.97** (pinned in `runtime/rust-toolchain.toml`; MSRV `1.97`) |
-| Solidity toolchain | Foundry **v1.7.1** + solc **0.8.36** (`evm_version = osaka`, `via_ir`, `optimizer_runs = 200`) |
-| Vendored Solidity deps | OpenZeppelin **v5.0.2**, forge-std **v1.9.4** |
+| Lean toolchain | `leanprover/lean4:v4.37.1` (pinned in [`../lean-toolchain`](../lean-toolchain)) |
+| Rust toolchain | stable **1.101** (pinned in `runtime/rust-toolchain.toml`; MSRV `1.101`) |
+| Solidity toolchain | Foundry **v1.11.0** + solc **0.8.36** (`evm_version = osaka`, `via_ir`, `optimizer_runs = 200`) |
+| Vendored Solidity deps | OpenZeppelin **v5.7.0**, forge-std **v1.18.0** |
 | Kernel TCB | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` (Lean core + Std core only) |
 | Kernel axioms | exactly `propext`, `Classical.choice`, `Quot.sound` — **no custom axioms** |
 | License | GPL-3.0-or-later |
@@ -152,14 +152,14 @@ toolchain are macOS-native (see
 - For the optional Solidity stack: nothing extra — `setup.sh` installs Foundry
   and solc for you.
 - For the Rust stack: `rustup` (the base container image ships it; otherwise
-  install from <https://rustup.rs>). The pinned 1.97 channel is auto-resolved
+  install from <https://rustup.rs>). The pinned 1.101 channel is auto-resolved
   from `runtime/rust-toolchain.toml`.
 
 **Disk / network.** A full three-stack setup downloads the Lean toolchain
 (~hundreds of MB extracted), Foundry, solc, and the Rust crate cache. The
 toolchain binaries `setup.sh` fetches — Lean, `elan`, Foundry, and `solc` — are
-each **SHA-256-pinned**; the vendored Solidity libraries (OpenZeppelin v5.0.2,
-forge-std v1.9.4) are **version-pinned** git tarballs fetched by
+each **SHA-256-pinned**; the vendored Solidity libraries (OpenZeppelin v5.7.0,
+forge-std v1.18.0) are **version-pinned** git tarballs fetched by
 `solidity/scripts/vendor-deps.sh` *without* a checksum, and Cargo verifies
 crates against `Cargo.lock`. An outbound network policy must permit
 `github.com`, `raw.githubusercontent.com`, `objects.githubusercontent.com`,
@@ -168,8 +168,8 @@ crates against `Cargo.lock`. An outbound network policy must permit
 
 **For a public-testnet deployment ([§10.5](#105-deploying-to-a-public-testnet-sepolia)).**
 The build/test stacks above need nothing extra, but *broadcasting* to Sepolia
-additionally requires a **funded Sepolia deployer EOA** private key (~0.5
-test-ETH covers the nine deploys — ≈16.5M gas total — at 30 gwei), a
+additionally requires a **funded Sepolia deployer EOA** private key (4
+test-ETH cover the nine deploys, ≈182M gas in total, at 20 gwei), a
 **Sepolia RPC endpoint**
 (`SEPOLIA_RPC_URL`), and — for source-verification — an **Etherscan API key**
 (`ETHERSCAN_API_KEY`). See [§5.8](#58-deploy-time-environment-variables) for the
@@ -180,6 +180,29 @@ env vars and `docs/sepolia_deployment_runbook.md` for the full procedure.
 language server consumes the same `lake`-built `.olean` files as the CLI, so a
 warm `lake build` makes the editor responsive. Lean editor scratch files
 (`*.olean`, `*.ilean`, `.vscode/`, `.idea/`) are git-ignored.
+
+### 4.1 Keeping the versions current
+
+Everything is pinned, so nothing changes by itself, and two things say every
+Monday what has a newer stable version:
+
+- **Dependabot** (`.github/dependabot.yml`) opens pull requests for the Rust
+  crates, the Rust toolchain and the GitHub Actions, a week after a release.
+- **`scripts/check_updates.py`** compares the pins that Dependabot cannot read.
+  `.github/workflows/updates.yml` runs it and keeps an issue, "Pinned versions
+  that are behind", open while there is one.
+
+A pin that stays behind on purpose is in the script's `HELD` with the reason.
+How to move each:
+
+| Pin | Move it by |
+|---|---|
+| Lean | `lean-toolchain`, the four `LEAN_TOOLCHAIN_SHA256_*` in `scripts/setup.sh` (the loop above them prints the hashes), and the re-audit in `docs/std_dependencies.md`; `verification/lean-toolchain` has to name the same version. Then every gate of `CLAUDE.md`, because a new Lean may read a proof differently |
+| Rust | `runtime/rust-toolchain.toml` and `rust-version` in `runtime/Cargo.toml`, with new lock files for `runtime/` and `runtime/fuzz/` |
+| Foundry | `FOUNDRY_VERSION` and its two hashes in `scripts/setup.sh`, and the hash in each workflow that installs it. Then `make snapshot-gas` and `./scripts/e2e.sh` |
+| OpenZeppelin, forge-std | the tag and the commit in `solidity/scripts/vendor-deps.sh`. Compare the bytes of the contracts before and after, and redo `verification/` if those of the step contracts changed |
+| solc | `SOLC_VERSION` and its hashes in `scripts/setup.sh`, `pragma` lines, and the proofs in `verification/`, which are about the bytes it makes. So it moves together with a change of the contracts, unless a fixed bug touches them |
+| cargo-deny, cargo-fuzz, the nightly Rust | the version in the workflow that uses it |
 
 ## 5. Environment setup
 
@@ -201,7 +224,7 @@ The script is deliberately security-hardened — the toolchain *is* part of the
 trust story:
 
 1. Reads [`../lean-toolchain`](../lean-toolchain) to learn the pinned Lean
-   release (`leanprover/lean4:v4.29.1`).
+   release (`leanprover/lean4:v4.37.1`).
 2. **Fast-path:** if the toolchain is already installed *and* the on-disk
    `bin/lean` / `bin/lake` content hashes match the snapshot recorded at install
    time (`.bin_sha256.lock`), it skips straight to the Solidity step. A hash
@@ -213,7 +236,7 @@ trust story:
    baked into the script.
 4. Installs `elan` (also SHA-256-pinned to a specific commit, never `master`) so
    you can switch toolchains later.
-5. Installs the Solidity toolchain: Foundry v1.7.1 + solc 0.8.36 (each
+5. Installs the Solidity toolchain: Foundry v1.11.0 + solc 0.8.36 (each
    checksum-pinned) and vendors OpenZeppelin + forge-std via
    `solidity/scripts/vendor-deps.sh`.  These install to `/usr/local`
    (matching the README + CI) when it is writable, and otherwise fall back to
@@ -249,7 +272,7 @@ commands are documented inline in the script next to each constant).
 | `-h` / `--help` | Print usage. |
 
 > The Rust toolchain is **not** installed by `setup.sh` — `cargo` resolves the
-> pinned 1.97 channel automatically from `runtime/rust-toolchain.toml` on first
+> pinned 1.101 channel automatically from `runtime/rust-toolchain.toml` on first
 > use. The web SessionStart hook additionally runs `cargo fetch --locked` to
 > warm the registry cache (see §5.7).
 
@@ -451,7 +474,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings   # every lint is
 
 Workspace conventions:
 
-- **Pinned channel:** stable 1.97 in `runtime/rust-toolchain.toml`; MSRV `1.97`
+- **Pinned channel:** stable 1.101 in `runtime/rust-toolchain.toml`; MSRV `1.101`
   in `runtime/Cargo.toml` `[workspace.package]`. Bumping the channel is a
   workspace-level PR — sub-streams cannot silently drift it.
 - **`--locked`** everywhere: builds use exactly the committed `Cargo.lock`
@@ -493,7 +516,7 @@ and the fault-proof / SMT / step-VM plans.
 
 ```bash
 cd solidity
-./scripts/vendor-deps.sh        # one-time: vendor OZ v5.0.2 + forge-std v1.9.4
+./scripts/vendor-deps.sh        # one-time: vendor OZ v5.7.0 + forge-std v1.18.0
 forge build
 forge test                      # ~480 tests across 55 suites
 make test-cross-stack           # CrossCheck/ only (Lean ↔ Solidity equivalence)
@@ -684,8 +707,9 @@ references a real on-chain token (the bridge constructor cross-checks its
 --fork-url $SEPOLIA_RPC_URL`) rather than using the bare in-memory
 `make deploy-sepolia-dryrun`, which has no BOLD token deployed.
 
-Use a **stable `foundry` release** for the real broadcast, and try it with
-`make deploy-local` against a local `anvil` first.
+Use the pinned Foundry for the real broadcast: older ones do not know
+Sepolia's gas prices.  Try it with `make deploy-local` against a local
+`anvil --hardfork amsterdam --gas-limit 60000000` first.
 
 ### 10.6 L2 stack + Licio gateway bring-up
 
@@ -1249,7 +1273,7 @@ follow the standard tracker workflow.
 | codemap gate fails | Run `python3 scripts/regenerate_codemaps.py` and commit the result. |
 | `forge build` can't find the pinned solc | `foundry.toml` pins `/usr/local/bin/solc`. Re-run `./scripts/setup.sh` — it installs solc (under `~/.local/bin/solc` on a non-root host) and sets `FOUNDRY_SOLC` to it — then `source ~/.bashrc`. |
 | `anvil` fails: `version 'GLIBC_2.35' not found` | The host glibc is < 2.35 (e.g. RHEL 9 / glibc 2.34); modern Foundry's `anvil` needs ≥ 2.35. `forge` / `cast` / `solc` still work — use `make deploy-sepolia-dryrun` / `forge script` (in-memory) instead of `make devnet` / `deploy-local`, or run anvil on a glibc ≥ 2.35 host / container. |
-| `cargo` builds a different toolchain | Run from inside `runtime/` so `rust-toolchain.toml` (1.97) applies; use `--locked`. |
+| `cargo` builds a different toolchain | Run from inside `runtime/` so `rust-toolchain.toml` (1.101) applies; use `--locked`. |
 | `hash-check` / `verify-check` exit 1 | **Expected** on the default build — they fail closed on the fallback primitives. They flip to 0 only with the production adaptors linked (§10.2/§10.3). |
 | Cross-stack keccak assertions are "skipped" | Expected under the FNV fallback; run `./scripts/verify_keccak_crossstack.sh` to execute them against real keccak. |
 

@@ -38,7 +38,7 @@ fn expected(nonce: u64, data: Vec<u8>, blobs: &[BlobProver], doublings: u32) -> 
             gas: 203 << doublings,
             blob_gas: 14 << doublings,
         },
-        gas_limit: 250_000,
+        gas_limit: 500_000,
         to: ADDRESS,
         value: 0,
         data,

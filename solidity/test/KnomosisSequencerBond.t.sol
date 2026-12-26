@@ -279,6 +279,7 @@ contract KnomosisSequencerBondTest is RefundAssert {
     }
 
     /// Whether most of its gas goes into data or into work.
+    /// forge-config: default.isolate = true
     function test_an_accuser_gets_its_gas_back() public {
         _aliceAlone();
         uint256 seated = vm.snapshotState();
@@ -298,15 +299,12 @@ contract KnomosisSequencerBondTest is RefundAssert {
         bytes memory signature = _signed(aliceKey, p);
         bytes memory held = record;
         bytes memory opening = data;
-        uint256 length = abi.encodeCall(bond.slash, (p, signature, held, opening)).length;
         vm.fee(100 gwei);
         address carol = address(0xCA501);
         vm.deal(carol, 1 ether);
         vm.prank(carol);
-        uint256 used = gasleft();
         bond.slash(p, signature, held, opening);
-        used -= gasleft();
-        assertRefunded(carol.balance - 1 ether, used, length, 100 gwei);
+        assertRefunded(carol.balance - 1 ether, 100 gwei);
         assertEq(address(bond).balance + carol.balance, BOND + 1 ether, "the rest stays");
     }
 
@@ -380,6 +378,8 @@ contract KnomosisSequencerBondTest is RefundAssert {
         vm.expectRevert(KnomosisSequencerBond.WrongBlock.selector);
         this.slashAgain(_promise(0, 1));
         _goto(TURN * 30 + 8191);
+        // The later block had written over it.
+        _opened(OPENING);
         _assertBroken(_promise(0, 1));
     }
 

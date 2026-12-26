@@ -157,7 +157,7 @@ impl Batch {
         };
         let answer = place_batch(
             offered.len(),
-            |slots| Ok::<_, ActError>(inbox.relay_place(slots, head)?),
+            |slots| Ok::<_, ActError>(inbox.relay_place(slots, head, now.base_fee)?),
             |(turn, waits, _), kept| {
                 run_in_both(kept, |later, kept| {
                     let actions = kept.iter().map(|index| offered[*index]).collect();

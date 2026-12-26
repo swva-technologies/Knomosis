@@ -759,17 +759,22 @@ impl Inbox {
 
     /// Where a relayed batch of so many slots would go if the next block had
     /// it: its turn, how many turns that is after the first it could have had,
-    /// and the fee at the newest block's base fee.
+    /// and the fee at the base fee `base_fee`.
     ///
     /// # Errors
     ///
     /// The node does not answer, or no turn has room.
-    pub fn relay_place(&self, slots: u32, head: u64) -> Result<(u64, u64, u128), L1Error> {
+    pub fn relay_place(
+        &self,
+        slots: u32,
+        head: u64,
+        base_fee: u64,
+    ) -> Result<(u64, u64, u128), L1Error> {
         let answer = view_bytes(
             &self.rpc,
             &self.address,
-            "relayQuote(uint256)",
-            &[word(slots.into())],
+            "relayQuote(uint256,uint256)",
+            &[word(slots.into()), word(base_fee)],
         )?;
         let read = || {
             let (high, fee) = answer.get(64..96)?.split_at(16);

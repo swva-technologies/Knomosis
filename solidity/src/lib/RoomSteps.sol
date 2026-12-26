@@ -264,6 +264,8 @@ library RoomSteps {
         assembly ("memory-safe") {
             word := mload(add(add(record, 0x21), offset))
         }
+        // Its first eight bytes.
+        // forge-lint: disable-next-line(unsafe-typecast)
         return uint64(SmtMultiVerifier.reverseBytes(word));
     }
 

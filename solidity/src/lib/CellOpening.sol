@@ -142,6 +142,8 @@ library CellOpening {
                         let lower := add(s, j)
                         let upper := add(lower, len)
                         let u := mload(lower)
+                        // The step of the roots divides the size of the domain.
+                        // forge-lint: disable-next-line(divide-before-multiply)
                         let v := mulmod(mload(upper), mload(add(twiddles, mul(j, stride))), q)
                         mstore(lower, addmod(u, v, q))
                         mstore(upper, addmod(u, sub(q, v), q))

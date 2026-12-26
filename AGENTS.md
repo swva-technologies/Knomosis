@@ -72,7 +72,7 @@ lake exe lex_diff <before> <after>  # Lex semantic diff;  lake exe lex_format <f
 python3 scripts/regenerate_codemaps.py   # codemaps/ (CI fails on drift)
 python3 scripts/check_audit_register.py  # audit register + the generated AR roadmap row
                                          # (--write-roadmap regenerates the row)
-
+python3 scripts/check_updates.py         # pinned versions that are behind (weekly: updates.yml)
 # Runtime smoke test.
 .lake/build/bin/knomosis info
 .lake/build/bin/knomosis hash-check   # deploy gate: exit 1 on the FNV fallback hash
@@ -120,9 +120,9 @@ cd runtime && cargo run -p knomosis-gateway -- --help   # contract: docs/api/gat
 executable and `lean_lib`; `runtime/Cargo.toml` and
 `solidity/foundry.toml` for the other stacks.
 
-**Toolchain.**  Lean 4 v4.29.1 (pinned in `lean-toolchain`).  Bumping
+**Toolchain.**  Lean 4 v4.37.1 (pinned in `lean-toolchain`).  Bumping
 it requires recomputing the four `LEAN_TOOLCHAIN_SHA256_*` constants in
-`scripts/setup.sh` in the same PR.  Rust stable 1.97; no `tokio`;
+`scripts/setup.sh` in the same PR.  Rust stable 1.101; no `tokio`;
 `unsafe_code = "forbid"` by default; `clippy::pedantic`.
 
 ## Module build verification (mandatory)
@@ -473,7 +473,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.64`) is the single build identifier,
+`lakefile.lean`, currently `0.14.65`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

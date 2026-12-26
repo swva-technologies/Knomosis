@@ -83,7 +83,7 @@ skipping.
 
 ```bash
 # Install Foundry (one-time):
-curl -sSfL https://github.com/foundry-rs/foundry/releases/download/v1.7.1/foundry_v1.7.1_linux_amd64.tar.gz \
+curl -sSfL https://github.com/foundry-rs/foundry/releases/download/v1.11.0/foundry_v1.11.0_linux_amd64.tar.gz \
   -o /tmp/foundry.tar.gz
 tar xzf /tmp/foundry.tar.gz -C /usr/local/foundry/bin
 export PATH="/usr/local/foundry/bin:$PATH"
@@ -94,7 +94,7 @@ curl -sSfL https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-s
 echo "c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6  /tmp/solc" | sha256sum -c -
 install -m 0755 /tmp/solc /usr/local/bin/solc
 
-# Vendor OpenZeppelin v5.0.2 + forge-std v1.9.4 (run from this dir):
+# Vendor OpenZeppelin v5.7.0 + forge-std v1.18.0 (run from this dir):
 ./scripts/vendor-deps.sh
 
 # Build + test:
@@ -227,7 +227,7 @@ The L1 escrow for deposits and withdrawals.
 
 **Deposits go through the inbox.**  Each is recorded in `KnomosisInbox`
 as the action that credits it, so no sequencer can leave it out.  The
-inbox's fee (`depositFee()`, 20,000 gas at the base fee unless many wait)
+inbox's fee (`depositFee(baseFee)`, 20,000 gas at the base fee unless many wait)
 comes on top of the amount, out of what the call brings, and the rest goes
 back.  A call that brings too little reverts with `ValueTooLow(needed)`.
 

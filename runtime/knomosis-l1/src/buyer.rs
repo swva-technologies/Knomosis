@@ -48,9 +48,10 @@ const KNOWN_BLOCKS: u64 = 256;
 /// How far back that block may be, so that the purchase has time to land.
 const MOST_DEPTH: u64 = 240;
 
-/// The most gas of a purchase.  The recipient's own code runs in it, and is
+/// The most gas of a purchase, which writes a new slot and may make the
+/// recipient's account.  The recipient's own code runs in it too, and is
 /// not to run up a bill.
-const BUY_GAS: u64 = 200_000;
+const BUY_GAS: u64 = 500_000;
 
 /// The most gas of the call that pays a withdrawal.
 const COLLECT_GAS: u64 = 1_000_000;

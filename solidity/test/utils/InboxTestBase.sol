@@ -51,7 +51,7 @@ abstract contract InboxTestBase is Test {
 
     function setUp() public virtual {
         vm.roll(5_000_000);
-        start = block.number;
+        start = vm.getBlockNumber();
         ISequencerSeats seats = new TwoSeats(even, odd);
         address to = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
         inbox = new KnomosisInbox(IKnomosisClaimChain(to), seats, recorder);
@@ -157,7 +157,7 @@ abstract contract InboxTestBase is Test {
             bond, period, from, blobs, block.number - start, block.number - start
         );
         _goto(k.since + 7 * DAY);
-        vm.mockCall(address(0x0a), "", abi.encode(uint256(4096), _fieldOrder()));
+        vm.mockCall(address(0x0a), bytes(""), abi.encode(uint256(4096), _fieldOrder()));
         chain.settle(k, abi.encodePacked(to, blobs[blob], new bytes(64)), new uint256[](0));
         vm.stopPrank();
     }

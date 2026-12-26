@@ -304,6 +304,8 @@ library Admission {
 
     /// @dev The account or resource at `offset` in packed fields.
     function _uint64(bytes calldata fields, uint256 offset) private pure returns (uint64) {
+        // The field has eight bytes.
+        // forge-lint: disable-next-line(unsafe-typecast)
         return uint64(StepWrites.readFieldUint(fields, offset, 8));
     }
 }

@@ -13,7 +13,7 @@
 //! that claims, the indexer and the gateway.  A user queues a key and deposits
 //! on L1, and from there on knows only the gateway: it shows the deposit, takes
 //! a signed withdrawal, shows that before L1 has it, and a week later answers
-//! with the L1 call that pays it.
+//! with the L1 call that pays it.  Every program is killed once in between.
 //!
 //! `scripts/e2e.sh` builds the programs, starts the node and runs this test.
 //! Without `KNOMOSIS_L1_MANIFEST`, the deployment's manifest, it reports
@@ -80,6 +80,9 @@ impl Stack {
             std::fs::set_permissions(&path, PermissionsExt::from_mode(0o600)).unwrap();
             path
         };
+        let alert = dir.path().join("alert");
+        std::fs::write(&alert, "#!/bin/sh\necho \"$1\" >> \"${0%/*}/told\"\n").unwrap();
+        std::fs::set_permissions(&alert, PermissionsExt::from_mode(0o700)).unwrap();
         let gateway = free_port();
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let programs = Path::new(env!("CARGO_BIN_EXE_knomosis-l1")).parent();
@@ -100,6 +103,7 @@ impl Stack {
             .env("SEQUENCER_KEY_FILE", key_file("sequencer", sequencer))
             .env("WATCHER_KEY_FILE", key_file("watcher", watcher))
             .env("CLAIM", "1")
+            .env("ALERT_CMD", alert)
             .spawn()
             .unwrap();
         let stack = Self {
@@ -132,6 +136,18 @@ impl Stack {
 
     fn get(&self, path: &str) -> (u16, Value) {
         self.ask("GET", path, &[])
+    }
+
+    /// Kill a program at once, and wait until the script has started it again.
+    fn kill(&self, name: &str) {
+        let file = self.dir.path().join("run").join(format!("{name}.pid"));
+        let id = || std::fs::read_to_string(&file).unwrap();
+        let old = id();
+        let killed = Command::new("kill").args(["-9", old.trim()]).status();
+        assert!(killed.unwrap().success(), "{name}");
+        until("a program is not started again", || {
+            !id().is_empty() && id() != old
+        });
     }
 
     /// The user's ether on the ledger, and whether that is still confirming.
@@ -248,6 +264,26 @@ fn a_deposit_comes_back_out() {
         stack.balance() == (deposited - PAID.1, true)
     });
     assert_eq!(l1.inbox.slots(first_turn).unwrap(), 0);
+
+    // Whatever stops is started again, and nothing is lost.  The operator hears
+    // of it.
+    let programs = ["gateway", "indexer", "l1", "watcher", "host"];
+    for name in programs {
+        stack.kill(name);
+    }
+    until("the withdrawal is forgotten", || {
+        TcpStream::connect(stack.gateway).is_ok()
+            && stack.get("/readyz").0 == 200
+            && stack.balance() == (deposited - PAID.1, true)
+    });
+    let told = std::fs::read_to_string(stack.dir.path().join("told")).unwrap();
+    for name in programs {
+        let stopped = format!("{name} stopped");
+        assert!(
+            told.lines().any(|line| line.starts_with(&stopped)),
+            "{told}"
+        );
+    }
 
     // The sequencer posts it, and it becomes final.
     l1.mine_to((first_turn + 1) * TURN_BLOCKS);

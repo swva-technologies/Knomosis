@@ -82,10 +82,11 @@ contract WithdrawalSaleTest is BoldTestSupport, SettledWithdrawal {
 
     /// @dev Buy at a fee, on the block before this one.
     function _buy(uint256 fee, uint256 value, bytes memory refusal) private {
-        uint256 number = block.number - 1;
+        uint256 number = vm.getBlockNumber() - 1;
         KnomosisBridge.PendingWithdrawal memory it = wd;
         if (refusal.length != 0) vm.expectRevert(refusal);
         vm.prank(BUYER);
+        // forge-lint: disable-next-line(environment-read-across-mutation)
         bridge.buyWithdrawal{value: value}(it, fee, number, blockhash(number));
     }
 
@@ -227,7 +228,7 @@ contract WithdrawalSaleTest is BoldTestSupport, SettledWithdrawal {
         recipient.tryAgain(
             abi.encodeCall(bridge.buyWithdrawal, (wd, 0, TOP - 1, blockhash(TOP - 1)))
         );
-        bytes memory failed = abi.encodeWithSignature("FailedInnerCall()");
+        bytes memory failed = abi.encodeWithSignature("Error(string)", "no");
         _buy(0, AMOUNT, failed);
         recipient.tryAgain(abi.encodeCall(bridge.withdrawWithProof, (period, wd, proof)));
         vm.expectRevert(failed);

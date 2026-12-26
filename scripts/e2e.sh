@@ -55,7 +55,8 @@ trap '[ -z "${NODE}" ] || kill "${NODE}" 2>/dev/null || true' EXIT
 for test in "$@"; do
     # The node keeps 2 GB of old states on disk otherwise, and leaves them
     # there.  The tests take back fewer blocks than it keeps in memory.
-    anvil --silent --hardfork osaka --prune-history 100 --port 8545 &
+    anvil --silent --hardfork amsterdam --gas-limit 60000000 \
+        --prune-history 100 --port 8545 &
     NODE=$!
     for _ in $(seq 60); do
         cast block-number --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1 && break

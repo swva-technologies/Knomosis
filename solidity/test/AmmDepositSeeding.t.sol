@@ -185,7 +185,13 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         vm.recordLogs();
         vm.prank(alice);
         bridge.depositETH{value: 5 ether}(5 ether);
-        assertEq(vm.getRecordedLogs().length, 1, "only the plain deposit's event");
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 events;
+        // L1 itself logs the transfer of ether too (EIP-7708).
+        for (uint256 i = 0; i < logs.length; ++i) {
+            if (logs[i].emitter == address(bridge)) ++events;
+        }
+        assertEq(events, 1, "only the plain deposit's event");
         assertEq(bridge.lockedOf(0), 5 ether, "the plain deposit is locked");
     }
 

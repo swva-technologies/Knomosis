@@ -47,6 +47,12 @@ const RESERVE: u64 = 3;
 /// How much BOLD somebody gives the pool.
 const BOLD: u128 = 10_000_000_000_000_000;
 
+/// Who deployed the contracts, and has all of the test BOLD.
+const DEPLOYER: Address = [
+    0xf3, 0x9f, 0xd6, 0xe5, 0x1a, 0xad, 0x88, 0xf6, 0xf4, 0xce, 0x6a, 0xb8, 0x82, 0x72, 0x79, 0xcf,
+    0xff, 0xb9, 0x22, 0x66,
+];
+
 /// The ether that the deposits below leave in the pool: a tenth of a quarter
 /// ether and of a half.
 const POOLED_ETHER: u128 = ETHER / 40 + ETHER / 20;
@@ -181,8 +187,8 @@ fn deposit_bold(l1: &L1, caller: Address, amount: u128) {
     let wide = |n: u128| -> Word { [[0; 16], n.to_be_bytes()].concat().try_into().unwrap() };
     let mut who = [0; 32];
     who[12..].copy_from_slice(&caller);
-    let mint = call_data("mint(address,uint256)", &[who, wide(amount)]);
-    l1.send(caller, "boldToken", &mint, 0);
+    let give = call_data("transfer(address,uint256)", &[who, wide(amount)]);
+    l1.send(DEPLOYER, "boldToken", &give, 0);
     let bridge = address("KnomosisBridge");
     let approve = call_data("approve(address,uint256)", &[bridge, wide(amount)]);
     l1.send(caller, "boldToken", &approve, 0);

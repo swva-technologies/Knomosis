@@ -92,7 +92,7 @@ fn expected(nonce: u64, marks: &[u8], latest: u64, segments: u64, doublings: u32
             gas: 203 << doublings,
             blob_gas: 14 << doublings,
         },
-        gas_limit: 250_000,
+        gas_limit: 500_000,
         to: ADDRESS,
         value: u128::from(3 * segments * PLACE_FEE) << doublings,
         data: call_data("relay(uint256,uint256)", &[word(slots), word(latest)]),

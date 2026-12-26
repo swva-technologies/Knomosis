@@ -551,7 +551,8 @@ contract KnomosisBridge is ReentrancyGuard {
     // E.1.1 Deposit entry points
     //
     // The inbox gives every deposit its place in the ledger's action list,
-    // for a fee in ETH on top of the deposit.  `inbox.depositFee()` tells it.
+    // for a fee in ETH on top of the deposit.  `inbox.depositFee(baseFee)`
+    // tells it.
     // What a call brings above both goes back.
     // ------------------------------------------------------------------
 
@@ -637,7 +638,7 @@ contract KnomosisBridge is ReentrancyGuard {
         uint256 seedAmount,
         uint256 left
     ) private returns (uint256) {
-        uint256 fee = inbox.depositFee();
+        uint256 fee = inbox.depositFee(block.basefee);
         if (left < fee) revert ValueTooLow(msg.value - left + fee);
         inbox.deposit{value: fee}(msg.sender, resourceId, userAmount, poolAmount, seedAmount);
         unchecked {
@@ -1219,9 +1220,12 @@ contract KnomosisBridge is ReentrancyGuard {
         returns (bool ok, uint256 time)
     {
         bytes memory data;
+        // The gas it may use bounds what it can return.
+        // forge-lint: disable-start(return-bomb)
         (ok, data) = troveManager.staticcall{gas: LIQUITY_ORACLE_READ_GAS}(
             abi.encodeCall(ILiquityV2TroveManager.shutdownTime, ())
         );
+        // forge-lint: disable-end(return-bomb)
         ok = ok && data.length == 32;
         if (ok) time = abi.decode(data, (uint256));
     }

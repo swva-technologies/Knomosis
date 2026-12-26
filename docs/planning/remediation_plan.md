@@ -265,8 +265,8 @@ The estimate before was 12.0M a day, from 40,000 gas for a posting and
 100,000 for a claim.  Glamsterdam adds 7,200 gas for every storage slot
 that is overwritten (EIP-8038) and a little for each account called.  Its
 dearer new storage does not matter once the rings are full.  The second
-row adds these prices by hand, because Foundry cannot run the fork yet.  It
-is live on Sepolia, so M4 runs under it.
+row adds these prices by hand; since Foundry 1.11.0 the tests run under the
+fork's own.  It is live on Sepolia, so M4 runs under it.
 
 ---
 

@@ -25,7 +25,7 @@ contract KnomosisInboxRelayTest is InboxTestBase {
 
     /// Relay a blob of so many slots with exactly its fee.
     function _relay(uint256 seed, uint256 slots) internal returns (KnomosisInbox.Relay memory r) {
-        (,, uint256 fee) = inbox.relayQuote(slots);
+        (,, uint256 fee) = inbox.relayQuote(slots, block.basefee);
         vm.blobhashes(_blobs(seed, 1));
         vm.recordLogs();
         vm.prank(rick);
@@ -259,7 +259,9 @@ contract KnomosisInboxRelayTest is InboxTestBase {
             uint256 before = gasleft();
             inbox.relay{value: 1 ether}(2 * actions[i], 1000);
             uint256 used = before - gasleft();
-            assertLt(used, 70_000);
+            // A batch's record is a new storage slot until the ring is full,
+            // and L1 takes 97,920 gas for one (EIP-8037).
+            assertLt(used, 70_000 + 97_920);
             if (i > 0) assertApproxEqAbs(used, last, 5000);
             last = used;
         }

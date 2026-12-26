@@ -371,18 +371,16 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
         chain.refute(k, _seg(0, 0), "", post, "");
     }
 
+    /// forge-config: default.isolate = true
     function test_a_refuter_gets_its_gas_back() public {
         KnomosisClaimChain.Claim memory k = _false(0, 5);
         bytes memory post = _open(k, 0);
-        uint256 length = abi.encodeCall(chain.refute, (k, _seg(0, 0), "", post, "")).length;
         vm.fee(100 gwei);
         address carol = address(0xCA501);
         vm.deal(carol, 1 ether);
         vm.prank(carol);
-        uint256 used = gasleft();
         chain.refute(k, _seg(0, 0), "", post, "");
-        used -= gasleft();
-        assertRefunded(carol.balance - 1 ether, used, length, 100 gwei);
+        assertRefunded(carol.balance - 1 ether, 100 gwei);
         assertEq(address(chain).balance + carol.balance, BOND + 1 ether, "the rest stays");
     }
 
