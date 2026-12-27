@@ -89,7 +89,7 @@ def Correct (ctx : CallContext) (st : LedgerAction) (position : Nat) : Res → P
   | _ => False
 
 /-- The cells of an accepted bundle are the step's. -/
-theorem accepted_shape {ctx : CallContext} {st : LedgerAction} {position : Nat} {tag : Nat → CellTag} {pre r : StateCommit}
+theorem accepted_shape {ctx : Env} {st : LedgerAction} {position : Nat} {tag : Nat → CellTag} {pre r : StateCommit}
     (h : verifierPostRootMultiWith keccak pre st position (bundleIn ctx tag) = some r) :
     FaultProofAdjudicable st.action = true ∧
       pathSort keccak ((List.range (cellCount ctx)).map tag) =
@@ -107,16 +107,17 @@ theorem accepted_shape {ctx : CallContext} {st : LedgerAction} {position : Nat} 
 
 /-- **The contract's answer.**  On a call of `KnomosisStepVMRoot`'s step function that poses a step of the
 ledger, the program that the deployed bytes lift to answers as the specification does. -/
-theorem contract_enter {ctx : CallContext} {st : LedgerAction} {position : Nat} {queued relayed : Bool}
+theorem contract_enter {ctx : Env} {st : LedgerAction} {position : Nat} {queued relayed : Bool}
     {answers : U256 → Bytes → Option Bytes → Prop}
     (hl : ctx.calldata.length < 2 ^ 25) (hsel : ctx.calldata.take 4 = [0x3c, 0x65, 0x1d, 0x8e])
     (P : Poses ctx st position queued relayed) (N : CollisionFree ctx st position)
+    (hslot : (ctx.slots (Nat.toU256 0)).isSome)
     (L : ∀ tag, Labels ctx tag →
       frontierShapeOk keccak (verifierCells st (bundleNextWdId (bundleIn ctx tag))) ((bundleIn ctx tag).cells.map Prod.fst) = true →
       (∀ i < cellCount ctx, (valueAt ctx (cellsPlace ctx) i).length ≤ ctx.calldata.length) →
-      LawsAnswer (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
+      ∀ (V : Prop) [Decidable V], LawsAnswer V (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
         (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
-          st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 68) (passed ctx (cellsPlace ctx)) (cellCount ctx)))
+          st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 68) (passed ctx (cellsPlace ctx)) (cellCount ctx) V))
         (bundleIn ctx tag) st position) :
     Enter prog ctx 0 ⟨[], .empty⟩ (Settled prog ctx answers (Correct ctx st position)) := by
   obtain ⟨d, ha⟩ := P.action
@@ -130,7 +131,7 @@ theorem contract_enter {ctx : CallContext} {st : LedgerAction} {position : Nat} 
   have hn : cellCount ctx < 2 ^ 20 := by have := F.count.2; unfold cellCount; omega
   have A : Asked ctx (wordOf ctx 100) (wordOf ctx 36) (proofPlace ctx) d (cellCount ctx) st position queued relayed :=
     ⟨by omega, hn, (eq_word rfl), rfl, P.words, ha, P.flags, P.signed, P.cost, P.place, P.index, N.keys, N.values⟩
-  refine front_enter A settled_asking (fun _ h => .inl h) (f := 128) ?_ (by omega) (fun tag C => L tag (fun i hi => (C.raw i hi).2) ?_)
+  refine front_enter A settled_asking (fun _ h => .inl h) (f := 288) ?_ (by omega) (by omega) hslot rfl (fun tag C => L tag (fun i hi => (C.raw i hi).2) ?_)
     (fun hno z tag ht _ R => ?_) fun tag C r ap R h1 h2 h3 => ⟨tag, r, ap, fun i hi => (C.raw i hi).2, h1, h2, h3, rfl⟩
   · refine ⟨wordAt_same rfl, by omega, by omega, ?_⟩
     rw [wordAt_other (.inl (by omega))]

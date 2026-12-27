@@ -16,8 +16,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding Le
 open Knomosis.StepVMRoot hiding prog code
 open LegalKernel.Swaps
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f k n signer pos p : Nat} {xs : Bytes}
-  {cs : Nat → Raw × Bytes}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f k n signer pos p : Nat} {xs : Bytes}
+  {cs : Nat → Raw × Bytes} {room : Prop} [Decidable room]
 
 /-- **An order applies**, and `q'` is the pool whose round takes it. -/
 structure Orders (v : Nat → List UInt8) (now : UInt64) (X Y signer number : Nat) (source : LegalKernel.ResourceId) (paid least : Nat)
@@ -66,16 +66,16 @@ theorem Running.bounds {St : Prop} {now : UInt64} {X Y : Nat} {q q' : Pool} (h :
 set_option maxRecDepth 4000 in
 /-- **`_order`.** -/
 theorem order_run {number paid least C a X Y f1 : Nat} {source : LegalKernel.ResourceId} {now orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8}
-    (h : Question ctx k xs signer pos cs n) (hn : n ≤ 64) (hj : ∀ i < n, (cs i).1.1.toNat < 256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
+    (h : Question ctx k xs signer pos cs n room) (hn : n ≤ 64) (hj : ∀ i < n, (cs i).1.1.toNat < 256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (F : OrderFields xs number source.toNat paid least) (hnb : number < 2 ^ 64) (hsg : signer < 2 ^ 64) (hpd : paid < 2 ^ 256) (hls : least < 2 ^ 256)
     (hX : source.toNat ≤ 1 → Owns cs n 0 X ∧ Owns cs n 1 Y) (hXb : X < 2 ^ 256) (hYb : Y < 2 ^ 256) (t : Table m' f1 C P v)
-    (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 7, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112)
+    (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 12, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112)
     (no : (∀ q', ¬ Orders v now X Y signer number source paid least q orders.toNat a q') → ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : ∀ q', Orders v now X Y signer number source paid least q orders.toNat a q' → ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode ({ q' with round := q'.round.payIn source paid } : Pool))) 5
         (Encodable.encode (⟨q'.round.payIn source paid, if (v 6).length = 0 then orders + 1 else orders⟩ : RoundRecord)))
         6 (Encodable.encode (⟨a + paid⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 79 ⟨C.toU256 :: p.toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 388 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
+    Enter prog ctx 192 ⟨C.toU256 :: p.toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
       (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have := t.low; have := t.high; have := t.free.low
   have := hq.low; have := hq.after; have := hq.high
@@ -87,7 +87,7 @@ theorem order_run {number paid least C a X Y f1 : Nat} {source : LegalKernel.Res
   have out {M : Memory} {f' : Nat} (hM : Free M f') (hle : f1 ≤ f') (hf' : f' < 2 ^ 39) (hs : Same m M 96 (p - 96))
       (hno : ∀ q', ¬ Orders v now X Y signer number source paid least q orders.toNat a q') : Q (.returned ⟨Nat.toU256 0 :: s, M⟩) :=
     no hno M f' P hf' (t.grown ⟨hM, hle, (hs0.trans hs).part (by omega) (by omega)⟩)
-  refine begin_enter h.bytes F hnb source.toNat_lt hsg hq.pool.one (by omega) (by omega) (t1.ptr 4 (by omega)) (by omega) (t1.held 4 (by omega)).str.1 (hv 4 (by omega))
+  refine order_begins h.bytes F hnb source.toNat_lt hsg hq.pool.one (by omega) (by omega) (t1.ptr 4 (by omega)) (by omega) (t1.held 4 (by omega)).str.1 (hv 4 (by omega))
     (fun hc => out hf (by omega) (by omega) (fun _ _ _ => rfl) fun q' o => hc ⟨o.round, o.known, o.trader⟩) fun h1 h2 h3 M1 g1 l1 => ?_
   have f1' := (g1 f hf).free
   refine run_enter h rfl hn hj hlen (hX h2).1 (hX h2).2 hXb hYb f1' hff (hq.same (l1.part (by omega) (by omega))) hb

@@ -14,8 +14,8 @@ Knomosis.Evm.Interp: a gas-free interpreter for lifted code (MV.1a,
 `docs/planning/evm_verification_design.md` §6).
 
 `blanc` turns a contract's bytes into a program of `SFunc`s.  Our code works on
-the stack, the memory and the call data, so an interpreter of those three says
-all there is to say about it.  `Knomosis.Evm.Sound` proves that whatever `run`
+the stack, the memory and the call data, and reads one word of storage, so an
+interpreter of those says all there is to say about it.  `Knomosis.Evm.Sound` proves that whatever `run`
 computes is what every completed run of the bytes did.
 -/
 
@@ -32,6 +32,20 @@ open Jaune Blanc.Lift
 
 /-- The interpreter's view of a frame state. -/
 def St.of (s : Frame.State) : St := ⟨s.machine.stack, s.machine.memory⟩
+
+/-- What a run reads besides its stack and memory: the call context, and what is known of the storage. -/
+structure Env extends CallContext where
+  /-- The word in a slot of the contract's storage, where it is known. -/
+  slots : U256 → Option U256
+
+instance : CoeOut Env CallContext := ⟨Env.toCallContext⟩
+
+/-- A call context, with nothing known of the storage. -/
+def bare (ctx : CallContext) : Env := ⟨ctx, fun _ => none⟩
+
+/-- What is known of the storage holds in the world `w`. -/
+def Env.Holds (ctx : Env) (w : World) : Prop :=
+  ∀ k v, ctx.slots k = some v → (Jaune.State.get w.state ctx.recipient).storage.get k = v
 
 /-- Pop a row's operands. -/
 def popArgs : (a : Fin 4) → List U256 → Option (Words a × List U256)
@@ -64,7 +78,7 @@ def readsAnswer : PlainOp → Bool
 def view0 (ctx : CallContext) (rd : Bytes) : Word.View := ⟨⟨0, ctx⟩, 0, rd, 0⟩
 
 /-- One instruction.  `rd` is the return data, where it is known. -/
-def exec (ctx : CallContext) (rd : Option Bytes) : NextOp → St → Option St
+def exec (ctx : Env) (rd : Option Bytes) : NextOp → St → Option St
   | .push xs _, s => some ⟨xs.toU256 :: s.stack, s.mem⟩
   | .plain op, s =>
     if impure op || (readsAnswer op && rd.isNone) then none else
@@ -86,6 +100,10 @@ def exec (ctx : CallContext) (rd : Option Bytes) : NextOp → St → Option St
       | some (args, rest) =>
         (row.effect.apply ctx.calldata ctx.code (rd.getD []) args s.mem).map
           fun r => ⟨MemoryEffect.stackAfter r.2 rest, r.1⟩
+    | .read _ =>
+      match op, s.stack with
+      | .sload, k :: rest => (ctx.slots k).map (⟨· :: rest, s.mem⟩)
+      | _, _ => none
     | _ => none
   | _, _ => none
 
@@ -109,7 +127,7 @@ def asked : NextOp → SFunc → Option SFunc
 /-- The interpreter, by fuel.  `none` is no answer: the fuel ran out, the stack
 is too short, or the code reached an instruction the interpreter does not have.
 `rd` is the return data, where it is known; a call of a function forgets it. -/
-def run (fs : List SFunc) (ctx : CallContext) (rd : Option Bytes) : Nat → SFunc → St → Option Res
+def run (fs : List SFunc) (ctx : Env) (rd : Option Bytes) : Nat → SFunc → St → Option Res
   | 0, _, _ => none
   | n + 1, .branch f g, ⟨_ :: w :: s, m⟩ =>
     if w = 0 then run fs ctx rd n f ⟨s, m⟩ else run fs ctx rd n g ⟨s, m⟩

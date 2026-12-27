@@ -21,7 +21,7 @@ namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256}
 
 /-- A cell's kind and its key, as the contract holds them. -/
 abbrev Raw : Type := U256 × U256 × U256
@@ -31,13 +31,13 @@ yet. -/
 structure CellsAt (m : Memory) (f p : Nat) (cs : List (Option Raw)) : Prop where
   /-- Its length. -/
   len : m.wordAt p = cs.length.toU256
-  /-- It is past the reserved words. -/
-  low : 128 ≤ p
+  /-- It is past the words that the compiler keeps for itself. -/
+  low : 288 ≤ p
   /-- It ends before free memory. -/
   high : p + 32 + 32 * cs.length ≤ f
   /-- Each place written holds the place of a cell, outside the array. -/
   cells : ∀ i < cs.length, ∀ c, cs[i]? = some (some c) → ∃ q, m.wordAt (p + 32 + 32 * i) = q.toU256 ∧
-    (128 ≤ q ∧ (p + 32 + 32 * cs.length ≤ q ∨ q + 96 ≤ p)) ∧ q + 96 ≤ f ∧ Holds m q c.1 c.2.1 c.2.2
+    (288 ≤ q ∧ (p + 32 + 32 * cs.length ≤ q ∨ q + 96 ≤ p)) ∧ q + 96 ≤ f ∧ Holds m q c.1 c.2.1 c.2.2
 
 /-- An array in use stays. -/
 theorem CellsAt.grown {f f' p : Nat} {cs : List (Option Raw)} (h : CellsAt m f p cs)
@@ -50,6 +50,24 @@ theorem CellsAt.grown {f f' p : Nat} {cs : List (Option Raw)} (h : CellsAt m f p
   exact ⟨q, (g.same.wordAt (by omega) (by omega)).trans a, b, Nat.le_trans d g.le,
     e.same (g.same.part (by omega) (by omega))⟩
 
+/-- A word outside of the bytes that were copied. -/
+theorem wordAt_copied {a b o n : Nat} {cd : Bytes} (h : a + n ≤ b ∨ b + 32 ≤ a) :
+    (m.write a (cd.sliceD o n 0)).wordAt b = m.wordAt b :=
+  Memory.wordAt_write_disjoint _ _ _ _ (by rw [List.sliceD, List.takeD_length]; omega)
+
+/-- What is copied from behind the call data is zero. -/
+theorem wordAt_zeroed {a b n : Nat} {cd : Bytes} (h1 : a ≤ b) (h2 : b + 32 ≤ a + n) :
+    (m.write a (cd.sliceD cd.length n 0)).wordAt b = 0 := by
+  refine (Memory.wordAt_eq_of_agreeOn fun j h3 h4 => ?_).trans (Memory.wordAt_write_self m b 0)
+  rw [Memory.byteAt_write, ite_eq_left (by rw [List.sliceD, List.takeD_length]; omega), List.sliceD, List.drop_length,
+    List.takeD_nil, Memory.byteAt_write, ite_eq_left (by rw [U256.length_toBytes]; omega),
+    List.getD_replicate _ (by omega)]
+  rw [show (0 : U256).toBytes = List.replicate 32 0 by decide +kernel, List.getD_replicate _ (by omega)]
+
+/-- A stretch outside of the bytes that were copied. -/
+theorem Same.copied {a k b o n : Nat} {cd : Bytes} (h : a + k ≤ b ∨ b + n ≤ a) :
+    Same m (m.write b (cd.sliceD o n 0)) a k := .write (by rwa [List.sliceD, List.takeD_length])
+
 open Lean Elab Tactic Meta in
 /-- What a chain of writes elsewhere leaves the same. The step is chosen by the name of the
 outermost change: to try one step after the other would unfold both. -/
@@ -58,7 +76,9 @@ elab "same_mem" : tactic => do
     let t ← instantiateMVars (← getMainTarget)
     match (t.getAppArgs[1]?).map (·.getAppFn.constName?) with
     | some (some ``Memory.write) =>
-      evalTactic (← `(tactic| refine Same.trans ?_ (Same.word (by omega))))
+      if ((t.getAppArgs[1]?).bind (·.getAppArgs[2]?)).any (·.isAppOf ``List.sliceD) then
+        evalTactic (← `(tactic| refine Same.trans ?_ (Same.copied (by omega))))
+      else evalTactic (← `(tactic| refine Same.trans ?_ (Same.word (by omega))))
     | some (some ``Memory.extend) => evalTactic (← `(tactic| refine Same.trans ?_ Same.extend))
     | _ => evalTactic (← `(tactic| exact fun _ _ _ => rfl)); break
 
@@ -135,7 +155,7 @@ local macro "array_of" n:num fn:num loop:num head:ident name:ident : command => 
   theorem $name {p : Nat} {ret : U256} (hf : Free m p) (hp : p + 32 + 128 * $n < 2 ^ 64)
       (h : ∀ m', Grown m m' p (p + 32 + 128 * $n) →
         CellsAt m' (p + 32 + 128 * $n) p (List.replicate $n none) →
-        Q (.returned ⟨p.toU256 :: s, m'⟩)) :
+        Q (.returned ⟨p.toU256 :: s, m'⟩)) (hb : 288 ≤ p := by omega) :
       Enter prog ctx $fn ⟨ret :: s, m⟩ Q := by
     have h0 := hf.low
     have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
@@ -152,18 +172,18 @@ local macro "array_of" n:num fn:num loop:num head:ident name:ident : command => 
     · have hs : Same m m' 96 (p - 96) :=
         Same.extend.trans <| (Same.word (by omega)).trans <| (Same.word (by omega)).trans
           (h2.part (Nat.le_refl _) (by omega))
-      refine h m' (hf.grow (by omega) (by omega) h1 hs) ⟨?_, h0, by rw [List.length_replicate]; omega, ?_⟩
+      refine h m' (hf.grow (by omega) (by omega) h1 hs) ⟨?_, hb, by rw [List.length_replicate]; omega, ?_⟩
       · rw [h2.wordAt (by omega) (by omega), List.length_replicate]; read_word
       · intro i hi c hc
         rw [List.length_replicate] at hi
         rw [List.getElem?_replicate_of_lt hi] at hc
         cases hc)
 
-array_of 3 149 229 t_2387_c149 array3
-array_of 4 135 225 t_2488_c135 array4
-array_of 5 115 222 t_2408_c115 array5
-array_of 6 139 226 t_2448_c139 array6
-array_of 8 141 227 t_23c8_c141 array8
+array_of 3 162 257 t_2566_c162 array3
+array_of 4 146 247 t_2667_c146 array4
+array_of 5 124 241 t_25e7_c124 array5
+array_of 6 150 248 t_2627_c150 array6
+array_of 8 152 249 t_25a7_c152 array8
 
 /-! ### An array of any size -/
 
@@ -172,7 +192,7 @@ theorem newArray_loop {p n : Nat} {ret : U256} (h0 : 96 ≤ p) (hp : p + 32 + 12
     ∀ (k i : Nat) (m : Memory), i + k = n → m.wordAt 64 = (p + 32 + 32 * n + 96 * i).toU256 →
     (∀ m', m'.wordAt 64 = (p + 32 + 128 * n).toU256 → Same m m' 96 (p + 32 - 96) →
       Q (.returned ⟨s, m'⟩)) →
-    Enter prog ctx 223 ⟨(32 * i).toU256 :: p.toU256 :: (32 * n).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 243 ⟨(32 * i).toU256 :: p.toU256 :: (32 * n).toU256 :: ret :: s, m⟩ Q := by
   intro k
   induction k with
   | zero =>
@@ -181,14 +201,14 @@ theorem newArray_loop {p n : Nat} {ret : U256} (h0 : 96 ≤ p) (hp : p + 32 + 12
     subst hin
     have hlt : (Nat.toU256 (32 * i)).ltCheck (Nat.toU256 (32 * i)) = 0 :=
       U256.ltCheck_eq_zero_of_toNat_le (Nat.le_refl _)
-    steps [code 223, hlt, ite_true]
+    steps [code 243, hlt, ite_true]
     exact h m (h64.trans (by congr 1; omega)) fun _ _ _ => rfl
   | succ k ih =>
     intro i m hi h64 h
     have hlt : ¬ (Nat.toU256 (32 * i)).ltCheck (Nat.toU256 (32 * n)) = 0 :=
       U256.ltCheck_ne_zero_of_toNat_lt (by
         rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-    steps [code 223, hlt, ite_false]
+    steps [code 243, hlt, ite_false]
     refine zero_enter h64 (by omega) (by omega) fun m1 h1 _ h3 => ?_
     steps [Nat.toU256_add_toU256]
     rw [toNat_word (by omega)]
@@ -198,7 +218,7 @@ theorem newArray_loop {p n : Nat} {ret : U256} (h0 : 96 ≤ p) (hp : p + 32 + 12
     · exact (h3.part (by omega) (by omega)).trans ((Same.word (by omega)).trans h5)
 /-- The room for an array of `n` words. -/
 theorem arraySize_enter {n : Nat} {ret : U256} (hn : n < 2 ^ 58) :
-    Enter prog ctx 199 ⟨n.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 242 ⟨n.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(32 * (n + 1)).toU256 :: s, m⟩) := by
   have hg : n.toU256.gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = 0 :=
     U256.gtCheck_eq_zero_of_toNat_le (by
@@ -207,7 +227,7 @@ theorem arraySize_enter {n : Nat} {ret : U256} (hn : n < 2 ^ 58) :
   have he : Nat.toU256 32 + n.toU256 <<< 5 = (32 * (n + 1)).toU256 := eq_word (by
     rw [U256.toNat_add, U256.toNat_shiftLeft, toNat_word (by omega), toNat_word (by omega),
       Nat.shiftLeft_eq, Nat.lowBits_eq]; omega)
-  steps [code 199, hg, he, ite_true]
+  steps [code 242, hg, he, ite_true]
 
 /-- Without its length. -/
 theorem arraySize_less {n : Nat} (hn : n < 2 ^ 58) :
@@ -219,15 +239,15 @@ theorem arraySize_less {n : Nat} (hn : n < 2 ^ 58) :
 theorem newArray {n p : Nat} {ret : U256} (hf : Free m p) (hp : p + 32 + 128 * n < 2 ^ 64)
     (h : ∀ m', Grown m m' p (p + 32 + 128 * n) →
       CellsAt m' (p + 32 + 128 * n) p (List.replicate n none) →
-      Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-    Enter prog ctx 127 ⟨n.toU256 :: ret :: s, m⟩ Q := by
+      Q (.returned ⟨p.toU256 :: s, m'⟩)) (hb : 288 ≤ p := by omega) :
+    Enter prog ctx 135 ⟨n.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     reserve_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
       (show p + 32 * (n + 1) < 2 ^ 64 by omega)
-  have at_loop {q : St} : Ends prog ctx t_24d7_c127 q Q ↔ Enter prog ctx 223 q Q :=
-    (Enter.of (show prog[223]? = some t_24d7_c127 from rfl)).symm
-  steps [code 127, hf.ptr, arraySize_enter (show n < 2 ^ 58 by omega), hr,
+  have at_loop {q : St} : Ends prog ctx t_26b6_c135 q Q ↔ Enter prog ctx 243 q Q :=
+    (Enter.of (show prog[243]? = some t_26b6_c135 from rfl)).symm
+  steps [code 135, hf.ptr, arraySize_enter (show n < 2 ^ 58 by omega), hr,
     arraySize_less (show n < 2 ^ 58 by omega), toNat_word (show p < 2 ^ 256 by omega), ↓at_loop]
   refine newArray_loop (by omega) hp n 0 _ (by omega) ?_ fun m' h1 h2 => ?_
   · read_word
@@ -236,7 +256,7 @@ theorem newArray {n p : Nat} {ret : U256} (hf : Free m p) (hp : p + 32 + 128 * n
       Same.extend.trans <| (Same.word (by omega)).trans <| (Same.word (by omega)).trans
         (h2.part (Nat.le_refl _) (by omega))
     refine h m' (hf.grow (by omega) (by omega) h1 hs)
-      ⟨?_, h0, by rw [List.length_replicate]; omega, ?_⟩
+      ⟨?_, hb, by rw [List.length_replicate]; omega, ?_⟩
     · rw [h2.wordAt (by omega) (by omega), List.length_replicate]; read_word
     · intro i hi c hc
       rw [List.length_replicate] at hi

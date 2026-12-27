@@ -18,17 +18,18 @@ namespace Knomosis.StepLaws
 
 open LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance LegalKernel.Authority
 
-variable {now : Turn} {signer : ActorId} {g : GovernanceState}
+variable {now : Turn} {signer : ActorId} {g : GovernanceState} {ds : Deals.DealState}
 
 /-- What the opened cells of a room action hold in a state. -/
-def roomCellsOf (g : GovernanceState) (signer : ActorId) : RoomAction → RoomCells
-  | .openRoom room .. => ⟨g.room? room, none, none, none⟩
-  | .setRole room actor _ => ⟨g.room? room, g.role? room actor, none, none⟩
-  | .propose room n _ => ⟨g.room? room, g.role? room signer, g.proposal? room n, none⟩
-  | .castVote room n _ => ⟨none, g.role? room signer, g.proposal? room n, g.vote? room n signer⟩
-  | .cancelProposal room n => ⟨g.room? room, none, g.proposal? room n, none⟩
-  | .enact room n (.payout ..) => ⟨none, none, g.proposal? room n, none⟩
-  | .enact room n _ => ⟨g.room? room, none, g.proposal? room n, none⟩
+def roomCellsOf (g : GovernanceState) (ds : Deals.DealState) (signer : ActorId) : RoomAction → RoomCells
+  | .openRoom room .. => ⟨g.room? room, none, none, none, none⟩
+  | .setRole room actor _ => ⟨g.room? room, g.role? room actor, none, none, none⟩
+  | .propose room n _ => ⟨g.room? room, g.role? room signer, g.proposal? room n, none, none⟩
+  | .castVote room n _ => ⟨none, g.role? room signer, g.proposal? room n, g.vote? room n signer, none⟩
+  | .cancelProposal room n => ⟨g.room? room, none, g.proposal? room n, none, none⟩
+  | .enact room n (.payout ..) => ⟨none, none, g.proposal? room n, none, none⟩
+  | .enact room n (.deal ..) => ⟨none, none, g.proposal? room n, none, ds.deal? (treasuryOf room, n)⟩
+  | .enact room n _ => ⟨g.room? room, none, g.proposal? room n, none, none⟩
 
 /-- Two tests of one fact, with what follows each. -/
 theorem guard_map {α β : Type} {p q : Prop} [Decidable p] [Decidable q] {x : Option α} {y : Option β} {k : α → β} (h : p ↔ q)
@@ -37,9 +38,20 @@ theorem guard_map {α β : Type} {p q : Prop} [Decidable p] [Decidable q] {x : O
   · simp only [guard, h, hq, ite_true]; exact hx hq
   · simp only [guard, h, hq, ite_false]; rfl
 
+/-- **What an action does to the deals** is what `roomDeal` does to the deal's cell. -/
+theorem deal_cells (a : RoomAction) :
+    (nextDeals now (.room a) signer ds).map (fun ds' => (roomCellsOf g ds' signer a).deal) =
+      roomDeal now (roomCellsOf g ds signer a).deal a := by
+  rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | _ | terms⟩ <;> try rfl
+  simp only [nextDeals, roomDeal, openedDeal, roomCellsOf, Deals.DealState.openDeal]
+  by_cases h : terms.payer = treasuryOf room
+  · by_cases h1 : terms.valid = true <;> by_cases h2 : now < terms.last <;> by_cases h3 : (treasuryOf room, n) ∈ ds.deals <;>
+      simp [guard, h, h1, h2, h3, Deals.DealState.deal?] <;> split <;> rfl
+  · simp [h]
+
 /-- **The law on the opened cells** is the ledger's law of the action. -/
 theorem apply_cells (a : RoomAction) :
-    (a.apply now signer g).map (roomCellsOf · signer a) = roomLaw now signer (roomCellsOf g signer a) a := by
+    (a.apply now signer g).map (roomCellsOf · ds signer a) = roomLaw now signer (roomCellsOf g ds signer a) a := by
   cases a with
   | openRoom room reg st h x r1 r2 =>
     refine guard_map Iff.rfl fun _ => ?_

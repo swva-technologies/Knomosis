@@ -22,7 +22,7 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws
 open Knomosis.StepVMRoot hiding prog code
 open LegalKernel.Swaps
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p : Nat}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p : Nat}
 
 /-- Memory that holds the same everywhere: only its size may differ. -/
 abbrev Like (m M : Memory) : Prop := Same m M 0 (2 ^ 64)
@@ -59,19 +59,19 @@ theorem double {a : Nat} (h : a < 2 ^ 255) : a.toU256 <<< 1 = (2 * a).toU256 ∧
 /-- **`_price`**: the price is a fraction. -/
 theorem price_enter {x y tx ty : Nat} (h : Four m p x y tx ty) (hp : p + 128 < 2 ^ 64) (hx : x < 2 ^ 114) (hy : y < 2 ^ 114) (htx : tx < 2 ^ 114)
     (hty : ty < 2 ^ 114) (hQ : ∀ M, Like m M → Q (.returned ⟨(x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: s, M⟩)) :
-    Enter prog ctx 114 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 278 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨d1, d2⟩ := double (a := tx) (by omega)
   obtain ⟨d3, d4⟩ := double (a := ty) (by omega)
-  steps_mem [code 114, h.two, h.four, h.one, h.three, d1, d2, d3, d4, sum_enter (show y + 2 * ty < 2 ^ 256 by omega), sum_enter (show x + 2 * tx < 2 ^ 256 by omega)]
+  steps_mem [code 278, h.two, h.four, h.one, h.three, d1, d2, d3, d4, sum_enter (show y + 2 * ty < 2 ^ 256 by omega), sum_enter (show x + 2 * tx < 2 ^ 256 by omega)]
   exact hQ _ (by untouched)
 
 /-- **`_payment`**: an amount at a price, less the fee, rounded down. -/
 theorem payment_enter {a num den : Nat} (ha : a < 2 ^ 112) (hn : num < 2 ^ 128) (hd : den < 2 ^ 128) :
-    Enter prog ctx 115 ⟨a.toU256 :: num.toU256 :: den.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 279 ⟨a.toU256 :: num.toU256 :: den.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(a * num * paidBps / (den * bpsDenominator)).toU256 :: s, m⟩) := by
   have h1 : a * num < 2 ^ 240 := by
     rw [show 2 ^ 240 = 2 ^ 112 * 2 ^ 128 from rfl]; exact Nat.mul_lt_mul'' ha hn
-  steps [code 115, mul_enter (show a * num < 2 ^ 256 by omega) (by omega)]
+  steps [code 279, mul_enter (show a * num < 2 ^ 256 by omega) (by omega)]
   by_cases h0 : den = 0
   · subst h0
     rw [ite_eq_left (by decide), Nat.zero_mul, Nat.div_zero]
@@ -92,46 +92,32 @@ theorem either {c d : Prop} [Decidable c] [Decidable d] {A : U256 → Prop} (h :
   · rwa [ite_eq_left hc, yes_iff (show c ↔ c ∨ d by simp only [hc, true_or])]
   · rwa [ite_eq_right hc, yes_iff (show d ↔ c ∨ d by simp only [hc, false_or])]
 
-/-- A product by a literal, as the compiler writes and checks it. -/
-theorem lit_mul {c a : Nat} (hc : c ≠ 0) (h : c * a < 2 ^ 256) : c.toU256 * a.toU256 = (c * a).toU256 ∧
-    (c * a).toU256 / c.toU256 = a.toU256 := by
-  have : c ≤ c * a ∨ a = 0 := (Nat.eq_zero_or_pos a).symm.imp_left (Nat.le_mul_of_pos_right c)
-  refine ⟨Nat.toU256_mul_toU256 .., ?_⟩
-  rcases this with h1 | rfl
-  · rw [word_div h (by omega) hc, Nat.mul_div_cancel_left _ (Nat.pos_of_ne_zero hc)]
-  · have : (c * 0).toU256 = (0 : U256) := by rw [Nat.mul_zero]; rfl
-    refine eq_word ?_
-    rw [this]
-    by_cases h0 : c.toU256 = 0
-    · rw [h0]; rfl
-    · rw [U256.toNat_div h0]; exact Nat.zero_div _
-
 /-- **`_sound`**: whether the round may hold its orders. -/
 theorem sound_enter {x y tx ty : Nat} (h : Four m p x y tx ty) (hp : p + 128 < 2 ^ 64) (hx : x < 2 ^ 112) (hy : y < 2 ^ 112) (htx : tx < 2 ^ 113)
     (hty : ty < 2 ^ 113) (hQ : ∀ M, Like m M → Q (.returned ⟨yes (Round.sound ⟨x, y, tx, ty⟩) :: s, M⟩)) :
-    Enter prog ctx 123 ⟨p.toU256 :: ret :: s, m⟩ Q := by
-  have a61 {q : St} : Ends prog ctx t_1fdf_c61 q Q ↔ Enter prog ctx 61 q Q := (code 61).symm
-  have a62 {q : St} : Ends prog ctx t_1fe6_c62 q Q ↔ Enter prog ctx 62 q Q := (code 62).symm
-  have a63 {q : St} : Ends prog ctx t_1fed_c63 q Q ↔ Enter prog ctx 63 q Q := (code 63).symm
+    Enter prog ctx 285 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+  have a61 {q : St} : Ends prog ctx t_49fb_c170 q Q ↔ Enter prog ctx 170 q Q := (code 170).symm
+  have a62 {q : St} : Ends prog ctx t_4a02_c171 q Q ↔ Enter prog ctx 171 q Q := (code 171).symm
+  have a63 {q : St} : Ends prog ctx t_4a09_c172 q Q ↔ Enter prog ctx 172 q Q := (code 172).symm
   have hw : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
-  refine (code 123).2 ?_
+  refine (code 285).2 ?_
   steps []
   refine price_enter h hp (by omega) (by omega) (by omega) (by omega) fun M1 l1 => ?_
   have k1 := h.like l1 (by omega)
   steps_mem [k1.one, k1.two, yes_lt (show x < 2 ^ 256 by omega) (show 1000 < 2 ^ 256 by omega),
     yes_lt (show y < 2 ^ 256 by omega) (show 1000 < 2 ^ 256 by omega), yes_not, yes_eq_zero, not_not, ↓a61]
-  have e {M M' : Memory} (l : Like m M) (l' : Like m M') (go : ∀ M, Like m M → Enter prog ctx 63 ⟨yes ((x < 1000 ∨ y < 1000) ∨ ¬ y + 2 * ty < 2 ^ 112 ∨
+  have e {M M' : Memory} (l : Like m M) (l' : Like m M') (go : ∀ M, Like m M → Enter prog ctx 172 ⟨yes ((x < 1000 ∨ y < 1000) ∨ ¬ y + 2 * ty < 2 ^ 112 ∨
       ¬ x + 2 * tx < 2 ^ 112) :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M⟩ Q) :
-    if x < 1000 then Enter prog ctx 61 ⟨yes (x < 1000) :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M⟩ Q
-      else Enter prog ctx 61 ⟨yes (y < 1000) :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M'⟩ Q := by
-    have e2 {M : Memory} {c : Prop} [Decidable c] (l : Like m M) (go : Enter prog ctx 63 ⟨yes (c ∨ ¬ y + 2 * ty < 2 ^ 112 ∨
+    if x < 1000 then Enter prog ctx 170 ⟨yes (x < 1000) :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M⟩ Q
+      else Enter prog ctx 170 ⟨yes (y < 1000) :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M'⟩ Q := by
+    have e2 {M : Memory} {c : Prop} [Decidable c] (l : Like m M) (go : Enter prog ctx 172 ⟨yes (c ∨ ¬ y + 2 * ty < 2 ^ 112 ∨
         ¬ x + 2 * tx < 2 ^ 112) :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M⟩ Q) :
-        Enter prog ctx 61 ⟨yes c :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
-      refine (code 61).2 ?_
+        Enter prog ctx 170 ⟨yes c :: (x + 2 * tx).toU256 :: (y + 2 * ty).toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
+      refine (code 170).2 ?_
       steps [↓a62, hw, yes_lt (show y + 2 * ty < 2 ^ 256 by omega) (show 2 ^ 112 < 2 ^ 256 by omega), yes_not, yes_eq_zero, not_not]
-      refine either (A := fun w => Enter prog ctx 62 ⟨w :: _, M⟩ Q) ((code 62).2 ?_)
+      refine either (A := fun w => Enter prog ctx 171 ⟨w :: _, M⟩ Q) ((code 171).2 ?_)
       steps [↓a63, hw, yes_lt (show x + 2 * tx < 2 ^ 256 by omega) (show 2 ^ 112 < 2 ^ 256 by omega), yes_not, yes_eq_zero, not_not]
-      refine either (A := fun w => Enter prog ctx 63 ⟨w :: _, M⟩ Q) ?_
+      refine either (A := fun w => Enter prog ctx 172 ⟨w :: _, M⟩ Q) ?_
       rwa [yes_iff or_assoc]
     by_cases hc : x < 1000
     · rw [ite_eq_left hc, yes_iff (show x < 1000 ↔ x < 1000 ∨ y < 1000 by simp only [hc, true_or])]
@@ -145,13 +131,13 @@ theorem sound_enter {x y tx ty : Nat} (h : Four m p x y tx ty) (hp : p + 128 < 2
       obtain ⟨h1, h2, h3, h4, -⟩ := h
       simp only [Round.num, Round.den, sizeLimit, minimumLiquidity] at h1 h2 h3 h4
       omega
-    refine (code 63).2 ?_
+    refine (code 172).2 ?_
     steps [yes_eq_zero]
     rw [ite_eq_right (not_not.2 hB)]
-    steps [code 13]
+    steps [code 25]
     rw [show Nat.toU256 0 = yes (Round.sound ⟨x, y, tx, ty⟩) by simp only [yes, hs, ite_false]]
     exact hQ _ l2
-  · refine (code 63).2 ?_
+  · refine (code 172).2 ?_
     have hn : y + 2 * ty < 2 ^ 112 := by omega
     have hd : x + 2 * tx < 2 ^ 112 := by omega
     have b1 : 100 * (y + 2 * ty) * x < 2 ^ 240 := by

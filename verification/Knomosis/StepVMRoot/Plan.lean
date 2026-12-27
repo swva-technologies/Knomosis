@@ -19,66 +19,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
   {f p q : Nat} {cells : List Raw}
-
-/-- **The address of the laws' contract**: the first that this one created. -/
-def lawsWord (ctx : CallContext) : U256 :=
-  (Nat.toU256 1 <<< 160 - Nat.toU256 1).and
-    (keccakBytes ([(0xd6 : UInt8), 0x94] ++ (ctx.recipient.toU256 <<< 96).toBytes.take 20 ++ [1]))
-
-/-- The bytes that three overlapping writes leave. -/
-theorem laws_bytes {M : Memory} {a b c : U256} {x y z : UInt8} (ha : a.toBytes.take 2 = [x, y])
-    (hc : c.toBytes.take 1 = [z]) :
-    ((((M.write (p + 32) a.toBytes).write (p + 34) b.toBytes).write (p + 54) c.toBytes).read
-      (p + 32) 23).1 = [x, y] ++ b.toBytes.take 20 ++ [z] := by
-  have la := U256.length_toBytes a
-  have lb := U256.length_toBytes b
-  have lc := U256.length_toBytes c
-  rw [← ha, ← hc, Memory.read_eq_map]
-  refine List.ext_getElem? fun i => ?_
-  simp only [List.getElem?_map, List.getElem?_append, List.length_append, List.length_take, la, lb,
-    lc, List.getElem?_take, Memory.byteAt_write]
-  have g {w : U256} {j : Nat} (hj : j < 32) : w.toBytes[j]? = some (w.toBytes.getD j 0) := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [U256.length_toBytes]; exact hj)]
-    rfl
-  by_cases hi : i < 23
-  · rw [List.getElem?_range hi, Option.map_some]
-    rcases Nat.lt_or_ge i 2 with h | h
-    · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
-        ite_eq_left (by omega), ite_eq_left (by omega), ite_eq_left h, g (by omega),
-        Nat.add_sub_cancel_left]
-    rcases Nat.lt_or_ge i 22 with h' | h'
-    · rw [ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left (by omega),
-        ite_eq_right (by omega), ite_eq_left (by omega), g (by omega)]
-      congr 2; omega
-    · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_left (by omega), g (by omega)]
-      congr 2; omega
-  · rw [List.getElem?_eq_none (by rw [List.length_range]; omega), Option.map_none,
-      ite_eq_right (by omega), ite_eq_right (by omega)]
-
-/-- It computes it. -/
-theorem laws_enter {ret : U256} (hf : Free m f) (ht : f + 96 < 2 ^ 64)
-    (hQ : ∀ m', Grown m m' f (f + 64) → Q (.returned ⟨lawsWord ctx :: s, m'⟩)) :
-    Enter prog ctx 125 ⟨ret :: s, m⟩ Q := by
-  have h0 := hf.low
-  have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
-    room_enter (ctx := ctx) (m := M) (n := 55) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-  steps [code 125, hf.ptr, hroom, Nat.toU256_add_toU256, toNat_word (show f < 2 ^ 256 by omega),
-    toNat_word (show f + 32 < 2 ^ 256 by omega), toNat_word (show f + 34 < 2 ^ 256 by omega),
-    toNat_word (show f + 54 < 2 ^ 256 by omega), show f + (55 + 31) / 32 * 32 = f + 64 from rfl]
-  generalize hw : Memory.wordAt _ f = w
-  have hw : w = Nat.toU256 23 := by rw [← hw]; read_word
-  subst hw
-  rw [read_extend, toNat_word (by omega), Memory.read_eq_of_agreeOn (m₂ := ((((m.extend 64 32).write
-      (f + 32) (Nat.toU256 13733 <<< 242).toBytes).write (f + 34)
-      (ctx.recipient.toU256 <<< 96).toBytes).write (f + 54) (Nat.toU256 1 <<< 248).toBytes))
-      (fun j h1 h2 => by
-        rw [Memory.byteAt_write_of_ge (by rw [U256.length_toBytes]; omega),
-          Memory.byteAt_write_of_ge (by rw [U256.length_toBytes]; omega)]),
-    laws_bytes (x := 0xd6) (y := 0x94) (z := 1) (by decide +kernel) (by decide +kernel)]
-  refine hQ _ ((Free.grow hf (by omega) (by omega) (by read_word) ?_))
-  same_mem
 
 /-! ### Budgets -/
 
@@ -86,23 +28,23 @@ variable {d : U256} {xs : List UInt8}
 
 /-- One number less another, as the compiler does. -/
 theorem less_enter {x y : Nat} {ret : U256} (h : y ≤ x) (hx : x < 2 ^ 256) :
-    Enter prog ctx 214 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 220 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(x - y).toU256 :: s, m⟩) := by
   have e : x.toU256 - y.toU256 = (x - y).toU256 := eq_word (by
     rw [U256.toNat_sub, toNat_word hx, toNat_word (by omega), Nat.lowBits_eq]
     omega)
   have hg : (x - y).toU256.gtCheck x.toU256 = 0 := U256.gtCheck_eq_zero_of_toNat_le (by
     rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-  steps [code 214, e, hg, ite_true]
+  steps [code 220, e, hg, ite_true]
 
 /-- **What the action buys**: a deposit with a fee buys for its recipient what its fee pays for. -/
 theorem credit_deposit {acc pool seed : Nat} {ret : U256} (h : BytesIn ctx d xs)
     (h0 : Has xs 0 (uint64BE acc).data.toList) (b0 : acc < 2 ^ 64)
     (h1 : Has xs 40 (uint256BE pool).data.toList) (b1 : pool < 2 ^ 256)
     (h2 : Has xs 80 (uint256BE seed).data.toList) (b2 : seed < 2 ^ 256) :
-    Enter prog ctx 231 ⟨Nat.toU256 19 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 259 ⟨Nat.toU256 19 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨((pool - seed) / 1000000000).toU256 :: acc.toU256 :: s, m⟩) := by
-  steps_lit [lit_sub, code 231, field32_40 h h1 b1, field32_80 h h2 b2, code 62, field8_0 h h0 b0,
+  steps_lit [lit_sub, code 259, field32_40 h h1 b1, field32_80 h h2 b2, code 67, field8_0 h h0 b0,
     low64 b0]
   split
   · next hz =>
@@ -115,7 +57,7 @@ theorem credit_deposit {acc pool seed : Nat} {ret : U256} (h : BytesIn ctx d xs)
     have hle : seed ≤ pool := by
       by_contra hc
       exact hz (U256.ltCheck_eq_zero_of_toNat_le (by rw [toNat_word b1, toNat_word b2]; omega))
-    steps [less_enter hle b1, code 62, field8_0 h h0 b0, low64 b0]
+    steps [less_enter hle b1, code 67, field8_0 h h0 b0, low64 b0]
     rw [show (pool - seed).toU256 / Nat.toU256 1000000000 = ((pool - seed) / 1000000000).toU256 from eq_word (by
       rw [U256.toNat_div (by decide +kernel), toNat_word (by omega), toNat_word (by omega)])]
 
@@ -123,19 +65,19 @@ theorem credit_deposit {acc pool seed : Nat} {ret : U256} (h : BytesIn ctx d xs)
 theorem credit_topUp {acc units : Nat} {ret : U256} (h : BytesIn ctx d xs)
     (h0 : Has xs 0 (uint64BE acc).data.toList) (b0 : acc < 2 ^ 64)
     (h1 : Has xs 8 (uint64BE units).data.toList) (b1 : units < 2 ^ 64) :
-    Enter prog ctx 231 ⟨Nat.toU256 20 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 259 ⟨Nat.toU256 20 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨units.toU256 :: acc.toU256 :: s, m⟩) := by
-  steps_lit [lit_sub, code 231, field8_0 h h0 b0, field8_8 h h1 b1, low64 b0, low64 b1]
+  steps_lit [lit_sub, code 259, field8_0 h h0 b0, field8_8 h h1 b1, low64 b0, low64 b1]
 
 /-- No other action buys. -/
 theorem credit_none {k : Nat} {ret l : U256} (hk : k < 256) (h1 : k ≠ 19) (h2 : k ≠ 20) :
-    Enter prog ctx 231 ⟨k.toU256 :: d :: l :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 259 ⟨k.toU256 :: d :: l :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 0 :: Nat.toU256 0 :: s, m⟩) := by
   have e : (Nat.toU256 255).and k.toU256 = k.toU256 := by
     rw [word_and_comm]; exact kind_word (by rwa [toNat_word (by omega)])
   have e1 : ¬ k.toU256 - Nat.toU256 19 = 0 := by rw [lit_sub (by omega) (by omega)]; exact h1
   have e2 : ¬ Nat.toU256 20 - k.toU256 = 0 := by rw [lit_sub (by omega) (by omega)]; exact h2.symm
-  steps [code 231, e, e1, e2, ↓reduceIte]
+  steps [code 259, e, e1, e2, ↓reduceIte]
 
 /-! ### A new plan -/
 
@@ -204,47 +146,47 @@ include h
 
 /-- The kind. -/
 theorem ActionIn.kind_enter {ret : U256} :
-    Enter prog ctx 112 ⟨a :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
+    Enter prog ctx 121 ⟨a :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
   have h1 := h.small
   have hb : k.toU256.and (Nat.toU256 255) = k.toU256 := kind_word (by rwa [toNat_word (by omega)])
   have hz : k.toU256 - k.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 112, h.kind, hb, hz, ite_true]
+  steps [code 121, h.kind, hb, hz, ite_true]
 
 /-- The fields. -/
 theorem ActionIn.fields_enter {ret : U256} :
-    Enter prog ctx 113 ⟨a :: (a + Nat.toU256 32) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 122 ⟨a :: (a + Nat.toU256 32) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨xs.length.toU256 :: d :: s, m⟩) := by
   rw [bytes_enter, ite_eq_left h.inside, h.len, h.data]
 
 /-- The signer. -/
 theorem ActionIn.signer_enter {ret : U256} :
-    Enter prog ctx 114 ⟨(a + Nat.toU256 64) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 123 ⟨(a + Nat.toU256 64) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨signer.toU256 :: s, m⟩) := by
   have hs := h.signer_lt
   have hz : signer.toU256 - signer.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 114, h.signerAt, low64 hs, low64' hs, hz, ite_true]
+  steps [code 123, h.signerAt, low64 hs, low64' hs, hz, ite_true]
 
 /-- The poster. -/
 theorem ActionIn.poster_enter {ret : U256} :
-    Enter prog ctx 114 ⟨(a + Nat.toU256 160) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 123 ⟨(a + Nat.toU256 160) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨poster.toU256 :: s, m⟩) := by
   have hs := h.poster_lt
   have hz : poster.toU256 - poster.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 114, h.posterAt, low64 hs, low64' hs, hz, ite_true]
+  steps [code 123, h.posterAt, low64 hs, low64' hs, hz, ite_true]
 
 end Action
 
 /-- The action buys `units` for `acc`. -/
-def Buys (ctx : CallContext) (k : Nat) (d : U256) (len acc units : Nat) : Prop :=
+def Buys (ctx : Env) (k : Nat) (d : U256) (len acc units : Nat) : Prop :=
   ∀ {Q : Res → Prop} {M : Memory} {ret : U256} {s : List U256},
-    Enter prog ctx 231 ⟨k.toU256 :: d :: len.toU256 :: ret :: s, M⟩ Q ↔
+    Enter prog ctx 259 ⟨k.toU256 :: d :: len.toU256 :: ret :: s, M⟩ Q ↔
       Q (.returned ⟨units.toU256 :: acc.toU256 :: s, M⟩)
 
 /-- The action sells `sold` units. -/
-def Sells (ctx : CallContext) (k : Nat) (d : U256) (len sold : Nat) : Prop :=
+def Sells (ctx : Env) (k : Nat) (d : U256) (len sold : Nat) : Prop :=
   (k ≠ 32 ∧ sold = 0) ∨ (k = 32 ∧ sold < 2 ^ 64 ∧
     ∀ {Q : Res → Prop} {M : Memory} {ret : U256} {s : List U256},
-      Enter prog ctx 116 ⟨d :: len.toU256 :: ret :: s, M⟩ Q ↔ Q (.returned ⟨sold.toU256 :: s, M⟩))
+      Enter prog ctx 125 ⟨d :: len.toU256 :: ret :: s, M⟩ Q ↔ Q (.returned ⟨sold.toU256 :: s, M⟩))
 
 /-- **What a step moves between budgets**, at `b`. -/
 structure MovesAt (m : Memory) (b recipient units signer charge poster pay : Nat) : Prop where
@@ -261,74 +203,158 @@ structure MovesAt (m : Memory) (b recipient units signer charge poster pay : Nat
   /-- What it gets. -/
   pay : m.wordAt (b + 160) = pay.toU256
 
-/-- **A step's plan** at `f`, its budget moves at `b`, its records at `r`. -/
-structure PlanAt (m : Memory) (f b r bal0 bal1 bal2 fits applies : Nat) : Prop where
-  /-- A new balance. -/
-  bal0 : m.wordAt f = bal0.toU256
-  /-- A new balance. -/
-  bal1 : m.wordAt (f + 32) = bal1.toU256
-  /-- A new balance. -/
-  bal2 : m.wordAt (f + 64) = bal2.toU256
+/-- **What the code keeps past its first questions**, in words that the compiler sets aside: how long the
+fields are, and which cells were opened.  One of them holds the number 128. -/
+structure Aside (m : Memory) (len : Nat) (n o : U256) : Prop where
+  /-- How many bytes of fields. -/
+  len : m.wordAt 128 = len.toU256
+  /-- A constant. -/
+  block : m.wordAt 160 = Nat.toU256 128
+  /-- How many cells. -/
+  count : m.wordAt 192 = n
+  /-- Where they are. -/
+  cells : m.wordAt 256 = o
+
+/-- What a function leaves that also writes those words. -/
+structure Spilled (m m' : Memory) (f f' : Nat) : Prop where
+  /-- Where free memory begins now. -/
+  free : Free m' f'
+  /-- No less is in use. -/
+  le : f ≤ f'
+  /-- What was in use past those words is the same. -/
+  same : Same m m' 288 (f - 288)
+
+/-- It stays where only the first words of memory change. -/
+theorem ListAt.spilled {m m' : Memory} {f f' q : Nat} {cells : List Raw} (h : ListAt m f q cells) (g : Spilled m m' f f') : ListAt m' f' q cells := by
+  obtain ⟨h1, h2, h3, h4⟩ := h.array
+  have hg := g.same
+  refine ⟨g.free, ⟨(hg.wordAt (by omega) (by omega)).trans h1, h2, Nat.le_trans h3 g.le, fun i hi c hc => ?_⟩, h.small⟩
+  obtain ⟨c0, a, b, d, e⟩ := h4 i hi c hc
+  exact ⟨c0, (hg.wordAt (by omega) (by omega)).trans a, b, Nat.le_trans d g.le, e.same (hg.part (by omega) (by omega))⟩
+
+/-- An array of four numbers in memory at `a`. -/
+def Four (m : Memory) (a : Nat) (v : Nat → Nat) : Prop := ∀ i < 4, m.wordAt (a + 32 * i) = (v i).toU256
+
+/-- **A step's plan** at `p`, its balances at `g`, its budget moves at `b`, its records at `r`. -/
+structure PlanAt (m : Memory) (p g b r : Nat) (bal : Nat → Nat) (fits applies : Nat) : Prop where
+  /-- Where the balances are. -/
+  balances : m.wordAt p = g.toU256
+  /-- The new balances. -/
+  bal : Four m g bal
   /-- Where the budget moves are. -/
-  budget : m.wordAt (f + 96) = b.toU256
+  budget : m.wordAt (p + 32) = b.toU256
   /-- Where the records are. -/
-  records : m.wordAt (f + 128) = r.toU256
+  records : m.wordAt (p + 64) = r.toU256
   /-- Whether every new value fits its cell. -/
-  fits : m.wordAt (f + 160) = fits.toU256
+  fits : m.wordAt (p + 96) = fits.toU256
   /-- Whether the action applies. -/
-  applies : m.wordAt (f + 192) = applies.toU256
+  applies : m.wordAt (p + 128) = applies.toU256
+
+/-- What follows the loop that makes them. -/
+def Recorded (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_288c_c262 q Q
+
+/-- It is reached. -/
+theorem at_recorded {q : St} : Ends prog ctx t_288c_c262 q Q ↔ Recorded ctx q Q := Iff.rfl
+
+set_option maxRecDepth 4000 in
+/-- The twelve records are the empty ones, from place `i` on. -/
+theorem fill_records {r : Nat} {z2 z3 z5 z6 z7 z8 : U256} (hr : r + 384 < 2 ^ 64) :
+    ∀ (k i : Nat) (m : Memory), i + k = 12 → (∀ j < i, m.wordAt (r + 32 * j) = Nat.toU256 96) →
+      (∀ m', (∀ j < 12, m'.wordAt (r + 32 * j) = Nat.toU256 96) → (∀ a n, a + n ≤ r → Same m m' a n) →
+        Recorded ctx ⟨Nat.toU256 384 :: r.toU256 :: z2 :: z3 :: Nat.toU256 384 :: z5 :: z6 :: z7 :: z8 :: s, m'⟩ Q) →
+      Enter prog ctx 262 ⟨(32 * i).toU256 :: r.toU256 :: z2 :: z3 :: Nat.toU256 384 :: z5 :: z6 :: z7 :: z8 :: s, m⟩ Q := by
+  intro k
+  induction k with
+  | zero =>
+    intro i m hi h hQ
+    obtain rfl : i = 12 := by omega
+    rw [code 262]
+    steps_lit [↓at_recorded]
+    exact hQ m h fun _ _ _ => fun _ _ _ => rfl
+  | succ k ih =>
+    intro i m hi h hQ
+    have hlt : ¬ (32 * i).toU256.ltCheck (Nat.toU256 384) = 0 := U256.ltCheck_ne_zero_of_toNat_lt (by
+      rw [toNat_word (by omega), toNat_word (by omega)]; omega)
+    rw [code 262]
+    steps [↓at_recorded, hlt, ↓reduceIte, Nat.toU256_add_toU256, toNat_word (show 32 * i + r < 2 ^ 256 by omega),
+      show 32 + 32 * i = 32 * (i + 1) by omega]
+    refine ih (i + 1) _ (by omega) (fun j hj => ?_) fun m' h1 h2 => hQ m' h1 fun a n ha => ?_
+    · by_cases e : j = i
+      · subst e; exact wordAt_same (Nat.add_comm _ _)
+      · rw [wordAt_other (by omega)]; exact h j (by omega)
+    · exact (Same.word (by omega)).trans (h2 a n ha)
 
 set_option maxRecDepth 4000 in
 /-- **A new plan** at `f`, up to the question whether what the action writes fits. -/
-theorem plan_new {laws a pos o n ret : U256} {k signer charge poster pay acc units sold : Nat}
-    (hf : Free m f) (ht : f + 1024 < 2 ^ 64) (hA : ActionIn ctx a k d xs signer charge poster pay)
+theorem plan_new {laws a pos ret o n : U256} {k signer charge poster pay acc units sold : Nat}
+    (hf : Free m f) (h0 : 288 ≤ f) (ht : f + 1056 < 2 ^ 64) (hA : ActionIn ctx a k d xs signer charge poster pay)
     (hb : Buys ctx k d xs.length acc units) (hacc : acc < 2 ^ 64)
-    (hsold : Sells ctx k d xs.length sold) (hsum : charge + sold < 2 ^ 256)
-    (hQ : ∀ m', Grown m m' f (f + 832) → PlanAt m' f (f + 640) (f + 416) 0 0 0 0 0 →
-      (∀ i < 7, m'.wordAt (f + 416 + 32 * i) = Nat.toU256 96) →
-      MovesAt m' (f + 640) acc units signer (charge + sold) poster pay →
-      Enter prog ctx 232 ⟨k.toU256 :: d :: xs.length.toU256 :: o :: n :: Nat.toU256 0x2741 ::
-        units.toU256 :: o :: n :: acc.toU256 :: f.toU256 :: q.toU256 :: d :: xs.length.toU256 ::
-        k.toU256 :: laws :: Nat.toU256 224 :: pos :: n :: o :: a :: ret :: f.toU256 :: s, m'⟩ (Then prog ctx t_2741_c158 Q)) :
-    Enter prog ctx 158 ⟨laws :: a :: pos :: q.toU256 :: o :: n :: ret :: s, m⟩ Q := by
-  have h0 := hf.low
+    (hsold : Sells ctx k d xs.length sold) (hsum : charge + sold < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
+    (hQ : ∀ m', Spilled m m' f (f + 1056) → Aside m' xs.length n o →
+      PlanAt m' f (f + 160) (f + 864) (f + 480) (fun _ => 0) 0 0 →
+      (∀ i < 12, m'.wordAt (f + 480 + 32 * i) = Nat.toU256 96) →
+      MovesAt m' (f + 864) acc units signer (charge + sold) poster pay →
+      Enter prog ctx 260 ⟨k.toU256 :: d :: xs.length.toU256 :: o :: n :: Nat.toU256 0x2961 :: units.toU256 :: laws ::
+        pos :: Nat.toU256 384 :: f.toU256 :: q.toU256 :: d :: k.toU256 :: acc.toU256 :: a :: ret :: f.toU256 :: s, m'⟩
+        (Then prog ctx t_2961_c261 Q)) :
+    Enter prog ctx 169 ⟨laws :: a :: pos :: q.toU256 :: o :: n :: ret :: s, m⟩ Q := by
   have hs := hA.signer_lt
   have hp := hA.poster_lt
   have hsm := hA.small
   have hc := hA.charge_lt
-  have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
-    room_enter (ctx := ctx) (m := M) (n := 224) (ret := r) (s := s') (Q := Q') (p := f + 416)
-      (by omega)
-  have at_loop {q : St} : Ends prog ctx t_2673_c158 q Q ↔ Enter prog ctx 234 q Q :=
-    (Enter.of (show prog[234]? = some t_2673_c158 from rfl)).symm
+  have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} {n p : Nat} (h : p + n + 31 < 2 ^ 64) :=
+    room_enter (ctx := ctx) (m := M) (n := n) (ret := r) (s := s') (Q := Q') (p := p) h
+  have at_fill {q : St} : Ends prog ctx t_2884_c169 q Q ↔ Enter prog ctx 262 q Q :=
+    (Enter.of (show prog[262]? = some t_2884_c169 from rfl)).symm
   have hb' {Q : Res → Prop} {M : Memory} {r : U256} {s : List U256} :=
     @hb Q M r s
   have hand : k &&& 255 = k := by
     rw [show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
-  steps_mem [code 158, hf.ptr, hroom, room_ok, code 230, ↓at_loop]
+  steps_mem [code 169, hf.ptr, hroom, room_ok, code 258, ↓at_fill, wordAt_copied]
+  refine fill_records (by omega) 12 0 _ (by omega) (fun j hj => by omega) fun m1 h1 h2 => ?_
+  have hsame : Same m m1 288 (f - 288) := by
+    refine Same.trans ?_ (h2 _ _ (by omega))
+    same_mem
+  have w64 := (h2 64 32 (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)
+  have w96 := (h2 96 32 (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)
+  have w160 := (h2 160 32 (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)
+  have w192 := (h2 192 32 (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)
+  have w256 := (h2 256 32 (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)
+  have p0 := (h2 f 32 (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)
+  have pb (i : Nat) (hi : i < 4) : m1.wordAt (f + 160 + 32 * i) = 0 := by
+    rw [(h2 (f + 160 + 32 * i) 32 (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)]
+    simp (disch := omega) only [wordAt_other, wordAt_extend, wordAt_zeroed]
+  simp (disch := omega) only [wordAt_other, wordAt_extend, wordAt_same, wordAt_copied, hf.zero] at w64 w96 w160 w192 w256 p0
+  generalize Memory.write _ 64 _ = M at *
+  rw [Recorded]
   rcases hsold with h | h
   case' inl =>
     obtain ⟨hk, rfl⟩ := h
-    have hne : ¬ Nat.toU256 32 - k.toU256 = 0 := by
+    have hne : ¬ k.toU256 - Nat.toU256 32 = 0 := by
       rw [sub_eq_zero_iff]
       intro h
       have h := congrArg U256.toNat h
       rw [toNat_word (by omega), toNat_word (by omega)] at h; omega
-    steps_mem [code 234, code 233, code 230, hand, hne, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
+    steps_mem [w64, w160, code 261, code 258, hand, hne, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
       hb', hA.chargeAt, hA.payAt, sum_enter]
   case' inr =>
     obtain ⟨rfl, hsl, hso⟩ := h
-    steps_mem [code 234, code 233, code 230, hso, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
+    steps_mem [w64, w160, code 261, code 258, hso, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
       hb', hA.chargeAt, hA.payAt, sum_enter]
   all_goals
-    refine hQ _ (hf.grow (by omega) (by omega) ?_ ?_) ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ ?_ ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    case refine_2 =>
+    rw [w192, w256]
+    refine hQ _ ⟨⟨?_, by omega, by omega, ?_⟩, by omega, hsame.trans ?_⟩ ⟨?_, ?_, ?_, ?_⟩ ⟨?_, fun i hi => ?_, ?_, ?_, ?_, ?_⟩
+      (fun i hi => ?_) ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    case refine_3 =>
       same_mem
-    case refine_10 =>
-      intro i hi
-      have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 := by omega
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> steps_mem []
+    case refine_9 =>
+      simp (disch := omega) only [wordAt_other, wordAt_extend, pb i hi]
+      rfl
+    case refine_14 =>
+      simp (disch := omega) only [wordAt_other, wordAt_extend]
+      exact h1 i hi
     all_goals
-      simp (disch := omega) only [wordAt_other, wordAt_extend, low64 hs, low64 hp, low64 hacc, wordAt_same]
+      simp (disch := omega) only [wordAt_other, wordAt_extend, low64 hs, low64 hp, low64 hacc, wordAt_same, w96, w160,
+        w192, w256, p0]
 
 end Knomosis.StepVMRoot

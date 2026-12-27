@@ -26,10 +26,10 @@ open Jaune Blanc.Lift Knomosis.Evm
 abbrev prog : List SFunc := Lift.KnomosisStepVMRoot.cert.prog
 
 /-- Entering the function at `k` runs the code there. -/
-theorem code (k : Nat) (h : k < prog.length := by decide +kernel) {ctx : CallContext} {s : St}
+theorem code (k : Nat) (h : k < prog.length := by decide +kernel) {ctx : Env} {s : St}
     {Q : Res → Prop} : Enter prog ctx k s Q ↔ Ends prog ctx prog[k] s Q := enter h
 
 /-- `SmtMultiVerifier._join`. -/
-abbrev joinFn : Nat := 170
+abbrev joinFn : Nat := 181
 
 end Knomosis.StepVMRoot

@@ -24,9 +24,10 @@ ends in a way that `Q` accepts, if its lifted program does. -/
 theorem of_program {x : Frame.Running} {ex : Frame.Exit} {Q : Res → Prop}
     (hcode : x.context.code = Lift.KnomosisStepVMRoot.code) (hpc : x.pc = 0)
     (hstack : x.state.machine.stack = []) (hmem : x.state.machine.memory = .empty)
-    (hstops : Stops ex) (t : Frame.Run x (.exit (.ok ex)))
-    (h : Enter prog x.context 0 ⟨[], .empty⟩ Q) : ∃ r : Res, r.Of (StepIn ⟨x, .ok ex, t⟩) prog x.context (.halted ex) ∧ Q r :=
-  bytes_sound Lift.KnomosisStepVMRoot.cert_check hcode hpc hstops t
+    (hstops : Stops ex) (t : Frame.Run x (.exit (.ok ex))) {ctx : Env} (hx : x.context = ctx)
+    (hw : ∀ s s', StepIn ⟨x, .ok ex, t⟩ ctx s (.plain .sload) s' → ctx.Holds s.world)
+    (h : Enter prog ctx 0 ⟨[], .empty⟩ Q) : ∃ r : Res, r.Of (StepIn ⟨x, .ok ex, t⟩) prog ctx (.halted ex) ∧ Q r :=
+  bytes_sound Lift.KnomosisStepVMRoot.cert_check hcode hpc hstops t hx hw
     (by rwa [show St.of x.state = ⟨[], .empty⟩ from St.ext hstack hmem])
 
 end Knomosis.StepVMRoot

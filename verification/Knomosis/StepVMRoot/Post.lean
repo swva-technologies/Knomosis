@@ -18,7 +18,7 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.FaultProof LegalKernel.Encoding
   LegalKernel.Authority LegalKernel.FaultProof.StepVMCoherence
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m0 : Memory} {s : List U256} {o a d q ret : U256} {n i : Nat}
+variable {ctx : Env} {Q : Res → Prop} {m m0 : Memory} {s : List U256} {o a d q ret : U256} {n i : Nat}
   {tag : Nat → CellTag} {read : CellValueReader} {st : LedgerAction}
 
 /-- Whether the signer has signed it. -/
@@ -43,13 +43,13 @@ theorem recipient_at {r : ResourceId} {x : ActorId} {v fee : Nat} {rcp : Bridge.
   rwa [e] at h
 
 /-- **A balance's.** -/
-theorem value_balance {id f0 f p qc r fits applies acc units sg sum po py l : Nat} {pos : U256} {plan : List ((ResourceId × ActorId) × Nat)}
+theorem value_balance {id f0 f p qc r fits applies acc units sg sum po py l len : Nat} {pos no oo : U256} {plan : List ((ResourceId × ActorId) × Nat)}
     {bal : Nat → Nat} {rs : Nat → List UInt8} {ps : Nat} (O : Opening ctx o n tag read)
-    (P : Planned m0 m f0 p f r (bal 0) (bal 1) (bal 2) fits applies acc units sg sum po py rs)
+    (P : Planned m0 m f0 p f r bal fits applies acc units sg sum po py rs len no oo)
     (hc : ListAt m f qc ((verifierCells st id).map rawOf)) (hcells : ((verifierCells st id).map rawOf).length < 2 ^ 20)
-    (hbounded : ∀ t ∈ verifierCells st id, t.KeyBounded) (hf0 : Free m0 f0) (hf : f + 2 ^ 34 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n)
-    (hfi : ¬ Fine ctx o i → ∀ z, Q (.reverted z)) (hbal : ∀ j < 3, bal j < 2 ^ 256)
-    (hplan : ∀ j < 3, ∀ r u, (tailCells st.action st.signer id)[j]? = some (.balance r u) →
+    (hbounded : ∀ t ∈ verifierCells st id, t.KeyBounded) (hf : f + 2 ^ 34 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n)
+    (hfi : ¬ Fine ctx o i → ∀ z, Q (.reverted z)) (hbal : ∀ j < 4, bal j < 2 ^ 256)
+    (hplan : ∀ j < 4, ∀ r u, (tailCells st.action st.signer id)[j]? = some (.balance r u) →
       plannedBalanceAt plan r u = some (bal j)) {r' : ResourceId} {u : ActorId} (htag : tag i = .balance r' u)
     (ht : .balance r' u ∈ verifierWriteCells st id)
     (hsome : ∀ v, derivedCellValue read st ps plan (.balance r' u) = some v → Gives Q m f s v.data.toList) :
@@ -57,21 +57,17 @@ theorem value_balance {id f0 f p qc r fits applies acc units sg sum po py l : Na
   have hraw := O.raw i hi
   rw [htag] at hraw
   obtain ⟨j0, hj0, h0⟩ := writes_balance ht
-  have hgive {j : Nat} (hj : j < 3) (e : (tailCells st.action st.signer id)[j]? = some (.balance r' u)) :
+  have hgive {j : Nat} (hj : j < 4) (e : (tailCells st.action st.signer id)[j]? = some (.balance r' u)) :
       Gives Q m f s (encodeAmount (bal j)) :=
     hsome ⟨(encodeAmount (bal j)).toArray⟩ (by
       show (plannedBalanceAt plan r' u).map _ = _; rw [hplan j hj r' u e]; rfl)
   refine derive_balance (cells := (verifierCells st id).map rawOf) P hc hcells
-    (congrArg (fun c : Raw => c.2.1) hraw) (congrArg (fun c : Raw => c.2.2) hraw) hf0 hf hn hi
-    hfi (hbal 0 (by omega)) (hbal 1 (by omega)) (hbal 2 (by omega)) (fun j hj hl e => ?_) (fun h => ?_)
+    (congrArg (fun c : Raw => c.2.1) hraw) (congrArg (fun c : Raw => c.2.2) hraw) hf hn hi
+    hfi hbal (fun j hj hl e => ?_) (fun h => ?_)
   · rw [List.getElem_map] at e
     rw [List.length_map] at hl
     have e1 := rawOf_inj (u := .balance r' u) (hbounded _ (List.getElem_mem hl)) (balance_bounded r' u) e
-    have e2 := early_balance hj ((List.getElem?_eq_getElem hl).trans (congrArg some e1))
-    have := hgive hj e2
-    rwa [show (if j = 0 then bal 0 else if j = 1 then bal 1 else bal 2) = bal j by
-      obtain rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 := by omega
-      all_goals rfl]
+    exact hgive hj (early_balance hj ((List.getElem?_eq_getElem hl).trans (congrArg some e1)))
   · obtain ⟨hl, e0⟩ := List.getElem?_eq_some_iff.1 h0
     have hv : verifierCells st id = .budget st.terms.poster :: (tailCells st.action st.signer id ++ st.action.readCells st.signer) := by
       unfold verifierCells; rw [write_cells]; rfl
@@ -89,18 +85,18 @@ def NonceFits (read : CellValueReader) (st : LedgerAction) (t : CellTag) : Prop 
   t = .nonce st.signer → Signed st → ∀ c, (read t).bind decodeNatCellValue = some c → c + 1 < 2 ^ 64
 
 /-- **The value of a written cell.** -/
-theorem value_of {id pos f0 f p qc r fits applies : Nat} {plan : List ((ResourceId × ActorId) × Nat)} {bal : Nat → Nat}
+theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {plan : List ((ResourceId × ActorId) × Nat)} {bal : Nat → Nat}
     {rs : Nat → List UInt8} (O : Opening ctx o n tag read)
     (hA : ActionIn ctx a (kindOf st.action) d (fieldsOf st.action) st.signer.toNat st.terms.charge st.terms.poster.toNat st.terms.pay)
     (hs1 : Signed st → wordOf ctx (a + Nat.toU256 96).toNat = yes False)
     (hs2 : ¬ Signed st → wordOf ctx (a + Nat.toU256 96).toNat = yes True)
-    (P : Planned m0 m f0 p f r (bal 0) (bal 1) (bal 2) fits applies (buyerOf st.action).toNat (budgetCreditTotal st.action)
-      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs)
-    (hc : ListAt m f qc ((verifierCells st id).map rawOf)) (hf0 : Free m0 f0) (hf : f + 2 ^ 35 < 2 ^ 64)
+    (P : Planned m0 m f0 p f r bal fits applies (buyerOf st.action).toNat (budgetCreditTotal st.action)
+      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs len no oo)
+    (hc : ListAt m f qc ((verifierCells st id).map rawOf)) (hf : f + 2 ^ 35 < 2 ^ 64)
     (hn : n < 2 ^ 20) (hi : i < n) (hcd : ctx.calldata.length < 2 ^ 32)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
     (hw : InWords st.action) (hsum : st.terms.charge + budgetSold st.action < 2 ^ 256) (hpay : st.terms.pay < 2 ^ 64)
-    (hunits : budgetCreditTotal st.action < 2 ^ 64) (hbal : ∀ j < 3, bal j < 2 ^ 256)
+    (hunits : budgetCreditTotal st.action < 2 ^ 64) (hbal : ∀ j < 4, bal j < 2 ^ 256)
     (hroom : ∀ u t, (read (.budget u)).bind decodeNatCellValue = some t →
       t + budgetCreditTo st.action u + st.terms.payTo u < 2 ^ 64)
     (hid : (∃ r x v rcp fee, st.action = .withdraw r x v rcp fee) →
@@ -108,15 +104,15 @@ theorem value_of {id pos f0 f p qc r fits applies : Nat} {plan : List ((Resource
     (hsums : ∀ x u p dep q, st.action = .depositWithFee x u p dep q → u + p < 2 ^ 256)
     (hpos : pos < 2 ^ 64)
     (hlast : NonceFits read st (tag i))
-    (hplan : ∀ j < 3, ∀ r u, (tailCells st.action st.signer id)[j]? = some (.balance r u) →
+    (hplan : ∀ j < 4, ∀ r u, (tailCells st.action st.signer id)[j]? = some (.balance r u) →
       plannedBalanceAt plan r u = some (bal j))
     (hcells : ((verifierCells st id).map rawOf).length < 2 ^ 20) (hbounded : ∀ t ∈ verifierCells st id, t.KeyBounded)
     (ht : tag i ∈ verifierWriteCells st id)
     (hrec : 15 ≤ (tag i).kindIndex → derivedCellValue read st pos plan (tag i) = some ⟨(rs ((tag i).kindIndex - 15)).toArray⟩)
     (hsome : ∀ v, derivedCellValue read st pos plan (tag i) = some v → Gives Q m f s v.data.toList)
     (hnone : derivedCellValue read st pos plan (tag i) = none → ∀ z, Q (.reverted z)) :
-    Enter prog ctx 174 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
-  have hf' := P.grown.free
+    Enter prog ctx 185 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
+  have hf' := P.spilled.free
   have hfi : ¬ Fine ctx o i → ∀ z, Q (.reverted z) := fun h z => hr (fun h' => h (h' i hi)) z
   refine derive_kind (by omega) hi hfi hA fun _ => ?_
   have hraw := O.raw i hi
@@ -130,9 +126,10 @@ theorem value_of {id pos f0 f p qc r fits applies : Nat} {plan : List ((Resource
   generalize htag : tag i = t at *
   rw [ek]
   cases t with
-  | room | role | proposal | vote | swapPool | swapRound | swapOrder => exact absurd h15 (by simp [CellTag.kindIndex])
+  | room | role | proposal | vote | swapPool | swapRound | swapOrder | juryPool | juryPlace | dealCount | deal | ballot =>
+    exact absurd h15 (by simp [CellTag.kindIndex])
   | balance r u =>
-    exact value_balance O P hc hcells hbounded hf0 (by omega) hn hi hfi hbal hplan htag ht hsome
+    exact value_balance O P hc hcells hbounded (by omega) hn hi hfi hbal hplan htag ht hsome
   | nonce u =>
     obtain rfl := writes_nonce ht
     have hd : derivedCellValue read st pos plan (.nonce st.signer) = deriveNonceCellValue st ⟨(valueAt ctx o i).toArray⟩ := by
@@ -162,7 +159,7 @@ theorem value_of {id pos f0 f p qc r fits applies : Nat} {plan : List ((Resource
       show deriveBudgetCellValue v1 v2 st u = _
       unfold deriveBudgetCellValue
       rw [e1', e2']; rfl
-    refine derive_budget (tg := u.toNat) hA P hf0 hunits (buyerOf st.action).toNat_lt hsum hf hn hi hcd hr ?_ u.toNat_lt
+    refine derive_budget (tg := u.toNat) hA P hunits (buyerOf st.action).toNat_lt hsum hf hn hi hcd hr ?_ u.toNat_lt
       st.terms.poster.toNat_lt hpay ((O.first (budget_bounded u)).2 ⟨hi, htag⟩) (fun h => hnone ?_) (fun h => hnone ?_)
       (fun c t h1 h2 => ?_) fun c t h1 h2 => hsome _ (hd' h1 h2)
     · exact ex
@@ -251,7 +248,7 @@ theorem last_nonce {pos p qc : Nat} {f : Nat} (O : Opening ctx o n tag read)
     (hs1 : Signed st → wordOf ctx (a + Nat.toU256 96).toNat = yes False)
     (hf' : Free m f) (hf : f + 2 ^ 35 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n) (hcd : ctx.calldata.length < 2 ^ 32)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z)) (hlast : ¬ NonceFits read st (tag i)) (hrev : ∀ z, Q (.reverted z)) :
-    Enter prog ctx 174 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 185 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
   have hfi : ¬ Fine ctx o i → ∀ z, Q (.reverted z) := fun h z => hr (fun h' => h (h' i hi)) z
   refine derive_kind (by omega) hi hfi hA fun _ => ?_
   unfold NonceFits at hlast

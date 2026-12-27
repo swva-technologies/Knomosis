@@ -18,7 +18,7 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.FaultProof LegalKernel.Encoding
   LegalKernel.Authority LegalKernel.FaultProof.StepVMCoherence
 
-variable {ctx : CallContext} {o : U256} {n : Nat} {tag : Nat → CellTag} {read : CellValueReader}
+variable {ctx : Env} {o : U256} {n : Nat} {tag : Nat → CellTag} {read : CellValueReader}
 
 /-- **The opened cells**: cell `i` is `tag i`, all are different, and `read` finds their values and no others. -/
 structure Opening (ctx : CallContext) (o : U256) (n : Nat) (tag : Nat → CellTag) (read : CellValueReader) : Prop where

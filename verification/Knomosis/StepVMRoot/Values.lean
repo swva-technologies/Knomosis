@@ -20,7 +20,7 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.Encoding
 open LegalKernel.FaultProof
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256}
 
 /-! ### Byte strings in memory -/
 
@@ -151,7 +151,7 @@ theorem str_head {p k : Nat} {t w : U256} {tag : UInt8} {xs : List UInt8} (hx : 
         show p + 32 + (i + 1) - (p + 33) = i by omega, hw i (by omega), List.getD_cons_succ]
 
 /-- `CBEEncode._head`'s payload. -/
-abbrev headFn : Nat := 248
+abbrev headFn : Nat := 239
 
 /-- The eight bytes of a head, highest first in the word. -/
 noncomputable def headWord (x : U256) : U256 :=
@@ -232,22 +232,15 @@ theorem encoded {p k p' : Nat} {t w : U256} {tag : UInt8} {xs : List UInt8} (hf 
     (Same.word (by omega)).trans (Same.word (by omega))
 
 /-- `CBEEncode.uintValue`. -/
-abbrev uintFn : Nat := 208
-
-/-- `CBEEncode.uintValue(0)`. -/
-abbrev uintZeroFn : Nat := 220
+abbrev uintFn : Nat := 223
 
 /-- `CBEEncode.amountValue`. -/
-abbrev amountFn : Nat := 210
+abbrev amountFn : Nat := 225
 
 /-- The compiler clears the low bytes twice. -/
 theorem headWord_and (x : U256) :
     (headWord x).and (~~~ (Nat.toU256 1 <<< 192 - Nat.toU256 1)) = headWord x :=
   U256.toNat_inj _ _ (by rw [headWord, U256.toNat_and, U256.toNat_and, Nat.and_assoc, Nat.and_self])
-
-/-- A counter's cell value. -/
-theorem natCellValue_toList (n : Nat) :
-    (natCellValue n).data.toList = 0 :: natToBytesLE n 8 := rfl
 
 /-- **`uintValue`** writes a counter's cell value. -/
 theorem uint_enter {p : Nat} {x ret : U256} (hf : Free m p) (hp : p + 128 < 2 ^ 64)
@@ -266,23 +259,6 @@ theorem uint_enter {p : Nat} {x ret : U256} (hf : Free m p) (hp : p + 128 < 2 ^ 
   refine encoded (k := 8) hf (natToBytesLE_length ..) (by omega) (by decide +kernel)
     (fun i hi => ?_) (by omega) (by omega) fun m' h1 h2 => h m' hx h1 h2
   rw [headWord_getD x hi, natToBytesLE_getD _ _ _ hi]
-
-/-- **`uintValue(0)`** does too. -/
-theorem uintZero_enter {p : Nat} {ret : U256} (hf : Free m p) (hp : p + 128 < 2 ^ 64)
-    (h : ∀ m', Grown m m' p (p + 64) → Held m' (p + 64) p (natCellValue 0).data.toList →
-      Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-    Enter prog ctx uintZeroFn ⟨ret :: s, m⟩ Q := by
-  have h0 := hf.low
-  steps [code uintZeroFn]
-  refine head_enter (fun h => absurd h (by decide +kernel)) fun hx => ?_
-  have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
-    room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := p) (by omega)
-  steps [hf.ptr, hroom, Nat.toU256_add_toU256, toNat_word (show p < 2 ^ 256 by omega),
-    toNat_word (show p + 32 < 2 ^ 256 by omega), toNat_word (show p + 33 < 2 ^ 256 by omega),
-    headWord_and]
-  refine encoded (k := 8) hf (natToBytesLE_length ..) (by omega) (by decide +kernel)
-    (fun i hi => ?_) (by omega) (by omega) fun m' h1 h2 => h m' h1 h2
-  rw [headWord_getD _ hi, natToBytesLE_getD _ _ _ hi, toNat_word (by omega)]
 
 /-- **`amountValue`** writes a balance's cell value. -/
 theorem amount_enter {p : Nat} {x ret : U256} (hf : Free m p) (hp : p + 160 < 2 ^ 64)
@@ -385,10 +361,10 @@ theorem decodeNat_some {v : List UInt8} {n : Nat} (h : IsCounter v) (hn : n < 2 
     rw [this]
 
 /-- `StepWrites.isCounter`. -/
-abbrev isCounterFn : Nat := 204
+abbrev isCounterFn : Nat := 210
 
 /-- `StepWrites.decodeCounter`. -/
-abbrev decodeFn : Nat := 205
+abbrev decodeFn : Nat := 211
 
 /-- **`isCounter`** looks at the length and the tag. -/
 theorem isCounter_enter {f p : Nat} {v : List UInt8} {ret : U256} (hf : Free m f)

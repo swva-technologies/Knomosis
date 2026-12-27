@@ -9,7 +9,7 @@
 
 import Knomosis.StepLaws.Cells
 import Knomosis.StepLaws.Tally
-import Knomosis.StepVMRoot.ActFits
+import Knomosis.StepLaws.ActionFields
 
 /-!
 Knomosis.StepLaws.Stored: the values that the contract takes for a room's
@@ -65,6 +65,13 @@ theorem Named.third (h : Named (0x63 :: cs) fs) : ∃ (n : Nat) (gs : List Field
   obtain ⟨a, gs, rfl, h3, ha, hg⟩ := h.cons
   cases a with
   | third n => exact ⟨n, gs, ha, rfl, hg⟩
+  | _ => exact absurd h3 (by simp [Field.letter])
+
+/-- It is an amount of a deal. -/
+theorem Named.small (h : Named (0x6c :: cs) fs) : ∃ (n : Nat) (gs : List Field), n < 256 ^ 32 ∧ fs = .small n :: gs ∧ Named cs gs := by
+  obtain ⟨a, gs, rfl, h3, ha, hg⟩ := h.cons
+  cases a with
+  | small n => exact ⟨n, gs, ha, rfl, hg⟩
   | _ => exact absurd h3 (by simp [Field.letter])
 
 /-- It is an effect's tag. -/
@@ -127,12 +134,46 @@ theorem Named.rule (h : Named (ruleLetters ++ cs) fs) : ∃ (r : VoteRule) (gs :
   obtain ⟨a6, _, rfl, g6⟩ := g5.num
   exact ⟨⟨a1, a2, a3, a4, a5, a6⟩, _, rfl, g6⟩
 
+/-- They are the terms of a deal. -/
+theorem Named.terms (h : Named (termsText ++ cs) fs) : ∃ (t : Deals.DealTerms) (gs : List Field), t.text.size = 32 ∧
+    t.amount < 256 ^ 32 ∧ t.fallback < 256 ^ 32 ∧ t.minPay < 256 ^ 32 ∧ fs = termsFields t ++ gs ∧ Named cs gs := by
+  obtain ⟨b, _, hb, rfl, q0⟩ := h.hash
+  obtain ⟨a1, _, rfl, q1⟩ := q0.num
+  obtain ⟨a2, _, rfl, q2⟩ := q1.num
+  obtain ⟨a3, _, rfl, q3⟩ := q2.num
+  obtain ⟨a4, _, rfl, q4⟩ := q3.num
+  obtain ⟨a5, _, rfl, q5⟩ := q4.num
+  obtain ⟨v1, _, h1, rfl, q6⟩ := q5.small
+  obtain ⟨v2, _, h2, rfl, q7⟩ := q6.small
+  obtain ⟨a6, _, rfl, q8⟩ := q7.num
+  obtain ⟨v3, _, h3, rfl, q9⟩ := q8.small
+  exact ⟨⟨b, a1, a2, a3, a4, a5, v1, v2, a6, v3⟩, _, hb, h1, h2, h3, rfl, q9⟩
+
+/-- Where the amounts of terms stand. -/
+theorem terms_at (t : Deals.DealTerms) (ht : t.text.size = 32) (h1 : t.amount < 256 ^ 32) (h2 : t.fallback < 256 ^ 32) (h3 : t.minPay < 256 ^ 32)
+    (ys : List UInt8) : Tagged (Encodable.encode t ++ ys) 86 6 32 t.amount ∧ Tagged (Encodable.encode t ++ ys) 119 6 32 t.fallback ∧
+      Tagged (Encodable.encode t ++ ys) 161 6 32 t.minPay := by
+  have hl : (Encodable.encode t.text).length = 41 := by
+    show (cborHeadEncode _ _ ++ t.text.data.toList).length = _
+    rw [List.length_append, cborHeadEncode_length]; show 9 + t.text.size = 41; rw [ht]
+  refine ⟨⟨h1, ?_⟩, ⟨h2, ?_⟩, ⟨h3, ?_⟩⟩ <;> has
+
+/-- **Terms fit** when the ledger can hold them. -/
+theorem terms_fit {t : Deals.DealTerms} (ht : t.text.size = 32) (h1 : t.amount < 256 ^ 32) (h2 : t.fallback < 256 ^ 32) (h3 : t.minPay < 256 ^ 32)
+    (ys : List UInt8) : Fit (Encodable.encode t ++ ys) ↔ DealTerms.fieldsBounded t := by
+  obtain ⟨a, b, c⟩ := terms_at t ht h1 h2 h3 ys
+  refine ⟨fun h => ⟨ht, h _ (by simp) _ a, h _ (by simp) _ b, h _ (by simp) _ c⟩, fun ⟨_, h1, h2, h3⟩ o ho n hn => ?_⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+  obtain rfl | rfl | rfl := ho
+  exacts [hn.inj a ▸ h1, hn.inj b ▸ h2, hn.inj c ▸ h3]
+
 /-- They are an effect. -/
-theorem Named.effect {e : Nat} (he : e < 3) (h : Named (effectText e ++ cs) fs) (ht : Tagged (fs.flatMap Field.bytes) 0 0 8 e) :
+theorem Named.effect {e : Nat} (he : e < 4) (h : Named (effectText e ++ cs) fs) (ht : Tagged (fs.flatMap Field.bytes) 0 0 8 e)
+    (hf : e = 3 → Fit ((fs.flatMap Field.bytes).drop 9)) :
     ∃ (x : Effect) (gs : List Field), Effect.fieldsBounded x ∧ fs = effectFields x ++ gs ∧ Named cs gs := by
   have tag {n : Nat} {gs : List Field} (hn : n < 2 ^ 64) (ht : Tagged ((Field.tag n :: gs).flatMap Field.bytes) 0 0 8 e) : n = e :=
     Tagged.inj (k := 8) (t := 0) ⟨hn, has_start (b := gs.flatMap Field.bytes) List.flatMap_cons⟩ ht
-  obtain rfl | rfl | rfl : e = 0 ∨ e = 1 ∨ e = 2 := by omega
+  obtain rfl | rfl | rfl | rfl : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 := by omega
   · obtain ⟨n, _, hn, rfl, g7⟩ := h.tag
     obtain rfl := tag hn ht
     obtain ⟨b, _, hb, rfl, g8⟩ := g7.hash
@@ -151,6 +192,12 @@ theorem Named.effect {e : Nat} (he : e < 3) (h : Named (effectText e ++ cs) fs) 
     obtain ⟨b, _, rfl, g17⟩ := g16.num
     obtain ⟨v, _, hv, rfl, g18⟩ := g17.amount
     exact ⟨.payout a b v, _, hv, rfl, g18⟩
+  · obtain ⟨n, _, hn, rfl, g19⟩ := h.tag
+    obtain rfl := tag hn ht
+    obtain ⟨t, gs, h1, h2, h3, h4, rfl, g20⟩ := Named.terms (cs := cs) g19
+    refine ⟨.deal t, _, (terms_fit h1 h2 h3 h4 (gs.flatMap Field.bytes)).1 ?_, rfl, g20⟩
+    have := hf rfl
+    rwa [List.flatMap_cons, List.drop_left' (by rfl), List.flatMap_append, ← terms_bytes h1] at this
 
 /-- A room's fields. -/
 def recordFields (r : Room) : List Field :=
@@ -244,10 +291,10 @@ theorem stored_vote : Stored 18 xs ↔ ∃ o : Option Choice, xs = cellBytes o :
 theorem stored_proposal : Stored 17 xs ↔
     ∃ o : Option Proposal, (∀ p, o = some p → Effect.fieldsBounded p.effect) ∧ xs = cellBytes o := by
   constructor
-  · rintro (rfl | ⟨e, he, ht, fs, h⟩)
+  · rintro (rfl | ⟨e, he, ht, ⟨fs, h⟩, hfit⟩)
     · exact ⟨none, by simp, rfl⟩
     · obtain ⟨h1, h2, rfl⟩ := fielded_iff.1 h
-      obtain ⟨x, _, hx, rfl, g28⟩ := Named.effect he ⟨h1, h2⟩ ht
+      obtain ⟨x, _, hx, rfl, g28⟩ := Named.effect he ⟨h1, h2⟩ ht hfit
       obtain ⟨r, _, rfl, g29⟩ := Named.rule (cs := [0x75, 0x75, 0x75, 0x75, 0x75, 0x63]) g28
       obtain ⟨u1, _, rfl, g30⟩ := g29.num
       obtain ⟨u2, _, rfl, g31⟩ := g30.num
@@ -266,9 +313,10 @@ theorem stored_proposal : Stored 17 xs ↔
     | some p =>
       have h := h p rfl
       have hb : cellBytes (some p) = _ := proposal_fields h
-      have fin (e : Nat) (he : e < 3) (rest : List Field) (h1 : effectFields p.effect = .tag e :: rest)
-          (h2 : (effectFields p.effect).map Field.letter = effectText e) : Stored 17 (cellBytes (some p)) := by
-        refine .inr ⟨e, he, ⟨by omega, ?_⟩, effectFields p.effect ++ tallyFields p, fielded_iff.2 ⟨?_, fun f hf => ?_, hb⟩⟩
+      have fin (e : Nat) (he : e < 4) (rest : List Field) (h1 : effectFields p.effect = .tag e :: rest)
+          (h2 : (effectFields p.effect).map Field.letter = effectText e) (h3 : e = 3 → Fit ((cellBytes (some p)).drop 9)) :
+          Stored 17 (cellBytes (some p)) := by
+        refine .inr ⟨e, he, ⟨by omega, ?_⟩, ⟨effectFields p.effect ++ tallyFields p, fielded_iff.2 ⟨?_, fun f hf => ?_, hb⟩⟩, h3⟩
         · rw [hb, h1, List.cons_append, List.flatMap_cons]; exact has_start rfl
         · rw [List.map_append, h2]; rfl
         · rcases List.mem_append.1 hf with hf | hf
@@ -278,8 +326,14 @@ theorem stored_proposal : Stored 17 xs ↔
             · exact rule_ok _ _ hf
             all_goals first | exact UInt64.toNat_lt _ | (show p.outcome.ctorIdx < 3; cases p.outcome <;> decide)
       cases he : p.effect with
-      | charter => exact fin 0 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl)
-      | officers => exact fin 1 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl)
-      | payout => exact fin 2 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl)
+      | charter => exact fin 0 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
+      | officers => exact fin 1 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
+      | payout => exact fin 2 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
+      | deal t =>
+        rw [he] at h
+        have hs : Swaps.sizeLimit < 256 ^ 32 := by decide
+        refine fin 3 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) fun _ => ?_
+        rw [hb, he, List.flatMap_append, effectFields, List.flatMap_cons, List.append_assoc, List.drop_left' (by rfl), ← terms_bytes h.1]
+        exact (terms_fit h.1 (h.2.1.trans hs) (h.2.2.1.trans hs) (h.2.2.2.trans hs) _).2 h
 
 end Knomosis.StepLaws

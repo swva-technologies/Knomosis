@@ -17,7 +17,7 @@ namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256}
   {f b n : Nat} {o ret : U256} {recipient units signer charge poster pay : Nat}
 
 /-- What a budget cell's value counts: nothing where it is no counter. -/
@@ -55,20 +55,20 @@ theorem credit_fits {a u : Nat} (hf : Free m f) (hf' : f + 2 ^ 33 < 2 ^ 64)
     (h0 : u ≠ 0 → (∀ i < n, ¬ Is ctx o (Nat.toU256 13) a.toU256 0 i) → ∀ z, Q (.reverted z))
     (h : ∀ m' f' v, Grown m m' f f' → f' ≤ f + 2 ^ 32 + 64 → (u ≠ 0 → units < 2 ^ 64 → pay < 2 ^ 64 → BudgetIs ctx o n a v) →
       Q (.returned ⟨yes (HasRoom u a v recipient units poster pay) :: s, m'⟩)) :
-    Enter prog ctx 180 ⟨b.toU256 :: a.toU256 :: u.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 192 ⟨b.toU256 :: a.toU256 :: u.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q := by
   have hlow := hf.low
-  have at_count {q : St} : Ends prog ctx t_3373_c71 q Q ↔ Enter prog ctx 71 q Q :=
-    (Enter.of (show prog[71]? = some t_3373_c71 from rfl)).symm
+  have at_count {q : St} : Ends prog ctx t_3130_c69 q Q ↔ Enter prog ctx 69 q Q :=
+    (Enter.of (show prog[69]? = some t_3130_c69 from rfl)).symm
   -- The budget is looked up and the credits are added.
   have core {M : Memory} (g : Grown m M f f) (hu0 : u ≠ 0) (hU : units < 2 ^ 64) (hP : pay < 2 ^ 64) :
-      Enter prog ctx 191 ⟨o :: n.toU256 :: a.toU256 :: Nat.toU256 5869 :: Nat.toU256 13146 ::
-        (b + 32).toU256 :: Nat.toU256 13188 :: b.toU256 :: a.toU256 :: Nat.toU256 13213 ::
-          (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: ret :: s, M⟩ (Then prog ctx t_16ed_c70 Q) := by
+      Enter prog ctx 204 ⟨o :: n.toU256 :: a.toU256 :: Nat.toU256 6141 :: Nat.toU256 12567 ::
+        (b + 32).toU256 :: Nat.toU256 12609 :: b.toU256 :: a.toU256 :: Nat.toU256 12634 ::
+          (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: ret :: s, M⟩ (Then prog ctx t_17fd_c68 Q) := by
     -- What is left once the count is known.
     have last {M' : Memory} {f' v : Nat} (g' : Grown m M' f f') (hf' : f' ≤ f + 2 ^ 32 + 64)
         (hv : v < 2 ^ 64) (hB : BudgetIs ctx o n a v) :
-        Enter prog ctx 71 ⟨(b + 32).toU256 :: v.toU256 :: Nat.toU256 13188 :: b.toU256 :: a.toU256 ::
-          Nat.toU256 13213 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: ret :: s, M'⟩ Q := by
+        Enter prog ctx 69 ⟨(b + 32).toU256 :: v.toU256 :: Nat.toU256 12609 :: b.toU256 :: a.toU256 ::
+          Nat.toU256 12634 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: ret :: s, M'⟩ Q := by
       have w {i : Nat} (hi : i + 32 ≤ 192) : M'.wordAt (b + i) = m.wordAt (b + i) :=
         g'.same.wordAt (by omega) (by omega)
       have w0 : M'.wordAt b = recipient.toU256 := (w (i := 0) (by omega)).trans hm.recipient
@@ -81,7 +81,7 @@ theorem credit_fits {a u : Nat} (hf : Free m f) (hf' : f + 2 ^ 33 < 2 ^ 64)
       rw [Nat.add_comm b 160] at w3
       have fin (M : Memory) (hM : Grown m M f f') := h M f' v hM hf' fun _ _ _ => hB
       simp only [HasRoom, hu0, hU, hP, false_or, true_and] at fin
-      steps_mem [code 71, code 206, w0, w1, w2, w3, low64' b1, low64 b3, e1, sum_enter, hm.recipient,
+      steps_mem [code 69, code 212, w0, w1, w2, w3, low64' b1, low64 b3, e1, sum_enter, hm.recipient,
         yes_eq (show a < 2 ^ 256 by omega) (show poster < 2 ^ 256 by omega),
         yes_eq (show poster < 2 ^ 256 by omega) (show a < 2 ^ 256 by omega)]
       have e2 {p : Prop} [Decidable p] : (Nat.toU256 0).eqCheck (yes p) = yes (¬ p) := by
@@ -126,7 +126,7 @@ theorem credit_fits {a u : Nat} (hf : Free m f) (hf' : f + 2 ^ 33 < 2 ^ 64)
     · steps [↓at_count, yes_zero (show 0 < 2 ^ 256 by omega)]
       exact last (hg.trans hf g2) hf1 (by omega) ⟨i, hi, (congrArg (Option.getD · 0) (decodeNat_none hc)).symm⟩
   have hw1 := hm.units
-  steps_mem [code 180, code 70, yes_zero hu, yes_not, yes_eq_zero, hm.units, hm.pay, yes_big b2, yes_big b4,
+  steps_mem [code 192, code 68, yes_zero hu, yes_not, yes_eq_zero, hm.units, hm.pay, yes_big b2, yes_big b4,
     low64 ha, low64' ha, not_not]
   by_cases c0 : u = 0
   · rw [ite_eq_right (not_not.2 c0)]

@@ -41,6 +41,15 @@ theorem ofHalt_spawn {pc pc' : Nat} {x : Except (ExceptionalHalt × Frame.State)
     {c p} (h : Step.ofHalt pc x = .spawn c p pc') : False := by
   unfold Step.ofHalt at h; split at h <;> cases h
 
+/-- A step that reads the world changes the machine, and what it touched. -/
+theorem liftRead_ok {rules : ForkRules}
+    {core : Machine → Except (ExceptionalHalt × Machine × ReadTouch) (Machine × ReadTouch)}
+    {s t : Frame.State} (hc : s.liftRead rules core = .ok t) :
+    ∃ m r, core s.machine = .ok (m, r) ∧ t = (s.withMachine m).applyReadTouch rules r := by
+  unfold Frame.State.liftRead at hc
+  split at hc <;> cases hc
+  exact ⟨_, _, ‹_›, rfl⟩
+
 /-- What is known of the return data holds of it. -/
 def Knows (rd : Option Bytes) (s : Frame.State) : Prop := ∀ x ∈ rd, s.machine.returnData = x
 
@@ -86,8 +95,8 @@ theorem stepCore_eq (pc : Nat) (ctx : CallContext) (s : Frame.State) (op : Plain
     PlainOp.stepCore pc ctx s op = (PlainOp.family op).step ⟨pc, ctx, s⟩ := rfl
 
 /-- One instruction: what `exec` computes is what the machine did. -/
-theorem exec_sound {ctx : CallContext} {s t : Frame.State} {n : NextOp}
-    {rd : Option Bytes} (hk : Knows rd s) (hr : NextOp.Run ctx s n t) {r : St}
+theorem exec_sound {ctx : Env} {s t : Frame.State} {n : NextOp}
+    {rd : Option Bytes} (hk : Knows rd s) (hw : n = .plain .sload → ctx.Holds s.world) (hr : NextOp.Run ctx s n t) {r : St}
     (he : exec ctx rd n (.of s) = some r) : r = .of t ∧ Knows rd t := by
   obtain ⟨pc, pc', h | ⟨c, p, _, h, -⟩⟩ := hr
   · cases n with
@@ -145,6 +154,21 @@ theorem exec_sound {ctx : CallContext} {s t : Frame.State} {n : NextOp}
             s.machine.memory, hap] at he
           cases he
           exact St.ext ho.symm rfl
+        · split at he
+          · rename_i k rest hs _ hrow
+            cases hrow
+            obtain ⟨m, tch, hm, rfl⟩ := liftRead_ok h'
+            obtain ⟨-, key, m₁, hp, -, -, hrd, -, -, hm₁⟩ := ReadRow.step_ok hm
+            obtain ⟨rest', hs', rfl⟩ := MemoryReadFacts.pop_ok_inversion hp
+            obtain ⟨rfl, rfl⟩ := List.cons.inj ((show s.machine.stack = _ from hs).symm.trans hs')
+            obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.1 he
+            have e := (Frame.State.applyReadTouch_keeps ctx.block.rules tch (s.withMachine m)).1
+            refine ⟨?_, fun x hx => (congrArg Machine.returnData e).trans (hrd.trans (hk x hx))⟩
+            have hmem : m.memory = s.machine.memory := by rw [hm₁]
+            refine St.ext ?_ (.symm ((congrArg Machine.memory e).trans hmem))
+            refine .symm ((congrArg Machine.stack e).trans ((show m.stack = _ by rw [hm₁]).trans ?_))
+            exact congrArg (· :: rest) (hw rfl k v hv)
+          · cases he
         · cases he
     | message _ => cases he
     | dupn _ => cases he
@@ -168,7 +192,7 @@ theorem gas_step {ctx : CallContext} {s t : Frame.State} (hr : NextOp.Run ctx s 
   · exact (ofHalt_spawn h).elim
 
 /-- The instruction that ends a run ends it as `run` says. -/
-theorem last_sound {rd : Option Bytes} {P : CallContext → Frame.State → NextOp → Frame.State → Prop} {ctx : CallContext} {s : Frame.State} {fs n l e} (hstop : Stops e)
+theorem last_sound {rd : Option Bytes} {P : CallContext → Frame.State → NextOp → Frame.State → Prop} {ctx : Env} {s : Frame.State} {fs n l e} (hstop : Stops e)
     (h : HaltOp.step ctx s l = .ok e) {r : Res}
     (he : run fs ctx rd (n + 1) (.last l) (.of s) = some r) : r.Of P fs ctx (.halted e) := by
   cases l with
@@ -260,7 +284,8 @@ end Goes
 
 /-- **What the interpreter computes is what happened.** -/
 theorem run_sound {P : CallContext → Frame.State → NextOp → Frame.State → Prop}
-    (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t) {fs : List SFunc} {ctx : CallContext}
+    (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t) {fs : List SFunc} {ctx : Env}
+    (hw : ∀ s t, P ctx s (.plain .sload) t → ctx.Holds s.world)
     {s : Frame.State} {f : SFunc} {o : Outcome} (h : SFunc.RunP P fs ctx s f o) (hg : Good o) :
     ∀ {rd : Option Bytes} (_ : Knows rd s) {n : Nat} {r : Res}, run fs ctx rd n f (.of s) = some r → r.Of P fs ctx o := by
   induction h with
@@ -303,7 +328,7 @@ theorem run_sound {P : CallContext → Frame.State → NextOp → Frame.State �
         cases hf with
         | next hcall hf => exact let ⟨g, hs⟩ := gas_step (hP hn); ⟨g, _, _, hs, hcall, hf⟩
       · obtain ⟨u, hu, he⟩ := Option.bind_eq_some_iff.1 he
-        obtain ⟨rfl, hk'⟩ := exec_sound hk (hP hn) hu
+        obtain ⟨rfl, hk'⟩ := exec_sound hk (fun e => hw _ _ (e ▸ hn)) (hP hn) hu
         exact ih hg hk' he
   | dest hb _ ih =>
     intro rd hk n r he

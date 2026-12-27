@@ -30,19 +30,32 @@ structure RoomCells where
   proposal : Option Proposal
   /-- The signer's vote. -/
   vote : Option Choice
+  /-- The deal that an enacted proposal opens. -/
+  deal : Option Deals.Deal
 
 /-- A cell's value: empty where it holds nothing. -/
 def cellBytes {α : Type} [Encodable α] : Option α → List UInt8
   | none => []
   | some a => Encodable.encode a
 
-/-- The seven values of the contract; a room action opens the first four. -/
+/-- The twelve values of the contract; a room action opens the first four, and the deal's cell. -/
 def RoomCells.values (c : RoomCells) : Nat → List UInt8
   | 0 => cellBytes c.room
   | 1 => cellBytes c.role
   | 2 => cellBytes c.proposal
   | 3 => cellBytes c.vote
-  | _ => []
+  | i + 4 => if i = 6 then cellBytes c.deal else []
+
+/-- **The deal that a room opens** with these terms, on the deal's cell (`nextDeals`). -/
+def openedDeal (now : Turn) (room : RoomId) (d : Option Deals.Deal) (terms : Deals.DealTerms) : Option Deals.Deal :=
+  if terms.payer = treasuryOf room ∧ terms.valid ∧ now < terms.last ∧ d = none then
+    some ⟨terms, false, none, none, 0, none, none⟩
+  else none
+
+/-- What a room action does to the deal's cell, if it may; only an enacted deal changes it. -/
+def roomDeal (now : Turn) (d : Option Deals.Deal) : RoomAction → Option (Option Deals.Deal)
+  | .enact room _ (.deal terms) => (openedDeal now room d terms).map some
+  | _ => some d
 
 /-- **The law of a room action** (`RoomAction.apply`), on the cells that its step opens. -/
 def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Option RoomCells
@@ -77,16 +90,16 @@ def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Opt
     guard (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)
     let c := { c with proposal := some { p with outcome := .enacted } }
     match effect with
-    | .payout _ _ _ => return c
+    | .payout _ _ _ | .deal _ => return c
     | _ =>
       let r ← c.room
       return { c with room := some (r.enact effect) }
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
   {f C : Nat} {P : Nat → Nat} {now : Turn} {signer : ActorId} {c : RoomCells} {a : RoomAction}
 
 /-- The length of an empty value, and of one that is not. -/
-theorem Table.length {i : Nat} {v : Nat → List UInt8} (t : Table m f C P v) (hi : i < 7) :
+theorem Table.length {i : Nat} {v : Nat → List UInt8} (t : Table m f C P v) (hi : i < 12) :
     m.wordAt (C + 32 * i) = (P i).toU256 ∧ m.wordAt (P i) = (v i).length.toU256 ∧ P i + 32 + (v i).length ≤ f ∧ 96 ≤ P i :=
   ⟨t.ptr i hi, (t.held i hi).str.1, (t.held i hi).high, (t.held i hi).low⟩
 
@@ -98,18 +111,21 @@ theorem Table.extend {v : Nat → List UInt8} (t : Table m f C P v) {a n : Nat} 
 theorem Table.enter {v : Nat → List UInt8} {k : Nat} {st : List U256} (t : Table m f C P v)
     (h : ∀ M, Table M f C P v → Enter prog ctx k ⟨st, M⟩ Q) : Enter prog ctx k ⟨st, m⟩ Q := h m t
 
-/-- What the function of a law has to leave: whether it applies, and the values after it. -/
-def Lawful (Q : Res → Prop) (s : List U256) (f C : Nat) (c : RoomCells) (o : Option RoomCells) : Prop :=
-  ∀ m' f' P', Table m' f' C P' (o.getD c).values → f' ≤ f + 4096 → Q (.returned ⟨yes (o.isSome = true) :: s, m'⟩)
+/-- What the function of a law has to leave: `u` if it applies and 0 if not, and the values after it. -/
+def LawfulAs (u : U256) (Q : Res → Prop) (s : List U256) (f C : Nat) (c : RoomCells) (o : Option RoomCells) : Prop :=
+  ∀ m' f' P', Table m' f' C P' (o.getD c).values → f' ≤ f + 4096 → Q (.returned ⟨(if o.isSome = true then u else Nat.toU256 0) :: s, m'⟩)
+
+/-- The same where nothing else can refuse the action. -/
+abbrev Lawful : (Res → Prop) → List U256 → Nat → Nat → RoomCells → Option RoomCells → Prop := LawfulAs (Nat.toU256 1)
 
 /-- A law that does not apply. -/
-theorem Lawful.no {o : Option RoomCells} (h : Lawful Q s f C c o) (ho : o = none) {f' : Nat} (t : Table m f' C P c.values)
+theorem LawfulAs.no {o : Option RoomCells} {u : U256} (h : LawfulAs u Q s f C c o) (ho : o = none) {f' : Nat} (t : Table m f' C P c.values)
     (hf : f' ≤ f + 4096) : Q (.returned ⟨Nat.toU256 0 :: s, m⟩) := by
   subst ho; exact h m f' P t hf
 
 /-- A law that applies. -/
-theorem Lawful.yes {o : Option RoomCells} (h : Lawful Q s f C c o) {c' : RoomCells} (ho : o = some c') {f' : Nat}
-    (t : Table m f' C P c'.values) (hf : f' ≤ f + 4096) : Q (.returned ⟨Nat.toU256 1 :: s, m⟩) := by
+theorem LawfulAs.yes {o : Option RoomCells} {u : U256} (h : LawfulAs u Q s f C c o) {c' : RoomCells} (ho : o = some c') {f' : Nat}
+    (t : Table m f' C P c'.values) (hf : f' ≤ f + 4096) : Q (.returned ⟨u :: s, m⟩) := by
   subst ho; exact h m f' P t hf
 
 /-- A test for zero. -/
@@ -217,13 +233,13 @@ theorem lit_sub' {n k : Nat} (h : k < n) (hn : n < 2 ^ 256) : ~~~ Nat.toU256 k +
 /-- **A number's record**, made in free memory. -/
 theorem made_enter {f v : Nat} {ret : U256} (hf : Free m f) (hp : f + 128 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 64) → Held M (f + 64) f (num v) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 107 ⟨v.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 228 ⟨v.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨M, e, g, h⟩ := num_made hf (by omega) hv
   have r41 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   have hg : ¬ (Nat.toU256 v).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) ≠ 0 := by
     rw [ne_eq, not_not, gt_mask64, toNat_word (by omega)]; omega
-  steps_mem [code 107, reverse_enter, hf.ptr, r41]
+  steps_mem [code 228, reverse_enter, hf.ptr, r41]
   rw [ite_eq_left (not_not.1 hg)]
   exact e ▸ hQ M g h
 
@@ -234,7 +250,7 @@ theorem putWord_comm (k : Nat) (w : U256) :
 
 /-- **A number of a value changed in place**, as the compiler writes it. -/
 theorem Table.count {f C i q n k : Nat} {w : U256} {P : Nat → Nat} {v : Nat → List UInt8} {a b : List UInt8} (h : Table m f C P v)
-    (hi : i < 7) (hv : v i = a ++ (num n ++ b)) (hq : q = P i + a.length + 33) (hk : k < 2 ^ 64) (hw : w = putWord k (m.wordAt q)) :
+    (hi : i < 12) (hv : v i = a ++ (num n ++ b)) (hq : q = P i + a.length + 33) (hk : k < 2 ^ 64) (hw : w = putWord k (m.wordAt q)) :
     Table ((m.extend q 32).write q w.toBytes) f C P (upd v i (a ++ (num k ++ b))) := by
   refine (h.extend (a := q) (n := 32)).put hi hv ?_
   have h' := puts_write (m := m.extend q 32) (a := q) (v := k) hk
@@ -242,7 +258,7 @@ theorem Table.count {f C i q n k : Nat} {w : U256} {P : Nat → Nat} {v : Nat �
   rwa [wordAt_extend] at h'
 
 /-- **A value emptied.** -/
-theorem Table.clear {f C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (hi : i < 7) (hf : f + 32 < 2 ^ 64) :
+theorem Table.clear {f C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (hi : i < 12) (hf : f + 32 < 2 ^ 64) :
     Table ((((m.extend 64 32).write 64 (f + 32).toU256.toBytes).write f (Nat.toU256 0).toBytes).write (C + 32 * i) f.toU256.toBytes)
       (f + 32) C (fun j => if j = i then f else P j) (upd v i []) := by
   have h0 := h.free.low
@@ -256,9 +272,9 @@ theorem top_test {v : Nat} (hv : v < 2 ^ 64) : v.toU256.eqCheck (Nat.toU256 1 <<
 
 /-- **One more**, where a number has room for it. -/
 theorem succ_enter {v : Nat} {ret : U256} (hv : v + 1 < 2 ^ 64) :
-    Enter prog ctx 108 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
+    Enter prog ctx 229 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
   have hg : (Nat.toU256 (v + 1)).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = 0 := by
     rw [gt_mask64, toNat_word (by omega)]; omega
-  steps [code 108, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
+  steps [code 229, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
 
 end Knomosis.StepLaws

@@ -27,10 +27,10 @@ namespace Knomosis.Evm
 open Jaune Blanc.Lift
 
 /-- `f` from `s` ends, in a way `Q` accepts. -/
-def Ends (fs : List SFunc) (ctx : CallContext) (f : SFunc) (s : St) (Q : Res → Prop) : Prop :=
+def Ends (fs : List SFunc) (ctx : Env) (f : SFunc) (s : St) (Q : Res → Prop) : Prop :=
   ∃ n r, run fs ctx none n f s = some r ∧ Q r
 
-variable {fs : List SFunc} {ctx : CallContext} {n : Nat} {f g : SFunc} {s : List U256} {m : Memory}
+variable {fs : List SFunc} {ctx : Env} {n : Nat} {f g : SFunc} {s : List U256} {m : Memory}
   {x y z d w : U256} {r : Res} {Q : Res → Prop}
 
 /-- More fuel changes no answer. -/
@@ -109,7 +109,7 @@ theorem Ends.fin {s : St} {q} (h : ∀ n, run fs ctx none (n + 1) f s = some q) 
   · simp only [h, ite_false]; exact Ends.step fun n => by simp only [run, h, ite_false]
 
 /-- The function at `k`, entered. -/
-def Enter (fs : List SFunc) (ctx : CallContext) (k : Nat) (s : St) (Q : Res → Prop) : Prop :=
+def Enter (fs : List SFunc) (ctx : Env) (k : Nat) (s : St) (Q : Res → Prop) : Prop :=
   ∃ g, fs[k]? = some g ∧ Ends fs ctx g s Q
 
 /-- Entering a known function runs it. -/
@@ -148,7 +148,7 @@ theorem Enter.of {k} {s : St} (hg : fs[k]? = some g) : Enter fs ctx k s Q ↔ En
       exact Option.bind_eq_some_iff.2 ⟨g, hg, e⟩
 
 /-- What the caller needs of a call: its own continuation from the return, or an abort. -/
-def Then (fs : List SFunc) (ctx : CallContext) (f : SFunc) (Q : Res → Prop) : Res → Prop
+def Then (fs : List SFunc) (ctx : Env) (f : SFunc) (Q : Res → Prop) : Res → Prop
   | .returned q => Ends fs ctx f q Q
   | .asks g q ks => Q (.asks g q (ks ++ [f]))
   | r => Q r
@@ -238,7 +238,6 @@ evm_rule ends_not not: [x] => ~~~ x
 evm_rule ends_shl shl: [x, y] => y <<< x.toNat
 evm_rule ends_shr shr: [x, y] => y >>> x.toNat
 evm_rule ends_byte byte: [x, y] => (List.getD y.toBytes x.toNat 0).toU256
-evm_rule ends_address address: [] => ctx.recipient.toU256
 evm_rule ends_callvalue callvalue: [] => ctx.value
 evm_rule ends_calldatasize calldatasize: [] => ctx.calldata.length.toU256
 evm_rule ends_calldataload calldataload: [x] => Bytes.toU256 (ctx.calldata.sliceD x.toNat 32 0)
@@ -273,6 +272,12 @@ evm_rule ends_calldataload calldataload: [x] => Bytes.toU256 (ctx.calldata.slice
     Ends fs ctx (.next (.plain .calldatacopy) f) ⟨x :: y :: z :: s, m⟩ Q ↔
       Ends fs ctx f ⟨s, m.write x.toNat (ctx.calldata.sliceD y.toNat z.toNat 0)⟩ Q :=
   Ends.step fun _ => rfl
+
+/-- `SLOAD` of a slot that is known. -/
+theorem ends_sload (h : ctx.slots x = some y) : Ends fs ctx (.next (.plain .sload) f) ⟨x :: s, m⟩ Q ↔
+    Ends fs ctx f ⟨y :: s, m⟩ Q := Ends.step fun n => by
+  have : exec ctx none (.plain .sload) ⟨x :: s, m⟩ = some ⟨y :: s, m⟩ := congrArg (Option.map _) h
+  simp only [run, asked, this, Option.bind_some]
 
 /-- `KECCAK256`. -/
 @[evm_step] theorem ends_keccak : Ends fs ctx (.next (.plain .keccak256) f) ⟨x :: y :: s, m⟩ Q ↔
@@ -352,12 +357,14 @@ macro "steps" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
 exceptionally ends in a way that `Q` accepts, if the program does. -/
 theorem bytes_sound {code : ByteArray} {c : Cert} (hc : Cert.check code c = true)
     {x : Frame.Running} {ex : Frame.Exit} (hcode : x.context.code = code) (hpc : x.pc = 0)
-    (hstops : Stops ex) (t : Frame.Run x (.exit (.ok ex)))
-    (h : Enter c.prog x.context 0 (.of x.state) Q) :
-    ∃ r : Res, r.Of (StepIn ⟨x, .ok ex, t⟩) c.prog x.context (.halted ex) ∧ Q r := by
+    (hstops : Stops ex) (t : Frame.Run x (.exit (.ok ex))) (hx : x.context = ctx)
+    (hw : ∀ s s', StepIn ⟨x, .ok ex, t⟩ ctx s (.plain .sload) s' → ctx.Holds s.world)
+    (h : Enter c.prog ctx 0 (.of x.state) Q) :
+    ∃ r : Res, r.Of (StepIn ⟨x, .ok ex, t⟩) c.prog ctx (.halted ex) ∧ Q r := by
   obtain ⟨f, hf, n, r, hr, hq⟩ := h
   obtain ⟨g, hg, hrun⟩ := lift_sound_located_checked hc hcode hpc hstops t
   cases hf.symm.trans hg
-  exact ⟨r, run_sound StepIn.run hrun hstops .none hr, hq⟩
+  rw [hx] at hrun
+  exact ⟨r, run_sound StepIn.run hw hrun hstops .none hr, hq⟩
 
 end Knomosis.Evm

@@ -24,10 +24,10 @@ namespace Knomosis.Evm
 
 open Jaune Blanc.Lift
 
-variable {fs : List SFunc} {ctx : CallContext} {rd : Bytes} {f g : SFunc} {q q' : St} {Q : Res → Prop}
+variable {fs : List SFunc} {ctx : Env} {rd : Bytes} {f g : SFunc} {q q' : St} {Q : Res → Prop}
 
 /-- `f` from `q`, with `rd` as its return data, ends in a way `Q` accepts. -/
-def EndsWith (fs : List SFunc) (ctx : CallContext) (rd : Bytes) (f : SFunc) (q : St) (Q : Res → Prop) : Prop :=
+def EndsWith (fs : List SFunc) (ctx : Env) (rd : Bytes) (f : SFunc) (q : St) (Q : Res → Prop) : Prop :=
   ∃ n r, run fs ctx (some rd) n f q = some r ∧ Q r
 
 /-- What is computed without the return data is computed with it. -/
@@ -63,6 +63,7 @@ theorem exec_some {op : NextOp} (h : exec ctx none op q = some q') : exec ctx (s
         · cases h
         · rw [returnData_free hrow _ _ _ ((some rd).getD []) (by rw [hr]; intro h; cases h)] at h
           exact h
+      · exact h
       · cases h
   | _ => cases h
 
@@ -158,7 +159,7 @@ theorem EndsWith.revert {x y : U256} {s m} (h : ∀ o, Q (.reverted o)) :
     EndsWith fs ctx rd (.last .revert) ⟨x :: y :: s, m⟩ Q := ⟨1, _, rfl, h _⟩
 
 /-- What the callers `ks` make of a result, the innermost first. -/
-def After (fs : List SFunc) (ctx : CallContext) : List SFunc → (Res → Prop) → Res → Prop
+def After (fs : List SFunc) (ctx : Env) : List SFunc → (Res → Prop) → Res → Prop
   | [], Q => Q
   | k :: ks, Q => Then fs ctx k (After fs ctx ks Q)
 
@@ -182,11 +183,12 @@ theorem After.under {r : Res} (hr : ∀ q, r ≠ .returned q) :
 variable {P : CallContext → Frame.State → NextOp → Frame.State → Prop}
 
 /-- **What the callers make of a result is what happened.** -/
-theorem goes_sound (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t) {o : Outcome} (hg : Good o) :
+theorem goes_sound (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t)
+    (hw : ∀ s t, P ctx s (.plain .sload) t → ctx.Holds s.world) {o : Outcome} (hg : Good o) :
     ∀ {ks : List SFunc} {f : SFunc} {s : Frame.State} {rd : Option Bytes} {n : Nat} {r : Res},
       Goes P fs ctx s f ks o → Knows rd s → run fs ctx rd n f (.of s) = some r → After fs ctx ks Q r →
       ∃ r : Res, r.Of P fs ctx o ∧ Q r
-  | [], _, _, _, _, r, h, hk, hr, hq => ⟨r, run_sound hP h hg hk hr, hq⟩
+  | [], _, _, _, _, r, h, hk, hr, hq => ⟨r, run_sound hP hw h hg hk hr, hq⟩
   | k :: ks, f, s, rd, n, r, h, hk, hr, hq => by
     have add {g s ks' o} (h : Goes P fs ctx s g ks' o) (hg : ∃ e, o = .halted e) :
         ∀ l, Goes P fs ctx s g (ks' ++ l) o := by
@@ -196,7 +198,7 @@ theorem goes_sound (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t) 
       | nil => rwa [List.append_nil]
       | cons x l ih => simpa only [List.append_assoc, List.singleton_append] using ih (h.halts x)
     rcases h with ⟨e, rfl, h⟩ | ⟨s', h, hrest⟩
-    · have hOf := run_sound hP h hg hk hr
+    · have hOf := run_sound hP hw h hg hk hr
       cases r with
       | returned q => exact hOf.elim
       | finished out => exact ⟨_, hOf, After.under (fun _ h => by cases h) (ks := k :: ks) hq⟩
@@ -205,12 +207,12 @@ theorem goes_sound (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t) 
         obtain ⟨g₀, s₀, s₁, h1, h2, h3⟩ := hOf
         exact ⟨(Res.asks g q ks').under (k :: ks), ⟨g₀, s₀, s₁, h1, h2, add h3 ⟨_, rfl⟩ _⟩,
           After.under (fun _ h => by cases h) (ks := k :: ks) hq⟩
-    · have hOf := run_sound hP h trivial hk hr
+    · have hOf := run_sound hP hw h trivial hk hr
       cases r with
       | returned q =>
         cases hOf
         obtain ⟨n, r, hr, hq⟩ := hq
-        exact goes_sound hP hg hrest .none hr hq
+        exact goes_sound hP hw hg hrest .none hr hq
       | finished out => exact hOf.elim
       | reverted out => exact hOf.elim
       | asks g q ks' =>
@@ -306,6 +308,7 @@ theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target 
 if it failed and with what it returned if it did not. -/
 theorem answer_sound {T : Frame.Run.Node} {target ii size oi os : U256} {rest : List U256} {m : Memory}
     {ks : List SFunc} {ex : Frame.Exit} (hg : Stops ex) (hn : ctx.block.rules.stateGas = none)
+    (hw : ∀ s s', StepIn T ctx s (.plain .sload) s' → ctx.Holds s.world)
     (h : (Res.asks f ⟨target :: ii :: size :: oi :: os :: rest, m⟩ ks).Of (StepIn T) fs ctx (.halted ex))
     (h0 : Unanswered T ctx target (m.read ii.toNat size.toNat).1 →
       ∀ rd m', EndsWith fs ctx rd f ⟨0 :: rest, m'⟩ (After fs ctx ks Q))
@@ -320,7 +323,7 @@ theorem answer_sound {T : Frame.Run.Node} {target ii size oi os : U256} {rest : 
       (h : EndsWith fs ctx rd f q (After fs ctx ks Q)) : ∃ r : Res, r.Of (StepIn T) fs ctx (.halted ex) ∧ Q r := by
     obtain ⟨n, r, hr, hq'⟩ := h
     subst hq
-    exact goes_sound StepIn.run hg hgo (fun x hx => by cases hx; exact hrd) hr hq'
+    exact goes_sound StepIn.run hw hg hgo (fun x hx => by cases hx; exact hrd) hr hq'
   rcases staticcall_leaves hstack hn hstep with ⟨h, hu⟩ | ⟨out, ho, e1, e2, e3⟩
   · exact go (q := ⟨_, _⟩) (St.ext h rfl) rfl (h0 (hmem ▸ hu) _ s₁.machine.memory)
   · exact go (q := ⟨_, _⟩) (St.ext e1 (e3.trans (by rw [hmem]))) e2 (h1 out (hmem ▸ ho))
@@ -338,7 +341,7 @@ theorem after_append {k : SFunc} : ∀ {ks : List SFunc} {r : Res},
 
 /-- Where a run may ask for `Q'`, it goes on for `Q`, with a zero if `answers` allows a failure, or with
 one of the answers that it allows to a call of that target with those call data. -/
-def Asking (fs : List SFunc) (ctx : CallContext) (answers : U256 → Bytes → Option Bytes → Prop) (Q' Q : Res → Prop) : Prop :=
+def Asking (fs : List SFunc) (ctx : Env) (answers : U256 → Bytes → Option Bytes → Prop) (Q' Q : Res → Prop) : Prop :=
   ∀ (f : SFunc) (target ii size oi os : U256) (rest : List U256) (m : Memory) (ks : List SFunc),
     (answers target (m.read ii.toNat size.toNat).1 none →
       ∀ rd m', EndsWith fs ctx rd f ⟨0 :: rest, m'⟩ (After fs ctx ks Q)) →
@@ -358,7 +361,7 @@ theorem Asking.call {k : SFunc} (h : Asking fs ctx answers Q' Q) :
   exact h f target ii size oi os rest m (ks ++ [k]) (e ▸ h0) (e ▸ h1)
 
 /-- The result `Q`, at once or after one question. -/
-def Settled (fs : List SFunc) (ctx : CallContext) (answers : U256 → Bytes → Option Bytes → Prop) (Q : Res → Prop)
+def Settled (fs : List SFunc) (ctx : Env) (answers : U256 → Bytes → Option Bytes → Prop) (Q : Res → Prop)
     (r : Res) : Prop :=
   Q r ∨ ∃ f target ii size oi os rest m ks, r = .asks f ⟨target :: ii :: size :: oi :: os :: rest, m⟩ ks ∧
     (answers target (m.read ii.toNat size.toNat).1 none →
@@ -372,12 +375,13 @@ theorem settled_asking : Asking fs ctx answers (Settled fs ctx answers Q) Q :=
 
 /-- **A settled run ends as `Q` says.** -/
 theorem settled_sound {T : Frame.Run.Node} {r : Res} {ex : Frame.Exit} (hg : Stops ex)
-    (hn : ctx.block.rules.stateGas = none) (h : r.Of (StepIn T) fs ctx (.halted ex))
+    (hn : ctx.block.rules.stateGas = none) (hw : ∀ s s', StepIn T ctx s (.plain .sload) s' → ctx.Holds s.world)
+    (h : r.Of (StepIn T) fs ctx (.halted ex))
     (ha : ∀ target input out, Asked T ctx target input out → answers target input (some out))
     (hz : ∀ target input, Unanswered T ctx target input → answers target input none)
     (hs : Settled fs ctx answers Q r) : ∃ r : Res, r.Of (StepIn T) fs ctx (.halted ex) ∧ Q r := by
   rcases hs with hq | ⟨f, target, ii, size, oi, os, rest, m, ks, rfl, h0, h1⟩
   · exact ⟨r, h, hq⟩
-  · exact answer_sound hg hn h (fun hu => h0 (hz _ _ hu)) fun out ho => h1 out (ha _ _ _ ho)
+  · exact answer_sound hg hn hw h (fun hu => h0 (hz _ _ hu)) fun out ho => h1 out (ha _ _ _ ho)
 
 end Knomosis.Evm

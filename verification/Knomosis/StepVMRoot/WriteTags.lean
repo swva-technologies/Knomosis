@@ -29,8 +29,10 @@ local macro "sort_cells" h:ident : tactic => `(tactic| (
   rw [write_cells] at $h:ident
   unfold tailCells at $h:ident
   cases e : st.action with
-  | room a => rw [e] at $h:ident; rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;>
+  | room a => rw [e] at $h:ident; rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
       simp [Action.writeCells, RoomAction.writeCells] at $h:ident <;> try exact $h
+  | deal a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
+      Deals.DealAction.payment?, DealAction.dealCells] at $h:ident <;> try exact $h
   | swap a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, SwapAction.writeCells] at $h:ident <;> try exact $h
   | _ => rw [e] at $h:ident; simp [Action.writeCells] at $h:ident <;> try simp_all))
 
@@ -61,28 +63,30 @@ theorem writes_pending {w : Nat} (h : .bridgePending w ∈ verifierWriteCells st
 theorem writes_counter (h : .bridgeNextWdId ∈ verifierWriteCells st id) : ∃ r x v rcp fee, st.action = .withdraw r x v rcp fee := by
   sort_cells h
 
-/-- No balance stands later than the third place. -/
+/-- No balance stands later than the fourth place. -/
 theorem no_late_balance {a : Action} {signer : ActorId} {r : ResourceId} {u : ActorId} :
-    .balance r u ∉ (tailCells a signer id).drop 3 := by
+    .balance r u ∉ (tailCells a signer id).drop 4 := by
   intro h
   unfold tailCells at h
   cases a with
-  | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;>
+  | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
       simp [Action.writeCells, RoomAction.writeCells] at h
+  | deal a => cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
+      Deals.DealAction.payment?, DealAction.dealCells] at h
   | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells] at h
   | _ => simp [Action.writeCells] at h
 
-/-- A balance is among the first three of the rest. -/
+/-- A balance is among the first four of the rest. -/
 theorem writes_balance {r : ResourceId} {u : ActorId} (h : .balance r u ∈ verifierWriteCells st id) :
-    ∃ j < 3, (tailCells st.action st.signer id)[j]? = some (.balance r u) := by
+    ∃ j < 4, (tailCells st.action st.signer id)[j]? = some (.balance r u) := by
   rw [write_cells] at h
   have h := (List.mem_cons.1 h).resolve_left nofun
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 h
-  refine ⟨j, Decidable.byContradiction fun hj' => no_late_balance (a := st.action) (signer := st.signer) (id := id) (r := r) (u := u) (List.mem_iff_getElem?.2 ⟨j - 3, ?_⟩), hj⟩
-  rw [List.getElem?_drop, show 3 + (j - 3) = j by omega]; exact hj
+  refine ⟨j, Decidable.byContradiction fun hj' => no_late_balance (a := st.action) (signer := st.signer) (id := id) (r := r) (u := u) (List.mem_iff_getElem?.2 ⟨j - 4, ?_⟩), hj⟩
+  rw [List.getElem?_drop, show 4 + (j - 4) = j by omega]; exact hj
 
 /-- A balance that is that early is written. -/
-theorem early_balance {j : Nat} {r : ResourceId} {u : ActorId} (hj : j < 3)
+theorem early_balance {j : Nat} {r : ResourceId} {u : ActorId} (hj : j < 4)
     (h : (verifierCells st id)[j + 1]? = some (.balance r u)) :
     (tailCells st.action st.signer id)[j]? = some (.balance r u) := by
   unfold verifierCells at h
@@ -91,19 +95,22 @@ theorem early_balance {j : Nat} {r : ResourceId} {u : ActorId} (hj : j < 3)
   · rwa [List.getElem?_append_left hl] at h
   · exfalso
     unfold tailCells at h hl
+    have hj' : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
     cases e : st.action with
     | room a =>
       rw [e] at h hl
-      rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells] at hl <;> omega
+      rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> rcases hj' with rfl | rfl | rfl | rfl <;>
+        simp [Action.writeCells, RoomAction.writeCells, Action.readCells, RoomAction.readCells] at h hl
     | swap a =>
       rw [e] at h hl
       cases a <;> simp [Action.writeCells, SwapAction.writeCells] at hl <;> omega
+    | deal a =>
+      rw [e] at h hl
+      cases a <;> rcases hj' with rfl | rfl | rfl | rfl <;>
+        simp [Action.writeCells, DealAction.writeCells, paymentCells, Deals.DealAction.payment?,
+          DealAction.dealCells, Action.readCells] at h hl
     | _ =>
       rw [e] at h hl
-      simp [Action.writeCells] at hl
-      first
-        | omega
-        | (obtain rfl : j = 2 := by omega
-           simp [Action.writeCells, Action.readCells] at h)
+      rcases hj' with rfl | rfl | rfl | rfl <;> simp [Action.writeCells, Action.readCells] at h hl
 
 end Knomosis.StepVMRoot

@@ -18,7 +18,7 @@ namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.FaultProof LegalKernel.Encoding
 
-variable {ctx : CallContext} {o : U256} {n : Nat} {tag : Nat → CellTag}
+variable {ctx : Env} {o : U256} {n : Nat} {tag : Nat → CellTag}
 
 /-! ### Cells and their words -/
 

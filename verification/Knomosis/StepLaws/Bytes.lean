@@ -25,7 +25,7 @@ theorem of_call {T : Frame.Run.Node} {ctx : CallContext} {target : U256} {input 
     (hcode : c.child.message.context.code = Lift.KnomosisStepLaws.code) (hran : c.ran.isSome)
     (hr : c.result = .ok r) (hh : ∀ e sg tr, r ≠ .halt e sg tr)
     (hq : ∀ out, ¬ Q (.returned out)) (hq' : ∀ f q ks, ¬ Q (.asks f q ks))
-    (h : Enter prog c.child.message.context 0 ⟨[], .empty⟩ Q) :
+    (h : Enter prog (bare c.child.message.context) 0 ⟨[], .empty⟩ Q) :
     (r.failed = false ∧ Q (.finished r.output)) ∨ (r.failed = true ∧ Q (.reverted r.output)) := by
   obtain ⟨-, hv⟩ := Frame.Run.callsFrom_valid T.run _ _ _ _ _ c C.mem
   obtain ⟨⟨x, exit, t⟩, hn⟩ := Option.isSome_iff_exists.1 hran
@@ -47,8 +47,8 @@ theorem of_call {T : Frame.Run.Node} {ctx : CallContext} {target : U256} {input 
   | error f => rw [hs] at hr; cases hr
   | ok ex =>
     have hs' : settle c.child ex = .ok r := by rw [← hr, hs]; rfl
-    have key (hstops : Stops ex) : ∃ q : Res, q.Of (StepIn ⟨_, .ok ex, t⟩) prog c.child.message.context (.halted ex) ∧ Q q :=
-      bytes_sound Lift.KnomosisStepLaws.cert_check hcode rfl hstops t h
+    have key (hstops : Stops ex) : ∃ q : Res, q.Of (StepIn ⟨_, .ok ex, t⟩) prog (bare c.child.message.context) (.halted ex) ∧ Q q :=
+      bytes_sound Lift.KnomosisStepLaws.cert_check hcode rfl hstops t rfl (fun _ _ _ _ _ h => nomatch h) h
     cases ex with
     | finished out s =>
       obtain ⟨q, h1, h2⟩ := key trivial

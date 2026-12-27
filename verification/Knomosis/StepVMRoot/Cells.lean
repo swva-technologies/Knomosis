@@ -18,7 +18,7 @@ namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256}
 
 /-- Growing memory changes no word. -/
 @[evm_step] theorem wordAt_extend (m : Memory) (a n i : Nat) :
@@ -75,7 +75,7 @@ theorem Same.part {a n b k : Nat} (h : Same m m' a n) (h1 : a ≤ b) (h2 : b + k
 /-! ### The compiler's helpers -/
 
 /-- The place of an array's item. -/
-abbrev itemFn : Nat := 133
+abbrev itemFn : Nat := 141
 
 /-- **An array's item**, when there is one. -/
 theorem item_enter {a i n : Nat} {ret : U256} (ha : a + 32 + 32 * n < 2 ^ 64) (hi : i < n)
@@ -90,7 +90,7 @@ theorem item_enter {a i n : Nat} {ret : U256} (ha : a + 32 + 32 * n < 2 ^ 64) (h
     show 2 ^ 5 * i + a + 32 = a + 32 + 32 * i by omega]
 
 /-- A new `Cell`'s place in memory. -/
-abbrev allocFn : Nat := 118
+abbrev allocFn : Nat := 127
 
 /-- **Room for a cell** at `p`, where free memory began. -/
 theorem alloc_enter {p : Nat} {ret : U256} (hp : p + 96 < 2 ^ 64) :

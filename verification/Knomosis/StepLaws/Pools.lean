@@ -7,7 +7,7 @@
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
-import Knomosis.StepLaws.Law
+import Knomosis.StepLaws.Call
 
 /-!
 Knomosis.StepLaws.Pools: how `KnomosisStepLaws` holds a pool and a round in
@@ -19,14 +19,14 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws
 open Knomosis.StepVMRoot hiding prog code
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p : Nat}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p : Nat}
 
 /-- Room for four words. -/
 theorem four_enter (hp : p + 128 < 2 ^ 64) :
-    Enter prog ctx 77 ⟨p.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨s, m.write 64 (p + 128).toU256.toBytes⟩) := by
+    Enter prog ctx 190 ⟨p.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨s, m.write 64 (p + 128).toU256.toBytes⟩) := by
   have h1 : (Nat.toU256 (p + 128)).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = 0 := by rw [gt_mask64, toNat_word (by omega)]; omega
   have h2 : (Nat.toU256 (p + 128)).ltCheck (Nat.toU256 p) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
-  steps [code 77, Nat.toU256_add_toU256, h1, h2]
+  steps [code 190, Nat.toU256_add_toU256, h1, h2]
   rw [ite_eq_left (by decide +kernel)]
 
 /-- **Four numbers in memory**, one after the other. -/
@@ -48,9 +48,9 @@ theorem Four.same {a b c d : Nat} (h : Four m p a b c d) (hs : Same m m' p 128) 
 /-- **An empty round.** -/
 theorem round_enter (hf : Free m f) (ht : f + 128 < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 128) → Four M f 0 0 0 0 → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 78 ⟨ret :: s, m⟩ Q := by
+    Enter prog ctx 191 ⟨ret :: s, m⟩ Q := by
   have h0 := hf.low
-  steps_mem [code 78, hf.ptr, four_enter ht]
+  steps_mem [code 191, hf.ptr, four_enter ht]
   refine hQ _ ⟨⟨?_, by omega, ht, ?_⟩, by omega, ?_⟩ ⟨?_, ?_, ?_, ?_⟩
   · simp (disch := omega) only [wordAt_other, wordAt_same]
   · simp (disch := omega) only [wordAt_other, wordAt_extend, hf.zero]

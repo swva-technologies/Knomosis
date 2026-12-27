@@ -19,11 +19,11 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm LegalKernel.FaultProof
 
 /-- `SmtMultiVerifier.pathIndex`. -/
-abbrev pathFn : Nat := 176
+abbrev pathFn : Nat := 187
 
 /-- `pathIndex` returns a word whose bits are the key's from the other end. -/
 theorem pathIndex_exists (x : U256) : ∃ y : U256,
-    (∀ {ctx : CallContext} {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop},
+    (∀ {ctx : Env} {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop},
       Enter prog ctx pathFn ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨y :: s, m⟩)) ∧
     ∀ i < 256, y.toNat.testBit i = x.toNat.testBit (255 - i) := by
   apply Exists.intro
@@ -52,7 +52,7 @@ theorem pathIndex_exists (x : U256) : ∃ y : U256,
 noncomputable def pathIndex (x : U256) : U256 := (pathIndex_exists x).choose
 
 /-- **`pathIndex` returns `pathIndex`.** -/
-theorem path_enter {x : U256} {ctx : CallContext} {ret : U256} {s : List U256} {m : Memory}
+theorem path_enter {x : U256} {ctx : Env} {ret : U256} {s : List U256} {m : Memory}
     {Q : Res → Prop} : Enter prog ctx pathFn ⟨x :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨pathIndex x :: s, m⟩) := (pathIndex_exists x).choose_spec.1
 

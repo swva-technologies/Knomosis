@@ -17,9 +17,9 @@ answer: which cells the step takes, that the opened ones are those, and then
 namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.FaultProof LegalKernel.Encoding
-  LegalKernel.Authority LegalKernel.FaultProof.StepVMCoherence
+  LegalKernel.Authority LegalKernel.Deals LegalKernel.FaultProof.StepVMCoherence
 
-variable {ctx : CallContext} {n position id : Nat} {st : LedgerAction} {x act pre pf d : U256} {tag : Nat → CellTag}
+variable {ctx : Env} {n position id : Nat} {st : LedgerAction} {x act pre pf d : U256} {tag : Nat → CellTag}
   {queued relayed : Bool}
 
 /-! ### The cells -/
@@ -32,6 +32,11 @@ theorem inWords_of_bounded {a : Action} (h : Action.fieldsBounded a) : InWords a
     exact ⟨Nat.lt_of_le_of_lt (Nat.le_add_right ..) h1, Nat.lt_of_le_of_lt (Nat.le_add_left ..) h1, h2, h3⟩
   | declareLocalPolicy p => exact ⟨h.1, h.2.1⟩
   | replaceKey => trivial
+  | deal a =>
+    cases a with
+    | openPool => exact ⟨Nat.lt_trans h.1 (of_decide_eq_true rfl), Nat.lt_trans h.2 (of_decide_eq_true rfl)⟩
+    | openDeal => exact ⟨h.1, Nat.lt_trans h.2.1 (of_decide_eq_true rfl), Nat.lt_trans h.2.2.1 (of_decide_eq_true rfl), Nat.lt_trans h.2.2.2 (of_decide_eq_true rfl)⟩
+    | _ => exact h
   | _ => exact h
 
 /-- The cells of a step have keys that fit. -/
@@ -45,14 +50,16 @@ theorem cells_bounded (h : Action.fieldsBounded st.action) (hid : id < 2 ^ 64) :
     · exact h.2.2.1
   · exact absurd ht (by
       cases st.action with
-      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
+      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
+      | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
       | _ => simp [Action.readCells])
   · rw [(writes_pending ht).1]; exact hid
   · exact absurd ht (by
       cases st.action with
-      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
+      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
+      | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
       | _ => simp [Action.readCells])
 
 /-- Only a withdrawal takes the counter of withdrawals. -/
@@ -62,8 +69,9 @@ theorem counter_cell (h : .bridgeNextWdId ∈ verifierCells st id) : kindOf st.a
     rw [e]; rfl
   · exact absurd h (by
       cases st.action with
-      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
+      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
+      | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
       | _ => simp [Action.readCells])
 
 /-! ### The call -/
@@ -137,8 +145,8 @@ theorem action_place {k : Nat} : Nat.toU256 4 + act + Nat.toU256 k = act + Nat.t
 
 /-- L1 does not judge the two bulk actions. -/
 theorem bulk_enter {k : Nat} {signer poster l i : U256} (hk : k = 6 ∨ k = 7) (h : ∀ z, Q (.reverted z)) :
-    Ends prog ctx t_0df8_c253 ⟨poster :: k.toU256 :: d :: signer :: i :: pre :: l :: x :: act :: a :: s, m⟩ Q := by
-  rcases hk with rfl | rfl <;> steps_lit [lit_sub, code 40, code 41, code 42, code 146, code 147, code 124] <;> exact h _
+    Ends prog ctx t_0f05_c283 ⟨poster :: k.toU256 :: d :: signer :: i :: l :: x :: act :: a :: s, m⟩ Q := by
+  rcases hk with rfl | rfl <;> steps_lit [lit_sub, code 15, code 16, code 49, code 160, code 160, code 133, code 47, code 48, code 51] <;> exact h _
 
 /-- The action, where the first half of the contract looks for it. -/
 theorem Asked.at (A : Asked ctx x act pf d n st position queued relayed) :
@@ -153,11 +161,12 @@ theorem Asked.at (A : Asked ctx x act pf d n st position queued relayed) :
 
 /-- **From the read call data to the answer.** -/
 theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
-    (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r) (hm : Free m f) (hf : f ≤ 2 ^ 34)
+    (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r) (hm : Free m f) (h288 : 288 ≤ f) (hf : f ≤ 2 ^ 34)
+    (hs : (ctx.slots (Nat.toU256 0)).isSome) (hpre : wordOf ctx 4 = pre)
     (hlaws : ∀ tag, Called ctx x act pf d n tag st position queued relayed → (∀ i < n, (valueAt ctx (x + Nat.toU256 36) i).length ≤ ctx.calldata.length) →
-      LawsAnswer (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
+      ∀ (V : Prop) [Decidable V], LawsAnswer V (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx))
         (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
-          st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 0x44) (passed ctx (x + Nat.toU256 36)) n))
+          st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 0x44) (passed ctx (x + Nat.toU256 36)) n V))
       (bundleOf ctx (x + Nat.toU256 36) pf n tag) st position)
     (hrev : (∀ tag, Called ctx x act pf d n tag st position queued relayed →
       ¬ (Readable ctx (x + Nat.toU256 36) pf n st (bundleOf ctx (x + Nat.toU256 36) pf n tag) ∧
@@ -168,7 +177,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
       verifierPostRootMultiWith keccak (wordBytes pre) st position (bundleOf ctx (x + Nat.toU256 36) pf n tag) = some (wordBytes r) →
       ap < 2 → (ap = 1 ↔ stepApplies (bundleOf ctx (x + Nat.toU256 36) pf n tag) st position) →
       Q (.finished (r.toBytes ++ ap.toU256.toBytes))) :
-    Ends prog ctx t_0daf_c253 ⟨pre :: x :: act :: a :: s, m⟩ Q' := by
+    Ends prog ctx t_0ebc_c283 ⟨x :: act :: a :: s, m⟩ Q' := by
   have hn := A.few
   have hd := A.data
   have hrev' (h : ∀ tag, Called ctx x act pf d n tag st position queued relayed →
@@ -176,21 +185,21 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
     fun z => hQ' _ (hrev (fun tag C h' => h tag C h'.1) z)
   have hfine : (¬ ∀ i < n, Fine ctx (x + Nat.toU256 36) i) → ∀ z, Q' (.reverted z) := fun h => hrev' fun _ _ h' => h h'.fine
   -- Once the counter is known, the rest is the same for all.
-  have key (m' : Memory) (f' id : Nat) (hm' : Free m' f') (hf' : f' ≤ 2 ^ 35) (hid : id < 2 ^ 64)
+  have key (m' : Memory) (f' id : Nat) (hm' : Free m' f') (hlow : 288 ≤ f') (hf' : f' ≤ 2 ^ 35) (hid : id < 2 ^ 64)
       (h : Counter ctx (x + Nat.toU256 36) n id) :
-      Enter prog ctx 112 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xdcc :: pre :: id.toU256 :: x :: act :: a :: s, m'⟩
-        (Then prog ctx t_0dcc_c253 Q') := by
+      Enter prog ctx 121 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xed9 :: act :: x :: id.toU256 :: a :: s, m'⟩
+        (Then prog ctx t_0ed9_c283 Q') := by
     have hA := A.at
     rw [hA.kind_enter, then_returned]
     steps [hA.fields_enter, hA.signer_enter A.action.signer_lt]
     rw [show act + Nat.toU256 164 = Nat.toU256 4 + act + Nat.toU256 160 from action_place.symm, A.action.poster_enter, then_returned]
     have hw := A.words
-    have hbig := hm'.low
+    have hbig := hlow
     by_cases hj : FaultProofAdjudicable st.action = true
     · have hcells := cells_bounded hw hid
       refine writes_of (id := id) ⟨hm', by omega, A.action.fields, A.action.signer_lt⟩ hj (inWords_of_bounded hw) fun m1 p f1 k1 hf1 => ?_
-      refine first_place hm' k1 (by omega) hA A.action.signer_lt A.action.poster_lt fun m2 k2 => ?_
-      refine reads_of ⟨k2.grown.free, by omega, A.action.fields, A.action.signer_lt⟩ hj fun m3 rp f3 k3 hf3 => ?_
+      refine first_place hm' k1 (by have := k1.grown.le; omega) hA A.action.signer_lt A.action.poster_lt fun m2 k2 => ?_
+      refine reads_of ⟨k2.grown.free, by have := k2.grown.le; omega, A.action.fields, A.action.signer_lt⟩ hj fun m3 rp f3 k3 hf3 => ?_
       have hcs : (some (raw 13 st.terms.poster.toNat 0) :: (tailCells st.action st.signer id).map fun t => some (rawOf t)) =
           ((verifierWriteCells st id).map rawOf).map some := by
         rw [write_cells, List.map_map]; rfl
@@ -206,7 +215,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
         rw [toNat_word (by omega)]; exact this⟩
       have hback (tag : Nat → CellTag) (C : Called ctx x act pf d n tag st position queued relayed) :
           bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag) = id := nextId_of (fun i hi => (C.raw i hi).2) C.nodup h
-      refine shape_enter hlist A.length (by omega) hfine (fun ho => hrev' fun tag C _ => ho ?_) fun m5 g5 ho => ?_
+      refine shape_enter hlist hs A.length (by omega) hfine (fun ho => hrev' fun tag C _ => ho ?_) fun m5 g5 ho => ?_
       · have h1 := C.raw
         have h2 := C.all
         rw [frontierCells, hback tag C] at h2
@@ -217,9 +226,9 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
         ⟨A.data, A.few, A.length, A.proof, by rw [frontierCells, hb]; exact h1, h2, by rw [frontierCells, hb]; exact h3,
           by rw [frontierCells, hb]; exact hcells, by rw [frontierCells, hb]; exact A.keys id h, hj, inWords_of_bounded hw,
           A.action, A.flags, A.signed, A.cost, A.place, A.index, A.distinct tag fun i hi => (h1 i hi).2⟩
-      have := whole_enter (pre := pre) (s := q.toU256 :: (verifierWriteCells st id).length.toU256 :: n.toU256 :: rp.toU256 ::
-          q.toU256 :: x :: (verifierWriteCells st id).length.toU256 :: a :: s) hQ hQ' ?_ C
-        (by rw [frontierCells, hb]; exact hlist.grown g5) (hlaws tag C)
+      have := whole_enter (pre := pre) (s := q.toU256 :: ((st.action.readCells st.signer).map rawOf).length.toU256 :: act :: rp.toU256 ::
+          (verifierWriteCells st id).length.toU256 :: x :: q.toU256 :: a :: s) hQ hQ' ?_ C
+        (by rw [frontierCells, hb]; exact hlist.grown g5) hpre (hlaws tag C)
         (fun hno => hrev fun tag' C' hyes => ?_) (hfin tag C)
       · rw [hb] at this
         rw [List.length_map]; exact this
@@ -237,7 +246,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
   steps [A.length]
   refine nextId_enter (by omega) hm hd (by omega) hfine (fun h0 => ?_) (fun i hi h1 _ h2 => ?_) fun i hi h1 _ m' f' v g hf' hv h2 => ?_
   · steps []
-    exact key m f 0 hm (by omega) (by omega) (.inl ⟨h0, rfl⟩)
+    exact key m f 0 hm h288 (by omega) (by omega) (.inl ⟨h0, rfl⟩)
   · steps []
     refine hrev' fun tag C R => ?_
     have hk : kindAt ctx (x + Nat.toU256 36) i = (tag i).kindIndex.toU256 := congrArg Prod.fst (C.raw i hi).2
@@ -247,7 +256,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
     rw [← ht, bundle_value C.nodup hi] at hc
     exact nomatch h2.symm.trans hc
   · steps []
-    exact key m' f' v g.free (by omega) hv (.inr ⟨i, hi, h1, h2⟩)
+    exact key m' f' v g.free (Nat.le_trans h288 g.le) (by omega) hv (.inr ⟨i, hi, h1, h2⟩)
 
 end Asked
 

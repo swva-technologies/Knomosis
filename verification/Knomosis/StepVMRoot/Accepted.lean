@@ -38,11 +38,6 @@ theorem debit_needs {r : ResourceId} {a : ActorId} {v : Nat} (h : deriveBurnBala
   unfold deriveBurnBalance at h
   cases h1 : read r a <;> simp_all
 
-/-- And a withdrawal. -/
-theorem withdraw_needs {r : ResourceId} {a : ActorId} {v : Nat} (h : deriveWithdrawBalance read r a v = some plan) : ∃ x, read r a = some x := by
-  unfold deriveWithdrawBalance at h
-  cases h1 : read r a <;> simp_all
-
 /-- And a deposit. -/
 theorem deposit_needs {r : ResourceId} {a : ActorId} {v : Nat} (h : deriveDepositBalance read r a v = some plan) : ∃ x, read r a = some x := by
   unfold deriveDepositBalance at h
@@ -54,6 +49,15 @@ theorem fee_needs {r : ResourceId} {a b c : ActorId} {u p q : Nat} (h : deriveDe
   unfold deriveDepositWithFeeBalances at h
   cases h1 : read r a <;> cases h2 : read r b <;> cases h3 : read r c <;> simp_all
 
+/-- A payment to several looks at every balance. -/
+theorem payOut_needs {r : ResourceId} {payer x : ActorId} {cs : Laws.Credits} (h : derivePayOutBalances read r payer cs = some plan)
+    (hx : x ∈ payer :: cs.map Prod.fst) : ∃ v, read r x = some v := by
+  unfold derivePayOutBalances at h
+  dsimp only at h
+  split at h
+  · next ha => exact Option.isSome_iff_exists.1 (List.all_eq_true.1 ha x hx)
+  · exact nomatch h
+
 /-- **A plan needs each balance that the action writes.** -/
 theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {u : ActorId}
     (h : plannedBalances read a signer = some plan) (hm : .balance r u ∈ tailCells a signer id) : ∃ v, read r u = some v := by
@@ -61,11 +65,28 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
   unfold plannedBalances at h
   cases a with
   | room a =>
-    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells] at hm
-    have h := transfer_needs h
-    rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact h.1
-    · exact h.2
+    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells] at hm
+    all_goals
+      have h := transfer_needs h
+      rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact h.1
+      · exact h.2
+  | deal a =>
+    simp only [Action.writeCells, DealAction.writeCells, List.append_nil, List.append_assoc, List.mem_append] at hm
+    have hp : .balance r u ∈ paymentCells (a.payment? signer) := by
+      rcases hm with hm | hm | hm
+      · exact hm
+      · cases a <;> simp [DealAction.dealCells] at hm
+      · simp at hm
+    cases e : a.payment? signer with
+    | none => rw [e] at hp; exact absurd hp List.not_mem_nil
+    | some p =>
+      obtain ⟨r', payer, cs⟩ := p
+      simp only [e] at h
+      rw [e] at hp
+      obtain ⟨y, hy, e'⟩ := List.mem_map.1 hp
+      obtain ⟨rfl, rfl⟩ := CellTag.balance.inj e'
+      exact payOut_needs h hy
   | swap a =>
     cases a <;> simp [Action.writeCells, SwapAction.writeCells] at hm <;> have h := transfer_needs h <;>
       rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -79,7 +100,7 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
 
 end Balances
 
-variable {ctx : CallContext} {o : U256} {n : Nat} {tag : Nat → CellTag} {st : LedgerAction} {id : Nat} {b : MultiBundle}
+variable {ctx : Env} {o : U256} {n : Nat} {tag : Nat → CellTag} {st : LedgerAction} {id : Nat} {b : MultiBundle}
 
 /-- The bundle's balances are read as the contract reads them. -/
 theorem reader_balance (r : ResourceId) (u : ActorId) :
@@ -94,7 +115,7 @@ def heldAt (read : BalanceReader) (a : Action) (signer : ActorId) (id j : Nat) :
   | _ => 0
 
 /-- An opened balance is one of the action's. -/
-theorem balance_is (O : Opening ctx o n tag (bundleValueAt b)) {j v : Nat} (hj : j < 3) :
+theorem balance_is (O : Opening ctx o n tag (bundleValueAt b)) {j v : Nat} (hj : j < 4) :
     BalanceIs ctx o n ((verifierCells st id).map rawOf) j v ↔
       (match (tailCells st.action st.signer id)[j]? with
         | some (.balance r u) => bundleBalanceReader b r u = some v
@@ -137,12 +158,11 @@ theorem balance_is (O : Opening ctx o n tag (bundleValueAt b)) {j v : Nat} (hj :
       exact Iff.of_eq (ite_eq_right hk)
 
 /-- **The balances that the contract finds are those of the bundle.** -/
-theorem balances_are (O : Opening ctx o n tag (bundleValueAt b)) {x y z : Nat} :
-    BalancesAre ctx o n ((verifierCells st id).map rawOf) x y z ↔
+theorem balances_are (O : Opening ctx o n tag (bundleValueAt b)) {v : Nat → Nat} (hv : ∀ j < 4, v j < 2 ^ 256) :
+    BalancesAre ctx o n ((verifierCells st id).map rawOf) v ↔
       (∀ r u, .balance r u ∈ tailCells st.action st.signer id → ∃ v, bundleBalanceReader b r u = some v) ∧
-      x = heldAt (bundleBalanceReader b) st.action st.signer id 0 ∧ y = heldAt (bundleBalanceReader b) st.action st.signer id 1 ∧
-      z = heldAt (bundleBalanceReader b) st.action st.signer id 2 := by
-  have key {j v : Nat} (hj : j < 3) : BalanceIs ctx o n ((verifierCells st id).map rawOf) j v ↔
+      ∀ j < 4, v j = heldAt (bundleBalanceReader b) st.action st.signer id j := by
+  have key {j v : Nat} (hj : j < 4) : BalanceIs ctx o n ((verifierCells st id).map rawOf) j v ↔
       (∀ r u, (tailCells st.action st.signer id)[j]? = some (.balance r u) → ∃ v, bundleBalanceReader b r u = some v) ∧
         v = heldAt (bundleBalanceReader b) st.action st.signer id j := by
     rw [balance_is O hj]
@@ -158,20 +178,12 @@ theorem balances_are (O : Opening ctx o n tag (bundleValueAt b)) {x y z : Nat} :
         rw [e]; rfl
     · next h => exact ⟨fun e => ⟨fun r u h' => absurd h' (h r u), e⟩, fun e => e.2⟩
   constructor
-  · rintro ⟨h0, h1, h2⟩
-    have h0 := (key (by omega)).1 h0
-    have h1 := (key (by omega)).1 h1
-    have h2 := (key (by omega)).1 h2
-    refine ⟨fun r u hm => ?_, h0.2, h1.2, h2.2⟩
+  · intro h
+    refine ⟨fun r u hm => ?_, fun j hj => ((key hj).1 (h j hj).2).2⟩
     obtain ⟨j, hj, e⟩ := writes_balance (st := st) (id := id) (by rw [write_cells]; exact List.mem_cons_of_mem _ hm)
-    obtain rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 := by omega
-    · exact h0.1 r u e
-    · exact h1.1 r u e
-    · exact h2.1 r u e
-  · rintro ⟨h, h0, h1, h2⟩
-    exact ⟨(key (by omega)).2 ⟨fun r u e => h r u (List.mem_iff_getElem?.2 ⟨_, e⟩), h0⟩,
-      (key (by omega)).2 ⟨fun r u e => h r u (List.mem_iff_getElem?.2 ⟨_, e⟩), h1⟩,
-      (key (by omega)).2 ⟨fun r u e => h r u (List.mem_iff_getElem?.2 ⟨_, e⟩), h2⟩⟩
+    exact ((key hj).1 (h j hj).2).1 r u e
+  · rintro ⟨h, h0⟩ j hj
+    exact ⟨hv j hj, (key hj).2 ⟨fun r u e => h r u (List.mem_iff_getElem?.2 ⟨_, e⟩), h0 j hj⟩⟩
 
 /-- Each of them has a value. -/
 theorem mapM_needs {α β : Type} {f : α → Option β} : ∀ {l : List α} {ys : List β}, l.mapM f = some ys → ∀ x ∈ l, ∃ y, f x = some y
@@ -209,11 +221,11 @@ theorem accepted {H : ByteArray → ByteArray} {pre r : StateCommit} {position :
   next => cases h
 
 /-- **The width gate**, on the contract's side. -/
-theorem gate_iff {v1 v2 : Nat} (O : Opening ctx o n tag (bundleValueAt b))
+theorem gate_iff {v1 v2 : Nat} (hw : InWords st.action) (O : Opening ctx o n tag (bundleValueAt b))
     (hB : Budgets ctx o n (buyerOf st.action).toNat (budgetCreditTotal st.action) st.terms.poster.toNat st.terms.pay
-      (Fitting st.action (bundleNextWdId b)) v1 v2) :
-    bundleWidthGate st b = true ↔ AllFit (Fitting st.action (bundleNextWdId b)) (buyerOf st.action).toNat
-      (budgetCreditTotal st.action) st.terms.poster.toNat st.terms.pay v1 v2 := by
+      (Checked st.action (bundleNextWdId b)) v1 v2) :
+    bundleWidthGate st b = true ↔ AllFit (Checked st.action (bundleNextWdId b)) (buyerOf st.action).toNat
+      (budgetCreditTotal st.action) st.terms.poster.toNat st.terms.pay v1 v2 ∧ Holdable st.action := by
   have hlt (u : ActorId) : ((bundleValueAt b (.budget u)).bind decodeNatCellValue).getD 0 < 2 ^ 64 := by
     cases h : (bundleValueAt b (.budget u)).bind decodeNatCellValue with
     | none => decide
@@ -222,9 +234,9 @@ theorem gate_iff {v1 v2 : Nat} (O : Opening ctx o n tag (bundleValueAt b))
       budgetCreditFits st (fun x => ((bundleValueAt b (.budget x)).bind decodeNatCellValue).getD 0) = true := by
     unfold bundleWidthGate widthGateAt Fitting
     simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc]
-  rw [e]
+  rw [e, fitting_iff hw, and_right_comm]
   unfold AllFit
-  refine and_congr_right fun hw => ?_
+  refine and_congr_left fun _ => and_congr_right fun hw => ?_
   exact credits_fit hlt (fun h1 h2 h3 => O.counted (hB.buyer hw h1 h2 h3)) (fun h1 h2 h3 h4 => O.counted (hB.poster hw h1 h2 h3 h4))
 
 end Knomosis.StepVMRoot
