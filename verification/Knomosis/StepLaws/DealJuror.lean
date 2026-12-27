@@ -123,7 +123,7 @@ theorem drawn_enter {seat place period random : UInt64} {deal : DealId} (w : Des
     refine cast_stage (by omega) R (fun a4 M l => ?_) fun h M l => no (l.desk w) (by omega) fun e => h e.cast
     replace w := l.desk w
     exact picked_enter w hv hd hj bd hf hx hl n2 n4 a5 h1 h2 h3 hh (fun a6 => yes ⟨a1, a2, a3, a4, a5, a6⟩) fun h => no' fun e => h e.drawn
-  have at83 {q : St} : Ends prog ctx t_26cd_c83 q Q ↔ Enter prog ctx 83 q Q := (code 83).symm
+  have at83 {q : St} : Ends prog ctx t_276d_c83 q Q ↔ Enter prog ctx 83 q Q := (code 83).symm
   cases on with
   | false =>
     have e1 : (flagWord false).toU256 = Nat.toU256 0 := rfl
@@ -197,7 +197,7 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
     Enter prog ctx 72 ⟨signer.toNat.toU256 :: O.toU256 :: (flagWord on).toU256 :: D :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: xs.length.toU256 ::
       C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
-  have at73 {q : St} : Ends prog ctx t_267e_c73 q Q ↔ Enter prog ctx 73 q Q := (code 73).symm
+  have at73 {q : St} : Ends prog ctx t_271e_c73 q Q ↔ Enter prog ctx 73 q Q := (code 73).symm
   obtain ⟨u1, R1⟩ := w.first hd
   obtain ⟨u2, R2⟩ := w.appeal hd
   have W1 := w.dealWords hd
@@ -257,7 +257,7 @@ theorem ballot_enter {seat place period random : UInt64} {deal : DealId} {pay : 
   obtain ⟨⟨n0, -⟩, -⟩ := ballot_fields he b1
   have W := w.words
   have W1 := w.dealWords hd
-  have at72 {q : St} : Ends prog ctx t_2673_c72 q Q ↔ Enter prog ctx 72 q Q := (code 72).symm
+  have at72 {q : St} : Ends prog ctx t_2713_c72 q Q ↔ Enter prog ctx 72 q Q := (code 72).symm
   have rest (M) (l : Looked m M) : Enter prog ctx 72 ⟨signer.toNat.toU256 :: O.toU256 :: (flagWord on).toU256 :: D :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 ::
       xs.length.toU256 :: C.toU256 :: ret :: s, M⟩ Q := by
     replace w := l.desk w

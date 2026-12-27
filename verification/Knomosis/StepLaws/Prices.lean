@@ -96,9 +96,9 @@ theorem either {c d : Prop} [Decidable c] [Decidable d] {A : U256 → Prop} (h :
 theorem sound_enter {x y tx ty : Nat} (h : Four m p x y tx ty) (hp : p + 128 < 2 ^ 64) (hx : x < 2 ^ 112) (hy : y < 2 ^ 112) (htx : tx < 2 ^ 113)
     (hty : ty < 2 ^ 113) (hQ : ∀ M, Like m M → Q (.returned ⟨yes (Round.sound ⟨x, y, tx, ty⟩) :: s, M⟩)) :
     Enter prog ctx 285 ⟨p.toU256 :: ret :: s, m⟩ Q := by
-  have a61 {q : St} : Ends prog ctx t_49fb_c170 q Q ↔ Enter prog ctx 170 q Q := (code 170).symm
-  have a62 {q : St} : Ends prog ctx t_4a02_c171 q Q ↔ Enter prog ctx 171 q Q := (code 171).symm
-  have a63 {q : St} : Ends prog ctx t_4a09_c172 q Q ↔ Enter prog ctx 172 q Q := (code 172).symm
+  have a61 {q : St} : Ends prog ctx t_4a41_c170 q Q ↔ Enter prog ctx 170 q Q := (code 170).symm
+  have a62 {q : St} : Ends prog ctx t_4a48_c171 q Q ↔ Enter prog ctx 171 q Q := (code 171).symm
+  have a63 {q : St} : Ends prog ctx t_4a4f_c172 q Q ↔ Enter prog ctx 172 q Q := (code 172).symm
   have hw : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
   refine (code 285).2 ?_
   steps []

@@ -75,7 +75,7 @@ theorem values_two {q : JuryPool} : upd (upd c.values 10 (Encodable.encode d)) 7
 theorem repool_enter {q : JuryPool} {o : Nat} (T : Table m f C P v) (r : Row m o (poolWords (some q))) (ho : 128 ≤ o) (ho' : o + 160 ≤ f)
     (bq : JuryPool.fieldsBounded q) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' (upd v 7 (Encodable.encode q)) → f' ≤ f + 2 ^ 11 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 156 ⟨o.toU256 :: Nat.toU256 6232 :: Nat.toU256 224 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_1858_c107 Q) := by
+    Enter prog ctx 156 ⟨o.toU256 :: Nat.toU256 6308 :: Nat.toU256 224 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_18a4_c107 Q) := by
   have := T.low; have := T.high
   have e1 : (Nat.toU256 224 + C.toU256) = (C + 224).toU256 := by rw [Nat.toU256_add_toU256, Nat.add_comm]
   refine poolValue_enter T.free (by omega) r ho ho' bq fun M2 f2 p2 g2 l2 l3 k2 => ?_
@@ -87,7 +87,7 @@ theorem repool_then {q : JuryPool} {p : Nat} (T : Table (m.write (C + 320) p.toU
     (wO : m.wordAt (O + 32) = (O + 1088).toU256) (hO : C + 384 ≤ O) (ho' : O + 1376 ≤ f)
     (bq : JuryPool.fieldsBounded q) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' (upd v 7 (Encodable.encode q)) → f' ≤ f + 2 ^ 11 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Then prog ctx t_2eb8_c107 Q (.returned ⟨p.toU256 :: (C + 320).toU256 :: (O + 32).toU256 :: Nat.toU256 6232 :: Nat.toU256 224 :: C.toU256 :: ret :: s, m⟩) := by
+    Then prog ctx t_2f58_c107 Q (.returned ⟨p.toU256 :: (C + 320).toU256 :: (O + 32).toU256 :: Nat.toU256 6308 :: Nat.toU256 224 :: C.toU256 :: ret :: s, m⟩) := by
   have := T.low
   steps_mem [wO]
   exact repool_enter T.extend (r.other (by simp only [poolWords, List.length_cons, List.length_nil]; omega)).extend (by omega) (by omega) bq hf hQ
@@ -97,8 +97,8 @@ theorem both_enter {q' : JuryPool} (w : Desk m f C P v O c) (hv : v = c.values) 
     (a : DealAt m' (O + 128) (O + 640) (O + 864) (some d')) (r : Row m' (O + 1088) (poolWords (some q'))) (wO : m'.wordAt (O + 32) = (O + 1088).toU256)
     (ht : d'.terms = d.terms) (bd : Deal.fieldsBounded d') (bq : JuryPool.fieldsBounded q') (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some d', pool := some q' }.values → f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 260 ⟨(O + 128).toU256 :: (P 10).toU256 :: Nat.toU256 11960 :: (C + 320).toU256 :: (O + 32).toU256 :: Nat.toU256 6232 :: Nat.toU256 224 ::
-      C.toU256 :: ret :: s, m'⟩ (Then prog ctx t_2eb8_c107 Q) := by
+    Enter prog ctx 260 ⟨(O + 128).toU256 :: (P 10).toU256 :: Nat.toU256 12120 :: (C + 320).toU256 :: (O + 32).toU256 :: Nat.toU256 6308 :: Nat.toU256 224 ::
+      C.toU256 :: ret :: s, m'⟩ (Then prog ctx t_2f58_c107 Q) := by
   have := w.low; have := w.high; have := w.table.low
   have h1 : (poolWords (some q')).length = 5 := rfl
   refine rewrite_enter (d := d) (d' := d') w (by rw [hv]; show cellBytes c.deal = _; rw [hd]; rfl) a T ht bd (by omega) fun M f' P' p T1 l0 l1 s1 => ?_
@@ -110,9 +110,9 @@ theorem accept_then {q : JuryPool} (w : Desk m f C P v O c) (hv : v = c.values) 
     (bd : Deal.fieldsBounded d) (bq : q.maxDeal < sizeLimit ∧ q.maxOpen < sizeLimit ∧ q.opened + d.terms.amount < sizeLimit) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some { d with accepted := true }, pool := some { q with opened := q.opened + d.terms.amount } }.values →
       f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 260 ⟨(O + 128).toU256 :: (P 10).toU256 :: Nat.toU256 11960 :: (C + 320).toU256 :: (O + 32).toU256 :: Nat.toU256 6232 :: Nat.toU256 224 ::
+    Enter prog ctx 260 ⟨(O + 128).toU256 :: (P 10).toU256 :: Nat.toU256 12120 :: (C + 320).toU256 :: (O + 32).toU256 :: Nat.toU256 6308 :: Nat.toU256 224 ::
       C.toU256 :: ret :: s, (((m.write (O + 128 + 288) (Nat.toU256 1).toBytes).extend (O + 32) 32).write (O + 1088 + 128)
-        (q.opened + d.terms.amount).toU256.toBytes).extend (C + 320) 32⟩ (Then prog ctx t_2eb8_c107 Q) := by
+        (q.opened + d.terms.amount).toU256.toBytes).extend (C + 320) 32⟩ (Then prog ctx t_2f58_c107 Q) := by
   have := w.low; have := w.high; have := w.table.low
   have T := (((w.table.poke (a := O + 128 + 288) (w := Nat.toU256 1) w.low w.clear (by omega) (by omega)).extend (a := O + 32) (n := 32)).poke
     (a := O + 1088 + 128) (w := (q.opened + d.terms.amount).toU256) w.low w.clear (by omega) (by omega)).extend (a := C + 320) (n := 32)

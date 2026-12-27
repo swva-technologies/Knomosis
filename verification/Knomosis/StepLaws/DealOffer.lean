@@ -41,7 +41,7 @@ theorem offer_fields {deal : DealId} {pool : PoolId} {share dep : Amount} {file 
 theorem back_enter (w : Desk m f C P v O c) (hv : v 10 = Encodable.encode d) (T : Table m' f C P v)
     (a : DealAt m' (O + 128) (O + 640) (O + 864) (some d')) (ht : d'.terms = d.terms) (bd : Deal.fieldsBounded d') (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' (upd v 10 (Encodable.encode d')) → f' ≤ f + 2 ^ 13 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 116 ⟨C.toU256 :: Nat.toU256 320 :: Nat.toU256 0x2266 :: (O + 128).toU256 :: ret :: s, m'⟩ Q := by
+    Enter prog ctx 116 ⟨C.toU256 :: Nat.toU256 320 :: Nat.toU256 0x22ea :: (O + 128).toU256 :: ret :: s, m'⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp := (T.length (i := 10) (by omega)).1
   simp only [Nat.reduceMul] at hp
@@ -240,7 +240,7 @@ theorem deposit_stage {side : Side} {dep : Amount} {e : U256} (w : Desk m f C P 
       Enter prog ctx 113 ⟨a :: b :: Nat.toU256 0 :: e :: (sideWord side - 1).toU256 :: O.toU256 :: now.toNat.toU256 :: C.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : ¬ dep = (if side = .payee then d.terms.deposit else 0) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 112 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: e :: (sideWord side - 1).toU256 :: O.toU256 :: now.toNat.toU256 :: C.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_30ca_c112 q Q ↔ Enter prog ctx 270 q Q := (code 270).symm
+  have at_loop {q : St} : Ends prog ctx t_316a_c112 q Q ↔ Enter prog ctx 270 q Q := (code 270).symm
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have hs := hx.short; have hh := hx.high
@@ -270,7 +270,7 @@ theorem resource_stage {side : Side} {r : ResourceId} {e : U256} (w : Desk m f C
     (yes : r = d.terms.resource → ∀ M, Looked m M → Enter prog ctx 112 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: e :: (sideWord side - 1).toU256 :: O.toU256 :: now.toNat.toU256 :: C.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : ¬ r = d.terms.resource → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 111 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: e :: (sideWord side - 1).toU256 :: O.toU256 :: now.toNat.toU256 :: C.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_3148_c111 q Q ↔ Enter prog ctx 268 q Q := (code 268).symm
+  have at_loop {q : St} : Ends prog ctx t_31e8_c111 q Q ↔ Enter prog ctx 268 q Q := (code 268).symm
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have hs := hx.short; have hh := hx.high
@@ -347,7 +347,7 @@ theorem offer_enter {deal : DealId} {share dep : Amount} {file : ByteArray} {r :
     Enter prog ctx 212 ⟨C.toU256 :: O.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   obtain ⟨-, n1, n2, n3⟩ := offer_fields he b1 b2 hz
-  have at_loop {q : St} : Ends prog ctx t_2f4f_c212 q Q ↔ Enter prog ctx 315 q Q := (code 315).symm
+  have at_loop {q : St} : Ends prog ctx t_2fef_c212 q Q ↔ Enter prog ctx 315 q Q := (code 315).symm
   have W := w.words
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx n1 (by decide)

@@ -57,7 +57,7 @@ theorem period_stage {period : Nat} (hp : p + 224 < 2 ^ 64) (R : Row m p (roundW
     (yes : period = j.drawPeriod → ∀ M, Looked m M → Enter prog ctx 84 ⟨(j.drawPeriod * 60).toU256 :: StepVMRoot.yes (¬ j.drawPeriod * 60 ≤ now.toNat) :: rest, M⟩ Q)
     (no : ¬ period = j.drawPeriod → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 83 ⟨(jurySize on).toU256 :: Nat.toU256 255 :: D :: now.toNat.toU256 :: p.toU256 :: (O + 128).toU256 :: xs.length.toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_272e_c83 q Q ↔ Enter prog ctx 254 q Q := (code 254).symm
+  have at_loop {q : St} : Ends prog ctx t_27ce_c83 q Q ↔ Enter prog ctx 254 q Q := (code 254).symm
   have R := round_words R
   have l1 := j.start.toNat_lt; have l2 := now.toNat_lt
   have hs := hx.short; have hh := hx.high
@@ -99,7 +99,7 @@ theorem place_word (hp : p + 224 < 2 ^ 64) (R : Row m p (roundWords u (some j)))
 /-- **`_num` at 36**. -/
 theorem num36_enter {n : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 45 :: n.toU256 :: s, m⟩)) :
     Enter prog ctx 255 ⟨D :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_4778_c255 q Q ↔ Enter prog ctx 321 q Q := (code 321).symm
+  have at_loop {q : St} : Ends prog ctx t_47be_c255 q Q ↔ Enter prog ctx 321 q Q := (code 321).symm
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
   have hg := hn.gather hx (by decide)
@@ -116,7 +116,7 @@ theorem num36_enter {n : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 n) 
 /-- **`_num` at 45**. -/
 theorem num45_enter {n : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 45 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 54 :: n.toU256 :: s, m⟩)) :
     Enter prog ctx 258 ⟨D :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_47d8_c258 q Q ↔ Enter prog ctx 322 q Q := (code 322).symm
+  have at_loop {q : St} : Ends prog ctx t_481e_c258 q Q ↔ Enter prog ctx 322 q Q := (code 322).symm
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
   have hg := hn.gather hx (by decide)

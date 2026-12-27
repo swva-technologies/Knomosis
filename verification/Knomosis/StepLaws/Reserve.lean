@@ -77,7 +77,7 @@ theorem found_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (hl
     (hj : ∀ i < n, (cs i).1.1.toNat < 256) (no : (∀ i < n, ¬ Reserved cs r i) → Q (.returned ⟨~~~ Nat.toU256 0 :: s, m⟩))
     (yes : ∀ j < n, Reserved cs r j → (∀ i < j, ¬ Reserved cs r i) → Q (.returned ⟨j.toU256 :: s, m⟩)) :
     Enter prog ctx 283 ⟨(cellsAt l).toU256 :: n.toU256 :: r.toU256 :: ret :: s, m⟩ Q := by
-  have at125 {q : St} : Ends prog ctx t_51b1_c283 q Q ↔ Enter prog ctx 291 q Q := (code 291).symm
+  have at125 {q : St} : Ends prog ctx t_51f7_c283 q Q ↔ Enter prog ctx 291 q Q := (code 291).symm
   refine (code 283).2 ?_
   steps [↓at125]
   exact search_enter h hl hn hj no yes n 0 (by omega) fun j hj => absurd hj (by omega)

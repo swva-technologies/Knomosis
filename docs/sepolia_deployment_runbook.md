@@ -129,6 +129,11 @@ there.  It writes the manifest to `solidity/deployments/sepolia.json`.  Forge
 runs all of it before it sends the first transaction, so a value that a
 constructor refuses costs nothing.
 
+The step verifier and its laws are compiled alone first (`make step-verifier`),
+in a foundry profile of its own, `deploy`: solc can make other bytes of a
+contract when it compiles other files along with it.  The script stops before
+the first transaction if they are not the bytes that `verification/` proves.
+
 ### 4.1 Dry-run first (in-memory, no broadcast)
 
 ```bash
@@ -168,7 +173,7 @@ again: a new run deploys everything anew at other addresses.  Go on with the
 transactions that are left, from the same directory and with the same settings:
 
 ```bash
-forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify \
+FOUNDRY_PROFILE=deploy forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify \
   --slow --gas-estimate-multiplier 110 --account "$KNOMOSIS_DEPLOYER_ACCOUNT" --resume
 ```
 
@@ -192,7 +197,7 @@ make deploy-sepolia
 When `KNOMOSIS_BOLD_TOKEN` is unset the deployment is **ETH-only** — a
 fully valid first-testnet shape. To rehearse the full BOLD + AMM deploy path with no
 real BOLD token, use `make deploy-local` (a live anvil node) or
-`forge script script/DeploySepoliaLocal.s.sol` (in-memory), which stands up a
+`make devnet` (which starts and stops one), which stands up a
 `TestBold` and deploys everything against it.
 
 ### 4.4 Full env-var reference

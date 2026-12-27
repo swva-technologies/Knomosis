@@ -122,6 +122,8 @@ theorem fits_else (hk : k < 256) (h35 : k ≠ 35) (h37 : k ≠ 37) (h : BytesIn 
     steps_mem [code 9]
     exact one
 
+gather_of 32 312 gather312
+
 /-- **`_fits`** on a deal action. -/
 theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = DealAction.encodeFields a) (ha : InWords (.deal a))
     (hQ : Q (.returned ⟨yes (Holdable (.deal a)) :: s, m⟩)) :
@@ -140,13 +142,19 @@ theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = DealAction.
     steps_mem [code 209, DealAction.tag, low8 (show 35 < 256 by omega), kind_is]
     refine amount9_enter h g1 ?_
     steps_mem [hl, yes_gt, yes_eq_zero]
-    by_cases h1 : X < 2 ^ 112
-    · rw [ite_eq_right (not_not.2 h1)]
-      refine amount42_enter h g2 ?_
-      steps_mem [hl, yes_gt]
-      rwa [yes_iff (show Y < 2 ^ 112 ↔ X < 2 ^ 112 ∧ Y < 2 ^ 112 from ⟨fun h => ⟨h1, h⟩, fun h => h.2⟩)]
-    · rw [ite_eq_left h1]
-      rwa [yes_iff (show X < 2 ^ 112 ↔ X < 2 ^ 112 ∧ Y < 2 ^ 112 from ⟨fun h => absurd h h1, fun h => h.1⟩)]
+    by_cases hX : X < 2 ^ 112
+    · rw [ite_eq_right (not_not.2 hX)]
+      have at_loop {q : St} : Ends prog ctx t_089b_c209 q Q ↔ Enter prog ctx 312 q Q := (code 312).symm
+      obtain ⟨h1, h2, h3, h4, h5⟩ := g2.seen h (Nat.le_refl _)
+      replace h3 : _ = Nat.toU256 6 := h3
+      simp only [Nat.reduceAdd] at h2 h4 h5
+      steps_mem [↓at_loop, h1, h2, h3, six_tag]
+      rw [ite_eq_left (show ¬ xs.length < 75 by have := g2.2.length (by simp); rw [List.length_cons, natToBytesLE_length] at this; omega)]
+      refine (gather312 31 1 rfl).2 ?_
+      steps_mem [code 312, full_turn, ↓reduceIte, h4, h5, hl, yes_gt]
+      rwa [yes_iff (show Y < 2 ^ 112 ↔ X < 2 ^ 112 ∧ Y < 2 ^ 112 from ⟨fun h => ⟨hX, h⟩, fun h => h.2⟩)]
+    · rw [ite_eq_left hX]
+      rwa [yes_iff (show X < 2 ^ 112 ↔ X < 2 ^ 112 ∧ Y < 2 ^ 112 from ⟨fun h => absurd h hX, fun h => h.1⟩)]
   | openDeal n t =>
     have hl : xs.length = 203 := by
       rw [show xs = Encodable.encode n ++ Encodable.encode t from hx, List.length_append, terms_length ha.1, number_length]

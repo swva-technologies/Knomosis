@@ -40,7 +40,7 @@ theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c
   have ls := signer.toNat_lt
   have hl : (c.values 0).length < 2 ^ 256 := by have := t.free.top; omega
   have hl1 : (c.values 1).length < 2 ^ 256 := by have := t.free.top; omega
-  have at15 {q : St} : Ends prog ctx t_147f_c27 q Q ↔ Enter prog ctx 27 q Q := (code 27).symm
+  have at15 {q : St} : Ends prog ctx t_14cb_c27 q Q ↔ Enter prog ctx 27 q Q := (code 27).symm
   cases hroom : c.room with
   | none =>
     have hz : (c.values 0).length = 0 := room_empty.2 hroom

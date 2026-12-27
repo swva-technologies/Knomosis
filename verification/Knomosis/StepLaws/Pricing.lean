@@ -39,7 +39,7 @@ theorem sizes_enter {number source paid least C a orders x y tx ty u ox oy : Nat
   have w16 := word_field hx F.paid hpd
   have hl := F.size
   rw [toNat_word (by omega)] at w16
-  have at54 {M q} : Ends prog ctx t_3899_c140 ⟨q, M⟩ Q ↔ Enter prog ctx 140 ⟨q, M⟩ Q := (code 140).symm
+  have at54 {M q} : Ends prog ctx t_38df_c140 ⟨q, M⟩ Q ↔ Enter prog ctx 140 ⟨q, M⟩ Q := (code 140).symm
   have r32 : m.wordAt (32 + r) = y.toU256 := by rw [Nat.add_comm]; exact hr.two
   steps_mem [code 138, pricing, hl, hq.two, hr.one, r32, w16, hw, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, code 139, ↓at54, not_false_eq_true, ite_true]
   have last (c : Prop) [Decidable c] (hc : c → ¬ (x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112)) (hc' : ¬ c → x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112)
@@ -68,7 +68,7 @@ theorem payIn_enter {l paid a C orders u ox oy : Nat} {source : LegalKernel.Reso
       Enter prog ctx 141 ⟨yes (source.toNat = 0) :: Nat.toU256 32 :: parked l paid a p C r orders ret s, M⟩ Q) :
     Enter prog ctx 140 ⟨yes False :: source.toNat.toU256 :: Nat.toU256 32 :: parked l paid a p C r orders ret s, m⟩ Q := by
   have := source.toNat_lt
-  have at55 {M q} : Ends prog ctx t_38b6_c141 ⟨q, M⟩ Q ↔ Enter prog ctx 141 ⟨q, M⟩ Q := (code 141).symm
+  have at55 {M q} : Ends prog ctx t_38fc_c141 ⟨q, M⟩ Q ↔ Enter prog ctx 141 ⟨q, M⟩ Q := (code 141).symm
   steps_mem [code 140, parked, priced, yes_eq_zero, not_not, not_false_eq_true, ite_true, zero_test, yes_not, hr.three, hr.four, sum_enter, ↓at55]
   have h0 := hf.low
   have wtx : @LT.lt Nat _ R.tx _ := btx
@@ -102,7 +102,7 @@ theorem floor_enter {number source paid least a C orders w : Nat} (hx : BytesIn 
     (go : max 1 least ≤ w → ∀ M g1 g2 g3 g4, Like m M → Enter prog ctx 143 ⟨g1 :: g2 :: g3 :: g4 :: yes False :: priced paid a p C r orders ret s, M⟩ Q) :
     Enter prog ctx 142 ⟨Nat.toU256 32 :: w.toU256 :: parked xs.length paid a p C r orders ret s, m'⟩ Q := by
   have hl := F.size
-  have at57 {M q} : Ends prog ctx t_3901_c143 ⟨q, M⟩ Q ↔ Enter prog ctx 143 ⟨q, M⟩ Q := (code 143).symm
+  have at57 {M q} : Ends prog ctx t_3947_c143 ⟨q, M⟩ Q ↔ Enter prog ctx 143 ⟨q, M⟩ Q := (code 143).symm
   have w48 := word_field hx F.least hls
   rw [toNat_word (by omega)] at w48
   steps_mem [code 142, parked, priced, hl, zero_test, w48, yes_not, yes_eq_zero, yes_gt, not_not, ↓at57]
@@ -136,7 +136,7 @@ theorem banded_enter {number paid least a C orders : Nat} {source : LegalKernel.
   have r1 := hr.like h1 (by omega)
   have wx : @LT.lt Nat _ R.x _ := bx
   have wy : @LT.lt Nat _ R.y _ := by'
-  have at56 {M q} : Ends prog ctx t_38f7_c142 ⟨q, M⟩ Q ↔ Enter prog ctx 142 ⟨q, M⟩ Q := (code 142).symm
+  have at56 {M q} : Ends prog ctx t_393d_c142 ⟨q, M⟩ Q ↔ Enter prog ctx 142 ⟨q, M⟩ Q := (code 142).symm
   obtain ⟨a1, a2⟩ := lit_mul (c := 98) (a := R.y) (by omega) (by omega)
   obtain ⟨b1, b2⟩ := lit_mul (c := 100) (a := R.x) (by omega) (by omega)
   obtain ⟨c1, c2⟩ := lit_mul (c := 102) (a := R.y) (by omega) (by omega)

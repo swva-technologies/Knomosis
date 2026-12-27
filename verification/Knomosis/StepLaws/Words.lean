@@ -117,7 +117,7 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
     simp only [List.length_nil, Nat.add_zero] at hi
     subst hi
     have hlt : ¬ (yes (i < i)).eqCheck 0 = 0 := by rw [yes_not, yes_eq_zero, not_not]; omega
-    rw [Enter.of (show prog[222]? = some t_0e12_c222 from rfl)]
+    rw [Enter.of (show prog[222]? = some t_0e5e_c222 from rfl)]
     have hlow := hf.low
     have htop := hf.top
     steps_mem [hL, yes_lt (show i < 2 ^ 256 by omega) (show i < 2 ^ 256 by omega), hlt]
@@ -172,8 +172,8 @@ theorem words_enter {cs : List UInt8} (h : BytesIn ctx d xs) (hf : Free m p) (hw
     rw [U256.toNat_add, toNat_word (by omega), show (~~~ Nat.toU256 31).toNat = 2 ^ 256 - 32 by decide +kernel,
       Nat.lowBits_eq]
     omega
-  have at_loop {q : St} : Ends prog ctx t_0e12_c208 q Q ↔ Enter prog ctx 222 q Q :=
-    (Enter.of (show prog[222]? = some t_0e12_c208 from rfl)).symm
+  have at_loop {q : St} : Ends prog ctx t_0e5e_c208 q Q ↔ Enter prog ctx 222 q Q :=
+    (Enter.of (show prog[222]? = some t_0e5e_c208 from rfl)).symm
   steps_mem [code 208, hL, hf.ptr, size_enter hcl, hr, ↓at_loop]
   rw [hcd]
   generalize hz : List.sliceD ctx.calldata _ (32 * n) 0 = zs

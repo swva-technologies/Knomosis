@@ -100,7 +100,7 @@ theorem rule_step {M0 : Memory} {fr f' q p0 o j k : Nat} {E R : List UInt8} {l :
   have h0 := gr.free.low
   generalize hn : (ruleNums r)[j] = n at *
   have hn' : n < 2 ^ 64 := by rw [← hw]; omega
-  have at_loop {q : St} : Ends prog ctx t_164b_c231 q Q ↔ Enter prog ctx 231 q Q := (code 231).symm
+  have at_loop {q : St} : Ends prog ctx t_1697_c231 q Q ↔ Enter prog ctx 231 q Q := (code 231).symm
   rw [show p0 + 33 + (o + 9 * j) = p0 + (o + k) + 33 by omega] at hw
   rw [code 231]
   steps_mem [↓at_loop, yes_lt, yes_eq_zero, yes_not, sum_enter, reverse_enter, and_mask, and_mask', hw]
@@ -150,7 +150,7 @@ theorem rule_loop {M0 : Memory} {fr f' q o u : Nat} {E A B : List UInt8} {r : Vo
     (hQ : ∀ m', Table m' f' C (fun j => if j = 2 then q else P j) (upd v 2 (E ++ nums (ruleNums r ++ [now, n, 0, 0, 0, 0]))) →
       Q (.returned ⟨Nat.toU256 1 :: s, m'⟩)) :
     Enter prog ctx 34 ⟨o.toU256 :: now.toU256 :: u.toU256 :: (P 0).toU256 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_164b_c34 q Q ↔ Enter prog ctx 231 q Q := (code 231).symm
+  have at_loop {q : St} : Ends prog ctx t_1697_c34 q Q ↔ Enter prog ctx 231 q Q := (code 231).symm
   have hR := t.held 0 (by omega)
   have h0 := t.free.low
   steps [code 34, ↓at_loop]
@@ -183,7 +183,7 @@ theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} (t
   generalize hE : (Encodable.encode effect).length = e at *
   have r160 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 160) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-  have at_loop {q : St} : Ends prog ctx t_164b_c34 q Q ↔ Enter prog ctx 231 q Q := (code 231).symm
+  have at_loop {q : St} : Ends prog ctx t_1697_c34 q Q ↔ Enter prog ctx 231 q Q := (code 231).symm
   have hz : ctx.calldata.sliceD ctx.calldata.length 128 0 = List.replicate 128 0 := by
     rw [sliceD_eq_map]
     refine List.ext_getElem (by simp) fun i h1 h2 => ?_
@@ -196,7 +196,7 @@ theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} (t
   intro hz lz hy
   have rm {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := f + 160 + (18 + e) + 108 + 14 - (f + 160)) (ret := r) (s := s') (Q := Q') (p := f + 160) (by omega)
-  have at21 {q : St} : Ends prog ctx t_1649_c34 q Q ↔ Enter prog ctx 34 q Q := (code 34).symm
+  have at21 {q : St} : Ends prog ctx t_1695_c34 q Q ↔ Enter prog ctx 34 q Q := (code 34).symm
   steps_mem [code 33, ↓at21, hxl, hz, t.free.ptr, r160, yes_gt, yes_eq_zero, lit_sub', sub_lit, wordAt_below, word_sub, sE, Nat.add_sub_cancel_left, read_below, read_extend, read_here, hy, rm]
   obtain ⟨g, hm⟩ := record_made (Y := nums (List.replicate 12 0)) t.free hE e2 (by rw [ly]; rfl) hf _ rfl
   obtain ⟨A, B, hA, -, -, -, hb⟩ := room_split room hs
@@ -278,7 +278,7 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
       yes_eq_zero, not_false_eq_true, not_true_eq_false]
     exact hQ.no (no fun g => g2 g.2.1) t.extend.extend.extend.extend.extend.extend (by omega)
   have hz2 : (c.values 2).length = 0 := proposal_empty.2 g2
-  have at20 {q : St} : Ends prog ctx t_15cb_c33 q Q ↔ Enter prog ctx 33 q Q := (code 33).symm
+  have at20 {q : St} : Ends prog ctx t_1617_c33 q Q ↔ Enter prog ctx 33 q Q := (code 33).symm
   steps_mem [code 307, code 31, code 32, code 36, ↓at20, hp0, hp1, hp2, hlen0, hlen1, hlen2, hz0, hz1, hz2, zero_test l1, yes_not,
       yes_eq_zero, not_false_eq_true, not_true_eq_false, e18, and_mask, and_mask']
   have made (hvalid : effect.valid = true) (M : Memory) (tM : Table M f C P c.values) :=
@@ -300,7 +300,7 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
       exact has_after (by simp only [List.length_append, num_length, bytes_length, address_length, hs])
     obtain ⟨r1, h2⟩ := rule_of key
     have r2 := (rule_of h2).1
-    have at23 {q : St} : Ends prog ctx t_1718_c36 q Q ↔ Enter prog ctx 36 q Q := (code 36).symm
+    have at23 {q : St} : Ends prog ctx t_1764_c36 q Q ↔ Enter prog ctx 36 q Q := (code 36).symm
     steps_mem [↓at23, rule97_enter h r1, rule151_enter h r2, yes_eq_zero]
     by_cases g3 : rule.valid = true
     on_goal 2 =>
@@ -313,7 +313,7 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
       steps_mem [code 36, code 33, code 35]
       exact hQ.no (no fun g => g4 (Bool.and_eq_true_iff.1 g.2.2).2) t.extend.extend.extend.extend.extend.extend (by omega)
     simp only [g3, g4, yes_true, not_true_eq_false, ite_false]
-    have at20 {q : St} : Ends prog ctx t_15cb_c33 q Q ↔ Enter prog ctx 33 q Q := (code 33).symm
+    have at20 {q : St} : Ends prog ctx t_1617_c33 q Q ↔ Enter prog ctx 33 q Q := (code 33).symm
     steps_mem [code 36, ↓at20]
     exact made (Bool.and_eq_true_iff.2 ⟨g3, g4⟩) _ t.extend.extend.extend.extend.extend.extend
   | officers =>

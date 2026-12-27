@@ -30,9 +30,9 @@ hash of the seat is its keccak-256 (`DrawAgrees`).
 
 ## How it works
 
-1. `lift.sh` builds the contract and runs Blanc's `lift.py`, which turns
-   the bytes into a program with functions and a certificate that the two
-   agree.  Neither is trusted.
+1. `lift.sh` builds the contracts as a deployment does (`make step-verifier`)
+   and runs Blanc's `lift.py`, which turns the bytes into a program with
+   functions and a certificate that the two agree.  Neither is trusted.
 2. Lean's kernel checks the certificate (`cert_check`).
 3. `Knomosis/Evm/Interp.lean` runs such a program without counting gas, and
    `Sound.lean` proves that every run of the bytes that does not halt
@@ -54,4 +54,6 @@ of memory and, the first time, 45 minutes on four cores.  Mathlib comes
 compiled from its cache.  Afterwards `lake build` checks what changed.
 
 When a contract's bytes change, `lift.sh` numbers its functions anew.  The
-names in `Knomosis/<contract>/` say which number is which function.
+names in `Knomosis/<contract>/` say which number is which function.  The new
+bytes' hash goes in `solidity/script/DeploySepolia.s.sol`, which deploys no
+others; `check.sh` compares the two and prints the hash to write there.

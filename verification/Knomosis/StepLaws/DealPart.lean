@@ -63,7 +63,7 @@ theorem change_enter {a p A S H : Nat} (h1 : m.wordAt a = A.toU256) (h2 : m.word
 theorem owing_enter {a p A S H L : Nat} (h1 : m.wordAt a = A.toU256) (h2 : m.wordAt (p + 32) = S.toU256) (ha : a < 2 ^ 65) (hp : p < 2 ^ 65)
     (hA : A < 2 ^ 112) (hS : S < 2 ^ 112) (hH : H < 2 ^ 114) (hL : L < 2 ^ 180)
     (hQ : ∀ M, Looked m M → Q (.returned ⟨(A - S + H - L).toU256 :: s, M⟩)) :
-    Enter prog ctx 290 ⟨L.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: Nat.toU256 0x44a7 :: a.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 290 ⟨L.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: Nat.toU256 0x44ed :: a.toU256 :: ret :: s, m⟩ Q := by
   steps_mem [code 290]
   refine change_enter h1 h2 ha hp hA hS hH fun M l => ?_
   steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 45]
@@ -84,7 +84,7 @@ theorem payer_part {p A S H F B : Nat} {l : Option Side} (w1 : m.wordAt (O + 128
     Enter prog ctx 164 ⟨Nat.toU256 0 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
   have hH := deposit_lt hA hB
   rw [← eH] at hH
-  have at290 {q : St} : Ends prog ctx t_44e8_c164 q Q ↔ Enter prog ctx 290 q Q := (code 290).symm
+  have at290 {q : St} : Ends prog ctx t_452e_c164 q Q ↔ Enter prog ctx 290 q Q := (code 290).symm
   cases l with
   | none =>
     replace h2 : m.wordAt (p + 64) = Nat.toU256 0 := h2
@@ -137,9 +137,9 @@ theorem payee_part {p A S H F B W : Nat} {l : Option Side} (w1 : m.wordAt (O + 1
     by_cases h : n = 0
     · simp only [h, StepVMRoot.yes, ite_true, iff_true]; decide +kernel
     · simp only [h, StepVMRoot.yes, ite_false, iff_false]; decide +kernel
-  have at165 {q : St} : Ends prog ctx t_4423_c165 q Q ↔ Enter prog ctx 165 q Q := (code 165).symm
+  have at165 {q : St} : Ends prog ctx t_4469_c165 q Q ↔ Enter prog ctx 165 q Q := (code 165).symm
   have tail {M : Memory} {T : Nat} (l' : Looked m M) (hT : T < 2 ^ 115) (hh : T = S + (if W = 0 then 0 else H)) :
-      Ends prog ctx t_4404_c164 ⟨T.toU256 :: Nat.toU256 64 :: F.toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
+      Ends prog ctx t_444a_c164 ⟨T.toU256 :: Nat.toU256 64 :: F.toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
     have h2 := (l'.wordAt _).trans h2
     rw [← hh] at hQ
     cases l with
@@ -220,7 +220,7 @@ theorem party_part {r : Deal.Result} {p : Nat} (w : Desk m f C P v O c) (hd : c.
   have := w.low; have := w.high; have := w.table.low
   have hA : d.terms.amount < 2 ^ 112 := bd.1.2.1
   have hB : d.terms.minPay < 2 ^ 112 := bd.1.2.2.2
-  have at164 {q : St} : Ends prog ctx t_43be_c164 q Q ↔ Enter prog ctx 164 q Q := (code 164).symm
+  have at164 {q : St} : Ends prog ctx t_4404_c164 q Q ↔ Enter prog ctx 164 q Q := (code 164).symm
   have go {M : Memory} (l : Looked m M) {F : Nat} (e : F = d.firstFee) (hF : F < 2 ^ 180) :
       Enter prog ctx 164 ⟨i.toU256 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
     have W := (l.desk w).dealWords hd

@@ -61,9 +61,9 @@ theorem treasury_word (room : RoomId) : (Nat.toU256 1 <<< 63).or room.toNat.toU2
   rfl
 
 /-- The loop over the bytes of the payer's number. -/
-theorem gather328 {w n x4 x6 x7 x8 x9 x10 x11 x12 x13 x14 : U256} (k : Nat) : ∀ i, i + k = 8 →
-    (Enter prog ctx 328 ⟨w :: Nat.toU256 1 :: i.toU256 :: gather w i :: x4 :: n :: x6 :: x7 :: x8 :: x9 :: x10 :: x11 :: x12 :: x13 :: x14 :: ret :: n :: s, m⟩ Q ↔
-      Enter prog ctx 328 ⟨w :: Nat.toU256 1 :: Nat.toU256 8 :: gather w 8 :: x4 :: n :: x6 :: x7 :: x8 :: x9 :: x10 :: x11 :: x12 :: x13 :: x14 :: ret :: n :: s, m⟩ Q) := by
+theorem gather329 {w n x4 x6 x7 x8 x9 x10 x11 x12 x13 x14 : U256} (k : Nat) : ∀ i, i + k = 8 →
+    (Enter prog ctx 329 ⟨w :: Nat.toU256 1 :: i.toU256 :: gather w i :: x4 :: n :: x6 :: x7 :: x8 :: x9 :: x10 :: x11 :: x12 :: x13 :: x14 :: ret :: n :: s, m⟩ Q ↔
+      Enter prog ctx 329 ⟨w :: Nat.toU256 1 :: Nat.toU256 8 :: gather w 8 :: x4 :: n :: x6 :: x7 :: x8 :: x9 :: x10 :: x11 :: x12 :: x13 :: x14 :: ret :: n :: s, m⟩ Q) := by
   induction k with
   | zero =>
     intro i hi
@@ -72,7 +72,7 @@ theorem gather328 {w n x4 x6 x7 x8 x9 x10 x11 x12 x13 x14 : U256} (k : Nat) : �
     exact Iff.rfl
   | succ k ih =>
     intro i hi
-    rw [← ih (i + 1) (by omega), gather, code 328]
+    rw [← ih (i + 1) (by omega), gather, code 329]
     generalize gather w i = g
     have hlt : ¬ i.toU256.ltCheck (Nat.toU256 8) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
     have h8 : (i.toU256 <<< 3).toNat = 8 * i := by
@@ -127,7 +127,7 @@ theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P
       have := this T' (by omega)
       simp only [Option.map_some, Option.isSome_some, ite_true, true_and, flag_of] at this ⊢
       exact this
-  have at46 {q : St} : Ends prog ctx t_1a05_c46 q Q ↔ Enter prog ctx 46 q Q := (code 46).symm
+  have at46 {q : St} : Ends prog ctx t_1a51_c46 q Q ↔ Enter prog ctx 46 q Q := (code 46).symm
   steps_mem [code 304, g0, sub, readUint0_at hd18 T, h2, ↓at46, low64 (show effectTag effect < 2 ^ 64 by omega), low64' (show effectTag effect < 2 ^ 64 by omega)]
   by_cases h3 : effectTag effect = 3
   case neg =>
@@ -161,9 +161,9 @@ theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P
   have r0 {Q : Res → Prop} {m : Memory} {s : List U256} {ret : U256} : Enter prog ctx 233 ⟨d :: Nat.toU256 221 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 9 :: room.toNat.toU256 :: s, m⟩) := by rw [← hl']; exact readUint0_at h x0
   steps_mem [h3, c1, c2, c3, c4, c5, i3]
-  refine (gather328 7 1 rfl).2 ?_
+  refine (gather329 7 1 rfl).2 ?_
   have l1 := terms.payer.toNat_lt; have l2 := (treasuryOf room).toNat_lt
-  steps_mem [code 328, i4, i5, r0, treasury_word, low64 l2, low64' l1, yes_eq, yes_eq_zero]
+  steps_mem [code 329, i4, i5, r0, treasury_word, low64 l2, low64' l1, yes_eq, yes_eq_zero]
   have e : roomDeal now c.deal (.enact room number (.deal terms)) = if terms.payer = treasuryOf room then (begunDeal now c.deal terms).map some else none := by
     rw [roomDeal, openedDeal_eq]; split <;> rfl
   by_cases a : terms.payer = treasuryOf room

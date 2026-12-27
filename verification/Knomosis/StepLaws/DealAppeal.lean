@@ -65,7 +65,7 @@ theorem appeal_fields {deal : DealId} {pool : PoolId} {bond : Amount} {r : Resou
 /-- **`_num` at 27**. -/
 theorem num27_enter {n : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 27 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 36 :: n.toU256 :: s, m⟩)) :
     Enter prog ctx 262 ⟨D :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_4718_c262 q Q ↔ Enter prog ctx 323 q Q := (code 323).symm
+  have at_loop {q : St} : Ends prog ctx t_475e_c262 q Q ↔ Enter prog ctx 323 q Q := (code 323).symm
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
   have hg := hn.gather hx (by decide)
@@ -134,7 +134,7 @@ theorem bond_stage {bond : Amount} (w : Desk m f C P v O c) (hd : c.deal = some 
     (yes : bond = d.bond → ∀ M, Looked m M → ∀ a b, Enter prog ctx 125 ⟨a :: b :: Nat.toU256 0 :: O.toU256 :: C.toU256 :: now.toNat.toU256 :: signer.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : ¬ bond = d.bond → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 124 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: O.toU256 :: C.toU256 :: now.toNat.toU256 :: signer.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_32df_c124 q Q ↔ Enter prog ctx 274 q Q := (code 274).symm
+  have at_loop {q : St} : Ends prog ctx t_337f_c124 q Q ↔ Enter prog ctx 274 q Q := (code 274).symm
   have := w.low; have := w.high; have := w.table.low
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)

@@ -50,8 +50,8 @@ theorem store_enter {t C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {
   have tail (o : UInt64) {M : Memory} (hM : Same (M1.write (C + 128) v1.toU256.toBytes) M 0 (2 ^ 64))
       (go : ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (Encodable.encode (⟨q.round, o⟩ : RoundRecord)))
         6 (Encodable.encode (⟨t⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-      Enter prog ctx 281 ⟨r.toU256 :: Nat.toU256 14698 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: Nat.toU256 9041 :: o.toNat.toU256 :: Nat.toU256 14705 ::
-        Nat.toU256 160 :: C.toU256 :: t.toU256 :: Nat.toU256 8806 :: (C + 192).toU256 :: ret :: s, M⟩ (Then prog ctx t_396a_c144 Q) := by
+      Enter prog ctx 281 ⟨r.toU256 :: Nat.toU256 14768 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: Nat.toU256 9201 :: o.toNat.toU256 :: Nat.toU256 14775 ::
+        Nat.toU256 160 :: C.toU256 :: t.toU256 :: Nat.toU256 8938 :: (C + 192).toU256 :: ret :: s, M⟩ (Then prog ctx t_39b0_c144 Q) := by
     have := o.toNat_lt
     have t2 := t1.grown (Like.grown hM t1.free)
     have r2 := r1.like hM (by omega)
@@ -101,7 +101,7 @@ theorem ordered_enter {paid a C : Nat} {orders : UInt64} {q : Pool} {P : Nat →
   have hw : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
   have hw' : Nat.toU256 1 <<< 64 - Nat.toU256 1 = Nat.toU256 (2 ^ 64 - 1) := by decide +kernel
   have hlo : orders.toNat.toU256.and (Nat.toU256 (2 ^ 64 - 1)) = orders.toNat.toU256 := by rw [← hw']; exact low64 this
-  have at58 {M q} : Ends prog ctx t_3926_c144 ⟨q, M⟩ Q ↔ Enter prog ctx 144 ⟨q, M⟩ Q := (code 144).symm
+  have at58 {M q} : Ends prog ctx t_396c_c144 ⟨q, M⟩ Q ↔ Enter prog ctx 144 ⟨q, M⟩ Q := (code 144).symm
   steps_mem [code 143, priced, yes_eq_zero, not_false_eq_true, ite_true, sum_enter, hw, hw', hlo, yes_eq, yes_lt, yes_not, not_not, ↓at58]
   have last (c : Prop) [Decidable c] (hc : c → ¬ (orders.toNat + 1 < 2 ^ 64 ∧ a + paid < 2 ^ 112)) (hc' : ¬ c → orders.toNat + 1 < 2 ^ 64 ∧ a + paid < 2 ^ 112) :
       Enter prog ctx 144 ⟨yes c :: r.toU256 :: p.toU256 :: (C + 128).toU256 :: C.toU256 :: (a + paid).toU256 :: orders.toNat.toU256 :: Nat.toU256 0 :: ret :: s, m⟩ Q := by

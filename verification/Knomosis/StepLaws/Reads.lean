@@ -216,8 +216,8 @@ local macro "reader" name:ident fn:num loop:num tree:ident gath:ident t:num k:nu
     steps [code $loop, hlast, ↓reduceIte, hg, low64 hlow]
     exact yes n hn)
 
-reader readUint_enter 198 297 t_4602_c198 gather297 0 8 9 tag_zero
-reader readHead_enter 218 316 t_4851_c218 gather316 2 8 9 (tag_sub (t := 2))
+reader readUint_enter 198 297 t_4648_c198 gather297 0 8 9 tag_zero
+reader readHead_enter 218 316 t_4897_c218 gather316 2 8 9 (tag_sub (t := 2))
 
 /-- A number that is there. -/
 theorem readUint_at {d ret : U256} {xs : List UInt8} {o n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs o 0 8 n) :
@@ -230,7 +230,7 @@ theorem readAmount_enter {d ret : U256} {xs : List UInt8} {o : Nat} (h : BytesIn
     (no : (¬ ∃ n, Tagged xs o 6 32 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs o 6 32 n → Q (.returned ⟨(o + 33).toU256 :: n.toU256 :: s, m⟩)) :
     Enter prog ctx 200 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_3564_c200 q Q ↔ Enter prog ctx 299 q Q := (code 299).symm
+  have at_loop {q : St} : Ends prog ctx t_35aa_c200 q Q ↔ Enter prog ctx 299 q Q := (code 299).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := o) (t := 6) (k := 32) h (by omega)).1.mt
@@ -264,7 +264,7 @@ theorem readUint18_enter {d ret : U256} {xs : List UInt8} (h : BytesIn ctx d xs)
     (no : (¬ ∃ n, Tagged xs 18 0 8 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs 18 0 8 n → Q (.returned ⟨Nat.toU256 27 :: n.toU256 :: s, m⟩)) :
     Enter prog ctx 227 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_4661_c227 q Q ↔ Enter prog ctx 317 q Q := (code 317).symm
+  have at_loop {q : St} : Ends prog ctx t_46a7_c227 q Q ↔ Enter prog ctx 317 q Q := (code 317).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := 18) (t := 0) (k := 8) h (by omega)).1.mt
@@ -295,7 +295,7 @@ theorem readUint0_enter {d ret : U256} {xs : List UInt8} (h : BytesIn ctx d xs)
     (no : (¬ ∃ n, Tagged xs 0 0 8 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs 0 0 8 n → Q (.returned ⟨Nat.toU256 9 :: n.toU256 :: s, m⟩)) :
     Enter prog ctx 233 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_46b8_c233 q Q ↔ Enter prog ctx 318 q Q := (code 318).symm
+  have at_loop {q : St} : Ends prog ctx t_46fe_c233 q Q ↔ Enter prog ctx 318 q Q := (code 318).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := 0) (t := 0) (k := 8) h (by omega)).1.mt

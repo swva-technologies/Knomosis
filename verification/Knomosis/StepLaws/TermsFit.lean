@@ -51,10 +51,10 @@ set_option maxRecDepth 4000 in
 theorem termsFit_enter {a b c : Nat} (h : BytesIn ctx d xs) (ha : Tagged xs 86 6 32 a) (hb : Tagged xs 119 6 32 b)
     (hc : Tagged xs 161 6 32 c) (hQ : Q (.returned ⟨yes (a < 2 ^ 112 ∧ b < 2 ^ 112 ∧ c < 2 ^ 112) :: s, m⟩)) :
     Enter prog ctx 210 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_first {q : St} : Ends prog ctx t_1251_c210 q Q ↔ Enter prog ctx 314 q Q := (code 314).symm
-  have at_second {q : St} : Ends prog ctx t_1306_c314 q Q ↔ Enter prog ctx 313 q Q :=
-    (Enter.of (show prog[313]? = some t_1306_c314 from rfl)).symm
-  have at_third {q : St} : Ends prog ctx t_12a8_c21 q Q ↔ Enter prog ctx 223 q Q := (code 223).symm
+  have at_first {q : St} : Ends prog ctx t_129d_c210 q Q ↔ Enter prog ctx 314 q Q := (code 314).symm
+  have at_second {q : St} : Ends prog ctx t_1352_c314 q Q ↔ Enter prog ctx 313 q Q :=
+    (Enter.of (show prog[313]? = some t_1352_c314 from rfl)).symm
+  have at_third {q : St} : Ends prog ctx t_12f4_c21 q Q ↔ Enter prog ctx 223 q Q := (code 223).symm
   have hs := h.short
   have hh := h.high
   obtain ⟨l1, w1, g1⟩ := amount_there h ha

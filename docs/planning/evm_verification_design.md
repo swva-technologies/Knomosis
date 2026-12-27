@@ -155,6 +155,13 @@ did, so the lifter refused the contract.  Built without metadata
 (`cbor_metadata = false`, `bytecode_hash = "none"`) it lifts, and is 54
 bytes shorter.  MV.1a makes that the release setting.
 
+The bytes also depend on what is compiled along with a contract: `solc`
+names the functions of its intermediate code after numbers that count over
+all files, and with `via_ir` the optimizer can choose otherwise when they
+change.  So the proofs are about each contract compiled alone, and the
+deployment script deploys those bytes and refuses others
+(`make step-verifier`).
+
 **The size of the rest.**  The certificate of `KnomosisStepVMRoot` has
 25,199 nodes.  The climb and its helpers are about 570 of them, 2%, and
 took about 420 lines.  At that rate the contract is some 20,000 lines,

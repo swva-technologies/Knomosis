@@ -77,7 +77,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
     refine hQ.no ?_ t.extend.extend.extend.extend.extend.extend (by omega)
     simp only [roomLaw, hrole, hprop, Option.bind_eq_bind, Option.bind_some, hvote, false_and, and_false, guard, ite_false]; rfl
   have hz3 : (c.values 3).length = 0 := vote_empty.2 hvote
-  have at25 {q : St} : Ends prog ctx t_1766_c38 q Q ↔ Enter prog ctx 38 q Q := (code 38).symm
+  have at25 {q : St} : Ends prog ctx t_17b2_c38 q Q ↔ Enter prog ctx 38 q Q := (code 38).symm
   steps_mem [code 306, code 37, ↓at25, hp1, hp2, hp3, hlen1, hlen2, hlen3, hz1, hz2, hz, hz3, zero_test, yes_eq_zero, yes_not,
     not_true_eq_false, not_false_eq_true, yes_false]
   refine Table.enter t.extend.extend.extend.extend.extend.extend fun M t1 => ?_
@@ -104,7 +104,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   have no (g : ¬ (joined < p.opened ∧ p.outcome = .pending ∧ now.toNat < p.closes ∧ c.vote = none ∧ p.count choice + 1 < 2 ^ 64)) :
       roomLaw now signer c (.castVote room proposal choice) = none := by
     simp only [roomLaw, hrole, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
-  have at26 {q : St} : Ends prog ctx t_1811_c39 q Q ↔ Enter prog ctx 39 q Q := (code 39).symm
+  have at26 {q : St} : Ends prog ctx t_185d_c39 q Q ↔ Enter prog ctx 39 q Q := (code 39).symm
   steps_mem [code 38, ↓at26, hp1', hlen2', hz2, sub_lit, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', e18, low64 (show choice.ctorIdx < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt (show 9 * choice.ctorIdx < 2 ^ 64 by omega), m9, m9', wp, w1, wo, wc, sum_enter, zero_test,
     show ¬ e + 108 < e + 108 - 108 by omega, show ¬ e + 108 - 54 < e + 108 - 108 by omega, show ¬ e + 108 - 36 < e + 108 - 108 by omega,
@@ -125,7 +125,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   have ww := num_word (t2.held 2 (by omega)).str (hv2 ▸ tally_at p 3 (by omega))
   rw [hE, show P 2 + 33 + (e + 9 * 3) = P 2 + (e + 108) - 48 by omega] at ww
   have ww : _ = p.rule.window.toNat := ww
-  have at27 {q : St} : Ends prog ctx t_1818_c40 q Q ↔ Enter prog ctx 40 q Q := (code 40).symm
+  have at27 {q : St} : Ends prog ctx t_1864_c40 q Q ↔ Enter prog ctx 40 q Q := (code 40).symm
   steps_mem [code 39, ↓at27, sub_lit, lit_sub', yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', ww, sum_enter, Nat.mod_eq_of_lt ln,
     show ¬ e + 108 - 81 < e + 108 - 108 by omega, not_false_eq_true]
   by_cases g3 : now.toNat < p.opened.toNat + p.rule.window.toNat

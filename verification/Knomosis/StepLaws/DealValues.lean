@@ -242,8 +242,8 @@ theorem roundHead_then {a1 a2 a3 a4 a5 a6 : List UInt8} {A1 A2 A3 A4 A5 A6 : Nat
     (ht : f + (a1.length + a2.length + a3.length + a4.length + a5.length + a6.length) + 128 < 2 ^ 64)
     (k1 : Held m f A1 a1) (k2 : Held m f A2 a2) (k3 : Held m f A3 a3) (k4 : Held m f A4 a4) (k5 : Held m f A5 a5) (k6 : Held m f A6 a6)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + (a1.length + a2.length + a3.length + a4.length + a5.length + a6.length) + 63 →
-      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ (a5 ++ a6))))) → Ends prog ctx t_508a_c288 ⟨x :: y :: f.toU256 :: w :: ret :: s, M⟩ Q) :
-    Ends prog ctx t_501a_c288 ⟨A6.toU256 :: A3.toU256 :: A4.toU256 :: A5.toU256 :: A2.toU256 :: A1.toU256 :: x :: y :: (A1 + 32).toU256 :: w :: ret :: s, m⟩ Q := by
+      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ (a5 ++ a6))))) → Ends prog ctx t_50d0_c288 ⟨x :: y :: f.toU256 :: w :: ret :: s, M⟩ Q) :
+    Ends prog ctx t_5060_c288 ⟨A6.toU256 :: A3.toU256 :: A4.toU256 :: A5.toU256 :: A2.toU256 :: A1.toU256 :: x :: y :: (A1 + 32).toU256 :: w :: ret :: s, m⟩ Q := by
   have h1 := k1.high; have h2 := k2.high; have h3 := k3.high; have h4 := k4.high; have h5 := k5.high; have h6 := k6.high
   have l0 := hf.low
   obtain ⟨e1, e2⟩ := joined_length (f := f) (n := a1.length + a2.length + a3.length + a4.length + a5.length + a6.length)
@@ -375,8 +375,8 @@ theorem dealHead_then {a1 a2 a3 a4 a5 a6 a7 : List UInt8} {A1 A2 A3 A4 A5 A6 A7 
     (k1 : Held m f A1 a1) (k2 : Held m f A2 a2) (k3 : Held m f A3 a3) (k4 : Held m f A4 a4) (k5 : Held m f A5 a5) (k6 : Held m f A6 a6)
     (k7 : Held m f A7 a7)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + (a1.length + a2.length + a3.length + a4.length + a5.length + a6.length + a7.length) + 63 →
-      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ (a5 ++ (a6 ++ a7)))))) → Ends prog ctx t_434f_c163 ⟨w :: p.toU256 :: f.toU256 :: ret :: s, M⟩ Q) :
-    Ends prog ctx t_42ce_c163 ⟨A7.toU256 :: A4.toU256 :: A5.toU256 :: A6.toU256 :: A3.toU256 :: A1.toU256 :: w :: p.toU256 :: A2.toU256 :: ret :: s, m⟩ Q := by
+      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ (a5 ++ (a6 ++ a7)))))) → Ends prog ctx t_4395_c163 ⟨w :: p.toU256 :: f.toU256 :: ret :: s, M⟩ Q) :
+    Ends prog ctx t_4314_c163 ⟨A7.toU256 :: A4.toU256 :: A5.toU256 :: A6.toU256 :: A3.toU256 :: A1.toU256 :: w :: p.toU256 :: A2.toU256 :: ret :: s, m⟩ Q := by
   have h1 := k1.high; have h2 := k2.high; have h3 := k3.high; have h4 := k4.high; have h5 := k5.high; have h6 := k6.high; have h7 := k7.high
   have l0 := hf.low
   obtain ⟨e1, e2⟩ := joined_length (f := f) (n := a1.length + a2.length + a3.length + a4.length + a5.length + a6.length + a7.length)

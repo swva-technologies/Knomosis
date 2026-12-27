@@ -72,7 +72,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
   simp only [Nat.reduceMul] at l0
   obtain ⟨hp, hlen, hhi, hlo⟩ := t.length (i := 0) (by omega)
   rw [Nat.mul_zero, Nat.add_zero] at hp
-  have at12 {q : St} : Ends prog ctx t_1380_c24 q Q ↔ Enter prog ctx 24 q Q := (code 24).symm
+  have at12 {q : St} : Ends prog ctx t_13cc_c24 q Q ↔ Enter prog ctx 24 q Q := (code 24).symm
   have hl : (c.values 0).length < 2 ^ 256 := by have := t.free.top; omega
   have fail (M : Memory) (tM : Table M f C P c.values)
       (hc : ¬ (room < firstTreasury ∧ c.room = none ∧ rule.valid ∧ rule'.valid)) :

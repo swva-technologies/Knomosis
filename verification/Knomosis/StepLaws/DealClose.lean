@@ -53,12 +53,12 @@ def closed (c : DealCells) (d : Deal) : Option DealCells :=
 theorem shrunk_enter {q : JuryPool} {x : Nat} (w : Desk m f C P v O c) (hv : v = c.values) (hp : c.pool = some q) (bq : JuryPool.fieldsBounded q) (hx : x ≤ q.opened)
     (hf : f + 2 ^ 14 < 2 ^ 64) (hQ : ∀ M f' P', Table M f' C P' { c with deal := none, pool := some { q with opened := x } }.values → f' ≤ f + 2 ^ 12 →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 263 ⟨x.toU256 :: (O + 32).toU256 :: Nat.toU256 11460 :: (C + 224).toU256 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_2cc4_c265 Q) := by
+    Enter prog ctx 263 ⟨x.toU256 :: (O + 32).toU256 :: Nat.toU256 11620 :: (C + 224).toU256 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_2d64_c265 Q) := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.words
   have a := w.opened.pool
   rw [hp] at a
-  have at99 {q : St} : Ends prog ctx t_2c68_c99 q Q ↔ Enter prog ctx 99 q Q := (code 99).symm
+  have at99 {q : St} : Ends prog ctx t_2d08_c99 q Q ↔ Enter prog ctx 99 q Q := (code 99).symm
   steps_mem [code 263, W]
   have r : Row ((m.extend (O + 32) 32).write (O + 1088 + 128) x.toU256.toBytes) (O + 1088) (poolWords (some { q with opened := x })) := ((a.same .extend).set 4 (v := x) rfl).to rfl
   have T := w.table.extend (a := O + 32) (n := 32) |>.poke w.low w.clear (a := O + 1088 + 128) (w := x.toU256) (by omega) (by omega) |>.extend (a := O + 32) (n := 32)
@@ -73,7 +73,7 @@ theorem closed_enter (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal =
       Q (.returned ⟨(if (closed c d).isSome = true then Nat.toU256 1 else Nat.toU256 0) :: s, M⟩)) :
     Enter prog ctx 265 ⟨Nat.toU256 3 :: xs.length.toU256 :: D :: R :: O.toU256 :: (O + 128).toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
-  have at99 {q : St} : Ends prog ctx t_2c68_c99 q Q ↔ Enter prog ctx 99 q Q := (code 99).symm
+  have at99 {q : St} : Ends prog ctx t_2d08_c99 q Q ↔ Enter prog ctx 99 q Q := (code 99).symm
   have W := w.words; have W2 := w.dealWords hd
   have f0 : (Nat.toU256 (flagWord false)).eqCheck 0 = Nat.toU256 1 := by decide +kernel
   have f1 : (Nat.toU256 (flagWord true)).eqCheck 0 = Nat.toU256 0 := by decide +kernel
@@ -110,12 +110,12 @@ theorem closed_enter (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal =
       have e2 : (Nat.toU256 0).eqCheck (q.opened.toU256.gtCheck d.terms.amount.toU256) = 0 ↔ d.terms.amount < q.opened := by rw [yes_gt b1 b2]; exact ne_yes
       steps_mem [code 265, ↓at99, W, W1, W2, e1, v1, v2, e2]
       have go {M : Memory} {x : Nat} (l : Looked m M) (hx : x = q.opened - d.terms.amount) :
-          Enter prog ctx 263 ⟨x.toU256 :: (O + 32).toU256 :: Nat.toU256 11460 :: (C + 224).toU256 :: C.toU256 :: ret :: s, M⟩ (Then prog ctx t_2cc4_c265 Q) :=
+          Enter prog ctx 263 ⟨x.toU256 :: (O + 32).toU256 :: Nat.toU256 11620 :: (C + 224).toU256 :: C.toU256 :: ret :: s, M⟩ (Then prog ctx t_2d64_c265 Q) :=
         hx ▸ shrunk_enter (l.desk w) hv hp (bq q hp) (Nat.sub_le _ _) hf hQ
       by_cases h : d.terms.amount < q.opened
       · rw [ite_eq_left h]
         refine (minus_enter b1 (Nat.le_of_lt h)).2 ?_
-        suffices h : ∀ M, Looked m M → Ends prog ctx t_2cb8_c265 ⟨(q.opened - d.terms.amount).toU256 :: (O + 32).toU256 :: Nat.toU256 11460 :: (C + 224).toU256 :: C.toU256 :: ret :: s, M⟩ Q from
+        suffices h : ∀ M, Looked m M → Ends prog ctx t_2d58_c265 ⟨(q.opened - d.terms.amount).toU256 :: (O + 32).toU256 :: Nat.toU256 11620 :: (C + 224).toU256 :: C.toU256 :: ret :: s, M⟩ Q from
           h _ (by only_read)
         intro M l
         have g := go l rfl
@@ -177,7 +177,7 @@ theorem party_step {r : Deal.Result} {p x : Nat} (w : Desk m f C P v O c) (hd : 
   have hl : 54 + 33 * i ≤ xs.length := by have := hn.2.length (by simp); omega
   have go {r' : U256} {s' : List U256} {Q'} : Enter prog ctx 200 ⟨D :: xs.length.toU256 :: (54 + 33 * i).toU256 :: r' :: s', m⟩ Q' ↔ Q' (.returned ⟨(54 + 33 * i + 33).toU256 :: x.toU256 :: s', m⟩) :=
     known (readAmount_enter hx hl (fun hc => absurd ⟨x, hn⟩ hc) fun n' hn' => by rw [hn.inj hn'])
-  have last {M : Memory} (l : Looked m M) : Then prog ctx t_2d0e_c265 Q (.returned ⟨(partOf d r i).toU256 :: x.toU256 :: i.toU256 :: xs.length.toU256 :: D :: p.toU256 ::
+  have last {M : Memory} (l : Looked m M) : Then prog ctx t_2dae_c265 Q (.returned ⟨(partOf d r i).toU256 :: x.toU256 :: i.toU256 :: xs.length.toU256 :: D :: p.toU256 ::
       O.toU256 :: (O + 128).toU256 :: C.toU256 :: ret :: s, M⟩) := by
     have e : (partOf d r i).toU256 - x.toU256 = 0 ↔ partOf d r i = x := word_sub_eq_zero b2 b1
     have e1 : (Nat.toU256 1 + i.toU256) = (i + 1).toU256 := by rw [Nat.toU256_add_toU256, Nat.add_comm]
@@ -261,7 +261,7 @@ theorem names_enter {p : Nat} {a : U256} {resource : ResourceId} {payee appellan
     (no : ¬ (resource = d.terms.resource ∧ payee = d.terms.payee ∧ appellant = d.appellant) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 96 ⟨a :: xs.length.toU256 :: D :: p.toU256 :: O.toU256 :: (O + 128).toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
-  have at97 {q : St} : Ends prog ctx t_2c44_c97 q Q ↔ Enter prog ctx 97 q Q := (code 97).symm
+  have at97 {q : St} : Ends prog ctx t_2ce4_c97 q Q ↔ Enter prog ctx 97 q Q := (code 97).symm
   have W := w.words; have W2 := w.dealWords hd
   have l1 := resource.toNat_lt; have l2 := payee.toNat_lt; have l3 := appellant.toNat_lt
   have l4 := d.terms.resource.toNat_lt; have l5 := d.terms.payee.toNat_lt
@@ -277,7 +277,7 @@ theorem names_enter {p : Nat} {a : U256} {resource : ResourceId} {payee appellan
   refine num36_enter hx n2 ?_
   steps_mem [W2, low64 l2, low64 l5, yes_eq, yes_not]
   refine close_holds 97 (by decide) (fun a2 => ?_) fun h => no (fun e => h (congrArg _ e.2.1)) _ (by only_read)
-  have at98 {q : St} : Ends prog ctx t_2c4b_c98 q Q ↔ Enter prog ctx 98 q Q := (code 98).symm
+  have at98 {q : St} : Ends prog ctx t_2ceb_c98 q Q ↔ Enter prog ctx 98 q Q := (code 98).symm
   steps_mem [code 97, ↓at98]
   refine num45_enter hx n3 ?_
   obtain ⟨u, R2⟩ := w.appeal hd
@@ -362,7 +362,7 @@ theorem outcome_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal
   have := w.low; have := w.high; have := w.table.low
   have W := w.words
   have ln := now.toNat_lt
-  have at96 {q : St} : Ends prog ctx t_2c21_c96 q Q ↔ Enter prog ctx 96 q Q := (code 96).symm
+  have at96 {q : St} : Ends prog ctx t_2cc1_c96 q Q ↔ Enter prog ctx 96 q Q := (code 96).symm
   steps_mem [code 214, W, low64 ln]
   refine result_enter w.extend hd bd (by omega) fun M g r => ?_
   have w0 := w

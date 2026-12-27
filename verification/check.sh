@@ -26,5 +26,12 @@ lake build
 for contract in KnomosisStepVMRoot KnomosisStepLaws; do
     lake env lean --run PrintBytes.lean "$contract" > .lake/lift/proved.hex
     cmp .lake/lift/proved.hex ".lake/lift/$contract.hex"
+    # The deployment script refuses any other bytes.
+    hash=$(cast keccak "0x$(cat .lake/lift/proved.hex)")
+    if ! grep -q "$hash" ../solidity/script/DeploySepolia.s.sol; then
+        echo "check: DeploySepolia.s.sol does not name $contract's hash, $hash" >&2
+        exit 1
+    fi
 done
+make -C ../solidity deploy-sepolia-dryrun
 echo "check: the proofs hold for the compiled bytes"

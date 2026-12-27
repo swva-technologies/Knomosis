@@ -132,8 +132,8 @@ theorem decide_enter (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal =
   have ln := now.toNat_lt
   have lv : J.votes choice < 2 ^ 64 := by cases choice <;> exact UInt64.toNat_lt _
   have sz : jurySize on < 8 := by cases on <;> decide
-  have at90 {q : St} : Ends prog ctx t_27f3_c90 q Q ↔ Enter prog ctx 90 q Q := (code 90).symm
-  have at91 {q : St} : Ends prog ctx t_27fa_c91 q Q ↔ Enter prog ctx 91 q Q := (code 91).symm
+  have at90 {q : St} : Ends prog ctx t_2893_c90 q Q ↔ Enter prog ctx 90 q Q := (code 90).symm
+  have at91 {q : St} : Ends prog ctx t_289a_c91 q Q ↔ Enter prog ctx 91 q Q := (code 91).symm
   cases h1 : J.decided with
   | some x =>
     obtain ⟨t, b⟩ := x
@@ -172,8 +172,8 @@ theorem vote_enter (hx : BytesIn ctx D xs) (hn : Tagged xs 72 0 8 (sideWord choi
     (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (j.vote on now choice)), ballot := some choice }.values → f' ≤ f + 2 ^ 14 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
     Enter prog ctx 88 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: (jurySize on).toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_279d_c88 q Q ↔ Enter prog ctx 259 q Q := (code 259).symm
-  have at89 {q : St} : Ends prog ctx t_27d2_c89 q Q ↔ Enter prog ctx 89 q Q := (code 89).symm
+  have at_loop {q : St} : Ends prog ctx t_283d_c88 q Q ↔ Enter prog ctx 259 q Q := (code 259).symm
+  have at89 {q : St} : Ends prog ctx t_2872_c89 q Q ↔ Enter prog ctx 89 q Q := (code 89).symm
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 640 ≤ roundAt O on ∧ roundAt O on + 224 ≤ O + 1088 := by cases on <;> simp [roundAt]
   have r : ∃ u, Row m (roundAt O on) (roundWords u (some j)) := by

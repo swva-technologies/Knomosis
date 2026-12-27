@@ -101,7 +101,7 @@ theorem ballot_resource {r : ResourceId} (hp : O + 640 ≤ p ∧ p + 224 ≤ O +
     (no : ¬ (r = d.terms.resource) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 76 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low; have := hp.1; have := hp.2
-  have at_loop {q : St} : Ends prog ctx t_2b59_c76 q Q ↔ Enter prog ctx 249 q Q := (code 249).symm
+  have at_loop {q : St} : Ends prog ctx t_2bf9_c76 q Q ↔ Enter prog ctx 249 q Q := (code 249).symm
   have W := w.dealWords hd
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
@@ -124,7 +124,7 @@ theorem ballot_pay {x : Amount} (hp : O + 640 ≤ p ∧ p + 224 ≤ O + 1088) (w
     (no : ¬ (x = d.pay) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 77 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low; have := hp.1; have := hp.2
-  have at_loop {q : St} : Ends prog ctx t_2af6_c77 q Q ↔ Enter prog ctx 251 q Q := (code 251).symm
+  have at_loop {q : St} : Ends prog ctx t_2b96_c77 q Q ↔ Enter prog ctx 251 q Q := (code 251).symm
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
   have hg := hn.gather hx (by decide)

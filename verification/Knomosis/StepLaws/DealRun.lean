@@ -101,7 +101,7 @@ theorem named_enter {p : PoolId} (w : Desk m f C P v O c) (hv : v = c.values) (h
     (no : (∀ d, c.deal = some d → p ≠ d.terms.pool) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (yes : ∀ d, c.deal = some d → p = d.terms.pool → ∀ M, Looked m M →
       Enter prog ctx 13 ⟨Nat.toU256 0 :: k.toU256 :: O.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: C.toU256 :: ret :: s, M⟩ Q) :
-    Then prog ctx t_0a95_c204 Q (.returned ⟨O.toU256 :: Nat.toU256 255 :: k.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: C.toU256 :: ret :: s, m⟩) := by
+    Then prog ctx t_0ae1_c204 Q (.returned ⟨O.toU256 :: Nat.toU256 255 :: k.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: C.toU256 :: ret :: s, m⟩) := by
   have := w.low; have := w.high; have := w.table.low
   have := w.table.free.top
   obtain ⟨-, a1, a2⟩ := w.value 10 (by decide)
@@ -109,7 +109,7 @@ theorem named_enter {p : PoolId} (w : Desk m f C P v O c) (hv : v = c.values) (h
   have n1 : (k = 35) = False := eq_false (by omega)
   have n2 : (k = 36) = False := eq_false (by omega)
   have n3 : (k = 37) = False := eq_false (by omega)
-  have at13 {q : St} : Ends prog ctx t_0abe_c13 q Q ↔ Enter prog ctx 13 q Q := (code 13).symm
+  have at13 {q : St} : Ends prog ctx t_0b0a_c13 q Q ↔ Enter prog ctx 13 q Q := (code 13).symm
   simp only [Nat.reduceMul, Nat.add_comm 320] at a1
   cases hd : c.deal with
   | none =>

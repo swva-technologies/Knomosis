@@ -49,25 +49,38 @@ theorem full_turn : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +ke
 /-- The test of an amount's tag. -/
 theorem six_tag : Nat.toU256 6 - Nat.toU256 6 = 0 := by decide +kernel
 
-gather_of 32 329 gather329
 gather_of 32 330 gather330
 
-/-- An amount that the compiler reads at a place it knows. -/
-local macro "amount_at" name:ident fn:num loop:num tree:ident gath:ident o:num next:num : command => `(
-  /-- **The amount at a known place.** -/
-  theorem $name {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs $o 6 32 n) (hQ : Q (.returned ⟨Nat.toU256 $next :: n.toU256 :: s, m⟩)) :
-      Enter prog ctx $fn ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-    have at_loop {q : St} : Ends prog ctx $tree q Q ↔ Enter prog ctx $loop q Q := (code $loop).symm
-    obtain ⟨h1, h2, h3, h4, h5⟩ := hn.seen h (Nat.le_refl _)
-    replace h3 : _ = Nat.toU256 6 := h3
-    simp only [Nat.reduceAdd] at h2 h4 h5
-    steps [code $fn, ↓at_loop, h1, h2, h3, six_tag]
-    refine ($gath 32 0 rfl).2 ?_
-    steps [code $loop, full_turn, ↓reduceIte, h4, h5]
-    exact hQ)
+/-- **The amount at the ninth byte.** -/
+theorem amount9_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 9 6 32 n) (hQ : Q (.returned ⟨Nat.toU256 42 :: n.toU256 :: s, m⟩)) :
+    Enter prog ctx 311 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_353c_c311 q Q ↔ Enter prog ctx 330 q Q := (code 330).symm
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hn.seen h (Nat.le_refl _)
+  replace h3 : _ = Nat.toU256 6 := h3
+  simp only [Nat.reduceAdd] at h2 h4 h5
+  steps [code 311, ↓at_loop, h1, h2, h3, six_tag]
+  refine (gather330 32 0 rfl).2 ?_
+  steps [code 330, full_turn, ↓reduceIte, h4, h5]
+  exact hQ
 
-amount_at amount9_enter 311 329 t_349c_c311 gather329 9 42
-amount_at amount42_enter 312 330 t_34f6_c312 gather330 42 75
+/-- The loop over the bytes of the amount after it. -/
+theorem gather328 {w x0 x1 x2 x3 : U256} (k : Nat) : ∀ i, i + k = 32 →
+    (Enter prog ctx 328 ⟨i.toU256 :: x0 :: gather w i :: x1 :: x2 :: x3 :: w :: s, m⟩ Q ↔
+      Enter prog ctx 328 ⟨Nat.toU256 32 :: x0 :: gather w 32 :: x1 :: x2 :: x3 :: w :: s, m⟩ Q) := by
+  induction k with
+  | zero =>
+    intro i hi
+    have h8 : i = 32 := by omega
+    subst h8
+    exact Iff.rfl
+  | succ k ih =>
+    intro i hi
+    rw [← ih (i + 1) (by omega), gather, code 328]
+    generalize gather w i = g
+    have hlt : ¬ i.toU256.ltCheck (Nat.toU256 32) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
+    have h8 : (i.toU256 <<< 3).toNat = 8 * i := by
+      rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
+    steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)]
 
 /-- A pool's length. -/
 theorem juryPool_length (q : JuryPool) : (Encodable.encode q).length = 117 := by
@@ -93,7 +106,6 @@ theorem openPool_enter {pool : PoolId} {x y : Amount} (w : Desk m f C P v O c) (
   have hlow := w.table.low; have := w.low; have := w.high
   have ls := signer.toNat_lt
   obtain ⟨hp7, hlen7, hhi7, hlo7⟩ := w.table.length (i := 7) (by omega)
-  replace hp7 : m.wordAt (224 + C) = (P 7).toU256 := by rw [Nat.add_comm]; exact hp7
   have hl : (v 7).length < 2 ^ 256 := by have := F.top; omega
   have big {n : Nat} (h : n < 2 ^ 112) : n < 2 ^ 256 := by omega
   obtain ⟨-, x1, x2⟩ := openPool_fields hx (big hb.1) (big hb.2)
@@ -114,8 +126,13 @@ theorem openPool_enter {pool : PoolId} {x y : Amount} (w : Desk m f C P v O c) (
     steps_mem [code 303, code 29, hp7, hlen7, hz]
     refine amount9_enter h x1 ?_
     steps_mem []
-    refine amount42_enter h x2 ?_
-    steps_mem [F.ptr, r5, low64 ls]
+    have at_loop {q : St} : Ends prog ctx t_22a7_c303 q Q ↔ Enter prog ctx 328 q Q := (code 328).symm
+    obtain ⟨h1, h2, h3, h4, h5⟩ := x2.seen h (Nat.le_refl _)
+    replace h3 : _ = Nat.toU256 6 := h3
+    simp only [Nat.reduceAdd] at h2 h4 h5
+    steps_mem [↓at_loop, h1, h2, h3, six_tag]
+    refine (gather328 31 1 rfl).2 ?_
+    steps_mem [code 328, full_turn, ↓reduceIte, h4, h5, F.ptr, r5, low64 ls]
     generalize hM : Memory.write _ (f + 128) _ = M0
     have g0 : Grown m M0 f (f + 160) := F.grow (by omega) (by omega)
       (by rw [← hM]; simp (disch := omega) only [wordAt_other, wordAt_same]) (by rw [← hM]; unwritten)
@@ -128,7 +145,6 @@ theorem openPool_enter {pool : PoolId} {x y : Amount} (w : Desk m f C P v O c) (
       all_goals rfl
     refine poolValue_enter (q := ⟨signer, 0, x, y, 0⟩) g0.free (by omega) r (by omega) (by omega) ⟨hb.1, hb.2, show 0 < sizeLimit by decide⟩ fun M f' p' g1 l1 l2 k => ?_
     steps_mem []
-    rw [Nat.add_comm 224 C]
     exact hQ.yes (c' := { c with pool := some ⟨signer, 0, x, y, 0⟩ }) (by simp only [dealLaw, hc, guard, ite_true]; rfl)
       (w.put (i := 7) (by omega) (g0.trans F g1) k (by omega)).table (by subst hv; exact values_pool) (by omega)
 
@@ -233,8 +249,8 @@ theorem fill_then {juror : ActorId} {q : JuryPool} (t : Table m f C P v) (hO : C
     (hq : JuryPool.fieldsBounded q) (r : Row m (O + 1088) (poolWords (some q)))
     (hQ : ∀ M f' P', Table M f' C P' (upd (upd v 7 (Encodable.encode q)) 8 (Encodable.encode (Place.mk juror now none))) → f' ≤ f + 2 ^ 13 →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 156 ⟨(O + 1088).toU256 :: Nat.toU256 9294 :: (C + 224).toU256 :: now.toNat.toU256 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: juror.toNat.toU256 :: (C + 256).toU256 :: ret :: s, m⟩
-      (Then prog ctx t_244e_c67 Q) := by
+    Enter prog ctx 156 ⟨(O + 1088).toU256 :: Nat.toU256 9454 :: (C + 224).toU256 :: now.toNat.toU256 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: juror.toNat.toU256 :: (C + 256).toU256 :: ret :: s, m⟩
+      (Then prog ctx t_24ee_c67 Q) := by
   have lj := juror.toNat_lt; have ln := now.toNat_lt; have := t.low
   refine poolValue_enter t.free (by omega) r (by omega) (by omega) hq fun M f' p' g l1 l2 k => ?_
   have t1 := t.set (i := 7) (by omega) g k (.inl l2)
@@ -282,9 +298,9 @@ theorem come_then {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m 
         ite_eq_left ⟨e1, by omega, hh⟩
       have ms : (i + 1).toNat = i.toNat + 1 := by rw [UInt64.toNat_add]; exact Nat.mod_eq_of_lt (by have : (1 : UInt64).toNat = 1 := rfl; omega)
       have more (hp : ¬ i.toNat < q.places.toNat) (hh : i = q.places ∨ c.place.any (·.free now)) :
-          Enter prog ctx 229 ⟨i.toNat.toU256 :: Nat.toU256 9343 :: (32 + O).toU256 :: Nat.toU256 9294 :: (C + 224).toU256 :: now.toNat.toU256 ::
+          Enter prog ctx 229 ⟨i.toNat.toU256 :: Nat.toU256 9503 :: (32 + O).toU256 :: Nat.toU256 9454 :: (C + 224).toU256 :: now.toNat.toU256 ::
             (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: juror.toNat.toU256 :: (C + 256).toU256 :: ret :: s,
-            (((m.extend (32 + O) 32).extend (O + 1088) 32).extend (O + 1088 + 32) 32).extend (O + 1088 + 32) 32⟩ (Then prog ctx t_247f_c67 Q) := by
+            (((m.extend (32 + O) 32).extend (O + 1088) 32).extend (O + 1088 + 32) 32).extend (O + 1088 + 32) 32⟩ (Then prog ctx t_251f_c67 Q) := by
         have mq : max q.places (i + 1) = i + 1 := max_eq_right (by rw [UInt64.le_iff_toNat_le, ms]; omega)
         rw [mq] at ok hQ
         refine (succ_enter (by omega)).2 ?_
@@ -300,10 +316,10 @@ theorem come_then {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m 
           all_goals simp (disch := omega) only [Nat.mul_zero, Nat.add_zero, Nat.mul_one, Nat.reduceMul, wordAt_extend, wordAt_other, wordAt_same]
           exacts [h0, congrArg _ ms.symm, h2, h3, h4]
       have same (hp : i.toNat < q.places.toNat) (hh : i = q.places ∨ c.place.any (·.free now)) :
-          Enter prog ctx 156 ⟨(O + 1088).toU256 :: Nat.toU256 9294 :: (C + 224).toU256 :: now.toNat.toU256 ::
+          Enter prog ctx 156 ⟨(O + 1088).toU256 :: Nat.toU256 9454 :: (C + 224).toU256 :: now.toNat.toU256 ::
             (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: juror.toNat.toU256 :: (C + 256).toU256 :: ret :: s,
             ((((m.extend (32 + O) 32).extend (O + 1088) 32).extend (O + 1088 + 32) 32).extend (O + 1088 + 32) 32).extend (32 + O) 32⟩
-              (Then prog ctx t_244e_c67 Q) := by
+              (Then prog ctx t_24ee_c67 Q) := by
         have mq : max q.places (i + 1) = q.places := max_eq_left (by rw [UInt64.le_iff_toNat_le, ms]; omega)
         rw [mq] at ok hQ
         have w' := (((w.extend (a := 32 + O) (n := 32)).extend (a := O + 1088) (n := 32)).extend (a := O + 1088 + 32) (n := 32)).extend (a := O + 1088 + 32) (n := 32)

@@ -75,9 +75,9 @@ local macro "turn_start" h:ident c:term : tactic => `(tactic| (
   have l3 : Nat.toU256 29 <<< 250 = Nat.toU256 116 <<< 248 := by decide +kernel
   have hself : Nat.toU256 $c <<< 248 - Nat.toU256 $c <<< 248 = 0 := by decide +kernel
   have hc : (m.byteAt (32 + (i + L))).toU256 = Nat.toU256 $c := by rw [($h).letter]; rfl
-  have at_loop {q : St} : Ends prog ctx t_0e12_c222 q Q ↔ Enter prog ctx 222 q Q := (code 222).symm
+  have at_loop {q : St} : Ends prog ctx t_0e5e_c222 q Q ↔ Enter prog ctx 222 q Q := (code 222).symm
   have l4 : Nat.toU256 27 <<< 250 = Nat.toU256 108 <<< 248 := by decide +kernel
-  rw [Enter.of (show prog[222]? = some t_0e12_c222 from rfl)]
+  rw [Enter.of (show prog[222]? = some t_0e5e_c222 from rfl)]
   steps_mem [h.len, yes_lt (show i < 2 ^ 256 by omega) (show N < 2 ^ 256 by omega), hlt, first_byte, hc,
     hself, hself', hne', l1, l4, hne, code 15]))
 
@@ -312,7 +312,7 @@ theorem turn_address (h : AtTurn ctx m p L w N i j d xs 0x61) (hx : off ≤ xs.l
       cases fld <;> first
         | (simp [Field.letter] at h1; done)
         | exact head_of (by decide) h2 h3)
-  have at_loop {q : St} : Ends prog ctx t_0f72_c221 q Q ↔ Enter prog ctx 221 q Q := (code 221).symm
+  have at_loop {q : St} : Ends prog ctx t_0fbe_c221 q Q ↔ Enter prog ctx 221 q Q := (code 221).symm
   have ht := (tagged_iff (o := off) (t := 2) (k := 8) h.fields (by omega)).1.mt
   have ht' := (tagged_iff (o := off) (t := 2) (k := 8) h.fields (by omega)).2
   obtain ⟨p1, p2, p3⟩ := place h.fields (o := off) (by omega)

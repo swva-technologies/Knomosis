@@ -71,9 +71,9 @@ theorem least_enter {A n2 n8 l e : Nat} {q : Prop} [Decidable q] {x w y z : U256
     (a2 : (reverse (m.wordAt (A + 33))).toNat % 2 ^ 64 = n2) (b8 : n8 < 2 ^ 64) :
     Enter prog ctx 55 ⟨x :: n8.toU256 :: StepVMRoot.yes q :: w :: A.toU256 :: y :: z :: l.toU256 :: e.toU256 :: s, m⟩ Q ↔
       Enter prog ctx 48 ⟨A.toU256 :: w :: StepVMRoot.yes (¬ (q ∧ n2 ≤ n8)) :: y :: z :: l.toU256 :: e.toU256 :: s, if q then m.extend (A + 33) 32 else m⟩ Q := by
-  have at40 {q : St} : Ends prog ctx t_1c90_c56 q Q ↔ Enter prog ctx 56 q Q := (code 56).symm
+  have at40 {q : St} : Ends prog ctx t_1cdc_c56 q Q ↔ Enter prog ctx 56 q Q := (code 56).symm
   steps_mem [code 55, ↓at40, sum_enter, Nat.toU256_mul_toU256, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a2, lit_sub']
-  have at33 {q : St} : Ends prog ctx t_1a52_c48 q Q ↔ Enter prog ctx 48 q Q := (code 48).symm
+  have at33 {q : St} : Ends prog ctx t_1a9e_c48 q Q ↔ Enter prog ctx 48 q Q := (code 48).symm
   by_cases h : q <;> simp only [h, show ¬ l < e by omega, not_true_eq_false, not_false_eq_true, ite_true, ite_false, true_and, false_and] <;>
     steps_mem [code 56, ↓at33, yes_not, Nat.not_lt]
   simp only [StepVMRoot.yes, not_false_eq_true]
@@ -118,7 +118,7 @@ theorem passes_enter {p : Proposal} {v : Nat → List UInt8} {e : Nat} {w y z b 
   generalize (tally p)[10] = n10 at *
   have c1 : n0 * n7 < 2 ^ 64 * 2 ^ 64 := Nat.mul_lt_mul'' b0 b7
   have c2 : n1 * (n8 + n9) < 2 ^ 64 * 2 ^ 65 := Nat.mul_lt_mul'' b1 (by omega)
-  have at39 {q : St} : Ends prog ctx t_1c89_c55 q Q ↔ Enter prog ctx 55 q Q := (code 55).symm
+  have at39 {q : St} : Ends prog ctx t_1cd5_c55 q Q ↔ Enter prog ctx 55 q Q := (code 55).symm
   steps_mem [code 47, ↓at39, yes_gt, yes_lt, sub_lit, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a0, a1, a2, a7, a8, a9, a10, sum_enter, mul_enter,
     Nat.toU256_mul_toU256, word_div, Nat.mul_div_cancel_left, word_sub, Nat.sub_self]
   simp only [show ¬18 + e + 54 < e by omega, show ¬18 + e + 63 < e by omega, show ¬18 + e + 45 < e by omega, show ¬18 + e + 72 < e by omega,
@@ -171,8 +171,8 @@ theorem enactable_enter {p : Proposal} {v : Nat → List UInt8} {e : Nat} {y z b
   generalize (tally p)[5] = n5 at *
   generalize (tally p)[6] = n6 at *
   generalize now.toNat = T at *
-  have at34 {q : St} : Ends prog ctx t_1a59_c49 q Q ↔ Enter prog ctx 49 q Q := (code 49).symm
-  have at38 {q : St} : Ends prog ctx t_1b80_c54 q Q ↔ Enter prog ctx 54 q Q := (code 54).symm
+  have at34 {q : St} : Ends prog ctx t_1aa5_c49 q Q ↔ Enter prog ctx 49 q Q := (code 49).symm
+  have at38 {q : St} : Ends prog ctx t_1bcc_c54 q Q ↔ Enter prog ctx 54 q Q := (code 54).symm
   steps_mem [code 48, code 54, ↓at34, ↓at38, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a3, a4, a5, a6, sum_enter,
     Nat.mod_eq_of_lt ln]
   by_cases g : bad
@@ -320,8 +320,8 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
   obtain ⟨D, hD⟩ : ∃ D, d.toNat = D := ⟨_, rfl⟩
   obtain rfl : d = D.toU256 := eq_word hD
   rw [hD, hxl] at hhi
-  have at35 {q : St} : Ends prog ctx t_1a6d_c51 q Q ↔ Enter prog ctx 51 q Q := (code 51).symm
-  have at36 {q : St} : Ends prog ctx t_1ab3_c52 q Q ↔ Enter prog ctx 52 q Q := (code 52).symm
+  have at35 {q : St} : Ends prog ctx t_1ab9_c51 q Q ↔ Enter prog ctx 51 q Q := (code 51).symm
+  have at36 {q : St} : Ends prog ctx t_1aff_c52 q Q ↔ Enter prog ctx 52 q Q := (code 52).symm
   by_cases g : bad
   · steps_mem [code 49, code 50, code 53, yes_eq_zero, yes_not, not_not]
     simp only [g, not_true_eq_false, ite_false]
@@ -473,7 +473,7 @@ theorem enact_enter {room number : UInt64} {effect : Effect} {j u : U256} (t : T
   rw [g0, show P 2 + 33 + (e + 9 * 11) = P 2 + (18 + e) + 114 by omega] at wo
   have wo : _ = p.outcome.ctorIdx := wo
   have lo := outcome_lt p.outcome
-  have at32 {q : St} : Ends prog ctx t_1a48_c47 q Q ↔ Enter prog ctx 47 q Q := (code 47).symm
+  have at32 {q : St} : Ends prog ctx t_1a94_c47 q Q ↔ Enter prog ctx 47 q Q := (code 47).symm
   steps_mem [code 46, ↓at32, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz2, g0, reverse_enter, and_mask, and_mask', wo, yes_not, zero_test]
   have fin {bad : Prop} [Decidable bad] {M : Memory} {f' : Nat} {x x' : U256} (hff : f' ≤ f + 4096) (t1 : Table M f' C P c.values)
       (hb : ¬ bad ↔ (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)) :=
@@ -489,7 +489,7 @@ theorem enact_enter {room number : UInt64} {effect : Effect} {j u : U256} (t : T
     simp only [g1, not_false_eq_true, ite_true]
     have skip := pass (bad := True) (Nat.le_add_right _ _) (t.extend (a := P 2) (n := 32) |>.extend (a := P 2 + (18 + e) + 114) (n := 32))
       (iff_of_false (fun h => h trivial) fun h => g1 (outcome_zero.2 h.2))
-    have at33 {q : St} : Ends prog ctx t_1a52_c48 q Q ↔ Enter prog ctx 48 q Q := (code 48).symm
+    have at33 {q : St} : Ends prog ctx t_1a9e_c48 q Q ↔ Enter prog ctx 48 q Q := (code 48).symm
     rw [yes_iff (show _ ↔ True by simp only [not_true_eq_false, false_and, not_false_eq_true])] at skip
     steps_mem [code 47, ↓at33, yes_true]
     exact skip
@@ -522,7 +522,7 @@ theorem enact_enter {room number : UInt64} {effect : Effect} {j u : U256} (t : T
     have := pass (bad := False) (by omega) t3 (iff_of_true not_false ⟨g2, outcome_zero.1 g1⟩)
     rwa [yes_iff (show _ ↔ ¬ p.passes = true by simp only [not_false_eq_true, true_and])] at this
   · have skip := pass (bad := True) (by omega) t2 (iff_of_false (fun h => h trivial) fun h => g2 h.1)
-    have at33 {q : St} : Ends prog ctx t_1a52_c48 q Q ↔ Enter prog ctx 48 q Q := (code 48).symm
+    have at33 {q : St} : Ends prog ctx t_1a9e_c48 q Q ↔ Enter prog ctx 48 q Q := (code 48).symm
     rw [yes_iff (show _ ↔ True by simp only [not_true_eq_false, false_and, not_false_eq_true])] at skip
     rw [yes_iff (show _ ↔ True by simp only [g2, not_false_eq_true])]
     steps_mem [code 47, ↓at33, yes_true]

@@ -14,7 +14,6 @@ import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
 import {KnomosisSequencerBond} from "src/contracts/KnomosisSequencerBond.sol";
-import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
@@ -75,6 +74,15 @@ contract DeploySepolia is Script {
         KnomosisRefuter refuter;
         KnomosisClaimChain claimChain;
     }
+
+    /// @notice The hash of the step verifier's code that `verification/` proves
+    ///         right.  `verification/check.sh` compares it with the proofs.
+    bytes32 internal constant PROVED_STEP_VM =
+        0x05c24c444fc11598a2842893a9d4ea275011ea32aa178f3da7dda6854cdcacd8;
+
+    /// @notice The same of its laws.
+    bytes32 internal constant PROVED_STEP_LAWS =
+        0x86baf9254f376e62f4678da328a02e2011ac6077c333c36994d9ad9f8d71748a;
 
     function run() external virtual {
         _deployAll(_readConfig());
@@ -166,7 +174,12 @@ contract DeploySepolia is Script {
                 erc20Limits: new KnomosisBridge.Limit[](0)
             })
         );
-        d.stepVM = new KnomosisStepVMRoot(new KnomosisStepLaws());
+        // The code that `make step-verifier` compiled.  What the compiler put
+        // into this script for them can have other bytes.
+        address laws = vm.deployCode("KnomosisStepLaws.sol:KnomosisStepLaws");
+        d.stepVM = KnomosisStepVMRoot(
+            vm.deployCode("KnomosisStepVMRoot.sol:KnomosisStepVMRoot", abi.encode(laws))
+        );
         d.admission = new KnomosisAdmission(cfg.policyTableHash, d.bridge.deploymentId());
         d.actionSource = new BlobActionSource();
         d.inbox = new KnomosisInbox(chainAt, seatsAt, address(d.bridge));
@@ -179,6 +192,8 @@ contract DeploySepolia is Script {
         require(d.inbox == inboxAt, "the inbox is not where the bridge looks for it");
         require(address(d.sequencerBond) == address(seatsAt), "the inbox names another bond");
         require(address(d.claimChain) == address(chainAt), "the inbox names another chain");
+        require(address(d.stepVM).codehash == PROVED_STEP_VM, "not the proved step verifier");
+        require(address(d.stepVM.laws()).codehash == PROVED_STEP_LAWS, "not the proved laws");
         d.stepVM.assertConsistent();
 
         _writeManifest(cfg, d);

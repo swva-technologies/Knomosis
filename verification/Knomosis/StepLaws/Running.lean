@@ -33,7 +33,7 @@ theorem fresh_enter {l a u rx ox oy x y C source orders : Nat} (hf : Free m f) (
     (go : ∀ M, Free M (f + 128) → Four M p u f ox oy → Four M f x y 0 0 → Same m M 96 (p - 96) → Enter prog ctx 138 ⟨pricing l a p C source orders ret s, M⟩ Q) :
     Enter prog ctx 284 ⟨y.toU256 :: x.toU256 :: pricing l a p C source orders ret s, m⟩ Q := by
   have := hf.low
-  have at52 {M q} : Ends prog ctx t_3869_c138 ⟨q, M⟩ Q ↔ Enter prog ctx 138 ⟨q, M⟩ Q := (code 138).symm
+  have at52 {M q} : Ends prog ctx t_38af_c138 ⟨q, M⟩ Q ↔ Enter prog ctx 138 ⟨q, M⟩ Q := (code 138).symm
   steps_mem [code 284, pricing, ↓at52, hf.ptr, four_enter hff]
   refine go _ ⟨?_, by omega, hff, ?_⟩ ⟨?_, ?_, ?_, ?_⟩ ⟨?_, ?_, ?_, ?_⟩ ?_
   rotate_right
@@ -62,7 +62,7 @@ theorem started_enter {l a u rx ox oy x Y : Nat} {C source orders : Nat} (h : Qu
   obtain rfl := Option.some.inj (hx.symm.trans hx')
   have k3 := grown_after hf k2 s3
   have num3 := hq.same (k3.same.part (by omega) (by omega))
-  have at122 {M q} : Ends prog ctx t_3843_c137 ⟨q, M⟩ Q ↔ Enter prog ctx 284 ⟨q, M⟩ Q := (code 284).symm
+  have at122 {M q} : Ends prog ctx t_3889_c137 ⟨q, M⟩ Q ↔ Enter prog ctx 284 ⟨q, M⟩ Q := (code 284).symm
   steps_mem [num3.four, yes_gt, yes_not, yes_eq_zero, not_not]
   have k4 := k3.free.extend (a := p + 96) (n := 32)
   have done (y : Nat) (e : Y - oy = y) :
@@ -121,7 +121,7 @@ theorem run_enter {St : Prop} [Decidable St] {now : UInt64} {l a C source orders
   obtain rfl := Option.some.inj (hx.symm.trans hx')
   have k3 := grown_after l1 k2 s3
   have num3 := num.same (k3.same.part (by omega) (by omega))
-  have at51 {M q} : Ends prog ctx t_3804_c137 ⟨q, M⟩ Q ↔ Enter prog ctx 137 ⟨q, M⟩ Q := (code 137).symm
+  have at51 {M q} : Ends prog ctx t_384a_c137 ⟨q, M⟩ Q ↔ Enter prog ctx 137 ⟨q, M⟩ Q := (code 137).symm
   steps_mem [num3.three, yes_gt hXb hfit.1, yes_not, yes_eq_zero, not_not]
   have k4 := k3.free.extend (a := p + 64) (n := 32)
   have done (x : Nat) (e : X - q.close.owedX = x) :

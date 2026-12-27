@@ -57,7 +57,7 @@ theorem gather319 {w c : U256} (k : Nat) : ∀ i, i + k = 8 → (Enter prog ctx 
 theorem readPresent_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (¬ ∃ n ≤ 1, Tagged xs o 4 8 n) → ∀ z, Q (.reverted z))
     (yes_ : ∀ b : Bool, Tagged xs o 4 8 (flagWord b) → Q (.returned ⟨(o + 9).toU256 :: yes (b = true) :: s, m⟩)) :
     Enter prog ctx 235 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_3df3_c235 q Q ↔ Enter prog ctx 319 q Q := (code 319).symm
+  have at_loop {q : St} : Ends prog ctx t_3e39_c235 q Q ↔ Enter prog ctx 319 q Q := (code 319).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := o) (t := 4) (k := 8) h (by omega)).1.mt
