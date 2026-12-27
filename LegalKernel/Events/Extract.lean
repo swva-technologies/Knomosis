@@ -216,6 +216,9 @@ def actionEvents
     balanceChangeEvents preState postState r [Bridge.ammReserveActor]
   | .swap (.settle _ r account _) =>
     balanceChangeEvents preState postState (Swaps.paidIn r) [Bridge.ammReserveActor, account]
+  | .deal _ =>
+    -- Who pays, or who is paid, can be the signer, as for a top-up.
+    []
   -- Workstream-LX (LX.19): codegen-managed Lex `actionEvents`
   -- arms land between the fence markers below.  Empty in M1
   -- (the example law has no `Action` constructor, so it has no
@@ -268,7 +271,7 @@ def extractEvents
     | .revokeLocalPolicy    => [Event.localPolicyRevoked st.signer]
     | _                     => []
   let semanticEvts : List Event :=
-    -- What the action meant to the gas pool, the swap pool or a room, emitted unconditionally: the budget
+    -- What the action meant to the gas pool, the swap pool, a room or a deal, emitted unconditionally: the budget
     -- credit is an admission-layer effect that indexers consume to
     -- maintain a per-actor budget view.
     match st.action with
@@ -284,12 +287,19 @@ def extractEvents
       [Event.budgetSold st.signer units (weiPerBudgetUnit * units)]
     | .room a => [Event.room st.signer a]
     | .swap a => [Event.swap st.signer a]
+    | .deal a => [Event.deal st.signer a]
     | _                                     => []
-  -- A top-up and an order also debit their signer, and a sale pays it.
+  -- A top-up and an order also debit their signer, and a sale pays it.  All
+  -- balances of a deal are here.
   let signerBalanceEvts : List Event :=
     match st.action with
     | .topUpActionBudget _ _ | .sellBudget _ => balanceChangeEvents preState.base postState.base 0 [st.signer]
     | .swap (.order _ r _ _) => balanceChangeEvents preState.base postState.base r [st.signer]
+    | .deal a =>
+      match a.payment? st.signer with
+      | some (r, payer, credits) =>
+        balanceChangeEvents preState.base postState.base r ((payer :: credits.map Prod.fst).eraseDups)
+      | none => []
     | _ => []
   -- What the step charged the signer and paid the poster.  Not pre/post
   -- differences: one step may both credit and charge a budget.
@@ -516,6 +526,12 @@ theorem extractEvents_topUpActionBudget_emits_topUp
 @[api] theorem extractEvents_swap_emits
     (pre post : ExtendedState) (a : Swaps.SwapAction) (signer : ActorId) (origin : Origin) :
     Event.swap signer a ∈ extractEvents pre post ⟨.swap a, signer, origin⟩ := by
+  simp [extractEvents]
+
+/-- A deal action always emits its own event. -/
+@[api] theorem extractEvents_deal_emits
+    (pre post : ExtendedState) (a : Deals.DealAction) (signer : ActorId) (origin : Origin) :
+    Event.deal signer a ∈ extractEvents pre post ⟨.deal a, signer, origin⟩ := by
   simp [extractEvents]
 
 /-- `sellBudget` always emits a `budgetSold` event. -/

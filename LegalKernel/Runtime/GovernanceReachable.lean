@@ -26,7 +26,8 @@ state with no room in it:
 * `enacted_requires_quorum`: an enacted proposal had its quorum and its
   share of approvals.
 * `treasury_outflow_requires_enactment`: a treasury falls by no more than
-  its logged payouts, each a different proposal and each enacted.
+  its logged payouts, the deals it opened included, each a different
+  proposal and each enacted.
 * `treasury_keyless`: no step gives a treasury a key.
 
 Who the voters are is the registrar's decision; nothing here speaks to
@@ -57,20 +58,22 @@ def isBallot (room : RoomId) (n : ProposalId) (c : Choice) (st : LedgerAction) :
   | .room (.castVote room' n' c') => room' = room ∧ n' = n ∧ c' = c
   | _ => false
 
-/-- The proposal an action enacts to pay `r` from `room`, and the
-    amount. -/
+/-- The proposal an action enacts to pay `r` from `room`, to somebody or
+    into a deal, and the amount. -/
 def payoutFrom (room : RoomId) (r : ResourceId) (st : LedgerAction) :
     Option (ProposalId × Amount) :=
   match st.action with
   | .room (.enact room' n (.payout r' _ amount)) =>
     if room' = room ∧ r' = r then some (n, amount) else none
+  | .room (.enact room' n (.deal terms)) =>
+    if room' = room ∧ terms.resource = r then some (n, terms.amount + terms.deposit) else none
   | _ => none
 
 /-! ## One step -/
 
 /-- An action other than a room's leaves the rooms alone and reaches into
     no treasury. -/
-private theorem nextGovernance_other {now : Turn} {action : Action} {signer : ActorId}
+theorem nextGovernance_other {now : Turn} {action : Action} {signer : ActorId}
     {g g' : GovernanceState} (h : nextGovernance now action signer g = some g')
     (hne : ∀ a, action ≠ .room a) :
     g' = g ∧ ∀ a ∈ action.controls signer, a < firstTreasury := by
@@ -97,7 +100,7 @@ private theorem proposal?_insert (g : GovernanceState) (rooms : TreeMap RoomId R
   simp only [LawfulEqCmp.compare_eq_iff_eq]
 
 /-- The votes for `c` a proposal has; none before it is opened. -/
-private def tally (g : GovernanceState) (room : RoomId) (n : ProposalId) (c : Choice) : Nat :=
+def tally (g : GovernanceState) (room : RoomId) (n : ProposalId) (c : Choice) : Nat :=
   ((g.proposal? room n).map (·.count c)).getD 0
 
 /-- A vote adds one to its own counter and nothing to the others. -/
@@ -118,7 +121,7 @@ private theorem apply_proposal {now : Turn} {signer : ActorId} {g g' : Governanc
     (∀ p, g'.proposal? room n = some p → p.outcome = .enacted →
       g.proposal? room n = some p ∨ p.passes) := by
   rcases a with _ | ⟨_, _, _ | _⟩ | ⟨room', n', _⟩ | ⟨room', n', c'⟩ | ⟨room', n'⟩
-    | ⟨room', n', _ | _ | _⟩
+    | ⟨room', n', _ | _ | _ | _⟩
   all_goals
     simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at h
@@ -151,7 +154,7 @@ private theorem apply_proposal {now : Turn} {signer : ActorId} {g g' : Governanc
     · cases hk; refine ⟨fun c => ?_, ?_, ?_⟩ <;> simp_all
       cases c <;> rfl
     · simp [hk]; exact ⟨fun _ h _ => h, fun _ h _ => .inl h⟩
-  case enact.payout =>
+  case enact.payout | enact.deal =>
     obtain ⟨p, hp, _, ⟨_, hpend, hpass, _⟩, rfl⟩ := h
     simp only [tally, isBallot, proposal?_insert]
     by_cases hk : (room', n') = (room, n)
@@ -171,7 +174,7 @@ private theorem apply_proposal {now : Turn} {signer : ActorId} {g g' : Governanc
 /-- An accepted step moves every proposal's counters by the vote it
     casts, leaves enacted proposals as they are, and enacts only one that
     passed. -/
-private theorem runtimeStep_proposal {cfg : RuntimeConfig} {es es' : ExtendedState}
+theorem runtimeStep_proposal {cfg : RuntimeConfig} {es es' : ExtendedState}
     {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es')
     (room : RoomId) (n : ProposalId) :
     (∀ c, tally es'.governance room n c =
@@ -201,7 +204,7 @@ private theorem runtimeStep_vote {cfg : RuntimeConfig} {es es' : ExtendedState}
   cases action with
   | room a =>
     replace hg : a.apply _ signer _ = _ := hg
-    rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _⟩
+    rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩
     all_goals
       simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
         Option.pure_def, Option.some.injEq] at hg
@@ -217,7 +220,7 @@ private theorem runtimeStep_vote {cfg : RuntimeConfig} {es es' : ExtendedState}
         · rfl
         · exact hk
     case openRoom => obtain ⟨_, _, hg⟩ := hg; rw [← hg]; exact ⟨nofun, fun _ h => h⟩
-    case enact.payout => obtain ⟨_, _, _, _, hg⟩ := hg; rw [← hg]; exact ⟨nofun, fun _ h => h⟩
+    case enact.payout | enact.deal => obtain ⟨_, _, _, _, hg⟩ := hg; rw [← hg]; exact ⟨nofun, fun _ h => h⟩
     case enact.charter | enact.officers =>
       obtain ⟨_, _, _, _, _, _, hg⟩ := hg; rw [← hg]; exact ⟨nofun, fun _ h => h⟩
     case cancelProposal =>
@@ -302,15 +305,17 @@ theorem enacted_requires_quorum (cfg : RuntimeConfig) (p : ReplayPoint) (log : L
 /-! ## The treasuries -/
 
 /-- Every room, and so every proposal, has a number below the treasuries. -/
-private structure RoomsNumbered (g : GovernanceState) : Prop where
+structure RoomsNumbered (g : GovernanceState) : Prop where
+  /-- Of the rooms. -/
   rooms : ∀ (k : RoomId) (r : Room), g.rooms[k]? = some r → k < firstTreasury
+  /-- Of their proposals. -/
   proposals : ∀ (k : RoomId × ProposalId) (p : Proposal),
     g.proposals[k]? = some p → k.1 < firstTreasury
 
 /-- An accepted step keeps the numbers.  Strategy: `openRoom` checks the
     number it writes; every other write is under a number that was
     there. -/
-private theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedState}
+theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedState}
     {idx : Nat} {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es')
     (h : RoomsNumbered es.governance) : RoomsNumbered es'.governance := by
   obtain ⟨_, _, _, _, _, _, hg, _⟩ := runtimeStep_fields cfg es es' idx st hok
@@ -329,7 +334,7 @@ private theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedSta
       rcases get_insert_cases _ _ _ _ _ hp with ⟨rfl, _⟩ | hp
       · exact h₀
       · exact h.proposals k p hp
-    rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _⟩
+    rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩
     all_goals
       simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
         Option.pure_def, Option.some.injEq] at hg
@@ -342,7 +347,7 @@ private theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedSta
     case castVote | cancelProposal =>
       obtain ⟨_, _, _, hp, _, _, hg⟩ := hg; rw [← hg]
       exact ⟨h.rooms, hprop (h.proposals _ _ hp)⟩
-    case enact.payout =>
+    case enact.payout | enact.deal =>
       obtain ⟨_, hp, _, _, hg⟩ := hg; rw [← hg]; exact ⟨h.rooms, hprop (h.proposals _ _ hp)⟩
     case enact.charter | enact.officers =>
       obtain ⟨_, hp, _, _, _, hr, hg⟩ := hg; rw [← hg]
@@ -350,7 +355,7 @@ private theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedSta
   | _ => rw [(nextGovernance_other hg (by simp)).1]; exact h
 
 /-- An accepted payout enacts a pending proposal of a numbered room. -/
-private theorem runtimeStep_payout {cfg : RuntimeConfig} {es es' : ExtendedState}
+theorem runtimeStep_payout {cfg : RuntimeConfig} {es es' : ExtendedState}
     {idx : Nat} {room : RoomId} {n : ProposalId} {effect : Effect} {signer : ActorId}
     {origin : Origin}
     (hok : runtimeStep cfg es idx ⟨.room (.enact room n effect), signer, origin⟩ = .ok es') :
@@ -362,7 +367,7 @@ private theorem runtimeStep_payout {cfg : RuntimeConfig} {es es' : ExtendedState
   all_goals
     simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at hg
-  case payout =>
+  case payout | deal =>
     obtain ⟨pr, hp, _, ⟨_, hpend, _⟩, hg⟩ := hg
     exact ⟨pr, hp, hpend, by rw [← hg, proposal?_insert, ite_eq_left rfl]⟩
   all_goals
@@ -383,7 +388,7 @@ private theorem transfer_source_le (s : State) (r : ResourceId) (source to : Act
   · exact Nat.le_add_right _ _
 
 /-- The rooms' numbers and their treasuries are one to one. -/
-private theorem treasuryOf_injective {a b : RoomId} (ha : a < firstTreasury)
+theorem treasuryOf_injective {a b : RoomId} (ha : a < firstTreasury)
     (hb : b < firstTreasury) (h : treasuryOf a = treasuryOf b) : a = b := by
   have hval {c : RoomId} (hc : c < firstTreasury) :
       (treasuryOf c).toNat = 2 ^ 63 + c.toNat := by
@@ -422,6 +427,16 @@ private theorem runtimeStep_treasury {cfg : RuntimeConfig} {es es' : ExtendedSta
               getBalance (step_impl es.base (Action.toTransition
                 (.room (.enact room' n (.payout r to amount))) signer)) r (treasuryOf room') + amount :=
             transfer_source_le es.base r (treasuryOf room') to amount
+          simpa [payoutFrom] using h_le
+        | deal terms =>
+          obtain ⟨pr, hp, _⟩ := runtimeStep_payout hok
+          obtain ⟨rfl, htreasury⟩ := Prod.mk.inj (List.mem_singleton.mp hdebit)
+          cases treasuryOf_injective h_room (hnum.proposals _ _ hp) htreasury
+          have h_le : getBalance es.base terms.resource (treasuryOf room') ≤
+              getBalance (step_impl es.base (Action.toTransition
+                (.room (.enact room' n (.deal terms))) signer)) terms.resource (treasuryOf room')
+                + (terms.amount + terms.deposit) :=
+            transfer_source_le es.base _ (treasuryOf room') courtActor _
           simpa [payoutFrom] using h_le
         | _ => cases hdebit
       | _ => cases hdebit
@@ -485,7 +500,9 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
       clear hn
       unfold payoutFrom at hx
       split at hx
-      · next room' n' r' to amount haction =>
+      case h_3 => cases hx
+      all_goals
+        rename_i haction
         cases haction
         split at hx
         · next hk =>
@@ -494,8 +511,7 @@ theorem treasury_outflow_requires_enactment (cfg : RuntimeConfig) (p : ReplayPoi
           obtain ⟨pr, hp, hpend, hp'⟩ := runtimeStep_payout hok
           refine ⟨fun ⟨pr', h', he⟩ => ?_, _, hp', rfl⟩
           rw [hp] at h'; cases h'; rw [hpend] at he; cases he
-        · cases hx
-      · cases hx) p log
+        · cases hx) p log
   rw [← List.map_filterMap] at h
   exact ⟨treasury_fold cfg p log hnum h_room r, h.1,
     fun x hx => (h.2.1 x.1 (List.mem_map_of_mem hx)).2⟩

@@ -22,9 +22,9 @@ binary has no setting that changes it:
     check that themselves;
   * nobody mints, burns, rewards or moves supply in bulk, so ETH and BOLD
     stay backed by the bridge (`binaryTable_bridgeBacked`);
-  * the gas pool and the swap reserve sign nothing: the pool pays only for
-    budget sold back to it, the reserve only for swaps
-    (`binaryTable_poolGuarded`).
+  * the gas pool, the court and the swap reserve sign nothing: the pool pays
+    only for budget sold back to it, the court only for its deals, the
+    reserve only for swaps (`binaryTable_poolGuarded`).
 
 The deploy manifest records `PolicyTable.hash` of it (`knomosis
 policy-table`).  Genesis Plan §8.2.
@@ -66,7 +66,7 @@ instance (a : ActorId) (act : Action) : Decidable (signerBinding a act) := by
 /-- A grant that binds kind `k`'s principal to the signer. -/
 def selfBoundGrant (k : Nat) : KindGrant := { kind := k, selfBound := true }
 
-/-- The rule of every signer but the two reserved accounts: every
+/-- The rule of every signer but the three reserved accounts: every
     principal-bearing kind bound to its signer (`transfer` 0, `replaceKey`
     4, `withdraw` 14), and every unbacked supply mover refused (1, 2, 5, 6, 7).  Grants ascend
     by kind. -/
@@ -82,16 +82,17 @@ def binaryRule : PolicyRule where
       act.tag ∉ unbackedMoverTags ∧ signerBinding a act := by
   cases act <;> (try rename_i ra; cases ra) <;>
     simp [binaryRule, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant, refuseKindGrant,
-      Governance.RoomAction.tag, Swaps.SwapAction.tag, KindGrant.allows, Action.tag, Action.resource?,
+      Governance.RoomAction.tag, Swaps.SwapAction.tag, Deals.DealAction.tag, KindGrant.allows, Action.tag, Action.resource?,
       Action.principal?, Action.amount?, unbackedMoverTags, signerBinding,
       Option.all]
 
-/-- **The table the `knomosis` binary runs.**  The gas pool and the swap
-    reserve sign nothing, everyone else signs under `binaryRule`, and
+/-- **The table the `knomosis` binary runs.**  The gas pool, the court
+    and the swap reserve sign nothing, everyone else signs under `binaryRule`, and
     neither bulk kind the one-step fault proof cannot adjudicate is
     admitted (`faultProofOnly`).  Rows ascend by signer. -/
 def binaryTable : PolicyTable where
-  rows := [{ signer := gasPoolActor, rule := .deny }, { signer := ammReserveActor, rule := .deny }]
+  rows := [{ signer := gasPoolActor, rule := .deny }, { signer := courtActor, rule := .deny },
+    { signer := ammReserveActor, rule := .deny }]
   default := binaryRule
   faultProofOnly := true
 
@@ -100,7 +101,7 @@ def binaryTable : PolicyTable where
     and it refuses the bulk kinds already. -/
 @[api] theorem binaryTable_authorized_iff (a : ActorId) (act : Action) :
     binaryTable.toPolicy.authorized a act ↔
-      a ≠ gasPoolActor ∧ a ≠ ammReserveActor ∧ act.tag ∉ unbackedMoverTags ∧
+      a ≠ gasPoolActor ∧ a ≠ courtActor ∧ a ≠ ammReserveActor ∧ act.tag ∉ unbackedMoverTags ∧
         signerBinding a act := by
   rw [PolicyTable.toPolicy_authorized_iff, PolicyTable.permits_eq_true_iff]
   have hkind : act.tag ∉ unbackedMoverTags → binaryTable.kindAdmitted act = true := by
@@ -113,16 +114,21 @@ def binaryTable : PolicyTable where
   · subst hp
     simp [PolicyTable.ruleFor, binaryTable, PolicyRule.allows, PolicyRule.grantFor,
       PolicyRule.deny]
+  by_cases hc : a = courtActor
+  · subst hc
+    simp [PolicyTable.ruleFor, binaryTable, List.find?, gasPoolActor, courtActor,
+      PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny]
   by_cases hr : a = ammReserveActor
   · subst hr
-    simp [PolicyTable.ruleFor, binaryTable, List.find?, gasPoolActor, ammReserveActor,
+    simp [PolicyTable.ruleFor, binaryTable, List.find?, gasPoolActor, courtActor, ammReserveActor,
       PolicyRule.allows, PolicyRule.grantFor, PolicyRule.deny]
   have hrule : binaryTable.ruleFor a = binaryRule := by
     have h1 : (gasPoolActor == a) = false := by simpa [beq_iff_eq] using fun e => hp e.symm
+    have h3 : (courtActor == a) = false := by simpa [beq_iff_eq] using fun e => hc e.symm
     have h2 : (ammReserveActor == a) = false := by simpa [beq_iff_eq] using fun e => hr e.symm
-    simp [PolicyTable.ruleFor, binaryTable, List.find?, h1, h2]
+    simp [PolicyTable.ruleFor, binaryTable, List.find?, h1, h2, h3]
   rw [hrule, binaryRule_allows]
-  exact ⟨fun h => ⟨hp, hr, h.2⟩, fun h => ⟨hkind h.2.2.1, h.2.2⟩⟩
+  exact ⟨fun h => ⟨hp, hc, hr, h.2⟩, fun h => ⟨hkind h.2.2.2.1, h.2.2.2⟩⟩
 
 /-- **The binary's table is bridge-backed**: nobody may mint, burn, reward
     or bulk-move ETH or BOLD, so the chain-accounting headlines
@@ -142,7 +148,7 @@ def binaryTable : PolicyTable where
     action, from `binaryTable_authorized_iff`. -/
 @[api] theorem binaryTable_poolGuarded : PoolGuardedPolicy binaryTable.toPolicy := by
   intro signer act hauth
-  obtain ⟨hne, _, hu, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
+  obtain ⟨hne, _, _, hu, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
   have hne := hne.symm
   have hres : gasPoolActor ≠ ammReserveActor := by decide
   have hroom (a : Governance.RoomAction) (x : ActorId) (v : Amount) :
@@ -150,6 +156,10 @@ def binaryTable : PolicyTable where
     fun h => a.payment?_ne h (by decide : gasPoolActor < _) rfl
   have hswap (a : Swaps.SwapAction) : gasPoolActor ≠ (a.payment signer).2.1 := by
     cases a <;> simp_all [Swaps.SwapAction.payment]
+  have hdeal (a : Deals.DealAction) (r : ResourceId) (cs : Laws.Credits) :
+      a.payment? signer ≠ some (r, gasPoolActor, cs) := by
+    have hcourt : gasPoolActor ≠ courtActor := by decide
+    cases a <;> simp_all [Deals.DealAction.payment?, eq_comm]
   cases act <;>
     simp_all [signerBinding, Action.sparesPool, Action.debits, Action.principal?, Option.all,
       unbackedMoverTags, Action.tag]

@@ -145,6 +145,233 @@ theorem readKey_encodeKey (key : PublicKey) (rest : Stream) (h : key.size ≤ co
 theorem key_size_le {pk : PublicKey} (h : pk.size = compressedKeySize ∨ pk.size = 0) :
     pk.size ≤ compressedKeySize := by omega
 
+/-! ## Deals
+
+A hash is its 32 bytes, and a yes or no and a side are numbers. -/
+
+/-- Write a hash. -/
+def encodeRawHash (h : ByteArray) : Stream := h.data.toList
+
+/-- Read a hash. -/
+def readRawHash (s : Stream) : Option (ByteArray × Stream) :=
+  (readBytes 32 s).map fun (bs, s) => (⟨bs.toArray⟩, s)
+
+/-- Read back a hash. -/
+theorem readRawHash_encode (h : ByteArray) (rest : Stream) (hs : h.size = 32) :
+    readRawHash (encodeRawHash h ++ rest) = some (h, rest) := by
+  simp only [readRawHash, encodeRawHash,
+    readBytes_append _ _ 32 (show h.data.toList.length = 32 from hs), Option.map_some]
+
+/-- Read a yes or no. -/
+def readBool (s : Stream) : Option (Bool × Stream) := do
+  let (n, s) ← readShort 1 s
+  if n < 2 then return (n == 1, s) else none
+
+/-- Read back a yes or no. -/
+theorem readBool_encodeShort (b : Bool) (rest : Stream) :
+    readBool (encodeShort b.toNat ++ rest) = some (b, rest) := by
+  have h : b.toNat < 256 ^ 1 := Nat.lt_of_lt_of_le b.toNat_lt (by decide)
+  simp only [readBool, readShort_encodeShort _ 1 rest (by decide) h, Option.bind_eq_bind,
+    Option.bind_some]
+  cases b <;> rfl
+
+/-- The number of a side: whether it is the payee's. -/
+def sideBit : Deals.Side → Bool
+  | .payer => false
+  | .payee => true
+
+/-- The side with a number. -/
+def sideOfBit (b : Bool) : Deals.Side := if b then .payee else .payer
+
+/-- A side's number is its own. -/
+theorem sideOfBit_sideBit (c : Deals.Side) : sideOfBit (sideBit c) = c := by cases c <;> rfl
+
+/-- The short form of a deal's terms. -/
+def encodeShortTerms (t : Deals.DealTerms) : Stream :=
+  encodeRawHash t.text ++ (encodeShort t.resource.toNat ++ (encodeShort t.payer.toNat ++
+    (encodeShort t.agent.toNat ++ (encodeShort t.payee.toNat ++ (encodeShort t.pool.toNat ++
+      (encodeShort t.amount ++ (encodeShort t.fallback ++ (encodeShort t.last.toNat ++
+        encodeShort t.minPay))))))))
+
+/-- Read terms.  An amount that no deal can hold is read all the same, and
+    the width gate refuses it. -/
+def readShortTerms (s : Stream) : Option (Deals.DealTerms × Stream) := do
+  let (text, s) ← readRawHash s
+  let (resource, s) ← readId s
+  let (payer, s) ← readId s
+  let (agent, s) ← readId s
+  let (payee, s) ← readId s
+  let (pool, s) ← readId s
+  let (amount, s) ← readAmount s
+  let (fallback, s) ← readAmount s
+  let (last, s) ← readId s
+  let (minPay, s) ← readAmount s
+  return ({ text, resource, payer, agent, payee, pool, amount, fallback, last, minPay }, s)
+
+/-- What a deal may hold is an amount. -/
+theorem lt_of_lt_sizeLimit {n : Nat} (h : n < Swaps.sizeLimit) : n < 256 ^ 32 :=
+  Nat.lt_trans h (by decide)
+
+/-- Read back terms. -/
+theorem readShortTerms_encode (t : Deals.DealTerms) (rest : Stream)
+    (h : DealTerms.fieldsBounded t) :
+    readShortTerms (encodeShortTerms t ++ rest) = some (t, rest) := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  simp [readShortTerms, encodeShortTerms, readRawHash_encode _ _ h1, readId_encodeShort,
+    readAmount_encodeShort _ _ (lt_of_lt_sizeLimit h2),
+    readAmount_encodeShort _ _ (lt_of_lt_sizeLimit h3),
+    readAmount_encodeShort _ _ (lt_of_lt_sizeLimit h4)]
+
+/-- The short form of a deal action's fields. -/
+def encodeShortDeal : Deals.DealAction → Stream
+  | .openPool pool maxDeal maxOpen =>
+    encodeShort pool.toNat ++ (encodeShort maxDeal ++ encodeShort maxOpen)
+  | .setPlace pool place juror =>
+    encodeShort pool.toNat ++ (encodeShort place.toNat ++ encodeShort juror.toNat)
+  | .openDeal number terms => encodeShort number.toNat ++ encodeShortTerms terms
+  | .accept (payer, n) pool =>
+    encodeShort payer.toNat ++ (encodeShort n.toNat ++ encodeShort pool.toNat)
+  | .offer (payer, n) pool share file resource deposit =>
+    encodeShort payer.toNat ++ (encodeShort n.toNat ++ (encodeShort pool.toNat ++
+      (encodeShort share ++ (encodeRawHash file ++ (encodeShort resource.toNat ++
+        encodeShort deposit)))))
+  | .ballot (payer, n) pool onAppeal seat place period random choice resource pay =>
+    encodeShort payer.toNat ++ (encodeShort n.toNat ++ (encodeShort pool.toNat ++
+      (encodeShort onAppeal.toNat ++
+      (encodeShort seat.toNat ++ (encodeShort place.toNat ++ (encodeShort period.toNat ++
+        (encodeShort random.toNat ++ (encodeShort (sideBit choice).toNat ++
+          (encodeShort resource.toNat ++ encodeShort pay)))))))))
+  | .appeal (payer, n) pool resource bond =>
+    encodeShort payer.toNat ++ (encodeShort n.toNat ++ (encodeShort pool.toNat ++
+      (encodeShort resource.toNat ++ encodeShort bond)))
+  | .close (payer, n) pool resource payee appellant toPayer toPayee toAppellant =>
+    encodeShort payer.toNat ++ (encodeShort n.toNat ++ (encodeShort pool.toNat ++
+      (encodeShort resource.toNat ++
+      (encodeShort payee.toNat ++ (encodeShort appellant.toNat ++ (encodeShort toPayer ++
+        (encodeShort toPayee ++ encodeShort toAppellant)))))))
+
+/-- Read the fields of the deal action with this kind. -/
+def readShortDeal (kind : Nat) (s : Stream) : Option (Deals.DealAction × Stream) :=
+  match kind with
+  | 35 => do
+    let (pool, s) ← readId s
+    let (maxDeal, s) ← readAmount s
+    let (maxOpen, s) ← readAmount s
+    return (.openPool pool maxDeal maxOpen, s)
+  | 36 => do
+    let (pool, s) ← readId s
+    let (place, s) ← readId s
+    let (juror, s) ← readId s
+    return (.setPlace pool place juror, s)
+  | 37 => do
+    let (number, s) ← readId s
+    let (terms, s) ← readShortTerms s
+    return (.openDeal number terms, s)
+  | 38 => do
+    let (payer, s) ← readId s
+    let (n, s) ← readId s
+    let (pool, s) ← readId s
+    return (.accept (payer, n) pool, s)
+  | 39 => do
+    let (payer, s) ← readId s
+    let (n, s) ← readId s
+    let (pool, s) ← readId s
+    let (share, s) ← readAmount s
+    let (file, s) ← readRawHash s
+    let (resource, s) ← readId s
+    let (deposit, s) ← readAmount s
+    return (.offer (payer, n) pool share file resource deposit, s)
+  | 40 => do
+    let (payer, s) ← readId s
+    let (n, s) ← readId s
+    let (pool, s) ← readId s
+    let (onAppeal, s) ← readBool s
+    let (seat, s) ← readId s
+    let (place, s) ← readId s
+    let (period, s) ← readId s
+    let (random, s) ← readId s
+    let (choice, s) ← readBool s
+    let (resource, s) ← readId s
+    let (pay, s) ← readAmount s
+    return (.ballot (payer, n) pool onAppeal seat place period random (sideOfBit choice) resource pay, s)
+  | 41 => do
+    let (payer, s) ← readId s
+    let (n, s) ← readId s
+    let (pool, s) ← readId s
+    let (resource, s) ← readId s
+    let (bond, s) ← readAmount s
+    return (.appeal (payer, n) pool resource bond, s)
+  | 42 => do
+    let (payer, s) ← readId s
+    let (n, s) ← readId s
+    let (pool, s) ← readId s
+    let (resource, s) ← readId s
+    let (payee, s) ← readId s
+    let (appellant, s) ← readId s
+    let (toPayer, s) ← readAmount s
+    let (toPayee, s) ← readAmount s
+    let (toAppellant, s) ← readAmount s
+    return (.close (payer, n) pool resource payee appellant toPayer toPayee toAppellant, s)
+  | _ => none
+
+/-- Read back an amount that a deal may hold. -/
+private theorem readAmount_small (n : Nat) (rest : Stream) (h : n < Swaps.sizeLimit) :
+    readAmount (encodeShort n ++ rest) = some (n, rest) :=
+  readAmount_encodeShort _ _ (lt_of_lt_sizeLimit h)
+
+/-- Read back a deal action. -/
+theorem readShortDeal_encode (a : Deals.DealAction) (rest : Stream)
+    (h : DealAction.fieldsBounded a) :
+    readShortDeal a.tag (encodeShortDeal a ++ rest) = some (a, rest) := by
+  cases a <;> (repeat (rename Deals.DealId => d; cases d)) <;>
+    simp only [DealAction.fieldsBounded] at h <;>
+    simp [readShortDeal, Deals.DealAction.tag, encodeShortDeal, readId_encodeShort, h,
+      readAmount_encodeShort, readShortTerms_encode, readRawHash_encode, readBool_encodeShort,
+      sideOfBit_sideBit, readAmount_small]
+
+/-- The short form of a deal action's fields takes at most 225 bytes. -/
+theorem encodeShortDeal_length_le (a : Deals.DealAction) (h : DealAction.fieldsBounded a) :
+    (encodeShortDeal a).length ≤ 225 := by
+  have hid : ∀ x : UInt64, (encodeShort x.toNat).length ≤ 9 :=
+    fun x => encodeShort_length_le x.toNat 8 x.toNat_lt
+  have hbool : ∀ b : Bool, (encodeShort b.toNat).length ≤ 2 :=
+    fun b => encodeShort_length_le _ 1 (Nat.lt_of_lt_of_le b.toNat_lt (by decide))
+  have hamount : ∀ {n : Nat}, n < 256 ^ 32 → (encodeShort n).length ≤ 33 :=
+    fun h => encodeShort_length_le _ 32 h
+  have hhash : ∀ {b : ByteArray}, b.size = 32 → (encodeRawHash b).length = 32 := fun h => h
+  cases a with
+  | openPool p x y =>
+    have := hid p; have := hamount (lt_of_lt_sizeLimit h.1); have := hamount (lt_of_lt_sizeLimit h.2)
+    simp only [encodeShortDeal, List.length_append]; omega
+  | setPlace p i x =>
+    have := hid p; have := hid i; have := hid x
+    simp only [encodeShortDeal, List.length_append]; omega
+  | openDeal n t =>
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    have := hid n; have := hhash h1; have := hid t.resource; have := hid t.payer
+    have := hid t.agent; have := hid t.payee; have := hid t.pool; have := hid t.last
+    have := hamount (lt_of_lt_sizeLimit h2); have := hamount (lt_of_lt_sizeLimit h3)
+    have := hamount (lt_of_lt_sizeLimit h4)
+    simp only [encodeShortDeal, encodeShortTerms, List.length_append]; omega
+  | accept d l =>
+    have := hid d.1; have := hid d.2; have := hid l
+    simp only [encodeShortDeal, List.length_append]; omega
+  | offer d l x f r y =>
+    have := hid d.1; have := hid d.2; have := hid l; have := hamount h.1; have := hhash h.2.1
+    have := hid r; have := hamount h.2.2
+    simp only [encodeShortDeal, List.length_append]; omega
+  | ballot d l b i j k x c r y =>
+    have := hid d.1; have := hid d.2; have := hid l; have := hbool b; have := hid i; have := hid j
+    have := hid k; have := hid x; have := hbool (sideBit c); have := hid r; have := hamount h
+    simp only [encodeShortDeal, List.length_append]; omega
+  | appeal d l r x =>
+    have := hid d.1; have := hid d.2; have := hid l; have := hid r; have := hamount h
+    simp only [encodeShortDeal, List.length_append]; omega
+  | close d l r p q x y z =>
+    have := hid d.1; have := hid d.2; have := hid l; have := hid r; have := hid p; have := hid q
+    have := hamount h.1; have := hamount h.2.1; have := hamount h.2.2
+    simp only [encodeShortDeal, List.length_append]; omega
+
 /-! ## Actions -/
 
 /-- An action's short form: its kind, then its fields. -/
@@ -171,6 +398,7 @@ def encodeShortAction : Action → Stream
   | .topUpActionBudget recipient units =>
       20 :: (encodeShort recipient.toNat ++ encodeShort units)
   | .room a => UInt8.ofNat a.tag :: RoomAction.encodeFields a
+  | .deal a => UInt8.ofNat a.tag :: encodeShortDeal a
   | .sellBudget units => 32 :: encodeShort units
   | .swap (.order number r amount minOut) => 33 :: (encodeShort number.toNat ++
       (encodeShort r.toNat ++ (encodeShort amount ++ encodeShort minOut)))
@@ -256,8 +484,12 @@ def readShortAction : Stream → Option (Action × Stream)
       let (out, s) ← readAmount s
       return (.swap (.settle number r account out), s)
     | kind => do
-      let (a, s) ← (RoomAction.decodeFields kind s).toOption
-      return (.room a, s)
+      if 35 ≤ kind then
+        let (a, s) ← readShortDeal kind s
+        return (.deal a, s)
+      else
+        let (a, s) ← (RoomAction.decodeFields kind s).toOption
+        return (.room a, s)
 
 /-- Read back an action, whatever follows it. -/
 theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsBounded a)
@@ -290,6 +522,10 @@ theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsB
       readAmount_encodeShort _ _ (Nat.lt_of_le_of_lt (Nat.le_add_right ua pa) hsum),
       readAmount_encodeShort _ _ (Nat.lt_of_le_of_lt (Nat.le_add_left pa ua) hsum),
       readShort_encodeShort _ 8 _ (by decide) hd, readAmount_encodeShort _ _ hseed]
+  | deal a =>
+    have h := readShortDeal_encode a rest hb
+    cases a <;> simp only [Deals.DealAction.tag] at h <;>
+      simp [encodeShortAction, readShortAction, Deals.DealAction.tag, h]
   | swap a =>
     cases a <;> simp only [Action.fieldsBounded, SwapAction.fieldsBounded] at hb <;>
       simp [encodeShortAction, readShortAction, readId_encodeShort, readAmount_encodeShort, hb]
@@ -347,6 +583,10 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
     omega
   | sellBudget units =>
     have := encodeShort_length_le units 8 hb
+    simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
+    omega
+  | deal a =>
+    have := encodeShortDeal_length_le a hb
     simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
   | swap a =>

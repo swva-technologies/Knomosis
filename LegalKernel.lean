@@ -145,6 +145,7 @@ import LegalKernel.Authority.Budget
 import LegalKernel.Authority.BudgetGate
 import LegalKernel.Authority.GovernanceGate
 import LegalKernel.Authority.SwapGate
+import LegalKernel.Authority.DealGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.LocalPolicy.LawClassification
@@ -158,6 +159,8 @@ import LegalKernel.Encoding.BlobOpening
 import LegalKernel.Encoding.PostedAction
 import LegalKernel.Encoding.Governance
 import LegalKernel.Encoding.Swaps
+import LegalKernel.Encoding.DealTerms
+import LegalKernel.Encoding.Deals
 import LegalKernel.Encoding.State
 import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
@@ -212,6 +215,7 @@ import LegalKernel.Runtime.CanonicalReachable
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.GovernanceReachable
 import LegalKernel.Runtime.SwapReachable
+import LegalKernel.Runtime.DealReachable
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.History
@@ -296,6 +300,7 @@ import LegalKernel.Meta.ClaimWitnesses
 import LegalKernel.Meta.ExitWitnesses
 import LegalKernel.Meta.GovernanceWitnesses
 import LegalKernel.Meta.SwapWitnesses
+import LegalKernel.Meta.DealWitnesses
 import LegalKernel.Meta.Witnesses
 
 namespace LegalKernel

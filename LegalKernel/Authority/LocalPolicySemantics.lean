@@ -78,6 +78,7 @@ def Action.tag : Action → Nat
   | .room                a       => a.tag
   | .sellBudget          _       => 32
   | .swap                a       => a.tag
+  | .deal                a       => a.tag
 
 /-! ## §3.4 Per-clause semantic predicate
 

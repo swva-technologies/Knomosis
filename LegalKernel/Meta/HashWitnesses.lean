@@ -243,6 +243,8 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   swap_pool := fun _ h => nomatch h
   swap_round := by decide
   swap_order := by decide
+  jury_pool := by decide
+  deal_fits := by decide
 
 /-! ## A withdrawal -/
 
@@ -281,6 +283,8 @@ theorem oneWithdrawn_canonical : ExtendedState.CanonicalBounds oneWithdrawn wher
   swap_pool := oneHolder_canonical.swap_pool
   swap_round := oneHolder_canonical.swap_round
   swap_order := oneHolder_canonical.swap_order
+  jury_pool := oneHolder_canonical.jury_pool
+  deal_fits := oneHolder_canonical.deal_fits
 
 /-- Nothing the check of the honest proof hashes collides. -/
 theorem oneWithdrawn_preimages :
@@ -587,6 +591,8 @@ theorem oneRoom_canonical {approve : UInt64} (h : approve = 0 ∨ approve = 1) :
   swap_pool := oneHolder_canonical.swap_pool
   swap_round := oneHolder_canonical.swap_round
   swap_order := oneHolder_canonical.swap_order
+  jury_pool := oneHolder_canonical.jury_pool
+  deal_fits := oneHolder_canonical.deal_fits
 
 /-- So does every cell key. -/
 theorem oneRoom_wellFormed {approve : UInt64} (h : approve = 0 ∨ approve = 1) :

@@ -72,6 +72,7 @@ import LegalKernel.Laws.ProportionalDilute
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
+import LegalKernel.Laws.PayOut
 import LegalKernel.Authority.Budget
 import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.LocalPolicy
@@ -79,6 +80,7 @@ import LegalKernel.Bridge.AddressBook
 import LegalKernel.Bridge.State
 import LegalKernel.Governance.Action
 import LegalKernel.Swaps.Action
+import LegalKernel.Deals.Action
 
 namespace LegalKernel
 namespace Authority
@@ -235,6 +237,10 @@ inductive Action
       frozen indices 33 and 34 (`Swaps.SwapAction.tag`).  Its effect on the
       rounds is `Swaps.SwapAction.apply`, run by the admission layer. -/
   | swap (a : Swaps.SwapAction)
+  /-- An action on a jury pool or a deal (Genesis Plan §8.13), frozen indices
+      35 to 42 (`Deals.DealAction.tag`).  Its effect on the deals is
+      `Deals.DealAction.apply`, run by the admission layer. -/
+  | deal (a : Deals.DealAction)
   -- Workstream-LX (LX.17): codegen-managed Lex constructors land
   -- between the fence markers below.  M1's example law (frozen
   -- index 17) deliberately does not extend `Action` — it lives
@@ -242,7 +248,7 @@ inductive Action
   -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
   -- built-in laws are re-expressed in Lex.
   -- Indices 8 to 12, 17, 18 and 21 to 25 are retired and never reused.
-  -- Future Lex-generated ctors (M2+) will append at index 35+.
+  -- Future Lex-generated ctors (M2+) will append at index 43+.
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
   deriving Repr, DecidableEq
@@ -261,7 +267,9 @@ inductive Action
       `Laws.freezeResource 0`; their effect is applied outside the kernel
       step by the admission layer;
     * a room action that pays → `Laws.transfer` out of the treasury;
-    * a swap action → `Laws.transfer` into the reserve or out of it. -/
+    * a swap action → `Laws.transfer` into the reserve or out of it;
+    * a deal action that pays → `Laws.payOut` into the court or out of
+      it. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
   | .transfer r s r' a            => Laws.transfer r s r' a
@@ -303,6 +311,10 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .swap a =>
     let (r, payer, payee, amount) := a.payment signer
     Laws.transfer r payer payee amount
+  | .deal a =>
+    match a.payment? signer with
+    | some (r, payer, credits) => Laws.payOut r payer credits
+    | none => Laws.freezeResource 0
   -- Workstream-LX (LX.17): codegen-managed Lex transition
   -- arms land between the fence markers below.  Empty in M1;
   -- populated in M2 once the kernel-built-in laws are re-expressed

@@ -55,6 +55,7 @@ import LegalKernel.Authority.Budget
 import LegalKernel.Bridge.State
 import LegalKernel.Governance.State
 import LegalKernel.Swaps.State
+import LegalKernel.Deals.State
 
 open Std
 
@@ -148,6 +149,8 @@ structure ExtendedState where
   governance : Governance.GovernanceState := .empty
   /-- The swap pool, its rounds and their orders (`Swaps/State.lean`). -/
   swaps : Swaps.SwapState := .empty
+  /-- The jury pools, the open deals and the ballots (`Deals/State.lean`). -/
+  deals : Deals.DealState := .empty
   deriving Repr
 
 /-- The genesis extended state: empty `base`, empty nonce ledger,

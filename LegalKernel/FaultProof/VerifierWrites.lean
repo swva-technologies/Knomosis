@@ -270,6 +270,49 @@ abbrev BalanceReader := ResourceId → ActorId → Option Nat
 def stateBalanceReader (es : ExtendedState) : BalanceReader :=
   fun r a => some (LegalKernel.getBalance es.base r a)
 
+/-- A state that holds what `f` says for the accounts on a list. -/
+def stateOfBalances (r : ResourceId) (f : ActorId → Nat) : List ActorId → State
+  | [] => ⟨∅⟩
+  | a :: as => setBalance (stateOfBalances r f as) r a (f a)
+
+/-- Reading one back. -/
+theorem getBalance_stateOfBalances (r : ResourceId) (f : ActorId → Nat) (as : List ActorId) :
+    ∀ a ∈ as, LegalKernel.getBalance (stateOfBalances r f as) r a = f a := by
+  induction as with
+  | nil => exact fun _ h => absurd h List.not_mem_nil
+  | cons b as ih =>
+    intro a ha
+    by_cases hab : b = a
+    · subst hab; exact getBalance_setBalance_same _ _ _ _
+    · rw [stateOfBalances, getBalance_setBalance_other _ _ _ _ _ _ (.inr hab)]
+      exact ih a ((List.mem_cons.mp ha).resolve_left fun h => hab h.symm)
+
+/-- **The balances after one account pays several.**  The law itself runs on
+    a state of the opened balances alone, so an account that is named twice
+    is read where the law left it. -/
+def derivePayOutBalances (read : BalanceReader) (r : ResourceId) (payer : ActorId)
+    (cs : Laws.Credits) : Option (List ((ResourceId × ActorId) × Nat)) :=
+  let named := payer :: cs.map Prod.fst
+  if named.all fun a => (read r a).isSome then
+    let s := step_impl (stateOfBalances r (fun a => (read r a).getD 0) named)
+      (Laws.payOut r payer cs)
+    some (named.map fun a => ((r, a), LegalKernel.getBalance s r a))
+  else none
+
+/-- **And they are the sequencer's.** -/
+theorem derivePayOutBalances_correct (es : ExtendedState) (r : ResourceId) (payer : ActorId)
+    (cs : Laws.Credits) :
+    derivePayOutBalances (stateBalanceReader es) r payer cs =
+      some ((payer :: cs.map Prod.fst).map fun a =>
+        ((r, a), LegalKernel.getBalance (step_impl es.base (Laws.payOut r payer cs)) r a)) := by
+  unfold derivePayOutBalances
+  dsimp only
+  rw [ite_eq_left (by simp [stateBalanceReader])]
+  refine congrArg some (List.map_congr_left fun a ha => ?_)
+  exact congrArg (Prod.mk (r, a)) ((Laws.payOut_congr (W := (· ∈ payer :: cs.map Prod.fst)) payer
+    cs List.mem_cons_self (fun c hc => List.mem_cons_of_mem _ (List.mem_map_of_mem hc))
+    (s' := es.base) fun x hx => getBalance_stateOfBalances r _ _ x hx).2 a ha)
+
 /-- **`transfer`'s balance writes, derived from proven pre-values.**
 
     The self-transfer branch mirrors §4.11's read-after-debit: the law
@@ -1173,6 +1216,23 @@ theorem deriveTransferBalances_alias_consistent (read : BalanceReader)
         subst h
         exact aliasConsistent_read_pair read r r sender receiver sBal rBal hs hr
 
+/-- A plan whose values are a function of the account is consistent. -/
+theorem aliasConsistent_map (r : ResourceId) (f : ActorId → Nat) (as : List ActorId) :
+    aliasConsistent (as.map fun a => ((r, a), f a)) = true := by
+  simp only [aliasConsistent, List.all_map, List.all_eq_true, Function.comp_apply]
+  intro a _ b _
+  by_cases h : a = b <;> simp [h]
+
+/-- `derivePayOutBalances` is alias-consistent. -/
+theorem derivePayOutBalances_alias_consistent (read : BalanceReader) (r : ResourceId)
+    (payer : ActorId) (cs : Laws.Credits) (plan : List ((ResourceId × ActorId) × Nat))
+    (h : derivePayOutBalances read r payer cs = some plan) : aliasConsistent plan = true := by
+  unfold derivePayOutBalances at h
+  dsimp only at h
+  split at h
+  · cases h; exact aliasConsistent_map _ _ _
+  · cases h
+
 /-- One `aliasConsistent` atom: an entry pair is consistent exactly
     when key agreement forces value agreement.  The per-pair core
     `aliasConsistent_pair` proves inline, factored out so the
@@ -1394,6 +1454,29 @@ theorem deriveTransferBalances_congr (read₁ read₂ : BalanceReader)
     deriveTransferBalances read₁ r sender receiver amount
       = deriveTransferBalances read₂ r sender receiver amount := by
   unfold deriveTransferBalances; rw [hs, hr]
+
+/-- A payment to several reads the payer's cell and each receiver's. -/
+theorem derivePayOutBalances_congr (read₁ read₂ : BalanceReader) (r : ResourceId)
+    (payer : ActorId) (cs : Laws.Credits)
+    (h : ∀ a ∈ payer :: cs.map Prod.fst, read₁ r a = read₂ r a) :
+    derivePayOutBalances read₁ r payer cs = derivePayOutBalances read₂ r payer cs := by
+  have h_state : ∀ as, (∀ a ∈ as, read₁ r a = read₂ r a) →
+      stateOfBalances r (fun a => (read₁ r a).getD 0) as
+        = stateOfBalances r (fun a => (read₂ r a).getD 0) as := by
+    intro as
+    induction as with
+    | nil => exact fun _ => rfl
+    | cons a as ih =>
+      intro h
+      simp only [stateOfBalances, h a List.mem_cons_self,
+        ih fun b hb => h b (List.mem_cons_of_mem _ hb)]
+  have h_all : ((payer :: cs.map Prod.fst).all fun a => (read₁ r a).isSome)
+      = (payer :: cs.map Prod.fst).all fun a => (read₂ r a).isSome := by
+    rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]
+    exact forall₂_congr fun a ha => by rw [h a ha]
+  unfold derivePayOutBalances
+  dsimp only
+  rw [h_all, h_state _ h]
 
 /-- `mint` / `reward` read the credited cell. -/
 theorem deriveCreditBalance_congr (read₁ read₂ : BalanceReader)

@@ -138,6 +138,7 @@ def actionKindByte : Action → UInt8
   | .sellBudget _              => 32
   | .room a                         => UInt8.ofNat a.tag
   | .swap a                         => UInt8.ofNat a.tag
+  | .deal a                         => UInt8.ofNat a.tag
 
 /-! ## `actionFieldsForL1` — canonical byte layout per variant
 
@@ -228,6 +229,8 @@ def actionFieldsForL1 : Action → ByteArray
   -- uint256BE out` (56 bytes).
   | .swap (.settle number r account out) =>
       uint64BE number.toNat ++ uint64BE r.toNat ++ uint64BE account.toNat ++ uint256BE out
+  -- The canonical fields again: a deal's cell holds its terms in this form.
+  | .deal a => ByteArray.mk (DealAction.encodeFields a).toArray
 
 /-! ## Smoke checks -/
 

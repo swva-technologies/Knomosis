@@ -58,6 +58,7 @@ The constructor-tag map (frozen):
   | 26 to 31 | `room`          | the `RoomAction`'s own (`Encoding.Governance`)          |
   | 32  | `sellBudget`         | `units`                                                 |
   | 33, 34 | `swap`            | the `SwapAction`'s own (`Encoding.Swaps`)               |
+  | 35 to 42 | `deal`          | the `DealAction`'s own (`Encoding.Deals`)               |
 
 The `Action.fieldsBounded` predicate captures the canonical-encoding
 bound on every numeric field: `< 2^256` for the wei-denominated amount
@@ -75,6 +76,7 @@ invariant.
 
 import LegalKernel.Encoding.Governance
 import LegalKernel.Encoding.Swaps
+import LegalKernel.Encoding.Deals
 import LegalKernel.Authority.Action
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Encoding.Encodable
@@ -137,6 +139,7 @@ def Action.fieldsBounded : Action → Prop
   | .sellBudget units => units < 256 ^ 8
   | .room a => RoomAction.fieldsBounded a
   | .swap a => SwapAction.fieldsBounded a
+  | .deal a => DealAction.fieldsBounded a
   -- Workstream-LX (LX.18): codegen-managed Lex `fieldsBounded`
   -- arms land between the fence markers below.  Empty in M1
   -- (the example law has no new constructor).  M2 populates the
@@ -233,6 +236,7 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
   | .room a => Encodable.encode (T := Nat) a.tag ++ RoomAction.encodeFields a
   | .swap a => Encodable.encode (T := Nat) a.tag ++ SwapAction.encodeFields a
+  | .deal a => Encodable.encode (T := Nat) a.tag ++ DealAction.encodeFields a
   -- Workstream-LX (LX.18): codegen-managed Lex `encode` arms land
   -- between the fence markers below.  Empty in M1.
   -- BEGIN LEX-GENERATED (do not edit by hand)
@@ -451,9 +455,14 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
   -- BEGIN LEX-GENERATED (do not edit by hand)
   -- END LEX-GENERATED
   | .ok (kind, s₁) =>
-    match RoomAction.decodeFields kind s₁ with
-    | .ok (a, s₂) => .ok (.room a, s₂)
-    | .error e => .error e
+    if 35 ≤ kind then
+      match DealAction.decodeFields kind s₁ with
+      | .ok (a, s₂) => .ok (.deal a, s₂)
+      | .error e => .error e
+    else
+      match RoomAction.decodeFields kind s₁ with
+      | .ok (a, s₂) => .ok (.room a, s₂)
+      | .error e => .error e
   | .error e => .error e
 
 instance instEncodableAction : Encodable Action where
@@ -764,7 +773,8 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     have h_fields := roomAction_roundtrip a rest h
     unfold Action.encode Action.decode
     rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
-    cases a <;> simp only [Governance.RoomAction.tag] at h_fields ⊢ <;> rw [h_fields]
+    cases a <;> simp only [Governance.RoomAction.tag] at h_fields ⊢ <;>
+      rw [ite_eq_right (by decide), h_fields]
   | swap a =>
     show Action.decode (Action.encode (.swap a) ++ rest) = .ok (_, rest)
     unfold Action.encode Action.decode
@@ -776,6 +786,13 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     | settle n r x o =>
       simp only [Swaps.SwapAction.tag]
       rw [settle_fields_roundtrip _ _ _ _ _ h]
+  | deal a =>
+    show Action.decode (Action.encode (.deal a) ++ rest) = .ok (_, rest)
+    have h_fields := dealAction_roundtrip a rest h
+    unfold Action.encode Action.decode
+    rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
+    cases a <;> simp only [Deals.DealAction.tag] at h_fields ⊢ <;>
+      rw [ite_eq_left (by decide), h_fields]
 
 /-- Empty-suffix round-trip for `Action`. -/
 theorem action_roundtrip_empty (a : Action) (h : Action.fieldsBounded a) :
@@ -844,6 +861,7 @@ theorem Action.tag_matches_encode_tag (a : Action) :
   | room _                        => exact ⟨_, rfl⟩
   | sellBudget _                  => exact ⟨_, rfl⟩
   | swap _                        => exact ⟨_, rfl⟩
+  | deal _                        => exact ⟨_, rfl⟩
 
 /-! ## Spot-check `example`s (compile-time-only test vectors) -/
 

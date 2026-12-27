@@ -50,6 +50,7 @@ open LegalKernel.Runtime
   cases a with
   | room ra => cases ra <;> simp [FaultProofAdjudicable, Action.tag, bulkTags, Governance.RoomAction.tag]
   | swap a => cases a <;> simp [FaultProofAdjudicable, Action.tag, bulkTags, Swaps.SwapAction.tag]
+  | deal a => cases a <;> simp [FaultProofAdjudicable, Action.tag, bulkTags, Deals.DealAction.tag]
   | _ => simp [FaultProofAdjudicable, Action.tag, bulkTags]
 
 /-- **A fault-proof-only table authorises only adjudicable actions.**

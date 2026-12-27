@@ -473,7 +473,7 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
-  | .room .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
+  | .room .. | .deal .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
 
@@ -510,7 +510,7 @@ def applyActionToLocalPolicies
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
-  | .room .. | .replaceKey .. => lp
+  | .room .. | .deal .. | .replaceKey .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
 
@@ -718,6 +718,7 @@ theorem non_replaceKey_preserves_registry
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
   | swap _                    => rfl
+  | deal _                    => rfl
   | room _                        => rfl
   -- Workstream-LX (LX.19): codegen-managed Lex
   -- `non_replaceKey_preserves_registry` proof arms land
@@ -880,6 +881,7 @@ theorem non_meta_preserves_localPolicies
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
   | swap _                    => rfl
+  | deal _                    => rfl
   | room _                        => rfl
 
 /-- LP.5: a different actor's `localPolicies` entry is unchanged by
@@ -919,6 +921,7 @@ theorem localPolicies_other_actor_untouched
   | topUpActionBudget _ _     => rfl
   | sellBudget _              => rfl
   | swap _                    => rfl
+  | deal _                    => rfl
   | room _                        => rfl
 
 /-- LP.5: field-projection: the post-application `localPolicies`
@@ -1065,6 +1068,11 @@ instance topUpActionBudget_registryPreserving (recipient : ActorId) (units : Nat
 /-- A swap action preserves the registry. -/
 @[api] instance swap_registryPreserving (a : Swaps.SwapAction) :
     RegistryPreserving (.swap a) where
+  preserves := fun _ => rfl
+
+/-- A deal action preserves the registry. -/
+@[api] instance deal_registryPreserving (a : Deals.DealAction) :
+    RegistryPreserving (.deal a) where
   preserves := fun _ => rfl
 
 /-- `sellBudget` preserves the registry. -/

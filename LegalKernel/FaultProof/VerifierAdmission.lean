@@ -70,6 +70,15 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
         (by cases a <;> simp [Action.writeCells, SwapAction.writeCells, Swaps.SwapAction.payment]),
       h (a.payment signer).1 (a.payment signer).2.2.1
         (by cases a <;> simp [Action.writeCells, SwapAction.writeCells, Swaps.SwapAction.payment])]
+  | deal a =>
+    simp only [Action.toTransition]
+    split
+    · next r payer cs h_pay =>
+      refine (Laws.payOut_congr (W := (· ∈ payer :: cs.map Prod.fst)) payer cs List.mem_cons_self
+        (fun c hc => List.mem_cons_of_mem _ (List.mem_map_of_mem hc)) fun x hx => h r x ?_).1
+      refine List.mem_append_left _ (List.mem_append_left _ ?_)
+      rw [h_pay]; exact List.mem_map_of_mem hx
+    · exact Iff.rfl
   | room a =>
     simp only [Action.toTransition]
     cases h_pay : a.payment? with
@@ -163,8 +172,10 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
       fun t ht => roomDatum_of_cellDatum (h t (List.mem_cons_of_mem _ ht))).1
     have h_swaps := (nextSwaps_congr (Governance.turnOf idx) st.action st.signer
       fun t ht => h t (List.mem_cons_of_mem _ ht)).1
+    have h_deals := (nextDeals_congr (Governance.turnOf idx) st.action st.signer
+      fun t ht => dealDatum_of_cellDatum (h t (List.mem_cons_of_mem _ ht))).1
     unfold stepGatesAdmit
-    rw [h_width, h_topUp, h_pays, h_rooms, h_swaps]
+    rw [h_width, h_topUp, h_pays, h_rooms, h_swaps, h_deals]
 
 /-! ## The verifier's check -/
 

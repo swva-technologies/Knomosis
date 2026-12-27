@@ -354,9 +354,9 @@ def Consistent (b : AddressBook) : Prop :=
 
 /-- The empty address book.  Both maps are empty; `nextActorId` is `4`,
     so an assigned id is never one of the reserved actors' (`bridgeActor`
-    `0`, `gasPoolActor` `1`, `ammReserveActor` `3`) nor the hole `2`.  No
+    `0`, `gasPoolActor` `1`, `courtActor` `2`, `ammReserveActor` `3`).  No
     reserved actor is registered here: a deployment registers the bridge's
-    identity at bootstrap, and nobody signs for the other two. -/
+    identity at bootstrap, and nobody signs for the other three. -/
 def empty : AddressBook where
   forward     := ∅
   reverse     := ∅
@@ -682,17 +682,20 @@ enforcement is needed. -/
 /-- The account that deposits run as. -/
 def bridgeActor : ActorId := 0
 
-/-! ## The two accounts that nobody signs for
+/-! ## The three accounts that nobody signs for
 
-`Bridge.binaryTable` refuses every action that either of them would sign,
-and no L2 action registers a key for them.  `ActorId 2` is a permanent
-hole: it named a sequencer's account, and whoever posts a turn is now paid
-at their own. -/
+`Bridge.binaryTable` refuses every action that one of them would sign,
+and no L2 action registers a key for them. -/
 
 /-- The gas pool.  It holds the ETH behind every unspent budget unit
     (`pool_covers_unspent_budget`): deposits and top-ups pay it, and it pays
     out only for units that `sellBudget` takes back. -/
 def gasPoolActor : ActorId := 1
+
+/-- The court.  It holds the money of every open deal
+    (`docs/planning/jury_design.md` §3); only a deal's own actions pay it
+    in or out. -/
+def courtActor : ActorId := 2
 
 /-- The swap pool's reserves, in ETH (`ResourceId 0`) and BOLD
     (`ResourceId 1`).  Deposits seed them. -/

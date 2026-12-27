@@ -17,7 +17,8 @@ Genesis Plan §8.11; design `docs/planning/governance_laws_design.md`.
 `RoomAction.apply` is the law of all six: the rooms after the action, or
 `none` where it does not apply.  `nextGovernance`
 (`Authority/GovernanceGate.lean`) runs it for a signed action.  A payout
-also moves money, by the ordinary transfer law out of `treasuryOf room`.
+also moves money, by the ordinary transfer law out of `treasuryOf room`,
+and so does a deal, whose record `nextDeals` writes.
 
 This module is not part of the trusted computing base.
 -/
@@ -79,14 +80,16 @@ theorem treasuryOf_ne {a : ActorId} (h : a < firstTreasury) (room : RoomId) :
 def RoomAction.payment? : RoomAction → Option (ResourceId × ActorId × ActorId × Amount)
   | .enact room _ (.payout resource recipient amount) =>
     some (resource, treasuryOf room, recipient, amount)
+  | .enact room _ (.deal terms) =>
+    some (terms.resource, treasuryOf room, Bridge.courtActor, terms.amount + terms.deposit)
   | _ => none
 
 /-- A payment comes out of a treasury. -/
 theorem RoomAction.payment?_ne {a : RoomAction} {r : ResourceId} {treasury recipient : ActorId}
     {amount : Amount} (h : a.payment? = some (r, treasury, recipient, amount)) {other : ActorId}
     (hother : other < firstTreasury) : treasury ≠ other := by
-  rcases a with _ | _ | _ | _ | _ | ⟨room, _, _ | _ | _⟩ <;> cases h
-  exact treasuryOf_ne hother room
+  rcases a with _ | _ | _ | _ | _ | ⟨room, _, _ | _ | _ | _⟩ <;>
+    cases h <;> exact treasuryOf_ne hother room
 
 /-! ## Rules and tallies -/
 
@@ -109,25 +112,26 @@ def VoteRule.valid (r : VoteRule) : Bool :=
 /-- The rules an effect writes are valid. -/
 def Effect.valid : Effect → Bool
   | .charter _ _ charterRule payoutRule => charterRule.valid && payoutRule.valid
-  | .officers _ _ | .payout _ _ _ => true
+  | .officers _ _ | .payout _ _ _ | .deal _ => true
 
 /-- The steward may stop any proposal but one that would replace it or the
     registrar: otherwise the seat would be permanent. -/
 def Effect.cancellable : Effect → Bool
   | .officers _ _ => false
-  | .charter _ _ _ _ | .payout _ _ _ => true
+  | .charter _ _ _ _ | .payout _ _ _ | .deal _ => true
 
 /-- The rule a proposal with this effect is voted under. -/
 def Room.ruleFor (r : Room) : Effect → VoteRule
-  | .payout _ _ _ => r.payoutRule
+  | .payout _ _ _ | .deal _ => r.payoutRule
   | .charter _ _ _ _ | .officers _ _ => r.charterRule
 
-/-- The room after an enacted effect.  A payout leaves it alone. -/
+/-- The room after an enacted effect.  A payout and a deal leave it
+    alone. -/
 def Room.enact (r : Room) : Effect → Room
   | .charter charterHash exitAddress charterRule payoutRule =>
     { r with charterHash, exitAddress, charterRule, payoutRule }
   | .officers registrar steward => { r with registrar, steward }
-  | .payout _ _ _ => r
+  | .payout _ _ _ | .deal _ => r
 
 /-- Enough members voted, and enough of them approved. -/
 def Proposal.passes (p : Proposal) : Bool :=
@@ -198,7 +202,7 @@ def RoomAction.apply (now : Turn) (signer : ActorId) (g : GovernanceState) :
     guard (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)
     let proposals := g.proposals.insert (room, number) { p with outcome := .enacted }
     match effect with
-    | .payout _ _ _ => return { g with proposals }
+    | .payout _ _ _ | .deal _ => return { g with proposals }
     | _ =>
       let r ← g.room? room
       return { g with proposals, rooms := g.rooms.insert room (r.enact effect) }

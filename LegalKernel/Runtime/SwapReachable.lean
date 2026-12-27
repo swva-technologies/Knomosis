@@ -59,7 +59,7 @@ def ReserveGuardedPolicy (P : AuthorityPolicy) : Prop :=
     signer is bound to its own balance, and a room pays from its treasury. -/
 @[api] theorem binaryTable_reserveGuarded : ReserveGuardedPolicy binaryTable.toPolicy := by
   intro signer act hauth
-  obtain ⟨_, hne, hu, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
+  obtain ⟨_, _, hne, hu, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
   cases act with
   | swap a => trivial
   | room a =>
@@ -71,6 +71,9 @@ def ReserveGuardedPolicy (P : AuthorityPolicy) : Prop :=
       simp only [Action.debits, h, Option.map_some, Option.toList_some, List.mem_singleton] at hd
       subst hd
       exact a.payment?_ne h (by decide : ammReserveActor < _)
+  | deal a =>
+    have hcourt : courtActor ≠ ammReserveActor := by decide
+    cases a <;> simp_all [Action.sparesReserve, Action.debits, Deals.DealAction.payment?]
   | _ =>
     simp_all [signerBinding, Action.sparesReserve, Action.debits, Action.principal?,
       unbackedMoverTags, Action.tag, gasPoolActor, ammReserveActor]
@@ -118,7 +121,7 @@ private theorem runtimeStep_tracked {cfg : RuntimeConfig} (hguard : ReserveGuard
     (hok : runtimeStep cfg es idx st = .ok es') {floor : Nat} {L : SwapLog}
     (h : Tracked floor L es.swaps (reserveOf es.base)) :
     Tracked floor (L ++ swapLog [st]) es'.swaps (reserveOf es'.base) := by
-  obtain ⟨hbase, _, _, _, _, _, _, hs⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨hbase, _, _, _, _, _, _, hs, _⟩ := runtimeStep_fields cfg es es' idx st hok
   obtain ⟨hadm, _⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   obtain ⟨action, signer, origin⟩ := st
   cases action with
