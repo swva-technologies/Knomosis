@@ -567,7 +567,10 @@ library DealSteps {
 
     /// @dev Begin a round.  Mirrors `JuryRound.begin`.
     function _begin(Round memory r, uint64 turn, uint64 places) private pure {
+        // A round's record may hold votes already: no reached state has one, but Lean
+        // begins anew from any.
         (r.begun, r.start, r.places) = (true, turn, places);
+        (r.forPayer, r.forPayee, r.decided) = (0, 0, Side.None);
     }
 
     /// @dev The votes cast.
