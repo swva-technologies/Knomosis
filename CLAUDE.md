@@ -442,7 +442,7 @@ TCB-tier property triggers the two-reviewer gate; any other needs one.
 | H, SC, SVC | One-step verifier over an SMT multiproof, which the L1 refuter runs | Complete; proved sound and complete; the two-party game is deleted (DG.1c) |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
 | SB, AX | L2 AMM, which clears in swap rounds (SR); L1-AMM excision (the L2 pool is the one venue; `Action` 8–12, 17, 18, 21–25 and `Event` 5–7, 13–15, 18, 19, 21–23 are permanent holes) | Complete |
-| JL | Deals whose money the ledger holds, and drawn juries that decide them (`docs/planning/jury_design.md`) | Complete here; Licio's pages (JL.5) open |
+| JL | Deals whose money the ledger holds, and drawn juries that decide them (`docs/planning/jury_design.md`) | Complete |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 107 closed, 5 superseded, 7 accepted, 7 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |

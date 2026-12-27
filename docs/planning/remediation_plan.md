@@ -1934,7 +1934,7 @@ before OP.7 looks at the laws and MV.2 closes over their bytes.
 | JL.3c | M | JL.1c | Done (2026-12-27): the exit pays open deals | `exit_claim_sound`, `exit_claim_complete` and `exit_covered` hold with deals |
 | JL.4a | L | JL.3a, JL.3c | Done (2026-12-27): solidity: the laws in a contract of their own, draws kept for 40 days instead of 32, the exit's claims; gas measured: the dearest segment, four closing deals, costs 8.3 million | Every law accepted and refused in the generated corpus; the dearest segment inside DG.7's bound |
 | JL.4b | L | JL.3a | Done (2026-12-27): Rust encoders, event decoders, indexer views and gateway pages | Cross-stack corpora green |
-| JL.5 | M | JL.4a, JL.4b | In the Licio repository: terms, offers, files and the juror's page, for room grants first | A dispute and an appeal run end to end against `knomosis-gateway` |
+| JL.5 | M | JL.4a, JL.4b | Done (2026-12-27, Licio 0.10.48): in the Licio repository: terms, offers, files and the juror's page, for room grants first | A dispute and an appeal run end to end against `knomosis-gateway` |
 
 ## 13. Milestones and schedule
 
