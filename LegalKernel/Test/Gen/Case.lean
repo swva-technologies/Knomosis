@@ -633,6 +633,9 @@ def bendDealAction (a : Deals.DealAction) : Gen Deals.DealAction := do
 def genDealStep (es : ExtendedState) (now : Governance.Turn) (draw : Nat → UInt64) (kind : Nat) :
     Gen (ActorId × Action) := do
   let s := es.deals
+  -- Now and then what only a later turn accepts: after the draw, or on the
+  -- day that calls more seats.
+  let now := now + (← weighted (pure 0) [(6, pure 0), (1, pure 3), (1, pure 240)])
   let signers := courtActor :: users
   let candidates : List (ActorId × Deals.DealAction) ← match kind with
     | 35 => (3 :: juryPools).mapM fun pool => do
@@ -653,7 +656,7 @@ def genDealStep (es : ExtendedState) (now : Governance.Turn) (draw : Nat → UIn
         pure (signer, .openDeal ((s.count? signer).getD 0) { t with last := now + UInt64.ofNat last })
     | _ => do
         let share ← range 0 900
-        let seat ← weighted (range 0 2) [(3, range 0 2), (1, range 0 30)]
+        let seat ← weighted (range 0 2) [(3, range 0 2), (2, range 0 8), (1, range 0 30)]
         let choice ← pick .payer [.payer, .payee]
         pure (s.deals.toList.flatMap fun (id, d) => signers.flatMap fun signer =>
           (dealMoves now draw signer share seat choice kind id d).map (signer, ·))
@@ -661,7 +664,7 @@ def genDealStep (es : ExtendedState) (now : Governance.Turn) (draw : Nat → UIn
   let any ← pick (← genActor, .accept (4, 9) 1) candidates
   let near ← pick any accepted
   let (signer, a) ← weighted (pure any)
-    [(6, pure near), (2, pure any), (1, pure (courtActor, near.2)), (3, do pure (near.1, ← bendDealAction near.2))]
+    [(6, pure near), (2, pure any), (1, pure (courtActor, near.2)), (6, do pure (near.1, ← bendDealAction near.2))]
   pure (signer, .deal a)
 
 /-! ## Policy tables -/
@@ -746,7 +749,8 @@ def genLimits (charge turn : Nat) : Gen Limits := do
 /-- One case. -/
 def genCase : Gen GenCase := do
   let es ← genState
-  let kind ← pick 0 liveActionTags
+  -- The last kinds of a deal have the most rules.
+  let kind ← weighted (pick 0 liveActionTags) [(4, pick 0 liveActionTags), (1, range 40 42)]
   -- An enactment usually comes in the turns a proposal that passed has, and
   -- an order in those of the last round.
   let passed := es.governance.proposals.toList.filter fun (_, p) =>
@@ -761,14 +765,16 @@ def genCase : Gen GenCase := do
         let open' := es.deals.deals.toList.filterMap fun (_, d) => do
           let r ← d.appeal.map (·.1) <|> d.first
           if r.decided.isSome then none else some (r.drawPeriod * Deals.drawTurns)
-        pure ((← pick dealEpoch open') + (← range 0 (Deals.juryTurns + 9)) - 3)
+        let since ← range 0 (Deals.juryTurns + 9)
+        pure ((← pick dealEpoch open') + (← weighted (pure since) [(3, pure since), (2, below 4)]) - 3)
     | 41, _, _ => do
         let rulings := es.deals.deals.toList.filterMap fun (_, d) =>
           if d.appeal.isSome then none else d.first.bind (·.decided) |>.map (·.1.toNat)
         pure ((← pick dealEpoch rulings) + (← range 0 (Deals.dayTurns + 9)))
     | 35, _, _ | 36, _, _ | 37, _, _ | 38, _, _ | 39, _, _ | 42, _, _ =>
         genDealTurn es.deals
-    | 33, _, some p => do pure (2 * p.number.toNat + (← weighted (below 2) [(4, below 2), (1, range 2 9)]))
+    | 33, _, some p => do pure (2 * p.number.toNat + (← weighted (below 2) [(4, below 2), (1, range 2 9)])
+        - (← weighted (pure 0) [(7, pure 0), (1, pure 2)]))
     | _, _, _ => range 0 9
   let idx := turn * Governance.slotsPerTurn + (← range 0 12)
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
@@ -778,7 +784,7 @@ def genCase : Gen GenCase := do
       let consent : LocalPolicy := ⟨[.allowTopUpFrom [signer]]⟩
       pure { es with localPolicies := es.localPolicies.insert (← pick 4 users) consent }
     -- A gas pool or an AMM reserve with no room left for its share.
-    else if kind = 19 && (← chance 1 4) then
+    else if kind = 19 && (← chance 1 2) then
       let full ← pick gasPoolActor [gasPoolActor, ammReserveActor]
       pure { es with base := setBalance es.base 0 full (Laws.maxAmount - 1 - (← below 3)) }
     else pure es
@@ -794,6 +800,24 @@ def genCase : Gen GenCase := do
         if ← chance 1 8 then
           pure { es with budgets := es.budgets.insert recipient (2 ^ 64 - 1 - (← range 0 units)) }
         else pure es
+    -- A pool that hardly has room to owe more.
+    | .swap (.settle ..) => do
+        let full := Laws.maxAmount - 1
+        let pool ← weighted (pure es.swaps.pool)
+          [ (6, pure es.swaps.pool)
+          , (1, pure (es.swaps.pool.map ({ · with owedX := full, owedY := full }))) ]
+        pure { es with swaps := { es.swaps with pool } }
+    -- A jury without places, or one that has cast every vote.
+    | .deal (.ballot id _ onAppeal ..) => do
+        let some d := es.deals.deal? id | pure es
+        let some r := d.round onAppeal | pure es
+        let full := UInt64.ofNat (Deals.jurySize onAppeal / 2)
+        let r ← weighted (pure r)
+          [ (6, pure r), (1, pure { r with places := 0 })
+          , (1, pure { r with forPayer := full, forPayee := full + 1 }) ]
+        let d := if onAppeal then { d with appeal := d.appeal.map fun (_, a) => (r, a) }
+          else { d with first := some r }
+        pure { es with deals := { es.deals with deals := es.deals.deals.insert id d } }
     | _ => pure es
   -- Often a policy of the signer's that has something to say of this action.
   let es ← if ← chance 1 4 then do

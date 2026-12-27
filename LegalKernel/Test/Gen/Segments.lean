@@ -167,7 +167,17 @@ def genAimedAction (es : ExtendedState) (draws : Nat → Option UInt64) (turn : 
   else if kind ∈ [33, 34] then genSwapStep es (UInt64.ofNat turn) kind
   else if 35 ≤ kind then
     let other ← word
-    genDealStep es (UInt64.ofNat turn) (fun period => (draws period).getD other) kind
+    let step ← genDealStep es (UInt64.ofNat turn) (fun period => (draws period).getD other) kind
+    match step with
+    | (signer, .deal (.ballot deal pool onAppeal seat place _ _ choice r pay)) =>
+        if ← chance 2 3 then return step
+        -- A draw of around the oldest that counts, or one that L1 never made.
+        let now := turn / periodTurns
+        let period ← pick 0 ((List.range' (now - min 34 now) 36).filter fun period =>
+          period + 34 < now + 5 || (draws period).isNone)
+        let random := (draws period).getD 0
+        pure (signer, .deal (.ballot deal pool onAppeal seat place (UInt64.ofNat period) random choice r pay))
+    | _ => pure step
   else
     let signer ← preferredSigner kind
     let key (key : PublicKey) : Gen PublicKey := do
