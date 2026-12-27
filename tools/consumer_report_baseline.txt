@@ -131,7 +131,6 @@ LegalKernel.Encoding.localPolicyClause_encode_injective
 LegalKernel.Encoding.localPolicyClause_roundtrip_empty
 LegalKernel.Encoding.nonce_encode_injective
 LegalKernel.Encoding.option_encode_injective
-LegalKernel.Encoding.option_roundtrip
 LegalKernel.Encoding.publicKey_encode_injective
 LegalKernel.Encoding.resourceId_encode_injective
 LegalKernel.Encoding.uInt16_encode_injective

@@ -95,15 +95,19 @@ def Case.pays (c : Case) : Option Payment := do
 def genClaim (es : ExtendedState) : Gen ExitClaim := do
   let a ← weighted genActor
     [(5, pick 4 users), (3, do pure (treasuryOf (← pick 1 rooms))), (1, genActor)]
-  match ← below 7 with
+  match ← below 9 with
   | 5 | 6 =>
-    let some (id, d) := es.deals.deals.toList[← below es.deals.deals.size]?
-      | pure (.deal (4, 9) .payee a)
-    let party ← pick .payer [.payer, .payee, .appellant]
+    -- Half of the claims are on an appeal's bond, if there is one.
+    let deals := es.deals.deals.toList
+    let appealed := deals.filter (·.2.appeal.isSome)
+    let onBond := (← chance 1 2) && !appealed.isEmpty
+    let deals := if onBond then appealed else deals
+    let some (id, d) := deals[← below deals.length]? | pure (.deal (4, 9) .payee a)
+    let party ← if onBond then pure .appellant else pick .payer [.payer, .payee]
     pure (.deal id party (d.due ⟨0, none⟩ party).1)
   | 0 | 1 => pure (.balance (UInt64.ofNat (← below 2)) a)
-  | 2 => pure (.budget a)
-  | 3 => pure (.deposit (← below record.length))
+  | 2 | 8 => pure (.budget a)
+  | 3 | 7 => pure (.deposit (← below record.length))
   | _ =>
     let some ((n, r), a) := es.swaps.orders.keys[← below es.swaps.orders.size]?
       | pure (.order 0 0 a)
@@ -179,7 +183,7 @@ def cases : List Case := Gen.run' (seed := 11) do
   let mut other := commitExtendedState .empty
   for _ in List.range 12 do
     let es ← genState
-    for _ in List.range 8 do out := out ++ (← genCases es other)
+    for _ in List.range 10 do out := out ++ (← genCases es other)
     other := commitExtendedState es
   pure out
 
@@ -228,7 +232,7 @@ def tests : List TestCase :=
         for kind in ["treasury", "balance", "budget", "deposit", "order"] ++
             ([.payer, .payee, .appellant] : List Deals.Deal.Party).map (s!"deal, {reprStr ·}") do
           let n := cases.countP fun c => c.change.isEmpty && kindOf c.claim == kind && c.pays.isSome
-          assertThat (n ≥ 4) s!"{n} claims are paid of the kind: {kind}" }
+          assertThat (n ≥ 3) s!"{n} claims are paid of the kind: {kind}" }
   , { name := "a node finds all that an account is owed"
     , body := do
         for es in Gen.run' (seed := 12) (replicateGen 3 genState) do

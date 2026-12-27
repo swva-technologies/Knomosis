@@ -54,7 +54,8 @@ private structure Ledger where
   base : State
   deals : DealState
 
-private abbrev Step := Turn × ActorId × DealAction
+/-- A turn, a signer and what it does. -/
+abbrev Step := Turn × ActorId × DealAction
 
 /-- One step: the deals move and the payment is made, or neither. -/
 private def step (l : Ledger) (s : Step) : Option Ledger := do
@@ -85,41 +86,45 @@ private def funded : Ledger where
 
 /-- Account 5 keeps pool 1, whose thirty places have accounts 100 to 129
     since turn 0. -/
-private def pooled : IO Ledger :=
-  accepts "the pool" funded <| (0, 5, .openPool 1 3000 6000) ::
+def poolSteps : List Step :=
+  (0, 5, .openPool 1 3000 6000) ::
     (List.range 30).map fun n => (0, 5, .setPlace 1 (.ofNat n) (.ofNat (100 + n)))
 
+/-- A ledger with that pool. -/
+private def pooled : IO Ledger :=
+  accepts "the pool" funded poolSteps
+
 /-- The deal, open and accepted. -/
-private def running : List Step := [(6700, 7, .openDeal 0 terms), (6701, 8, .accept (7, 0) 1)]
+def running : List Step := [(6700, 7, .openDeal 0 terms), (6701, 8, .accept (7, 0) 1)]
 
 /-- Both offers, 1,200 apart; the case is complete in turn 6,721. -/
-private def contested : List Step :=
+def contested : List Step :=
   running ++ [(6720, 7, .offer (7, 0) 1 900 textHash 1 0), (6721, 8, .offer (7, 0) 1 2100 textHash 1 300)]
 
 /-- The place that `random` gives a seat. -/
-private def drawn (random : UInt64) (onAppeal : Bool) (seat : Nat) : UInt64 :=
+def drawn (random : UInt64) (onAppeal : Bool) (seat : Nat) : UInt64 :=
   .ofNat (pick random (7, 0) onAppeal (.ofNat seat) % 30)
 
 /-- A draw that gives the ten first seats ten jurors, whatever the hash is. -/
-private def random : UInt64 :=
+def random : UInt64 :=
   let distinct (n : UInt64) := ((List.range 3).map (drawn n false) ++ (List.range 7).map (drawn n true)).Nodup
   .ofNat (((List.range 5000).find? fun n => distinct (.ofNat n)).getD 0)
 
 /-- The ballot of the juror drawn for a seat. -/
-private def ballot (now : Turn) (onAppeal : Bool) (seat : Nat) (choice : Side)
+def ballot (now : Turn) (onAppeal : Bool) (seat : Nat) (choice : Side)
     (period : UInt64 := if onAppeal then 116 else 114) : Step :=
   let place := drawn random onAppeal seat
   (now, 100 + place, .ballot (7, 0) 1 onAppeal (.ofNat seat) place period random choice 1 40)
 
 /-- The first jury picks the payee's offer, two to one. -/
-private def ruled : List Step :=
+def ruled : List Step :=
   contested ++ [ballot 6840 false 0 .payee, ballot 6841 false 1 .payer, ballot 6842 false 2 .payee]
 
 /-- The payer appeals. -/
-private def appealed : List Step := ruled ++ [(6843, 7, .appeal (7, 0) 1 1 280)]
+def appealed : List Step := ruled ++ [(6843, 7, .appeal (7, 0) 1 1 280)]
 
 /-- An anybody's closing of the deal, with these three payments. -/
-private def closing (toPayer toPayee : Amount) (rest : Amount := 0) (appellant : ActorId := 8) :
+def closing (toPayer toPayee : Amount) (rest : Amount := 0) (appellant : ActorId := 8) :
     DealAction := .close (7, 0) 1 1 8 appellant toPayer toPayee rest
 
 /-- What the payer, the payee and the court have, the first two less what
@@ -143,7 +148,7 @@ def ends : TestCase := {
         , ("the payee's alone", running ++ [(6720, 8, .offer (7, 0) 1 2100 textHash 1 300),
               (7440, 99, closing 1200 2400)], (-2100, 2100, 0))
         , ("the payee takes the payer's offer", contested.take 3 ++ [(6722, 8, closing 2400 900)], (-900, 900, 0))
-        , ("offers that meet", contested.take 3 ++ [(6721, 8, .offer (7, 0) 1 931 textHash 1 300),
+        , ("offers that meet", contested.take 3 ++ [(6721, 8, .offer (7, 0) 1 930 textHash 1 300),
               (6721, 99, closing 2385 1215)], (-915, 915, 0))
         , ("offers past each other", contested.take 3 ++ [(6721, 8, .offer (7, 0) 1 100 textHash 1 300),
               (6721, 99, closing 2800 800)], (-500, 500, 0))

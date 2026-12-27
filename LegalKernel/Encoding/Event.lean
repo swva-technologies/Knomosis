@@ -366,7 +366,7 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
       let (signer, s₂) ← Action.readUInt64Field s₁
       let (a, s₃) ← RoomAction.decodeFields (n + 1) s₂
       return (.room signer a, s₃)
-    else if 35 ≤ n then do
+    else if 35 ≤ n ∧ n ≤ 42 then do
       let (signer, s₂) ← Action.readUInt64Field s₁
       let (a, s₃) ← DealAction.decodeFields n s₂
       return (.deal signer a, s₃)

@@ -661,7 +661,7 @@ def genDealStep (es : ExtendedState) (now : Governance.Turn) (draw : Nat → UIn
   let any ← pick (← genActor, .accept (4, 9) 1) candidates
   let near ← pick any accepted
   let (signer, a) ← weighted (pure any)
-    [(6, pure near), (2, pure any), (3, do pure (near.1, ← bendDealAction near.2))]
+    [(6, pure near), (2, pure any), (1, pure (courtActor, near.2)), (3, do pure (near.1, ← bendDealAction near.2))]
   pure (signer, .deal a)
 
 /-! ## Policy tables -/
@@ -756,7 +756,17 @@ def genCase : Gen GenCase := do
         let (_, p) ← pick (⟨0, 0⟩, first) passed
         weighted (range 0 9)
           [(1, range 0 9), (4, do pure (p.closes + p.rule.delay.toNat + (← below p.rule.grace.toNat)))]
-    | 35, _, _ | 36, _, _ | 37, _, _ | 38, _, _ | 39, _, _ | 40, _, _ | 41, _, _ | 42, _, _ =>
+    -- A juror has a week from the draw, and an appeal a day from the ruling.
+    | 40, _, _ => do
+        let open' := es.deals.deals.toList.filterMap fun (_, d) => do
+          let r ← d.appeal.map (·.1) <|> d.first
+          if r.decided.isSome then none else some (r.drawPeriod * Deals.drawTurns)
+        pure ((← pick dealEpoch open') + (← range 0 (Deals.juryTurns + 9)) - 3)
+    | 41, _, _ => do
+        let rulings := es.deals.deals.toList.filterMap fun (_, d) =>
+          if d.appeal.isSome then none else d.first.bind (·.decided) |>.map (·.1.toNat)
+        pure ((← pick dealEpoch rulings) + (← range 0 (Deals.dayTurns + 9)))
+    | 35, _, _ | 36, _, _ | 37, _, _ | 38, _, _ | 39, _, _ | 42, _, _ =>
         genDealTurn es.deals
     | 33, _, some p => do pure (2 * p.number.toNat + (← weighted (below 2) [(4, below 2), (1, range 2 9)]))
     | _, _, _ => range 0 9
@@ -790,8 +800,18 @@ def genCase : Gen GenCase := do
       pure { es with localPolicies := es.localPolicies.insert signer (← genAimedPolicy action) }
     else pure es
   -- Often a signer that nothing but the rules keeps from acting.
-  let es ← if ← chance 1 2 then
-      pure { es with registry := es.registry.insert signer (mockPubKey signer.toNat)
+  let es ← if ← chance 1 2 then do
+      let paid : Option (ResourceId × ActorId × Laws.Credits) := match action with
+        | .deal a => a.payment? signer
+        | _ => none
+      let base := match paid with
+        | some (r, payer, cs) =>
+          let sum := cs.foldl (fun n (c : ActorId × Amount) => n + c.2) 0
+          if payer = signer then setBalance es.base r signer (max (getBalance es.base r signer) sum)
+          else es.base
+        | none => es.base
+      pure { es with base
+                     registry := es.registry.insert signer (mockPubKey signer.toNat)
                      budgets := es.budgets.insert signer (max 9 (es.budgets.balance signer)) }
     else pure es
   let expected := expectsNonce es signer

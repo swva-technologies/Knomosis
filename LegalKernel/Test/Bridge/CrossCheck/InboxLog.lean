@@ -41,7 +41,7 @@ def rules : InboxRules := ⟨bridge, fun _ _ _ => 0, fun _ => false⟩
 
 /-- A call after the one in `block`. -/
 def genCall (block : Nat) : Gen L1Call := do
-  let block := block + (← weighted (pure 0) [(8, pure 0), (3, below 20), (1, below 120)])
+  let block := block + (← weighted (pure 0) [(8, pure 0), (3, below 20), (1, below 600)])
   let who := InboxQueue.address ((← below 8) + 1)
   let random ← range 1 (2 ^ 168 - 1)
   let kind ← below 4

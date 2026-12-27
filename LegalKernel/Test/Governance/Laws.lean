@@ -54,12 +54,11 @@ def roomTerms : Deals.DealTerms :=
 def sampleRoomActions : List RoomAction :=
   [ opening, .setRole 1 7 true, .setRole 1 7 false
   , .propose 1 0 (.charter charterHash exitAddress rule rule), .propose 1 0 (.officers 7 8)
-  , .propose 1 0 (.payout 1 9 (2 ^ 255 + 1))
+  , .propose 1 0 (.payout 1 9 (2 ^ 255 + 1)), .propose 1 0 (.deal roomTerms)
   , .castVote 1 0 .approve, .castVote 1 0 .reject, .castVote 1 0 .abstain
   , .cancelProposal 1 0
   , .enact 1 0 (.charter charterHash exitAddress rule rule), .enact 1 0 (.officers 7 8)
-  , .enact 1 0 (.payout 1 9 (2 ^ 255 + 1))
-  , .propose 1 0 (.deal roomTerms), .enact 1 0 (.deal roomTerms) ]
+  , .enact 1 0 (.payout 1 9 (2 ^ 255 + 1)), .enact 1 0 (.deal roomTerms) ]
 
 /-- Take the steps in order; `none` as soon as one is refused. -/
 private def run (g : GovernanceState) (steps : List (Turn × ActorId × RoomAction)) :

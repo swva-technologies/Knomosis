@@ -74,7 +74,7 @@ status: approved
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.ActorId)
   (x2 : LegalKernel.Authority.Action),
@@ -372,7 +372,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.queued_ignores_nonce
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Authority.ExtendedState) (x2 : Nat)
   (x3 : LegalKernel.Authority.Action) (x4 : LegalKernel.ActorId)
@@ -392,7 +392,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.queued_needs_no_budget
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.Action) (x5 : LegalKernel.ActorId),
@@ -1418,7 +1418,7 @@ status: approved
 ```
 
 ## LegalKernel.Deals.Deal.ruling_is_an_offer
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Deals.Deal} {x1 : Nat},
   x0.Good x1 →
@@ -1429,7 +1429,7 @@ status: proposed
 ```
 
 ## LegalKernel.Deals.Deal.result_final
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Deals.Deal} {x1 x2 : LegalKernel.Governance.Turn}
   {x3 : LegalKernel.Deals.Deal.Result},
@@ -1437,7 +1437,7 @@ status: proposed
 ```
 
 ## LegalKernel.Deals.Deal.loser_pays
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Deals.Deal} {x1 : LegalKernel.Deals.Deal.Result},
   (x1.loser = Option.some LegalKernel.Deals.Side.payee →
@@ -1447,7 +1447,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.court_holds_what_it_owes
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
   LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
@@ -1461,7 +1461,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.deal_always_closes
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
   LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
@@ -1490,7 +1490,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.close_pays_what_is_held
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
   LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
@@ -1511,7 +1511,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.juror_is_drawn
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.LedgerAction) {x5 : LegalKernel.Deals.DealId}
@@ -1537,7 +1537,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.juror_votes_once
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
   (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
@@ -1546,7 +1546,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.tally_is_ballots
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
   LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
@@ -1717,7 +1717,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.ExitClaim.exit_claim_sound
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1738,7 +1738,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.ExitClaim.exit_claim_complete
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1759,7 +1759,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.ExitBook.exit_paid_once
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.Bridge.AddressBook)
   (x2 : List LegalKernel.Runtime.L1Deposit) (x3 : LegalKernel.Authority.ExtendedState)
@@ -1936,7 +1936,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.exit_covered
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Runtime.RuntimeConfig}
   {x2 : LegalKernel.Authority.PolicyTable} {x3 : List LegalKernel.ResourceId}

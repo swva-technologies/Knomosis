@@ -13,10 +13,13 @@ Remediation plan §4.3 and §12.5; design note `docs/planning/jury_design.md`.
 ## Review record
 
 - **2026-12-27.**  The owner approved the nine statements as written.
+- **2026-12-27.**  The owner approved the nine statements over runs of the
+  runtime, the four of the exit, and the three headlines that now name the
+  field `deals`.
 
-They speak of the model at the end of this packet, which has no
+The first nine speak of the model at the end of this packet, which has no
 signatures, action prices, assets or encodings.  JL.2 restates them over runs
-of the runtime, as SP2g's are, and those statements come back for approval.
+of the runtime, as SP2g's are.
 Seven are proved on the model; two were only tested, on 300,000 attempted
 random actions.
 
@@ -144,7 +147,7 @@ the court, and that no action but a deal's takes money from it; the binary's pol
 position 2^64.
 
 ### `deal_always_closes`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 Adds that the court has the money that the closing pays.
 
@@ -163,7 +166,7 @@ theorem deal_always_closes (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cf
 ```
 
 ### `close_pays_what_is_held`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 Also names the resource.
 
@@ -180,7 +183,7 @@ theorem close_pays_what_is_held (cfg : RuntimeConfig) (hguard : CourtGuardedPoli
 ```
 
 ### `ruling_is_an_offer`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
 
 Unchanged.  `deals_kept` proves `Deal.Good` of every deal of a run.
 
@@ -191,7 +194,7 @@ theorem ruling_is_an_offer {d : Deal} {now : Nat} (h : d.Good now) {t : Turn} {r
 ```
 
 ### `loser_pays`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
 
 Unchanged.
 
@@ -204,7 +207,7 @@ theorem loser_pays {d : Deal} {res : Result} :
 ```
 
 ### `result_final`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
 
 Unchanged.
 
@@ -214,7 +217,7 @@ theorem result_final {d : Deal} {now later : Turn} {res : Result}
 ```
 
 ### `juror_is_drawn`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 The ballot names L1's randomness.  `ballot_names_l1_draw` (`Runtime/ActionList.lean`) proves that a ballot the ledger runs names the number that L1 drew for that period, in the period before it.
 
@@ -234,7 +237,7 @@ theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat
 ```
 
 ### `juror_votes_once`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 Replaces `ballot_stays`: no ballot of the same juror in the same deal is logged twice, the appeal included.
 
@@ -244,7 +247,7 @@ theorem juror_votes_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Na
 ```
 
 ### `court_holds_what_it_owes`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 Now proved, for every resource.  The court can have more than it owes, because anybody can send it money, so this is `≤` and not `=`.
 
@@ -257,7 +260,7 @@ theorem court_holds_what_it_owes (cfg : RuntimeConfig) (hguard : CourtGuardedPol
 ```
 
 ### `tally_is_ballots`
-status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 Now proved.  The count is of the ballots that the run logged.
 
@@ -278,7 +281,7 @@ when the settled turns ended, and else as if nobody had decided
 statements of SP4 get one more argument.
 
 ### `exit_claim_sound`
-status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
+status: approved · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
 
 Adds `now`, the first turn after the last settled one.
 
@@ -293,7 +296,7 @@ theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : A
 ```
 
 ### `exit_claim_complete`
-status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
+status: approved · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
 
 The same.
 
@@ -308,7 +311,7 @@ theorem exit_claim_complete {H : ByteArray → ByteArray} (hH : Hash32 H) (book 
 ```
 
 ### `exit_paid_once`
-status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
+status: approved · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
 
 The same.
 
@@ -324,7 +327,7 @@ theorem exit_paid_once {H : ByteArray → ByteArray} (book : AddressBook) (recor
 ```
 
 ### `exit_covered`
-status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/ExitCover.lean`
+status: approved · unit: JL.3 · proved: `LegalKernel/Runtime/ExitCover.lean`
 
 The same, and three new conditions: nobody but a deal takes money from the court (`h_court`; the binary's policy guarantees it), the ledger starts without deals (`h_deals`), and positions are below 2^64 (`h_fits`; a deployment would need 64 billion years to pass it).
 
