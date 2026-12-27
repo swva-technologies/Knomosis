@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c02db3ea95f2af3c84e30842208178b42b13c2e6f578827444769d5341dcc4fc"
+    "source_digest": "d4b8dea3a1078bd0effa1d2c0ebb0bf91a2009040ce0f8b12df8648d266dfd91"
   },
   "summary": {
     "module_count": 199,
-    "declaration_count": 4530
+    "declaration_count": 4531
   },
   "modules": [
     {
@@ -17665,12 +17665,12 @@
     {
       "module": "runtime::knomosis-gateway::src::submit::pool",
       "path": "runtime/knomosis-gateway/src/submit/pool.rs",
-      "declaration_count": 31,
+      "declaration_count": 32,
       "declarations": [
         {
           "kind": "enum",
           "name": "SubmitError",
-          "line": 43,
+          "line": 47,
           "called": [
             "ResponseError",
             "from"
@@ -17679,7 +17679,7 @@
         {
           "kind": "struct",
           "name": "HostPool",
-          "line": 66,
+          "line": 70,
           "called": [
             "addr",
             "in_flight"
@@ -17688,13 +17688,13 @@
         {
           "kind": "impl",
           "name": "HostPool",
-          "line": 81,
+          "line": 85,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 85,
+          "line": 89,
           "called": [
             "addr",
             "in_flight",
@@ -17705,7 +17705,7 @@
         {
           "kind": "fn",
           "name": "submit",
-          "line": 111,
+          "line": 115,
           "called": [
             "Err",
             "SubmitError",
@@ -17724,7 +17724,7 @@
         {
           "kind": "fn",
           "name": "in_flight",
-          "line": 144,
+          "line": 148,
           "called": [
             "load"
           ]
@@ -17732,7 +17732,7 @@
         {
           "kind": "fn",
           "name": "idle_count",
-          "line": 150,
+          "line": 154,
           "called": [
             "len",
             "lock"
@@ -17741,7 +17741,7 @@
         {
           "kind": "fn",
           "name": "round_trip",
-          "line": 158,
+          "line": 162,
           "called": [
             "Attempt",
             "Err",
@@ -17757,7 +17757,7 @@
         {
           "kind": "fn",
           "name": "connect",
-          "line": 186,
+          "line": 190,
           "called": [
             "SubmitError",
             "addr",
@@ -17769,15 +17769,17 @@
         {
           "kind": "fn",
           "name": "pop_idle",
-          "line": 202,
+          "line": 206,
           "called": [
+            "conn",
+            "is_open",
             "lock"
           ]
         },
         {
           "kind": "fn",
           "name": "return_conn",
-          "line": 212,
+          "line": 222,
           "called": [
             "len",
             "lock",
@@ -17788,7 +17790,7 @@
         {
           "kind": "fn",
           "name": "acquire_permit",
-          "line": 225,
+          "line": 235,
           "called": [
             "Permit",
             "_",
@@ -17798,8 +17800,18 @@
         },
         {
           "kind": "fn",
+          "name": "is_open",
+          "line": 248,
+          "called": [
+            "_",
+            "conn",
+            "kind"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "is_timeout",
-          "line": 238,
+          "line": 262,
           "called": [
             "kind"
           ]
@@ -17807,7 +17819,7 @@
         {
           "kind": "enum",
           "name": "Attempt",
-          "line": 246,
+          "line": 270,
           "called": [
             "SubmitError",
             "VerdictResponse"
@@ -17816,7 +17828,7 @@
         {
           "kind": "struct",
           "name": "Permit",
-          "line": 258,
+          "line": 282,
           "called": [
             "HostPool",
             "pool"
@@ -17825,7 +17837,7 @@
         {
           "kind": "impl",
           "name": "Drop for Permit<'_>",
-          "line": 262,
+          "line": 286,
           "called": [
             "Permit",
             "_"
@@ -17834,7 +17846,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 263,
+          "line": 287,
           "called": [
             "in_flight",
             "pool"
@@ -17843,7 +17855,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 269,
+          "line": 293,
           "called": [
             "HostPool",
             "SubmitError",
@@ -17855,7 +17867,7 @@
         {
           "kind": "struct",
           "name": "MockHost",
-          "line": 284,
+          "line": 308,
           "called": [
             "accepted",
             "addr",
@@ -17866,13 +17878,13 @@
         {
           "kind": "impl",
           "name": "MockHost",
-          "line": 291,
+          "line": 315,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start",
-          "line": 292,
+          "line": 316,
           "called": [
             "Err",
             "Verdict",
@@ -17895,7 +17907,7 @@
         {
           "kind": "fn",
           "name": "serve_conn",
-          "line": 333,
+          "line": 357,
           "called": [
             "Err",
             "Verdict",
@@ -17914,7 +17926,7 @@
         {
           "kind": "impl",
           "name": "Drop for MockHost",
-          "line": 368,
+          "line": 392,
           "called": [
             "MockHost"
           ]
@@ -17922,7 +17934,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 369,
+          "line": 393,
           "called": [
             "_",
             "handle",
@@ -17934,7 +17946,7 @@
         {
           "kind": "fn",
           "name": "pool_for",
-          "line": 377,
+          "line": 401,
           "called": [
             "HostPool",
             "MockHost",
@@ -17945,7 +17957,7 @@
         {
           "kind": "fn",
           "name": "round_trips_and_reuses_one_connection",
-          "line": 382,
+          "line": 406,
           "called": [
             "_",
             "accepted",
@@ -17962,7 +17974,7 @@
         {
           "kind": "fn",
           "name": "reason_round_trips",
-          "line": 397,
+          "line": 421,
           "called": [
             "host",
             "pool",
@@ -17974,7 +17986,7 @@
         {
           "kind": "fn",
           "name": "read_deadline_maps_to_timeout",
-          "line": 406,
+          "line": 430,
           "called": [
             "Err",
             "addr",
@@ -17988,7 +18000,7 @@
         {
           "kind": "fn",
           "name": "connect_failure_is_mapped",
-          "line": 418,
+          "line": 442,
           "called": [
             "Err",
             "_",
@@ -18002,7 +18014,7 @@
         {
           "kind": "fn",
           "name": "saturation_returns_saturated",
-          "line": 432,
+          "line": 456,
           "called": [
             "Err",
             "host",
@@ -18015,18 +18027,15 @@
         },
         {
           "kind": "fn",
-          "name": "reconnects_after_host_drops_idle_connection",
-          "line": 450,
+          "name": "reconnects_after_the_host_closes_an_idle_connection",
+          "line": 474,
           "called": [
             "accepted",
             "host",
             "idle_count",
             "load",
-            "ok",
             "pool",
             "pool_for",
-            "pop_idle",
-            "return_conn",
             "submit",
             "verdict"
           ]
