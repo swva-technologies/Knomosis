@@ -208,12 +208,13 @@ def requestsDecode : TestCase := {
     for junk in [entry ++ [0], entry.dropLast, [], [255, 1, 2]] do
       ok (turnHead 2 16 60 ++ entryBytes 9 7 junk ++ after)
         (.follow 2 16 60 noFees [] [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
-    -- A ballot stays if it names what L1 drew, and L1 still has the draw.
+    -- A ballot stays if it names what L1 drew, from the draw's period on and
+    -- while L1 still has it.
     let ballot : Action := .deal (.ballot (7, 0) 1 false 0 0 9 5 .payer 0 20)
     let listed (position : Nat) (e : ReadEntry) := [(position, e), (position + 1, .queued 7 .revokeLocalPolicy)]
     let parts := [(9, .inr (7, ballot)), (10, .inr (7, .revokeLocalPolicy))]
-    for (turn, draws, stays) in ([(480, [(8, 6), (9, 5)], true), (2459, [(9, 5)], true),
-        (480, [(9, 6)], false), (480, [(8, 5)], false), (2460, [(9, 5)], false)] :
+    for (turn, draws, stays) in ([(540, [(8, 6), (9, 5)], true), (2459, [(9, 5)], true),
+        (540, [(9, 6)], false), (540, [(8, 5)], false), (539, [(9, 5)], false), (2460, [(9, 5)], false)] :
           List (Nat × List (Nat × UInt64) × Bool)) do
       let e : ReadEntry := if stays then .queued 7 ballot else .posted {} []
       ok (turnFrame turn parts (draws := draws)) (.follow turn 3272 0 noFees draws (listed (3272 * turn + 9) e))
@@ -419,12 +420,12 @@ def refusesFalseDraws : TestCase := {
   name := "a ballot that names a false draw is refused by name"
   body := withLog fun log => do
     let ballot (random : UInt64) : SignedAction :=
-      let action : Action := .deal (.ballot (7, 0) 1 false 0 0 1 random .payer 0 20)
+      let action : Action := .deal (.ballot (7, 0) 1 false 0 0 0 random .payer 0 20)
       ⟨action, 10, 0, sign (signingInput action 10 0 {} testDeploymentId), {}⟩
     let submit (random : UInt64) := request 0 (bytesOf (ballot random))
     let sv ← serverOn log
     let (_, _, replies) ← talk sv
-      [submit 5, turnFrame 0 [] (stop := 0) (lease := 60) (draws := [(1, 5)]), submit 6, submit 5]
+      [submit 5, turnFrame 0 [] (stop := 0) (lease := 60) (draws := [(0, 5)]), submit 6, submit 5]
     assertEq [((1 : UInt8), "FalseDraw"), (0, "1 0 0"), (1, "FalseDraw"), (1, "NotAdmissible")] replies
       "with no draw, another one and the true one, for a deal that is not there"
 }

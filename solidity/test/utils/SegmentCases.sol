@@ -122,7 +122,7 @@ abstract contract SegmentCases is SlotSigner {
         for (uint256 i = 0; i < c.draws.length; ++i) {
             if (c.draws[i].period == period && c.draws[i].random == random) {
                 ++ballots;
-                return c.turn / 60 < period + 32;
+                return period <= c.turn / 60 && c.turn / 60 < period + 32;
             }
         }
         return false;

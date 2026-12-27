@@ -1363,10 +1363,10 @@ components:
           description: What closing the deal now pays, if its result is final.
           oneOf: [{ $ref: '#/components/schemas/DealClosing' }, { type: 'null' }]
         payerGivesUp:
-          description: What closing it pays if the payer's agent does that now.
+          description: What closing it pays if the payer's agent gives up now.  Null once a jury sits or `closing` has the result.
           oneOf: [{ $ref: '#/components/schemas/DealClosing' }, { type: 'null' }]
         payeeGivesUp:
-          description: What closing it pays if the payee does that now.
+          description: What closing it pays if the payee gives up now.  Null once a jury sits or `closing` has the result.
           oneOf: [{ $ref: '#/components/schemas/DealClosing' }, { type: 'null' }]
     Deal:
       allOf:

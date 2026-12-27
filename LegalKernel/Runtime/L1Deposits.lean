@@ -141,10 +141,12 @@ def namedDraw? : Action → Option (Nat × UInt64)
   | _ => none
 
 /-- **Is a draw that the action names the one L1 recorded?**  `draws` has the
-    lowest 8 bytes of what L1 drew for each period. -/
+    lowest 8 bytes of what L1 drew for each period.  L1 draws for a period in
+    the one before; an action can name the draw once its period has begun. -/
 def trueDraw (draws : Nat → Option UInt64) (turn : Nat) (action : Action) : Bool :=
   (namedDraw? action).all fun (period, random) =>
-    turn / periodTurns < period + drawPeriods && draws period = some random
+    period ≤ turn / periodTurns && turn / periodTurns < period + drawPeriods &&
+      draws period = some random
 
 /-- The entry, or one that holds nothing where it names a false draw. -/
 def ListEntry.drawn (draws : Nat → Option UInt64) (turn : Nat) (e : ListEntry) : ListEntry :=

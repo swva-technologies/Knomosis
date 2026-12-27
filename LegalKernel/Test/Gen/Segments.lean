@@ -171,10 +171,11 @@ def genAimedAction (es : ExtendedState) (draws : Nat → Option UInt64) (turn : 
     match step with
     | (signer, .deal (.ballot deal pool onAppeal seat place _ _ choice r pay)) =>
         if ← chance 2 3 then return step
-        -- A draw of around the oldest that counts, or one that L1 never made.
+        -- A draw of around the oldest that counts, of the next period, or one
+        -- that L1 never made.
         let now := turn / periodTurns
         let period ← pick 0 ((List.range' (now - min 34 now) 36).filter fun period =>
-          period + 34 < now + 5 || (draws period).isNone)
+          period + 34 < now + 5 || now < period || (draws period).isNone)
         let random := (draws period).getD 0
         pure (signer, .deal (.ballot deal pool onAppeal seat place (UInt64.ofNat period) random choice r pay))
     | _ => pure step

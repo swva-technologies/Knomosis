@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "5097beb12a8c8d150b8ae8387d5081173838a30ef89c1d2ed1784da2e0161fde"
+    "source_digest": "c02db3ea95f2af3c84e30842208178b42b13c2e6f578827444769d5341dcc4fc"
   },
   "summary": {
     "module_count": 199,
-    "declaration_count": 4529
+    "declaration_count": 4530
   },
   "modules": [
     {
@@ -15721,41 +15721,44 @@
     {
       "module": "runtime::knomosis-gateway::src::reads::deals",
       "path": "runtime/knomosis-gateway/src/reads/deals.rs",
-      "declaration_count": 17,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "fn",
           "name": "actor_deals",
-          "line": 35,
+          "line": 37,
           "called": [
             "Index",
             "RouteOutcome",
             "_",
             "actor",
+            "bytes",
+            "cell",
             "collect",
             "deal",
             "deal_count_key",
             "deal_json",
             "deals",
             "deals_prefix",
+            "decode_count",
             "id",
             "index",
             "json",
             "key",
             "marks",
             "open_turn",
+            "opened",
             "parse_party_key",
             "read_failed",
             "scan",
             "turn",
-            "u64_cell",
             "view"
           ]
         },
         {
           "kind": "fn",
           "name": "deal_view",
-          "line": 61,
+          "line": 66,
           "called": [
             "DealId",
             "Index",
@@ -15774,7 +15777,7 @@
         {
           "kind": "fn",
           "name": "jury_view",
-          "line": 75,
+          "line": 80,
           "called": [
             "DRAW_TURNS",
             "DealId",
@@ -15821,7 +15824,7 @@
         {
           "kind": "fn",
           "name": "jury_pool_view",
-          "line": 129,
+          "line": 134,
           "called": [
             "Index",
             "RouteOutcome",
@@ -15843,7 +15846,7 @@
         {
           "kind": "fn",
           "name": "place_view",
-          "line": 148,
+          "line": 153,
           "called": [
             "Index",
             "RouteOutcome",
@@ -15866,7 +15869,7 @@
         {
           "kind": "fn",
           "name": "drawn",
-          "line": 164,
+          "line": 169,
           "called": [
             "InboxReader",
             "RouteOutcome",
@@ -15879,7 +15882,7 @@
         {
           "kind": "fn",
           "name": "deal",
-          "line": 178,
+          "line": 183,
           "called": [
             "Deal",
             "DealId",
@@ -15897,7 +15900,7 @@
         {
           "kind": "fn",
           "name": "juror",
-          "line": 185,
+          "line": 190,
           "called": [
             "Deal",
             "JuryRound",
@@ -15921,7 +15924,7 @@
         {
           "kind": "fn",
           "name": "deal_json",
-          "line": 202,
+          "line": 207,
           "called": [
             "Deal",
             "DealId",
@@ -15951,7 +15954,7 @@
         {
           "kind": "fn",
           "name": "round_json",
-          "line": 239,
+          "line": 250,
           "called": [
             "JuryRound",
             "Value",
@@ -15966,7 +15969,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 252,
+          "line": 263,
           "called": [
             "Deal",
             "JuryPool",
@@ -15978,9 +15981,11 @@
             "ballot_key",
             "body",
             "deal_count_key",
+            "deal_json",
             "deal_key",
             "deal_view",
             "deals_prefix",
+            "encode_count",
             "encode_deal",
             "encode_jury_pool",
             "encode_place",
@@ -15996,7 +16001,7 @@
         {
           "kind": "const",
           "name": "TERMS",
-          "line": 265,
+          "line": 278,
           "called": [
             "Terms",
             "amount",
@@ -16008,7 +16013,7 @@
         {
           "kind": "const",
           "name": "PLACE",
-          "line": 279,
+          "line": 292,
           "called": [
             "Place",
             "actor",
@@ -16018,7 +16023,7 @@
         {
           "kind": "fn",
           "name": "disputed",
-          "line": 286,
+          "line": 299,
           "called": [
             "Deal",
             "TERMS",
@@ -16028,8 +16033,25 @@
         },
         {
           "kind": "fn",
+          "name": "a_final_result_is_the_only_way_to_close_a_deal",
+          "line": 311,
+          "called": [
+            "Deal",
+            "TERMS",
+            "accepted",
+            "as_str",
+            "deal",
+            "deal_json",
+            "offered",
+            "open",
+            "turn",
+            "way"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "a_deal_renders_what_each_way_to_close_it_pays",
-          "line": 298,
+          "line": 328,
           "called": [
             "Deal",
             "TERMS",
@@ -16041,6 +16063,7 @@
             "deal_key",
             "deal_view",
             "deals_prefix",
+            "encode_count",
             "encode_deal",
             "index",
             "json",
@@ -16055,7 +16078,7 @@
         {
           "kind": "fn",
           "name": "a_jury_has_the_places_that_l1_drew",
-          "line": 355,
+          "line": 385,
           "called": [
             "CURSOR_KEY",
             "PLACE",
@@ -16091,7 +16114,7 @@
         {
           "kind": "fn",
           "name": "a_pool_and_a_place_render_the_contract_shapes",
-          "line": 408,
+          "line": 438,
           "called": [
             "JuryPool",
             "PLACE",

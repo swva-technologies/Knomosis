@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2708bcb638ae212c965eef4e2a8abf11d29e8931c75ace0b36fcd129b88be665"
+    "source_digest": "317cd835d90e7a237c13a43cbd6a99c37e9f93e86818cf3ed17800e15d0ddfad"
   },
   "summary": {
     "module_count": 496,
@@ -42608,7 +42608,7 @@
         {
           "kind": "def",
           "name": "trueDraw",
-          "line": 144,
+          "line": 145,
           "called": [
             "Action",
             "action",
@@ -42622,7 +42622,7 @@
         {
           "kind": "def",
           "name": "ListEntry.drawn",
-          "line": 149,
+          "line": 151,
           "called": [
             "ListEntry",
             "action",
@@ -42635,7 +42635,7 @@
         {
           "kind": "theorem",
           "name": "ListEntry.trueDraw_of_drawn",
-          "line": 153,
+          "line": 155,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -42659,7 +42659,7 @@
         {
           "kind": "theorem",
           "name": "ListEntry.depositId?_drawn",
-          "line": 174,
+          "line": 176,
           "called": [
             "ListEntry",
             "ListEntry.drawn",
@@ -42672,7 +42672,7 @@
         {
           "kind": "def",
           "name": "runList",
-          "line": 181,
+          "line": 183,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -42687,7 +42687,7 @@
         {
           "kind": "structure",
           "name": "DepositsFromL1",
-          "line": 186,
+          "line": 188,
           "called": [
             "BridgeBackedPolicy",
             "BridgeGenesisOk",
@@ -42703,7 +42703,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_bridge",
-          "line": 200,
+          "line": 202,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -42718,7 +42718,7 @@
         {
           "kind": "def",
           "name": "creditAt",
-          "line": 208,
+          "line": 210,
           "called": [
             "DepositId",
             "L1Deposit",
@@ -42729,7 +42729,7 @@
         {
           "kind": "structure",
           "name": "Credited",
-          "line": 214,
+          "line": 216,
           "called": [
             "BridgeGenesisOk",
             "DepositId",
@@ -42745,7 +42745,7 @@
         {
           "kind": "theorem",
           "name": "books_step",
-          "line": 222,
+          "line": 224,
           "called": [
             "BridgeBackedPolicy",
             "BridgeGenesisOk",
@@ -42764,7 +42764,7 @@
         {
           "kind": "theorem",
           "name": "credited_other",
-          "line": 231,
+          "line": 233,
           "called": [
             "Credited",
             "DepositId",
@@ -42792,7 +42792,7 @@
         {
           "kind": "theorem",
           "name": "deposit_bridge",
-          "line": 254,
+          "line": 256,
           "called": [
             "BridgeState",
             "DepositId",
@@ -42805,7 +42805,7 @@
         {
           "kind": "theorem",
           "name": "credited_deposit",
-          "line": 263,
+          "line": 265,
           "called": [
             "BridgeAccepts",
             "Credited",
@@ -42836,7 +42836,7 @@
         {
           "kind": "def",
           "name": "depositIds",
-          "line": 306,
+          "line": 308,
           "called": [
             "DepositId",
             "ListEntry"
@@ -42845,7 +42845,7 @@
         {
           "kind": "theorem",
           "name": "credited_runList",
-          "line": 310,
+          "line": 312,
           "called": [
             "BridgeAccepts",
             "Credited",
@@ -42881,7 +42881,7 @@
         {
           "kind": "theorem",
           "name": "credited_genesis",
-          "line": 348,
+          "line": 350,
           "called": [
             "Credited",
             "DepositsFromL1",
@@ -42900,7 +42900,7 @@
         {
           "kind": "theorem",
           "name": "credits_le_record",
-          "line": 358,
+          "line": 360,
           "called": [
             "L1Deposit",
             "ResourceId",
@@ -42913,7 +42913,7 @@
         {
           "kind": "theorem",
           "name": "books_runList",
-          "line": 398,
+          "line": 400,
           "called": [
             "BridgeAccepts",
             "BridgeGenesisOk",
@@ -42935,7 +42935,7 @@
         {
           "kind": "theorem",
           "name": "only_recorded_deposits_credited",
-          "line": 411,
+          "line": 413,
           "called": [
             "BridgeAccepts",
             "DepositsFromL1",
@@ -42958,7 +42958,7 @@
         {
           "kind": "theorem",
           "name": "amountBounded_of_supply",
-          "line": 424,
+          "line": 426,
           "called": [
             "ActorId",
             "Amount",
@@ -42973,7 +42973,7 @@
         {
           "kind": "theorem",
           "name": "deposit_pre",
-          "line": 429,
+          "line": 431,
           "called": [
             "Action.toTransition",
             "AmountBounded",
@@ -42999,7 +42999,7 @@
         {
           "kind": "theorem",
           "name": "deposit_always_applies",
-          "line": 464,
+          "line": 466,
           "called": [
             "Action.fieldsBounded",
             "Action.tag",
@@ -65845,7 +65845,7 @@
         {
           "kind": "def",
           "name": "genOurState",
-          "line": 190,
+          "line": 191,
           "called": [
             "ExtendedState",
             "Gen",
@@ -65857,7 +65857,7 @@
         {
           "kind": "def",
           "name": "genPosted",
-          "line": 198,
+          "line": 199,
           "called": [
             "ExtendedState",
             "Gen",
@@ -65884,7 +65884,7 @@
         {
           "kind": "def",
           "name": "genPostedSlots",
-          "line": 215,
+          "line": 216,
           "called": [
             "ExtendedState",
             "Gen",
@@ -65904,7 +65904,7 @@
         {
           "kind": "def",
           "name": "genBatch",
-          "line": 227,
+          "line": 228,
           "called": [
             "Action",
             "ActorId",
@@ -65941,7 +65941,7 @@
         {
           "kind": "def",
           "name": "genSegment",
-          "line": 262,
+          "line": 263,
           "called": [
             "Gen",
             "GenSegment",
@@ -65972,7 +65972,7 @@
         {
           "kind": "def",
           "name": "genSegments",
-          "line": 292,
+          "line": 293,
           "called": [
             "GenSegment",
             "genSegment",
@@ -65983,7 +65983,7 @@
         {
           "kind": "def",
           "name": "batchAbi",
-          "line": 298,
+          "line": 299,
           "called": [
             "Abi",
             "Batch",
@@ -65999,7 +65999,7 @@
         {
           "kind": "def",
           "name": "states",
-          "line": 310,
+          "line": 311,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -66013,7 +66013,7 @@
         {
           "kind": "def",
           "name": "askedSteps",
-          "line": 317,
+          "line": 318,
           "called": [
             "ExtendedState",
             "L1Deposit",
@@ -66032,7 +66032,7 @@
         {
           "kind": "def",
           "name": "caseAbi",
-          "line": 325,
+          "line": 326,
           "called": [
             "Abi",
             "Batch",
@@ -66056,7 +66056,7 @@
         {
           "kind": "def",
           "name": "segmentLine",
-          "line": 340,
+          "line": 341,
           "called": [
             "GenSegment",
             "askedSteps",
@@ -66073,7 +66073,7 @@
         {
           "kind": "def",
           "name": "write",
-          "line": 350,
+          "line": 351,
           "called": [
             "Rng.ofSeed",
             "isKeccak256Linked",
@@ -66084,7 +66084,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 363,
+          "line": 364,
           "called": [
             "CommittedState.bundle_of",
             "CommittedState.of",
@@ -73318,7 +73318,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 246,
+          "line": 247,
           "called": [
             "TestCase",
             "accepted",
@@ -73342,7 +73342,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 271,
+          "line": 272,
           "called": [
             "History",
             "TestCase",
@@ -73362,7 +73362,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 295,
+          "line": 296,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -73394,7 +73394,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 326,
+          "line": 327,
           "called": [
             "TestCase",
             "assertEq",
@@ -73413,7 +73413,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 338,
+          "line": 339,
           "called": [
             "TestCase",
             "assertThat",
@@ -73429,7 +73429,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 347,
+          "line": 348,
           "called": [
             "Action",
             "ActorId",
@@ -73446,7 +73446,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 354,
+          "line": 355,
           "called": [
             "Action",
             "CommittedState.of",
@@ -73480,7 +73480,7 @@
         {
           "kind": "def",
           "name": "followsPrices",
-          "line": 395,
+          "line": 396,
           "called": [
             "PostingFees",
             "TestCase",
@@ -73502,7 +73502,7 @@
         {
           "kind": "def",
           "name": "refusesFalseDraws",
-          "line": 417,
+          "line": 418,
           "called": [
             "Action",
             "SignedAction",
@@ -73527,7 +73527,7 @@
         {
           "kind": "def",
           "name": "refusesPastLimits",
-          "line": 433,
+          "line": 434,
           "called": [
             "TestCase",
             "assertEq",
@@ -73545,7 +73545,7 @@
         {
           "kind": "def",
           "name": "choosesForRelayers",
-          "line": 445,
+          "line": 446,
           "called": [
             "PostingFees",
             "SignedAction",
@@ -73571,7 +73571,7 @@
         {
           "kind": "def",
           "name": "answersWatchers",
-          "line": 476,
+          "line": 477,
           "called": [
             "ExtendedState",
             "ListEntry",
@@ -73610,7 +73610,7 @@
         {
           "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 509,
+          "line": 510,
           "called": [
             "Action",
             "SignedAction",
@@ -73637,7 +73637,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 540,
+          "line": 541,
           "called": [
             "TestCase",
             "assertEq",
@@ -73653,7 +73653,7 @@
         {
           "kind": "def",
           "name": "provesWithdrawals",
-          "line": 558,
+          "line": 559,
           "called": [
             "Action",
             "TestCase",
@@ -73692,7 +73692,7 @@
         {
           "kind": "def",
           "name": "tellsWhatIsOwed",
-          "line": 600,
+          "line": 601,
           "called": [
             "TestCase",
             "assertEq",
@@ -73723,7 +73723,7 @@
         {
           "kind": "def",
           "name": "eventsFrom",
-          "line": 635,
+          "line": 636,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -73741,7 +73741,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 651,
+          "line": 652,
           "called": [
             "TestCase",
             "assertEq",
@@ -73766,7 +73766,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 671,
+          "line": 672,
           "called": [
             "TestCase",
             "after",
@@ -73789,7 +73789,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 691,
+          "line": 692,
           "called": [
             "TestCase",
             "assertEq",
@@ -73808,7 +73808,7 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 707,
+          "line": 708,
           "called": [
             "Action",
             "LedgerAction",
@@ -73841,7 +73841,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 748,
+          "line": 749,
           "called": [
             "Server",
             "Stream",
@@ -73858,7 +73858,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 760,
+          "line": 761,
           "called": [
             "Action",
             "LedgerAction",
@@ -73895,7 +73895,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 800,
+          "line": 801,
           "called": [
             "TestCase",
             "assertEq",
@@ -73911,7 +73911,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 812,
+          "line": 813,
           "called": [
             "CommittedState",
             "CommittedState.of",
@@ -73960,7 +73960,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 860,
+          "line": 861,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",

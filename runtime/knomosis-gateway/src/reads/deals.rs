@@ -19,7 +19,9 @@ use knomosis_indexer::deal::{jury_size, Deal, DealId, JuryRound, Outcome, Side, 
 use knomosis_indexer::deal_view::{
     ballot_key, deal_count_key, deal_key, deals_prefix, jury_pool_key, parse_party_key, place_key,
 };
-use knomosis_indexer::decoder::{decode_deal, decode_jury_pool, decode_place, decode_side};
+use knomosis_indexer::decoder::{
+    decode_count, decode_deal, decode_jury_pool, decode_place, decode_side,
+};
 use knomosis_l1::inbox::InboxReader;
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::{json, Value};
@@ -28,7 +30,7 @@ use crate::events::decode::{side, terms};
 use crate::http::RouteOutcome;
 use crate::index::Index;
 use crate::problem::Problem;
-use crate::reads::{absent, cell, open_turn, read_failed, u64_cell, view};
+use crate::reads::{absent, cell, open_turn, read_failed, view};
 
 /// `GET /v1/actors/{actor}/deals` — the open deals the account has a part
 /// in, and the number that its next one takes.
@@ -47,9 +49,12 @@ pub fn actor_deals(index: &Index, actor: u64) -> RouteOutcome {
                 Ok(deal_json(id, &deal(snap, id)?, turn))
             })
             .collect::<Result<Vec<_>, RouteOutcome>>()?;
+        let opened = cell(snap, &deal_count_key(actor))?
+            .map_or(Ok(0), |bytes| decode_count(&bytes))
+            .map_err(|e| read_failed("corrupt deal counter", &e))?;
         Ok(json!({
             "actorId": actor.to_string(),
-            "nextDeal": u64_cell(snap, &deal_count_key(actor))?.to_string(),
+            "nextDeal": opened.to_string(),
             "turn": turn.to_string(),
             "deals": deals,
         }))
@@ -213,6 +218,12 @@ fn deal_json(id: DealId, d: &Deal, turn: u64) -> Value {
             "appellant": d.appellant().to_string(),
         })
     };
+    // Once the result is final, closing the deal pays that and nothing else.
+    let result = d.outcome(turn);
+    let gives_up = |side| match &result {
+        Some(_) => None,
+        None => d.give_up(side).map(closing),
+    };
     json!({
         "payer": id.0.to_string(),
         "deal": id.1.to_string(),
@@ -230,9 +241,9 @@ fn deal_json(id: DealId, d: &Deal, turn: u64) -> Value {
         "deposit": d.terms.deposit().to_string(),
         "jurorPay": d.pay().to_string(),
         "bond": d.bond().to_string(),
-        "closing": d.outcome(turn).map(closing),
-        "payerGivesUp": d.give_up(Side::Payer).map(closing),
-        "payeeGivesUp": d.give_up(Side::Payee).map(closing),
+        "payerGivesUp": gives_up(Side::Payer),
+        "payeeGivesUp": gives_up(Side::Payee),
+        "closing": result.map(closing),
     })
 }
 
@@ -251,7 +262,7 @@ fn round_json(round: &JuryRound) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::{actor_deals, deal_view, jury_pool_view, jury_view, place_view};
+    use super::{actor_deals, deal_json, deal_view, jury_pool_view, jury_view, place_view};
     use crate::mock_l1::MockL1;
     use crate::reads::testing::{body, index};
     use knomosis_indexer::cursor::CURSOR_KEY;
@@ -259,7 +270,9 @@ mod tests {
     use knomosis_indexer::deal_view::{
         ballot_key, deal_count_key, deal_key, deals_prefix, jury_pool_key, place_key,
     };
-    use knomosis_indexer::decoder::{encode_deal, encode_jury_pool, encode_place, encode_side};
+    use knomosis_indexer::decoder::{
+        encode_count, encode_deal, encode_jury_pool, encode_place, encode_side,
+    };
     use knomosis_storage::storage::Storage;
     use serde_json::json;
 
@@ -296,6 +309,23 @@ mod tests {
     }
 
     #[test]
+    fn a_final_result_is_the_only_way_to_close_a_deal() {
+        let open = Deal {
+            by_payer: Some(600),
+            offered: 0,
+            accepted: true,
+            ..Deal::open(TERMS)
+        };
+        let ways = |turn| {
+            let deal = deal_json((7, 2), &open, turn);
+            ["closing", "payerGivesUp", "payeeGivesUp"]
+                .map(|way| deal[way]["payeeShare"].as_str().map(str::to_owned))
+        };
+        assert_eq!(ways(719), [None, Some("3000".into()), Some("600".into())]);
+        assert_eq!(ways(720), [Some("600".into()), None, None]);
+    }
+
+    #[test]
     fn a_deal_renders_what_each_way_to_close_it_pays() {
         let list = [
             &deals_prefix(9)[..],
@@ -311,7 +341,7 @@ mod tests {
         };
         let (_dir, _writer, reads) = index(&[
             (&deal_key((7, 2)), &encode_deal(&open)),
-            (&deal_count_key(7), &3u64.to_be_bytes()),
+            (&deal_count_key(7), &encode_count(3)),
             (&list, &[]),
         ]);
         let deal = json!({

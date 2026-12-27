@@ -228,11 +228,12 @@ contract KnomosisRefuter is IKnomosisRefuter {
         if (found) _step(r, LedgerAction(kind, fields, b.account, true, 0, 0, 0, false), none, w);
     }
 
-    /// @dev Whether a ballot names the draw that L1 recorded for a period not
-    ///      too long before its own.  Mirrors `Bridge.trueDraw`.
+    /// @dev Whether a ballot names the draw that L1 recorded for its own
+    ///      period, or for one not too long before.  Mirrors `Runtime.trueDraw`.
     function _trueDraw(uint256 turn, bytes memory fields) private view returns (bool) {
         (uint256 period, uint64 random) = StepWrites.namedDraw(fields);
-        if (turn / ClaimClock.PERIOD_TURNS >= period + ClaimClock.DRAW_PERIODS) return false;
+        uint256 now_ = turn / ClaimClock.PERIOD_TURNS;
+        if (now_ < period || now_ >= period + ClaimClock.DRAW_PERIODS) return false;
         uint256 draw = INBOX.drawOf(period);
         // A juror's draw has eight bytes, and 0 is no draw.
         // forge-lint: disable-next-line(unsafe-typecast)
