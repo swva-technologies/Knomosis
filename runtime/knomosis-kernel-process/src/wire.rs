@@ -345,7 +345,7 @@ pub struct OwedRequest {
 /// A payment that somebody can have of `KnomosisBridge`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Payment {
-    /// What it is for: a balance, the budget, an order or a deposit.
+    /// What it is for: a balance, the budget, an order, a deal or a deposit.
     pub what: String,
     /// The resource.
     pub resource: u64,
