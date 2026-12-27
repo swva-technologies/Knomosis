@@ -154,14 +154,23 @@ e2e:
 # `DeploySepolia.s.sol` deploys every contract in a transaction of its own and
 # writes `deployments/<network>.json`.  A real one needs SEPOLIA_RPC_URL,
 # ETHERSCAN_API_KEY and a signer; `deploy.sepolia.env.example` lists the rest.
+#
+# The step verifier and its laws are compiled alone, and the script refuses
+# them unless their bytes are those that `verification/` proves.
+.PHONY: step-verifier
+step-verifier:
+	FOUNDRY_PROFILE=deploy forge build --force src/contracts/KnomosisStepVMRoot.sol
+
+DEPLOY := FOUNDRY_PROFILE=deploy forge script script/
+
 .PHONY: deploy-sepolia-dryrun
-deploy-sepolia-dryrun:
+deploy-sepolia-dryrun: step-verifier
 	mkdir -p deployments
 	# Both have no default.  Here: a made-up root, and the binary's default
 	# table (`knomosis policy-table` with no genesis flags).
 	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.dryrun.genesis" | sed "s/..$$/02/") \
 	KNOMOSIS_POLICY_TABLE=0x040000000000000000040000000000000000000100000000000000000100000000000000 \
-		forge script script/DeploySepolia.s.sol
+		$(DEPLOY)DeploySepolia.s.sol
 
 # Signer selection keeps the funded key OUT of argv / `ps` / `/proc`:
 #   KNOMOSIS_DEPLOYER_ACCOUNT — a Foundry keystore account name (RECOMMENDED;
@@ -177,14 +186,14 @@ deploy-sepolia-dryrun:
 DEPLOY_GAS := --gas-estimate-multiplier 110
 
 .PHONY: deploy-sepolia
-deploy-sepolia:
+deploy-sepolia: step-verifier
 	@if [ -z "$$SEPOLIA_RPC_URL" ]; then echo "error: SEPOLIA_RPC_URL not set" >&2; exit 1; fi
 	mkdir -p deployments
 	@if [ -n "$$KNOMOSIS_DEPLOYER_ACCOUNT" ]; then \
-		forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow $(DEPLOY_GAS) --account "$$KNOMOSIS_DEPLOYER_ACCOUNT"; \
+		$(DEPLOY)DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow $(DEPLOY_GAS) --account "$$KNOMOSIS_DEPLOYER_ACCOUNT"; \
 	elif [ -n "$$PRIVATE_KEY" ]; then \
 		echo "WARNING: PRIVATE_KEY is passed on the command line (ps/proc-visible). Prefer KNOMOSIS_DEPLOYER_ACCOUNT (a forge keystore) for a funded key." >&2; \
-		forge script script/DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow $(DEPLOY_GAS) --private-key "$$PRIVATE_KEY"; \
+		$(DEPLOY)DeploySepolia.s.sol --rpc-url sepolia --broadcast --verify --slow $(DEPLOY_GAS) --private-key "$$PRIVATE_KEY"; \
 	else \
 		echo "error: set KNOMOSIS_DEPLOYER_ACCOUNT (a forge keystore, recommended) or PRIVATE_KEY (raw key, shadow-testnet only)" >&2; exit 1; \
 	fi
@@ -193,11 +202,11 @@ deploy-sepolia:
 # policy table is KNOMOSIS_POLICY_TABLE, or one that allows every kind, and the
 # ledger starts from KNOMOSIS_GENESIS_STATE_COMMIT, or from a made-up root.
 .PHONY: deploy-local
-deploy-local:
+deploy-local: step-verifier
 	mkdir -p deployments
 	KNOMOSIS_GENESIS_STATE_COMMIT=$${KNOMOSIS_GENESIS_STATE_COMMIT:-$$(cast keccak "knomosis.local.genesis" | sed "s/..$$/02/")} \
 	KNOMOSIS_POLICY_TABLE=$${KNOMOSIS_POLICY_TABLE:-0x040000000000000000040000000000000000000100000000000000000100000000000000} \
-	forge script script/DeploySepoliaLocal.s.sol \
+	$(DEPLOY)DeploySepoliaLocal.s.sol \
 		--rpc-url anvil --broadcast --start-fresh --slow $(DEPLOY_GAS) \
 		--private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 

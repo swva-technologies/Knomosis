@@ -25,7 +25,7 @@ pre-state, a signed action and its log index.  `genCases seed n` is a
 pure function of its arguments, so a corpus entry is reproduced from its seed and position alone.
 
 **Shape of the draws.**  States live over eight actors (the four
-reserved ones, `bridgeActor` to `ammReserveActor`, and four users) and
+reserved ones, `bridgeActor` to `ammReserveActor`, and four `users`) and
 three resources (the two mirrored legs and one plain resource), small
 enough that two draws often touch the same cell.  Each sub-state is
 populated sparsely, so a cell a step opens is sometimes present and
@@ -42,14 +42,15 @@ that signer; the nonce is
 usually the expected one; the signature usually passes `mockVerify`.
 The policy table is the binary's own, for the gas pool and the AMM
 reserve, or one with a rule drawn against the action, so that every
-refusal of a table is exercised too.  A room
-or swap action is usually drawn from those the rooms or the swap rounds
-accept in the case's turn.
+refusal of a table is exercised too.  A room, swap or deal action is
+usually drawn from those the ledger accepts in the case's turn.  The deals
+run from turn `dealEpoch` on, since a juror sits only after four weeks, so
+the turn of a deal's case is one that matters to a deal of its state.
 
 **Well-formedness.**  `wellFormed` is what the runtime maintains and
 the commitment assumes: every balance and bridge amount is under
 `Laws.maxAmount`, every pending withdrawal sits at its own id below
-`nextWdId`, every room and swap record fits its encoding.  The distribution test checks every generated state
+`nextWdId`, every room, swap and deal record fits its encoding.  The distribution test checks every generated state
 against it.
 -/
 
@@ -65,8 +66,11 @@ open LegalKernel.Test.MockCrypto
 
 /-! ## The universe -/
 
-/-- The actors a case draws from: the three reserved ones, then users. -/
-def actors : List ActorId := [bridgeActor, gasPoolActor, ammReserveActor, 4, 5, 6, 7]
+/-- The accounts of people. -/
+def users : List ActorId := [4, 5, 6, 7]
+
+/-- The actors a case draws from: the four reserved ones, then users. -/
+def actors : List ActorId := [bridgeActor, gasPoolActor, courtActor, ammReserveActor] ++ users
 
 /-- The resources a case draws from: the ETH and BOLD legs and one more. -/
 def resources : List ResourceId := [0, 1, 2]
@@ -166,20 +170,115 @@ def genRule : Gen Governance.VoteRule := do
 /-- A hash of the one admitted length. -/
 def genHash : Gen ByteArray := do pure ⟨Array.replicate 32 (UInt8.ofNat (← below 256))⟩
 
-/-- An effect of any kind.  A payout sometimes goes back into a treasury. -/
-def genEffect : Gen Governance.Effect := do
-  match ← below 4 with
+/-! ### Deals -/
+
+/-- The turn in which the first cases begin: four weeks after the first
+    jurors joined. -/
+def dealEpoch : Nat := 6720
+
+/-- The jury pools a case draws from. -/
+def juryPools : List Deals.PoolId := [1, 2]
+
+/-- An amount that a deal can hold: small, now and then within three of the
+    largest that fits. -/
+def genDealAmount (most : Nat) : Gen Amount :=
+  weighted (range 0 most) [(15, range 0 most), (1, do pure (Swaps.sizeLimit - 1 - (← below 3)))]
+
+/-- Terms, usually ones that a deal can be opened with. -/
+def genTerms (payer : ActorId) : Gen Deals.DealTerms := do
+  let own ← weighted (pure payer) [(9, pure payer), (1, pick 4 users)]
+  let agent ← if Governance.firstTreasury ≤ payer then pick 4 users else pure own
+  let payee ← weighted (pick 4 users) [(9, pick 4 (users.filter (· ≠ agent))), (1, genActor)]
+  let amount ← weighted (range 6 900) [(12, range 6 900), (1, genDealAmount 6)]
+  pure { text := ← genHash, resource := ← genResource, payer, agent, payee, pool := ← pick 1 juryPools
+         amount, fallback := ← range 0 amount, last := UInt64.ofNat (dealEpoch + (← range 5 60))
+         minPay := ← weighted (range 1 (amount / 3)) [(4, range 1 (min 9 (amount / 3))), (4, range 1 (amount / 3)), (1, range 0 (amount / 2))] }
+
+/-- A jury's round that began in turn `start`, at any stage. -/
+def genJuryRound (appeal : Bool) (start places : Nat) : Gen Deals.JuryRound := do
+  let size := Deals.jurySize appeal
+  let forPayer ← range 0 (size / 2 + 1)
+  let forPayee ← range 0 (min (size / 2 + 1) (size - forPayer))
+  let last := start + 120 + (← range 0 300)
+  let decided : Option (Governance.Turn × Deals.Side) :=
+    if size < 2 * forPayer then some (UInt64.ofNat last, .payer)
+    else if size < 2 * forPayee then some (UInt64.ofNat last, .payee) else none
+  pure ⟨UInt64.ofNat start, UInt64.ofNat places, UInt64.ofNat forPayer, UInt64.ofNat forPayee, decided⟩
+
+/-- A deal at any stage; `places` is how many its pool has. -/
+def genDeal (t : Deals.DealTerms) (places : Nat) : Gen Deals.Deal := do
+  let turn := dealEpoch + (← range 0 40)
+  let fresh : Deals.Deal := ⟨t, false, none, none, 0, none, none⟩
+  let running := { fresh with accepted := true }
+  let first := { running with offered := UInt64.ofNat turn }
+  let stage ← below 12
+  if stage = 0 then return fresh
+  if stage = 1 then return running
+  if stage = 2 then return { first with byPayer := some (← range 0 t.amount) }
+  if stage = 3 then return { first with byPayee := some (← range 0 t.amount) }
+  let x ← range 0 t.amount
+  let y ← range x t.amount
+  let both := { first with byPayer := some x, byPayee := some y }
+  if both.meets then return both
+  let round ← genJuryRound false turn places
+  let case := { both with first := some round }
+  match round.decided with
+  | some (at_, winner) =>
+    if ← chance 1 3 then return case
+    let appeal ← genJuryRound true (at_.toNat + (← range 0 239)) places
+    let appellant := if winner = .payer then t.payee else t.agent
+    return { case with appeal := some (appeal, appellant) }
+  | none => return case
+
+/-- Pools with a few places each, and deals at any stage.  A room's deals have
+    the numbers of its proposals. -/
+def genDeals : Gen Deals.DealState := do
+  let mut s := Deals.DealState.empty
+  for pool in juryPools do
+    if ← chance 7 8 then
+      let places ← weighted (range 1 4) [(8, range 1 4), (1, pure 0)]
+      let limit := genDealAmount 3000
+      let p : Deals.JuryPool :=
+        ⟨← pick 4 users, UInt64.ofNat places, ← limit, ← limit, ← genDealAmount 900⟩
+      s := { s with pools := s.pools.insert pool p }
+      for i in List.range places do
+        let left ← weighted (pure none)
+          [(4, pure none), (2, do pure (some (UInt64.ofNat (dealEpoch + (← range 0 60)))))]
+        let place : Deals.Place := ⟨← pick 4 users, UInt64.ofNat (← range 0 20), left⟩
+        s := { s with places := s.places.insert (pool, UInt64.ofNat i) place }
+  for payer in users ++ rooms.map Governance.treasuryOf do
+    for number in ([0, 1, 2] : List UInt64) do
+      if ← chance 1 3 then
+        let t ← genTerms payer
+        let places := (s.pool? t.pool).elim 0 (·.places.toNat)
+        s := { s with deals := s.deals.insert (payer, number) (← genDeal t places) }
+        for juror in users do
+          if ← chance 1 8 then
+            s := { s with ballots := s.ballots.insert ((payer, number), juror) (← pick .payer [.payer, .payee]) }
+    if payer < Governance.firstTreasury && (← chance 2 3) then
+      let count ← weighted (range 1 3) [(9, range 1 3), (1, pure (2 ^ 64 - 1))]
+      s := { s with counts := s.counts.insert payer (UInt64.ofNat count) }
+  pure s
+
+/-- An effect of any kind for a room.  A payout sometimes goes back into a
+    treasury, and a deal is sometimes another room's. -/
+def genEffect (room : Governance.RoomId) : Gen Governance.Effect := do
+  match ← below 5 with
+  | 4 => do
+    let payer ← weighted (pure room) [(7, pure room), (1, pick 1 rooms)]
+    pure (.deal { ← genTerms (Governance.treasuryOf payer) with
+      amount := ← range 6 30, fallback := ← range 0 6, minPay := ← range 1 2 })
   | 0 => pure (.charter (← genHash) (← genEthAddress) (← genRule) (← genRule))
   | 1 => pure (.officers (← genActor) (← genActor))
   | _ => pure (.payout (← genResource)
-           (← pick 4 (Governance.treasuryOf 1 :: actors.drop 3)) (← range 0 12))
+           (← pick 4 (Governance.treasuryOf 1 :: users)) (← range 0 12))
 
 /-- Rooms part way through their votes: a member joined in one of the
     first turns, a proposal opened in one of the next, and a counter is
     sometimes full. -/
 def genGovernance : Gen Governance.GovernanceState := do
   let mut g := Governance.GovernanceState.empty
-  let user := pick 4 (actors.drop 3)
+  let user := pick 4 users
   let counter := weighted (range 0 4) [(15, range 0 4), (1, pure (2 ^ 64 - 1))]
   for room in rooms do
     if ← chance 2 3 then
@@ -188,20 +287,20 @@ def genGovernance : Gen Governance.GovernanceState := do
           exitAddress := ← genEthAddress, members := UInt64.ofNat (← counter)
           charterRule := ← genRule, payoutRule := ← genRule }
       g := { g with rooms := g.rooms.insert room r }
-      for a in actors.drop 3 do
+      for a in users do
         if ← chance 2 3 then
           g := { g with roles := g.roles.insert (room, a) (UInt64.ofNat (← range 0 3)) }
       for number in ([0, 1] : List Governance.ProposalId) do
         if ← chance 2 3 then
           let p : Governance.Proposal :=
-            { effect := ← genEffect, rule := ← genRule
+            { effect := ← genEffect room, rule := ← genRule
               opened := UInt64.ofNat (← range 1 5)
               electorate := UInt64.ofNat (← range 0 4), approve := UInt64.ofNat (← counter)
               reject := UInt64.ofNat (← counter), abstain := UInt64.ofNat (← counter)
               outcome := ← weighted (pure .pending)
                 [(6, pure .pending), (1, pure .enacted), (1, pure .cancelled)] }
           g := { g with proposals := g.proposals.insert (room, number) p }
-          for a in actors.drop 3 do
+          for a in users do
             if ← chance 1 3 then
               let choice ← pick .approve [.approve, .reject, .abstain]
               g := { g with votes := g.votes.insert ((room, number), a) choice }
@@ -256,9 +355,15 @@ def genState : Gen ExtendedState := do
     for a in actors do
       if ← chance 1 2 then base := setBalance base r a (← genBalance)
   -- Some users, and the pool, hold enough ETH to buy budget units.
-  for a in gasPoolActor :: actors.drop 3 do
+  for a in gasPoolActor :: users do
     if ← chance 1 2 then
       base := setBalance base 0 a (weiPerBudgetUnit * (← range 1 12) + (← below 3))
+  -- The court usually holds what its deals say.
+  let deals ← genDeals
+  for r in resources do
+    if ← chance 5 6 then
+      let held := (deals.deals.toList.filter (·.2.terms.resource = r)).map (·.2.held) |>.sum
+      base := setBalance base r courtActor (min held (Laws.maxAmount - 1))
   -- The reserve usually holds more than a round needs to start.
   if ← chance 3 4 then
     for r in resources do
@@ -278,7 +383,7 @@ def genState : Gen ExtendedState := do
     if ← chance 1 2 then
       budgets := budgets.insert a (← genCounter 12)
   let mut policies : LocalPolicies := ∅
-  for a in actors.drop 3 do
+  for a in users do
     if ← chance 1 3 then policies := policies.insert a (← genLocalPolicy)
   let mut consumed : Std.TreeMap DepositId DepositRecord compare := ∅
   for d in List.range 6 do
@@ -294,11 +399,11 @@ def genState : Gen ExtendedState := do
           amount := ← range 1 40, maxFee := ← range 0 40,
           position := ← range 0 20, wdId := w }
   pure { base, nonces, registry, bridge := { consumed, pending, nextWdId }, localPolicies := policies, budgets,
-         governance := ← genGovernance, swaps := ← genSwaps base }
+         governance := ← genGovernance, swaps := ← genSwaps base, deals }
 
 /-- What the runtime keeps true of every state and the commitment
-    relies on: balances and bridge amounts under `Laws.maxAmount`, room
-    and swap records that fit their encoding, and every pending withdrawal
+    relies on: balances and bridge amounts under `Laws.maxAmount`, room,
+    swap and deal records that fit their encoding, and every pending withdrawal
     stored at its own id below `nextWdId`. -/
 def wellFormed (es : ExtendedState) : Bool :=
   es.base.balances.toList.all (fun p => p.2.toList.all (fun q => decide (q.2 < Laws.maxAmount))) &&
@@ -309,7 +414,9 @@ def wellFormed (es : ExtendedState) : Bool :=
   es.governance.proposals.toList.all (fun p => decide (Encoding.Effect.fieldsBounded p.2.effect)) &&
   es.swaps.pool.all (fun p => decide (Encoding.Round.fieldsBounded p.round ∧ p.fits)) &&
   es.swaps.rounds.toList.all (fun p => decide (Encoding.Round.fieldsBounded p.2.round)) &&
-  es.swaps.orders.toList.all (fun p => decide (p.2.amount < Swaps.sizeLimit))
+  es.swaps.orders.toList.all (fun p => decide (p.2.amount < Swaps.sizeLimit)) &&
+  es.deals.pools.toList.all (fun p => decide (Encoding.JuryPool.fieldsBounded p.2)) &&
+  es.deals.deals.toList.all (fun p => decide (Encoding.Deal.fieldsBounded p.2))
 
 /-! ## Actions -/
 
@@ -375,23 +482,23 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
 def genRoomStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
     Gen (ActorId × Action) := do
   let g := es.governance
-  let effect ← genEffect
   let proposals := g.proposals.toList
   let candidates : List Governance.RoomAction ← match kind with
     | 26 => rooms.mapM fun room => do
         pure (.openRoom room (← genActor) (← genActor) (← genHash) (← genEthAddress)
           (← genRule) (← genRule))
-    | 27 => pure (rooms.flatMap fun room => (actors.drop 3).flatMap fun a =>
+    | 27 => pure (rooms.flatMap fun room => users.flatMap fun a =>
         [.setRole room a true, .setRole room a false])
-    | 28 => pure (rooms.flatMap fun room =>
-        ([0, 1, 2] : List Governance.ProposalId).map fun n => .propose room n effect)
+    | 28 => rooms.flatMapM fun room => do
+        let effect ← genEffect room
+        pure (([0, 1, 2] : List Governance.ProposalId).map fun n => .propose room n effect)
     | 29 => do
         let choice ← pick .approve [.approve, .reject, .abstain]
         pure (proposals.map fun (key, _) => .castVote key.1 key.2 choice)
     | 30 => pure (proposals.map fun (key, _) => .cancelProposal key.1 key.2)
-    | _  => pure (proposals.flatMap fun (key, p) =>
-        [.enact key.1 key.2 p.effect, .enact key.1 key.2 effect])
-  let steps := (actors.drop 3).flatMap fun signer => candidates.map fun a => (signer, Action.room a)
+    | _  => proposals.flatMapM fun (key, p) => do
+        pure [.enact key.1 key.2 p.effect, .enact key.1 key.2 (← genEffect key.1)]
+  let steps := users.flatMap fun signer => candidates.map fun a => (signer, Action.room a)
   -- A member's proposal counts as accepted whatever its rules, so that
   -- the rules alone sometimes refuse one.
   let accepted := steps.filter fun (signer, a) =>
@@ -437,6 +544,129 @@ def genSwapStep (es : ExtendedState) (now : Governance.Turn) (kind : Nat) :
   weighted (pure any)
     [(2, pick any accepted), (2, pick any short), (4, pick any full), (1, pure any)]
 
+/-- The turns from which something else applies to a deal. -/
+def dealTurns (d : Deals.Deal) : List Nat :=
+  let round (r : Deals.JuryRound) : List Nat :=
+    let drawn := r.drawPeriod * Deals.drawTurns
+    [drawn, drawn + Deals.dayTurns, r.start.toNat + Deals.juryTurns] ++
+      r.decided.toList.map fun (t, _) => t.toNat + Deals.dayTurns
+  d.terms.last.toNat :: (d.offered.toNat + Deals.answerTurns) ::
+    (d.first.toList ++ d.appeal.toList.map (·.1)).flatMap round
+
+/-- A turn near one that matters to the deals of `s`. -/
+def genDealTurn (s : Deals.DealState) : Gen Nat := do
+  let left := s.places.toList.filterMap fun (_, p) =>
+    p.left.map (·.toNat + Deals.juryTurns + Deals.dayTurns)
+  let turns := s.deals.toList.flatMap (dealTurns ·.2)
+  let near ← weighted (pick dealEpoch turns) [(8, pick dealEpoch turns), (1, pick dealEpoch left)]
+  weighted (pure near)
+    [(3, pure near), (1, pure (near - 1)), (2, do pure (near + (← range 0 60))), (3, range dealEpoch (dealEpoch + 60))]
+
+/-- What the signer might do about a deal in turn `now`, with every amount as
+    the rules have it.  `draw` is what is drawn for a period. -/
+def dealMoves (now : Governance.Turn) (draw : Nat → UInt64) (signer : ActorId)
+    (share : Amount) (seat : Nat) (choice : Deals.Side) (kind : Nat) (id : Deals.DealId)
+    (d : Deals.Deal) : List Deals.DealAction :=
+  let t := d.terms
+  match kind with
+  | 38 => [.accept id t.pool]
+  | 39 =>
+    let deposit := if d.sideOf signer = some .payee then t.deposit else 0
+    [.offer id t.pool (share % (t.amount + 1)) t.text t.resource deposit]
+  | 40 => [false, true].filterMap fun onAppeal => do
+      let r ← d.round onAppeal
+      let random := draw r.drawPeriod
+      let seat := UInt64.ofNat (seat % r.seats onAppeal now)
+      let place := UInt64.ofNat (Deals.pick random id onAppeal seat % r.places.toNat)
+      pure (.ballot id t.pool onAppeal seat place (UInt64.ofNat r.drawPeriod) random choice t.resource d.pay)
+  | 41 => [.appeal id t.pool t.resource d.bond]
+  | _ =>
+    let results := (d.result now).toList ++ ((d.sideOf signer).map d.giveUp).toList
+    results.map fun res =>
+      let (toPayer, toPayee, rest) := d.split res
+      .close id t.pool t.resource t.payee d.appellant toPayer toPayee rest
+
+/-- The same action with one field changed. -/
+def bendDealAction (a : Deals.DealAction) : Gen Deals.DealAction := do
+  let which ← below 7
+  let off (n : Nat) := if which % 2 = 0 then n + 1 else n - 1
+  match a with
+  | .openPool pool x y => pure (.openPool pool y x)
+  | .setPlace pool place juror => pure (.setPlace pool (place + 1) juror)
+  | .openDeal number t => pure (match which with
+    | 0 => .openDeal (number + 1) t
+    | 1 => .openDeal number { t with payee := t.payer }
+    | 2 => .openDeal number { t with payee := courtActor }
+    | 3 => .openDeal number { t with agent := t.payee }
+    | 4 => .openDeal number { t with fallback := t.amount + 1 }
+    | 5 => .openDeal number { t with minPay := t.amount / 3 + 1 }
+    | _ => .openDeal number { t with minPay := 0 })
+  | .accept deal pool => pure (if which < 4 then .accept deal (3 - pool) else .accept (deal.1, deal.2 + 1) pool)
+  | .offer deal pool share file r deposit => pure (match which with
+    | 0 => .offer deal (3 - pool) share file r deposit
+    | 1 => .offer deal pool share file (r + 1) deposit
+    | 2 => .offer deal pool (2 ^ 113) file r deposit
+    | _ => .offer deal pool share file r (off deposit))
+  | .ballot deal pool onAppeal seat place period random choice r pay => pure (match which with
+    | 0 => .ballot deal (3 - pool) onAppeal seat place period random choice r pay
+    | 1 => .ballot deal pool onAppeal (seat + 7) place period random choice r pay
+    | 2 => .ballot deal pool onAppeal seat (place + 1) period random choice r pay
+    | 3 => .ballot deal pool onAppeal seat place (period + 1) random choice r pay
+    | 4 => .ballot deal pool onAppeal seat place period (random + 1) choice r pay
+    | 5 => .ballot deal pool onAppeal seat place period random choice (r + 1) pay
+    | _ => .ballot deal pool onAppeal seat place period random choice r (off pay))
+  | .appeal deal pool r bond => pure (match which with
+    | 0 => .appeal deal (3 - pool) r bond
+    | 1 => .appeal deal pool (r + 1) bond
+    | _ => .appeal deal pool r (off bond))
+  | .close deal pool r payee appellant x y z => pure (match which with
+    | 0 => .close deal (3 - pool) r payee appellant x y z
+    | 1 => .close deal pool (r + 1) payee appellant x y z
+    | 2 => .close deal pool r (payee + 1) appellant x y z
+    | 3 => .close deal pool r payee (appellant + 1) x y z
+    | 4 => .close deal pool r payee appellant (off x) y z
+    | 5 => .close deal pool r payee appellant x (off y) z
+    | _ => .close deal pool r payee appellant x y (z + 1))
+
+/-- A deal action of constructor index `kind` and its signer, usually a pair
+    the deals of `es` accept in turn `now`. -/
+def genDealStep (es : ExtendedState) (now : Governance.Turn) (draw : Nat → UInt64) (kind : Nat) :
+    Gen (ActorId × Action) := do
+  let s := es.deals
+  -- Now and then what only a later turn accepts: after the draw, or on the
+  -- day that calls more seats.
+  let now := now + (← weighted (pure 0) [(6, pure 0), (1, pure 3), (1, pure 240)])
+  let signers := courtActor :: users
+  let candidates : List (ActorId × Deals.DealAction) ← match kind with
+    | 35 => (3 :: juryPools).mapM fun pool => do
+        pure (← pick 4 users, .openPool pool (← genDealAmount 3000) (← genDealAmount 3000))
+    | 36 => juryPools.flatMapM fun pool => do
+        let juror ← weighted (pure 0) [(1, pure 0), (2, pick 4 users)]
+        let places := (s.pool? pool).elim 1 (·.places.toNat + 1)
+        pure (users.flatMap fun signer => (List.range (min places 6)).map fun place =>
+          (signer, .setPlace pool (UInt64.ofNat place) juror))
+    | 37 => signers.mapM fun signer => do
+        let t ← genTerms signer
+        let last ← weighted (pure 5) [(8, range 1 60), (1, pure 0)]
+        -- Usually an amount that the signer has.
+        let held := getBalance es.base t.resource signer
+        let t ← if held < 40 then pure t else do
+          let amount ← range 6 (min 900 (held * 3 / 4))
+          pure { t with amount, fallback := ← range 0 amount, minPay := ← range 1 (amount / 40 + 1) }
+        pure (signer, .openDeal ((s.count? signer).getD 0) { t with last := now + UInt64.ofNat last })
+    | _ => do
+        let share ← range 0 900
+        let seat ← weighted (range 0 2) [(3, range 0 2), (2, range 0 8), (1, range 0 30)]
+        let choice ← pick .payer [.payer, .payee]
+        pure (s.deals.toList.flatMap fun (id, d) => signers.flatMap fun signer =>
+          (dealMoves now draw signer share seat choice kind id d).map (signer, ·))
+  let accepted := candidates.filter fun (signer, a) => (a.apply now signer s).isSome
+  let any ← pick (← genActor, .accept (4, 9) 1) candidates
+  let near ← pick any accepted
+  let (signer, a) ← weighted (pure any)
+    [(6, pure near), (2, pure any), (1, pure (courtActor, near.2)), (6, do pure (near.1, ← bendDealAction near.2))]
+  pure (signer, .deal a)
+
 /-! ## Policy tables -/
 
 /-- A grant of a kind.  Half of them have one limit, a cap near the amount
@@ -456,7 +686,7 @@ def genGrant (a : Action) (kind : Nat) : Gen KindGrant := do
     one that allows everything, which leaves the ledger's own rules. -/
 def genCaseTable (signer : ActorId) (a : Action) : Gen PolicyTable := do
   let kind := a.tag
-  let other ← range 0 34
+  let other ← range 0 42
   let rule (kinds : List Nat) : Gen PolicyRule := do
     pure { grants := ← kinds.mapM (genGrant a), otherKinds := ← chance 2 3 }
   let drawn : Gen PolicyTable := do
@@ -492,8 +722,8 @@ def GenCase.config (c : GenCase) : RuntimeConfig :=
     which they refuse), any actor otherwise. -/
 def preferredSigner (kind : Nat) : Gen ActorId :=
   if kind ∈ [13, 19] then pure bridgeActor
-  else if kind ∈ [20, 32] then weighted (pick 4 (actors.drop 3))
-    [(5, pick 4 (actors.drop 3)), (1, pure gasPoolActor)]
+  else if kind ∈ [20, 32] then weighted (pick 4 users)
+    [(5, pick 4 users), (1, pure gasPoolActor)]
   else genActor
 
 /-- How L1's inbox records an action under an account: the bridge's holds the
@@ -519,7 +749,8 @@ def genLimits (charge turn : Nat) : Gen Limits := do
 /-- One case. -/
 def genCase : Gen GenCase := do
   let es ← genState
-  let kind ← pick 0 liveActionTags
+  -- The last kinds of a deal have the most rules.
+  let kind ← weighted (pick 0 liveActionTags) [(4, pick 0 liveActionTags), (1, range 40 42)]
   -- An enactment usually comes in the turns a proposal that passed has, and
   -- an order in those of the last round.
   let passed := es.governance.proposals.toList.filter fun (_, p) =>
@@ -529,7 +760,21 @@ def genCase : Gen GenCase := do
         let (_, p) ← pick (⟨0, 0⟩, first) passed
         weighted (range 0 9)
           [(1, range 0 9), (4, do pure (p.closes + p.rule.delay.toNat + (← below p.rule.grace.toNat)))]
-    | 33, _, some p => do pure (2 * p.number.toNat + (← weighted (below 2) [(4, below 2), (1, range 2 9)]))
+    -- A juror has a week from the draw, and an appeal a day from the ruling.
+    | 40, _, _ => do
+        let open' := es.deals.deals.toList.filterMap fun (_, d) => do
+          let r ← d.appeal.map (·.1) <|> d.first
+          if r.decided.isSome then none else some (r.drawPeriod * Deals.drawTurns)
+        let since ← range 0 (Deals.juryTurns + 9)
+        pure ((← pick dealEpoch open') + (← weighted (pure since) [(3, pure since), (2, below 4)]) - 3)
+    | 41, _, _ => do
+        let rulings := es.deals.deals.toList.filterMap fun (_, d) =>
+          if d.appeal.isSome then none else d.first.bind (·.decided) |>.map (·.1.toNat)
+        pure ((← pick dealEpoch rulings) + (← range 0 (Deals.dayTurns + 9)))
+    | 35, _, _ | 36, _, _ | 37, _, _ | 38, _, _ | 39, _, _ | 42, _, _ =>
+        genDealTurn es.deals
+    | 33, _, some p => do pure (2 * p.number.toNat + (← weighted (below 2) [(4, below 2), (1, range 2 9)])
+        - (← weighted (pure 0) [(7, pure 0), (1, pure 2)]))
     | _, _, _ => range 0 9
   let idx := turn * Governance.slotsPerTurn + (← range 0 12)
   let signer ← weighted genActor [(7, preferredSigner kind), (3, genActor)]
@@ -537,14 +782,17 @@ def genCase : Gen GenCase := do
   -- drawn policy rarely does.
   let es ← if kind = 20 && (← chance 1 2) then do
       let consent : LocalPolicy := ⟨[.allowTopUpFrom [signer]]⟩
-      pure { es with localPolicies := es.localPolicies.insert (← pick 4 (actors.drop 3)) consent }
+      pure { es with localPolicies := es.localPolicies.insert (← pick 4 users) consent }
     -- A gas pool or an AMM reserve with no room left for its share.
-    else if kind = 19 && (← chance 1 4) then
+    else if kind = 19 && (← chance 1 2) then
       let full ← pick gasPoolActor [gasPoolActor, ammReserveActor]
       pure { es with base := setBalance es.base 0 full (Laws.maxAmount - 1 - (← below 3)) }
     else pure es
   let (signer, action) ← if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (Governance.turnOf idx) kind
     else if kind ∈ [33, 34] then genSwapStep es (Governance.turnOf idx) kind
+    else if kind ∈ [35, 36, 37, 38, 39, 40, 41, 42] then do
+      let seed ← word
+      genDealStep es (Governance.turnOf idx) (seed + UInt64.ofNat ·) kind
     else do pure (signer, ← genActionOfKind es signer kind)
   let es ← match action with
     -- A budget with hardly any room left for the units.
@@ -552,14 +800,42 @@ def genCase : Gen GenCase := do
         if ← chance 1 8 then
           pure { es with budgets := es.budgets.insert recipient (2 ^ 64 - 1 - (← range 0 units)) }
         else pure es
+    -- A pool that hardly has room to owe more.
+    | .swap (.settle ..) => do
+        let full := Laws.maxAmount - 1
+        let pool ← weighted (pure es.swaps.pool)
+          [ (6, pure es.swaps.pool)
+          , (1, pure (es.swaps.pool.map ({ · with owedX := full, owedY := full }))) ]
+        pure { es with swaps := { es.swaps with pool } }
+    -- A jury without places, or one that has cast every vote.
+    | .deal (.ballot id _ onAppeal ..) => do
+        let some d := es.deals.deal? id | pure es
+        let some r := d.round onAppeal | pure es
+        let full := UInt64.ofNat (Deals.jurySize onAppeal / 2)
+        let r ← weighted (pure r)
+          [ (6, pure r), (1, pure { r with places := 0 })
+          , (1, pure { r with forPayer := full, forPayee := full + 1 }) ]
+        let d := if onAppeal then { d with appeal := d.appeal.map fun (_, a) => (r, a) }
+          else { d with first := some r }
+        pure { es with deals := { es.deals with deals := es.deals.deals.insert id d } }
     | _ => pure es
   -- Often a policy of the signer's that has something to say of this action.
   let es ← if ← chance 1 4 then do
       pure { es with localPolicies := es.localPolicies.insert signer (← genAimedPolicy action) }
     else pure es
   -- Often a signer that nothing but the rules keeps from acting.
-  let es ← if ← chance 1 2 then
-      pure { es with registry := es.registry.insert signer (mockPubKey signer.toNat)
+  let es ← if ← chance 1 2 then do
+      let paid : Option (ResourceId × ActorId × Laws.Credits) := match action with
+        | .deal a => a.payment? signer
+        | _ => none
+      let base := match paid with
+        | some (r, payer, cs) =>
+          let sum := cs.foldl (fun n (c : ActorId × Amount) => n + c.2) 0
+          if payer = signer then setBalance es.base r signer (max (getBalance es.base r signer) sum)
+          else es.base
+        | none => es.base
+      pure { es with base
+                     registry := es.registry.insert signer (mockPubKey signer.toNat)
                      budgets := es.budgets.insert signer (max 9 (es.budgets.balance signer)) }
     else pure es
   let expected := expectsNonce es signer

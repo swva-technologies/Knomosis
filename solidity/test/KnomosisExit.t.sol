@@ -12,6 +12,7 @@ import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {IKnomosisDepositInbox} from "src/interfaces/IKnomosisDepositInbox.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
+import {DealSteps} from "src/lib/DealSteps.sol";
 import {L1Root} from "src/lib/L1Root.sol";
 import {RoomFields} from "src/lib/RoomFields.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
@@ -107,6 +108,28 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         );
     }
 
+    /// A deal that nobody has decided: Ben's 0.3 ether for Ann's work, of which
+    /// she gets 0.12 if nobody does.
+    function _deal() private view returns (bytes memory) {
+        bytes memory terms = bytes.concat(
+            CBEEncode.bytesValue(abi.encodePacked(keccak256("terms"))),
+            CBEEncode.uintValue(ETH),
+            CBEEncode.uintValue(bensAccount),
+            CBEEncode.uintValue(bensAccount),
+            CBEEncode.uintValue(annsAccount),
+            CBEEncode.uintValue(ROOM),
+            _balance(0.3 ether),
+            _balance(0.12 ether),
+            CBEEncode.uintValue(1e6),
+            _balance(0)
+        );
+        bytes memory noRound = abi.encodePacked(uint8(0x04), uint64(0));
+        return bytes.concat(
+            terms, CBEEncode.uintValue(1), _balance(0), _balance(0), CBEEncode.uintValue(0),
+            noRound, noRound
+        );
+    }
+
     /// What a cell says, with the honest proof of it.
     function _opening(uint8 kind, uint256 keyA, uint256 keyB, bytes memory value)
         private
@@ -178,6 +201,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         _hold(StepWrites.CELL_ROOM, ROOM, 0, _room());
         _hold(StepWrites.CELL_SWAP + 1, ROUND, 0, _round());
         _hold(StepWrites.CELL_SWAP + 2, uint256(ROUND) << 64, bensAccount, _balance(1 ether));
+        _hold(StepWrites.CELL_DEAL + 3, uint256(bensAccount) << 64 | 1, 0, _deal());
         _hold(StepWrites.CELL_BRIDGE_CONSUMED, 0, 0, StepWrites.deriveConsumedCellValue(ETH, ETH_HELD));
         _hold(
             StepWrites.CELL_BRIDGE_CONSUMED, 1, 0, StepWrites.deriveConsumedCellValue(BOLD_ID, BOLD_HELD)
@@ -254,6 +278,17 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         );
     }
 
+    function _payDeal(DealSteps.Party party, uint64 account, address owner) private {
+        vault.exitDeal(
+            bensAccount,
+            1,
+            party,
+            account,
+            owner,
+            _one(StepWrites.CELL_DEAL + 3, uint256(bensAccount) << 64 | 1, 0, _deal())
+        );
+    }
+
     function _payDeposit() private {
         vault.exitDeposit(
             late.turn,
@@ -277,7 +312,9 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         else if (which == 3) _payBudget();
         else if (which == 4) _payRoom();
         else if (which == 5) _payOrder();
-        else _payDeposit();
+        else if (which == 6) _payDeposit();
+        else if (which == 7) _payDeal(DealSteps.Party.Payer, bensAccount, ben);
+        else _payDeal(DealSteps.Party.Payee, annsAccount, ann);
     }
 
     /// Everybody is paid once, in whatever order they ask and whoever asks
@@ -288,7 +325,8 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         _close();
         uint256 annHad = ann.balance;
         uint256 benHad = MockBold(BOLD).balanceOf(ben);
-        uint256[7] memory rest = [uint256(0), 1, 2, 3, 4, 5, 6];
+        uint256 benHadEther = ben.balance;
+        uint256[9] memory rest = [uint256(0), 1, 2, 3, 4, 5, 6, 7, 8];
         for (uint256 left = rest.length; left > 0; --left) {
             uint256 i = uint256(keccak256(abi.encode(seed, left))) % left;
             _pay(rest[i]);
@@ -300,14 +338,17 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             _pay(rest[i]);
             rest[i] = rest[left - 1];
         }
-        // Three, a budget of a billion gwei, and the deposit with its fee.
-        assertEq(ann.balance - annHad, 3 ether + 1 ether + 1 ether);
+        // Three, a budget of a billion gwei, the deposit with its fee, and her
+        // share of the deal.
+        assertEq(ann.balance - annHad, 3 ether + 1 ether + 1 ether + 0.12 ether);
+        // The rest of the deal, and a tenth of it that was for a jury.
+        assertEq(ben.balance - benHadEther, 0.18 ether + 0.03 ether);
         // Sixty, and for one ether two BOLD, less the fee.
         assertEq(MockBold(BOLD).balanceOf(ben) - benHad, 60 ether + 1.994 ether);
         assertEq(friends.balance, 0.25 ether);
         assertEq(carl.balance, 0.5 ether);
         // What has no owner on L1 stays.
-        assertEq(vault.lockedOf(ETH), ETH_HELD + 1 ether - 5.75 ether);
+        assertEq(vault.lockedOf(ETH), ETH_HELD + 1 ether - 6.08 ether);
         assertEq(address(vault).balance, vault.lockedOf(ETH));
         assertEq(vault.lockedOf(BOLD_ID), BOLD_HELD - 61.994 ether);
     }
@@ -345,14 +386,14 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             vm.stopPrank();
         }
         _close();
-        for (uint256 i = 0; i < 7; ++i) _pay(i);
+        for (uint256 i = 0; i < 9; ++i) _pay(i);
     }
 
     // ------------------------------------------------------------- Refusals
 
     function test_an_open_chain_pays_nothing_but_withdrawals() public {
         _live();
-        for (uint256 i = 1; i < 7; ++i) {
+        for (uint256 i = 1; i < 9; ++i) {
             vm.expectRevert(KnomosisBridge.ChainIsOpen.selector);
             _pay(i);
         }
@@ -390,6 +431,18 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         );
         vm.expectRevert(KnomosisBridge.NotTheOwner.selector);
         vault.exitBalance(ETH, TREASURY + 1, ann, openings);
+    }
+
+    /// A deal pays its parties, and who never appealed is none.
+    function test_a_deal_pays_its_parties_alone() public {
+        _live();
+        _close();
+        vm.expectRevert(KnomosisBridge.NothingOwed.selector);
+        _payDeal(DealSteps.Party.Payee, bensAccount, ben);
+        vm.expectRevert(KnomosisBridge.NotTheOwner.selector);
+        _payDeal(DealSteps.Party.Payee, annsAccount, ben);
+        vm.expectRevert(KnomosisBridge.NothingOwed.selector);
+        _payDeal(DealSteps.Party.Appellant, annsAccount, ann);
     }
 
     function test_a_claim_shows_exactly_its_cells() public {

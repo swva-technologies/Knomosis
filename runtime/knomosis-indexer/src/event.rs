@@ -45,6 +45,7 @@
 //! | 31  | `PosterPaid`                   | `poster, units`                                                   |
 //! | 32  | `BudgetSold`                   | `seller, units, amount`                                           |
 //! | 33, 34 | `Swap`                      | `signer`, then the swap action's fields ([`crate::swap`])         |
+//! | 35 to 42 | `Deal`                    | `signer`, then the deal action's fields ([`crate::deal`])         |
 //!
 //! Tags 16, 17 and 31 credit an actor's action budget, 20 and 32 debit
 //! it, so together they carry the budget exactly.  The decoder refuses a
@@ -67,6 +68,7 @@
 //!   * `Bridge.EthAddress` (Fin 2^160) → 20-byte `[u8; 20]`.
 //!   * `Nat` (general) → `u64` at the encoding boundary.
 
+use crate::deal::DealAction;
 use crate::room::{RoomAction, RoomId};
 use crate::swap::SwapAction;
 
@@ -286,6 +288,14 @@ pub enum Event {
         /// What was done.
         action: SwapAction,
     },
+    /// `signer` did this to a jury pool or a deal.  Tags 35 to 42, one for
+    /// each kind of deal action.
+    Deal {
+        /// Who signed the action.
+        signer: ActorId,
+        /// What was done.
+        action: DealAction,
+    },
 }
 
 impl Event {
@@ -312,6 +322,7 @@ impl Event {
             Self::PosterPaid { .. } => 31,
             Self::BudgetSold { .. } => 32,
             Self::Swap { action, .. } => action.event_tag(),
+            Self::Deal { action, .. } => action.event_tag(),
         }
     }
 
@@ -347,7 +358,9 @@ impl Event {
             Self::PosterPaid { poster, .. } => Some(*poster),
             Self::BudgetSold { seller, .. } => Some(*seller),
             Self::ReserveSeeded { reserve_actor, .. } => Some(*reserve_actor),
-            Self::Room { signer, .. } | Self::Swap { signer, .. } => Some(*signer),
+            Self::Room { signer, .. } | Self::Swap { signer, .. } | Self::Deal { signer, .. } => {
+                Some(*signer)
+            }
             Self::TimeRecorded { .. } => None,
         }
     }
@@ -366,6 +379,7 @@ impl Event {
             | Self::ActionBudgetTopUp { .. }
             | Self::BudgetSold { .. } => Some(RESOURCE_ID_ETH),
             Self::Swap { action, .. } => Some(action.resource()),
+            Self::Deal { action, .. } => action.resource(),
             _ => None,
         }
     }

@@ -80,10 +80,10 @@ theorem floats_check (h : U256) :
   rw [U256.eqCheck_eq_zero_iff, U256.eqCheck_ne_zero_iff, Floats, not_not]
 
 /-- **`_join` returns the node's hash** and touches the scratch space only. -/
-theorem join_enter {ctx : CallContext} {l r ret : U256} {s : List U256} {m : Memory}
+theorem join_enter {ctx : Env} {l r ret : U256} {s : List U256} {m : Memory}
     {Q : Res → Prop} : Enter prog ctx joinFn ⟨l :: r :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨join l r :: s, joinMem l r m⟩) := by
-  steps [code joinFn, code 87, code 88, floats_check, keccak_scratch]
+  steps [code joinFn, code 88, code 89, floats_check, keccak_scratch]
   unfold join joinMem tagWord
   by_cases hl : l = 0 <;> by_cases hr : r = 0 <;> by_cases fl : Floats l <;>
     by_cases fr : Floats r <;> simp_all [U256.eqCheck_eq_zero_iff, evm_step]

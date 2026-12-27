@@ -112,6 +112,8 @@ structure GenSegment where
   record : List L1Deposit
   /-- The turn. -/
   turn : Nat
+  /-- What L1 drew for the periods it still has. -/
+  draws : List (Nat × UInt64)
   /-- The segment's number in it. -/
   segment : Nat
   /-- The batches that hold its slots, in order. -/
@@ -122,7 +124,8 @@ namespace GenSegment
 /-- The segment's entries, each with its place in the action list. -/
 def seg (g : GenSegment) : List (Nat × ListEntry) :=
   (List.range' (segmentSlots * g.segment) segmentSlots).map fun slot =>
-    (g.turn * Governance.slotsPerTurn + slot, entryAt g.batches slot)
+    (g.turn * Governance.slotsPerTurn + slot,
+      (entryAt g.batches slot).drawn (g.draws.lookup ·) g.turn)
 
 /-- The bundles an honest party shows. -/
 def bundles (g : GenSegment) : List MultiBundle :=
@@ -154,11 +157,28 @@ def genDeposit : Gen L1Deposit := do
     pure ⟨recipient, 0, ← range 1 40, pool, ← range 0 pool⟩
 
 /-- An action aimed at `es` and its signer.  A key it registers is mostly
-    one of ours. -/
-def genAimedAction (es : ExtendedState) (turn : Nat) : Gen (ActorId × Action) := do
-  let kind ← pick 0 liveActionTags
+    one of ours, and a draw it names mostly L1's. -/
+def genAimedAction (es : ExtendedState) (draws : Nat → Option UInt64) (turn : Nat) :
+    Gen (ActorId × Action) := do
+  -- Once there are deals, usually one of their kinds.
+  let any := pick 0 liveActionTags
+  let kind ← if dealEpoch ≤ turn then weighted any [(1, any), (3, range 35 42)] else any
   if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (UInt64.ofNat turn) kind
   else if kind ∈ [33, 34] then genSwapStep es (UInt64.ofNat turn) kind
+  else if 35 ≤ kind then
+    let other ← word
+    let step ← genDealStep es (UInt64.ofNat turn) (fun period => (draws period).getD other) kind
+    match step with
+    | (signer, .deal (.ballot deal pool onAppeal seat place _ _ choice r pay)) =>
+        if ← chance 2 3 then return step
+        -- A draw of around the oldest that counts, of the next period, or one
+        -- that L1 never made.
+        let now := turn / periodTurns
+        let period ← pick 0 ((List.range' (now - min 34 now) 36).filter fun period =>
+          period + 34 < now + 5 || now < period || (draws period).isNone)
+        let random := (draws period).getD 0
+        pure (signer, .deal (.ballot deal pool onAppeal seat place (UInt64.ofNat period) random choice r pay))
+    | _ => pure step
   else
     let signer ← preferredSigner kind
     let key (key : PublicKey) : Gen PublicKey := do
@@ -177,8 +197,9 @@ def genOurState : Gen ExtendedState := do
   pure { es with registry }
 
 /-- The slots of one action posted at `rates`, or of something that is none. -/
-def genPosted (es : ExtendedState) (rates : SlotRates) (turn : Nat) : Gen (List Stream) := do
-  let (signer, action) ← genAimedAction es turn
+def genPosted (es : ExtendedState) (draws : Nat → Option UInt64) (rates : SlotRates) (turn : Nat) :
+    Gen (List Stream) := do
+  let (signer, action) ← genAimedAction es draws turn
   let sig ← weighted (pure mark) [(9, pure mark), (1, wireBytes wireSignatureSize)]
   let slotsUnder (limits : Limits) :=
     toSlots (PostedAction.encode { action, signer, sig, limits })
@@ -193,20 +214,20 @@ def genPosted (es : ExtendedState) (rates : SlotRates) (turn : Nat) : Gen (List 
 /-- `wanted` slots or a few more, posted at `rates` from `position` on, each
     action aimed at the state the ones before it leave.  Sometimes they end
     inside an action. -/
-def genPostedSlots (es : ExtendedState) (record : List L1Deposit) (rates : SlotRates)
-    (turn position wanted : Nat) : Gen (List Stream) := do
+def genPostedSlots (es : ExtendedState) (record : List L1Deposit) (draws : Nat → Option UInt64)
+    (rates : SlotRates) (turn position wanted : Nat) : Gen (List Stream) := do
   let mut now := es
   let mut slots := []
   while slots.length < wanted do
-    let more ← genPosted now rates turn
-    now := (ListEntry.posted rates more).run config record now (position + slots.length)
+    let more ← genPosted now draws rates turn
+    now := ((ListEntry.posted rates more).drawn draws turn).run config record now (position + slots.length)
     slots := slots ++ more
   if ← chance 1 4 then pure (slots.take wanted) else pure slots
 
 /-- A batch from slot `first` on, and the state after it.  It holds
     `room` slots or fewer, or it is a posting and goes on. -/
-def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : Nat) :
-    Gen Batch := do
+def genBatch (es : ExtendedState) (record : List L1Deposit) (draws : Nat → Option UInt64)
+    (turn first room : Nat) : Gen Batch := do
   let listed (e : ListEntry) (account : ActorId) (action : Action) : Batch :=
     let short := encodeShortAction action
     -- The inbox records no action it cannot read back.
@@ -215,9 +236,9 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
     else ⟨first, first + 1, .nothing⟩
   weighted (pure ⟨first, first + 1, .nothing⟩)
     [ (4, do
-        let (signer, action) ← genAimedAction es turn
+        let (signer, action) ← genAimedAction es draws turn
         -- No caller has the bridge's account.
-        let caller ← if signer = bridgeActor then pick 4 (actors.drop 3) else pure signer
+        let caller ← if signer = bridgeActor then pick 4 users else pure signer
         pure (listed (.queued caller action) caller action)),
       (3, do
         let id ← below record.length
@@ -235,7 +256,7 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
           { poster := ← genActor, baseFee := ← range 0 (40000 * count),
             blobBaseFee := ← range 0 15000000
             relay? := if isRelay then some placeFee else none }
-        let slots ← genPostedSlots es record (fees.rates count) turn
+        let slots ← genPostedSlots es record draws (fees.rates count) turn
           (turn * Governance.slotsPerTurn + first) wanted
         pure ⟨first, first + slots.length, .posted count fees slots⟩) ]
 
@@ -243,7 +264,12 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (turn first room : N
 def genSegment : Gen GenSegment := do
   let es ← genOurState
   let record ← replicateGen 8 genDeposit
-  let turn ← range 0 9
+  let turn ← weighted (range 0 9) [(2, range 0 9), (1, genDealTurn es.deals)]
+  -- L1 draws for a period in the one before, and keeps the last ones.
+  let now := turn / periodTurns
+  let draws ← (List.range' (now + 2 - min 34 (now + 2)) (min 34 (now + 2))).flatMapM fun period => do
+    if ← chance 9 10 then pure [(period, ← word)] else pure []
+  let drawOf (period : Nat) := draws.lookup period
   let segment ← range 0 30
   let start := segmentSlots * segment
   let stop := start + segmentSlots
@@ -251,9 +277,9 @@ def genSegment : Gen GenSegment := do
   let mut batches := []
   let mut slot := start
   while slot < stop do
-    let b ← genBatch now record turn slot (stop - slot)
+    let b ← genBatch now record drawOf turn slot (stop - slot)
     for s in List.range' slot (min b.stop stop - slot) do
-      now := (entryAt [b] s).run config record now (turn * Governance.slotsPerTurn + s)
+      now := ((entryAt [b] s).drawn drawOf turn).run config record now (turn * Governance.slotsPerTurn + s)
     -- The first may have begun before the segment.
     let early ← if slot = start && 0 < segment && (← chance 1 2) then range 1 3 else pure 0
     batches := batches ++ [match b.content with
@@ -262,7 +288,7 @@ def genSegment : Gen GenSegment := do
           content := .posted count fees (List.replicate early (List.replicate 124 0) ++ slots) }
       | _ => b]
     slot := b.stop
-  pure { es, record, turn, segment, batches }
+  pure { es, record, turn, draws, segment, batches }
 
 /-- The first `n` segments of the stream `seed` names. -/
 def genSegments (seed n : Nat) : List GenSegment := (replicateGen n genSegment).run' seed
@@ -298,12 +324,13 @@ def askedSteps (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat �
 
 /-- A segment as the consumer's `SegmentCase`.  A mark says how many steps come
     before a slot and what the root is there. -/
-def caseAbi (policies : PolicyTable) (turn segment : Nat) (before after : ByteArray)
-    (batches : List Batch) (steps : List MultiBundle) (marks : List (Nat × StateCommit)) : Abi :=
+def caseAbi (policies : PolicyTable) (turn : Nat) (draws : List (Nat × UInt64)) (segment : Nat)
+    (before after : ByteArray) (batches : List Batch) (steps : List MultiBundle) (marks : List (Nat × StateCommit)) : Abi :=
   .struct
     [ .bytes (Encoding.PolicyTable.encodeAsBytes policies)
     , .word genDeploymentId
     , .nat turn
+    , .array (draws.map fun (period, random) => .struct [.nat period, .nat random.toNat])
     , .nat segment
     , .word before
     , .word after
@@ -317,7 +344,7 @@ def segmentLine (g : GenSegment) : String :=
   let marks := (states g.record g.es g.seg).map fun ((idx, _), es) =>
     (steps.countP (·.1 < idx), commitExtendedState es)
   hexFromBytes <| uint256BE 32 ++
-    (caseAbi table g.turn g.segment g.before g.after g.batches (steps.map (·.2)) marks).encode
+    (caseAbi table g.turn g.draws g.segment g.before g.after g.batches (steps.map (·.2)) marks).encode
 
 /-- Write the first `n` segments of the stream `seed` names to `path`, one
     per line.  Refused on a fallback-hash build, whose roots the EVM cannot

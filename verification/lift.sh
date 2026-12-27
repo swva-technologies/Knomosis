@@ -7,8 +7,8 @@
 #  This is free software, and you are welcome to redistribute it
 #  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 #
-# Turn the runtime bytes of the contracts that the proofs are about, as the
-# release build of `solidity/` makes them, into programs.
+# Turn the runtime bytes of the contracts that the proofs are about, as a
+# deployment compiles them, into programs.
 #
 # `lift.py` proposes each program and a certificate for it, and Lean's kernel
 # checks the certificate against the bytes when `lake build` runs: neither
@@ -24,11 +24,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 work=.lake/lift
 mkdir -p "$work"
 
-(cd ../solidity && forge build --skip test script)
+# What a deployment compiles, and deploys.
+make -C ../solidity step-verifier
 for contract in KnomosisStepVMRoot KnomosisStepLaws; do
     out=Knomosis/Lift/$contract
     mkdir -p "$out"
-    digest=$(python3 -I - "../solidity/out/$contract.sol/$contract.json" "$work/$contract.hex" <<'PY'
+    digest=$(python3 -I - "../solidity/cache/deploy/out/$contract.sol/$contract.json" "$work/$contract.hex" <<'PY'
 import hashlib
 import json
 import sys

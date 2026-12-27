@@ -18,7 +18,7 @@ Four account numbers are never a user's:
   * `gasPoolActor` (`ActorId 1`) holds the ETH behind every unspent budget
     unit, and `ammReserveActor` (`ActorId 3`) holds the swap pool's
     reserves.
-  * Number `2` is a permanent hole.
+  * `courtActor` (`ActorId 2`) holds the money of every open deal.
 
 `AddressBook.addressBook_empty_nextActorId` pins the first number that a
 user gets, `4`, and the theorems below carry that through every book that
@@ -37,8 +37,8 @@ open LegalKernel.Authority
 
 /-! ## The reserved actors
 
-The three reserved `ActorId` constants (`bridgeActor`, `gasPoolActor`,
-`ammReserveActor`) are defined in `Bridge/AddressBook.lean`, which sits
+The four reserved `ActorId` constants (`bridgeActor`, `gasPoolActor`,
+`courtActor`, `ammReserveActor`) are defined in `Bridge/AddressBook.lean`, which sits
 below `Authority.Action` in the import graph, so the action compiler can
 name them.  This module keeps the theorems that they are distinct: an
 actor that was both the gas pool and the swap reserve would count one
@@ -54,15 +54,15 @@ theorem ammReserveActor_ne_bridgeActor : ammReserveActor ≠ bridgeActor := by d
 
 /-! ### Reservation guarantee — `assign` never issues a reserved id (GP.7.1 + GP.11.5)
 
-The disjointness theorems above establish that the three reserved
+The disjointness theorems above establish that the reserved
 `ActorId`s are *distinct*; the theorem below establishes the
 *operational* consequence the genesis advance buys.  Assigning a fresh
 Ethereum address into the genesis `AddressBook` issues
 `AddressBook.empty.nextActorId = 4`
 (`AddressBook.addressBook_empty_nextActorId`), which is none of the
-three reserved actors — so no user-registered identity built by an
+four reserved actors — so no user-registered identity built by an
 `empty` + `assign` chain can ever collide with `bridgeActor`,
-`gasPoolActor` or `ammReserveActor`.
+`gasPoolActor`, `courtActor` or `ammReserveActor`.
 
 The single-step `empty_assign_id_avoids_reserved` below is the headline
 fact for a fresh deployment; the **chain-level promotion** to an arbitrary
@@ -74,21 +74,23 @@ preserved by each step, and implying the safety property — exactly mirroring
 the kernel's own `invariant_preservation`: the reservation lower bound
 `4 ≤ nextActorId.toNat` holds at `empty` and is preserved by every `assign`
 (within the no-overflow regime), so every fresh registration in any reachable
-book issues an id `≥ 4`, distinct from all three reserved slots. -/
+book issues an id `≥ 4`, distinct from all four reserved slots. -/
 
 /-- GP.7.1 + GP.11.5 — assigning a fresh Ethereum address into the genesis
     `AddressBook` issues an `ActorId` distinct from every reserved slot
-    (`bridgeActor` = 0, `gasPoolActor` = 1, `ammReserveActor` = 3).  This is the operational reservation guarantee
+    (`bridgeActor` 0, `gasPoolActor` 1, `courtActor` 2,
+    `ammReserveActor` 3).  This is the operational reservation guarantee
     the genesis `nextActorId` advance to `4` buys: the first user a fresh
     deployment registers is `ActorId 4`
     (`AddressBook.addressBook_empty_nextActorId`), never a reserved actor.
     Proven by reducing `empty.assign` through its fresh-address branch
     (`AddressBook.assign_eq_of_lookup_none`, since the empty book maps no
-    address) to `empty.nextActorId = 4` and deciding the three inequalities
-    `4 ≠ 0 / 1 / 3`. -/
+    address) to `empty.nextActorId = 4` and deciding the four inequalities
+    `4 ≠ 0 / 1 / 2 / 3`. -/
 theorem empty_assign_id_avoids_reserved (addr : EthAddress) :
     (AddressBook.empty.assign addr).snd ≠ bridgeActor ∧
     (AddressBook.empty.assign addr).snd ≠ gasPoolActor ∧
+    (AddressBook.empty.assign addr).snd ≠ courtActor ∧
     (AddressBook.empty.assign addr).snd ≠ ammReserveActor := by
   have hnone : AddressBook.empty.forward[addr]? = none :=
     Std.TreeMap.getElem?_emptyc
@@ -98,7 +100,7 @@ theorem empty_assign_id_avoids_reserved (addr : EthAddress) :
     rw [AddressBook.assign_eq_of_lookup_none AddressBook.empty addr hnone]
     rfl
   rw [hsnd]
-  refine ⟨?_, ?_, ?_⟩ <;> decide
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> decide
 
 /-! ### Chain-level reservation guarantee (GP.7.1 + GP.11.5)
 
@@ -114,7 +116,7 @@ reservation lower bound `4 ≤ nextActorId.toNat`:
      `0`, a reserved slot, which the Rust adaptor's `try_assign` overflow
      guard rejects).
   3. `fresh_assign_avoids_reserved` — under the invariant, any fresh
-     registration issues an id distinct from all three reserved slots.
+     registration issues an id distinct from all four reserved slots.
 
 Composed by induction over a chain, (1) + (2) give `4 ≤ nextActorId.toNat`
 in every reachable book, and (3) then gives that no fresh registration in
@@ -123,7 +125,7 @@ guarantee, not just the single-step one. -/
 
 /-- GP.7.1 + GP.11.5 — the genesis book satisfies the reservation lower
     bound: `4 ≤ AddressBook.empty.nextActorId.toNat`.  Every reserved slot
-    (`bridgeActor` 0 / `gasPoolActor` 1 / `ammReserveActor` 3) has `toNat < 4`, so the bound says the genesis
+    (0 to 3) has `toNat < 4`, so the bound says the genesis
     counter sits strictly above all of them.  The base case of the
     chain-level reservation induction. -/
 theorem empty_nextActorId_ge_reserved :
@@ -150,8 +152,7 @@ theorem assign_preserves_reserved_invariant
 /-- GP.7.1 + GP.11.5 — the chain-level reservation safety property: under the
     reservation invariant `4 ≤ b.nextActorId.toNat`, assigning a **fresh**
     address into *any* book `b` (not only `empty`) issues an `ActorId`
-    distinct from every reserved slot (`bridgeActor` 0 / `gasPoolActor` 1 /
-    `ammReserveActor` 3).
+    distinct from every reserved slot (0 to 3).
 
     This generalises `empty_assign_id_avoids_reserved` from the genesis book
     to any reachable book: a fresh `assign` issues exactly `b.nextActorId`
@@ -166,6 +167,7 @@ theorem fresh_assign_avoids_reserved
     (hInv : 4 ≤ b.nextActorId.toNat) (hFresh : b.lookup addr = none) :
     (b.assign addr).snd ≠ bridgeActor ∧
     (b.assign addr).snd ≠ gasPoolActor ∧
+    (b.assign addr).snd ≠ courtActor ∧
     (b.assign addr).snd ≠ ammReserveActor := by
   -- A fresh `assign` issues exactly `b.nextActorId`.
   have hsnd : (b.assign addr).snd = b.nextActorId :=
@@ -173,7 +175,7 @@ theorem fresh_assign_avoids_reserved
   -- The issued id therefore inherits the `≥ 4` lower bound.
   have hge : 4 ≤ (b.assign addr).snd.toNat := by rw [hsnd]; exact hInv
   -- Each reserved actor has `toNat < 4`, so the issued id differs from it.
-  refine ⟨?_, ?_, ?_⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
     · intro h
       rw [h] at hge
       exact absurd hge (by decide)

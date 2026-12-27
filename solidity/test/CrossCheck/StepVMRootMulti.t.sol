@@ -3,11 +3,13 @@ pragma solidity 0.8.36;
 
 import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
+import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
+import {DealSteps} from "src/lib/DealSteps.sol";
 import {RoomFields} from "src/lib/RoomFields.sol";
 import {Approval, LedgerAction, Limits} from "src/lib/LedgerAction.sol";
 import {SignInput} from "src/lib/SignInput.sol";
@@ -55,7 +57,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     bytes private ourKey;
 
     function setUp() public {
-        vmRoot = new KnomosisStepVMRoot();
+        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws());
         Vm.Wallet memory w = vm.createWallet(OUR_SECRET);
         ourKey = abi.encodePacked(w.publicKeyY % 2 == 0 ? bytes1(0x02) : bytes1(0x03), w.publicKeyX);
     }
@@ -487,7 +489,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         StepWrites.OpenedCell[] memory none_ =
             new StepWrites.OpenedCell[](0);
         SmtMultiVerifier.Proof memory unread;
-        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(35)];
+        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(43)];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(
@@ -510,12 +512,12 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     ///         scheme, so it outlives the entry point that first
     ///         asserted it.
     function test_isAdjudicable_excludes_exactly_the_bulk_pair_and_the_holes() public {
-        for (uint8 k = 0; k <= 40; k++) {
+        for (uint8 k = 0; k <= 48; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
             // The bulk pair (6, 7) by the write-set decision, the rest as
             // retired kinds: permanent holes refused like never-assigned
             // ones.
-            bool expected = k <= 34 && !(k >= 6 && k <= 12)
+            bool expected = k <= 42 && !(k >= 6 && k <= 12)
                 && k != 17 && k != 18 && !(k >= 21 && k <= 25);
             checkEq(
                 StepWrites.isAdjudicable(k), expected,
@@ -543,9 +545,9 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         vmRoot.assertConsistent();
         // A swap order writes seven cells and the poster's budget, and reads
         // the signer's key and policy and the reserve's other balance.
-        assertEq(vmRoot.widestFrontier(new bytes(160)), 11, "widest frontier");
+        assertEq(vmRoot.widestFrontier(new bytes(208)), 11, "widest frontier");
         assertLe(
-            vmRoot.widestFrontier(new bytes(160)),
+            vmRoot.widestFrontier(new bytes(208)),
             vmRoot.MAX_CELL_OPENINGS(),
             "the cap must exceed the widest frontier"
         );
@@ -553,7 +555,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         if (!fixtureExists(STEP_VM_FIXTURE)) return;
         string memory raw = readFixture(STEP_VM_FIXTURE);
         uint256 n = vm.parseJsonUint(raw, ".multiProofGoldensCount");
-        uint256 cap = vmRoot.widestFrontier(new bytes(160));
+        uint256 cap = vmRoot.widestFrontier(new bytes(208));
         for (uint256 i = 0; i < n; i++) {
             string memory base = multiProbeBase(i);
             beginEntry(_probeLabel(raw, base));
@@ -659,6 +661,12 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         }
         if (s == SwapSteps.RoundAmountTooLarge.selector) {
             return _withArgs("RoundAmountTooLarge", err);
+        }
+        if (s == DealSteps.DealAmountTooLarge.selector) {
+            return _withArgs("DealAmountTooLarge", err);
+        }
+        if (s == DealSteps.DealFieldOutOfRange.selector) {
+            return _withArgs("DealFieldOutOfRange", err);
         }
         if (s == SmtMultiVerifier.MultiProofTooManyCells.selector) {
             return _withArgs("MultiProofTooManyCells", err);

@@ -48,6 +48,7 @@ open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Governance (RoomId ProposalId)
 open LegalKernel.Swaps (RoundId)
+open LegalKernel.Deals (PoolId DealId)
 
 /-! ## State commitment type
 
@@ -116,6 +117,16 @@ inductive CellTag
   | swapRound (number : RoundId)
   /-- What an account paid into a round of one resource.  Tag 21. -/
   | swapOrder (number : RoundId) (fromResource : ResourceId) (actor : ActorId)
+  /-- A jury pool.  Tag 22. -/
+  | juryPool (pool : PoolId)
+  /-- A place in a jury pool.  Tag 23. -/
+  | juryPlace (pool : PoolId) (place : UInt64)
+  /-- How many deals an account has opened.  Tag 24. -/
+  | dealCount (payer : ActorId)
+  /-- An open deal.  Tag 25. -/
+  | deal (id : DealId)
+  /-- How a juror voted in a deal.  Tag 26. -/
+  | ballot (id : DealId) (juror : ActorId)
   deriving Repr, DecidableEq
 
 /-- Project a `CellTag` to its discriminator index, for canonical
@@ -127,10 +138,11 @@ inductive CellTag
     never reused),
     13 = budget, 14 = RETIRED, 15 = room, 16 = role,
     17 = proposal, 18 = vote, 19 = swapPool, 20 = swapRound,
-    21 = swapOrder.
+    21 = swapOrder, 22 = juryPool, 23 = juryPlace, 24 = dealCount,
+    25 = deal, 26 = ballot.
 
     **0–6 are frozen** (they are mirrored in the Solidity `CellKind`
-    enum and pinned by the cross-stack corpus); 7–21 append to them.
+    enum and pinned by the cross-stack corpus); 7–26 append to them.
     Indices are never reused or reordered. -/
 def CellTag.kindIndex : CellTag → Nat
   | .balance _ _                => 0
@@ -150,6 +162,11 @@ def CellTag.kindIndex : CellTag → Nat
   | .swapPool                 => 19
   | .swapRound _              => 20
   | .swapOrder _ _ _          => 21
+  | .juryPool _               => 22
+  | .juryPlace _ _            => 23
+  | .dealCount _              => 24
+  | .deal _                   => 25
+  | .ballot _ _               => 26
 
 /-- The two key components of a `CellTag`.  Singleton cells (the
     bridge scalars) carry `(0, 0)`; the kind index is what
@@ -173,6 +190,11 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .swapRound n              => (n.toNat, 0)
   -- A round and a resource share a word in the same way.
   | .swapOrder n r a          => (n.toNat * 2 ^ 64 + r.toNat, a.toNat)
+  | .juryPool p               => (p.toNat, 0)
+  | .juryPlace p i            => (p.toNat * 2 ^ 64 + i.toNat, 0)
+  | .dealCount a              => (a.toNat, 0)
+  | .deal d                   => (d.1.toNat * 2 ^ 64 + d.2.toNat, 0)
+  | .ballot d a               => (d.1.toNat * 2 ^ 64 + d.2.toNat, a.toNat)
 
 /-- `(kindIndex, keyA, keyB)` — the canonical flat projection of a
     cell tag.

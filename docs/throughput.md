@@ -75,6 +75,9 @@ is 65 of them.
 | `transfer`, `topUpActionBudget`, a swap's `settle` | 162 | 783 | 914 |
 | `withdraw` | 182 | 697 | 814 |
 | a swap's `order` | 186 | 682 | 796 |
+| a deal's `accept` | 155 | 819 | 955 |
+| a deal's `ballot` | 251 | 505 | 589 |
+| a deal's `openDeal` | 331 | 383 | 446 |
 | largest accepted action | 2,048 | 62 | 72 |
 
 DA.0 sets the byte targets of the compact encoding (a transfer at 100

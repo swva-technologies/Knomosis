@@ -154,8 +154,9 @@ dryrun_manifest_rel="deployments/.sepolia-dryrun.$$.json"
 trap 'rm -f "${ROOT}/solidity/${dryrun_manifest_rel}"' EXIT
 
 ( cd "${ROOT}/solidity" \
+    && make step-verifier \
     && KNOMOSIS_MANIFEST_OUT="${dryrun_manifest_rel}" \
-       forge script script/DeploySepolia.s.sol --fork-url "${SEPOLIA_RPC_URL}" ) \
+       FOUNDRY_PROFILE=deploy forge script script/DeploySepolia.s.sol --fork-url "${SEPOLIA_RPC_URL}" ) \
   || die "dry-run FAILED — fix the reported config error before broadcasting."
 rm -f "${ROOT}/solidity/${dryrun_manifest_rel}"
 log "dry-run: PASSED — the config produces a consistent deployment on a Sepolia fork."

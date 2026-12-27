@@ -23,10 +23,10 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 
 /-- The loop over the cells, by its head. -/
-abbrev cellLoop : Nat := 171
+abbrev cellLoop : Nat := 182
 
 /-- The loop over the pending halves, by its head. -/
-abbrev settleLoop : Nat := 163
+abbrev settleLoop : Nat := 174
 
 /-- Where the walk keeps its things: the cursor, the pending halves' array of `n` places, and the
 free memory from `free` on. -/
@@ -83,7 +83,7 @@ structure State (W : Nat → U256) (m₀ m : Memory) (g top : Nat) (P : List Pen
   /-- The rest is as it was. -/
   rest : ∀ a, Fixed L a → m.byteAt a = m₀.byteAt a
 
-variable {L} {ctx : CallContext} {Q : Res → Prop} {pf : U256} {W sib : Nat → U256}
+variable {L} {ctx : Env} {Q : Res → Prop} {pf : U256} {W sib : Nat → U256}
 
 /-- No more siblings are taken than there are gaps. -/
 theorem taken_le (g : Nat) : taken W g ≤ g := by
@@ -153,24 +153,24 @@ theorem State.tail {m₀ m : Memory} {g top : Nat} {c : Pending} {P : List Pendi
   ⟨h.top_eq, h.top_ge, h.gap, h.sibling, h.mask, h.pending.2.2, h.rest⟩
 
 /-- The end of `settleLoop`: the cell's last climb, and its place among the pending. -/
-def Push (ctx : CallContext) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1427_c25 q Q
+def Push (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1537_c30 q Q
 
 /-- That end, by its name. -/
-theorem at_push {q : St} : Ends prog ctx t_1427_c25 q Q ↔ Push ctx q Q := Iff.rfl
+theorem at_push {q : St} : Ends prog ctx t_1537_c30 q Q ↔ Push ctx q Q := Iff.rfl
 
 /-- **The last climb**, and the new pending half. -/
 theorem push_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     {m₀ : Memory} (hn : m₀.wordAt L.pend = L.n.toU256)
-    {cells ap x path : U256} {e i top : Nat} {s : List U256} (he : e ≤ 256)
+    {cells ap path : U256} {e i top : Nat} {s : List U256} (he : e ≤ 256)
     (htop : top + 96 < 2 ^ 64) {P : List Pending} {lvl g : Nat} {pre post : U256} {m : Memory}
     (hP : P.length < L.n) (hl : lvl ≤ 257) (hg : g + 256 < 2 ^ 64) (hS : State L W m₀ m g top P)
     (hnone : rise (gapOf W sib) path (e - lvl) lvl g pre post = none → ∀ out, Q (.reverted out))
     (hsome : ∀ r, rise (gapOf W sib) path (e - lvl) lvl g pre post = some r →
       ∀ m', State L W m₀ m' (g + (e - lvl)) (top + 96) ((e, r) :: P) →
-      Enter prog ctx cellLoop ⟨(i + 1).toU256 :: cells :: ((e, r) :: P).length.toU256 ::
-        L.n.toU256 :: L.cur.toU256 :: ap :: x :: L.pend.toU256 :: s, m'⟩ Q) :
-    Push ctx ⟨P.length.toU256 :: post :: L.n.toU256 :: ap :: x :: L.pend.toU256 :: pre ::
-      i.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells :: lvl.toU256 :: L.pend.toU256 :: s, m⟩
+      Enter prog ctx cellLoop ⟨((e, r) :: P).length.toU256 :: cells :: (i + 1).toU256 ::
+        L.n.toU256 :: L.cur.toU256 :: ap :: L.pend.toU256 :: s, m'⟩ Q) :
+    Push ctx ⟨P.length.toU256 :: post :: lvl.toU256 :: ap :: pre :: i.toU256 :: L.pend.toU256 ::
+      e.toU256 :: L.cur.toU256 :: path :: cells :: L.n.toU256 :: s, m⟩
       Q := by
   have := L.pend_ge; have := L.apart; have := L.cur_le; have := L.pend_le; have := L.cur_ge
   have := L.small; have ht := taken_le (W := W) g; have := hS.top_ge
@@ -251,23 +251,21 @@ theorem push_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
 cell up to it and joins the two; otherwise it goes on to the last climb. -/
 theorem pop_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     {m₀ : Memory} (hn : m₀.wordAt L.pend = L.n.toU256)
-    {cells ap x path : U256} {e i top l lvl g : Nat} {a b pre post : U256} {s : List U256}
+    {cells ap path : U256} {e i top l lvl g : Nat} {a b pre post : U256} {s : List U256}
     {P : List Pending} {m : Memory} (he : e ≤ 256) (hP : P.length < L.n) (hl : lvl ≤ 257)
     (hg : g + 256 < 2 ^ 64) (hS : State L W m₀ m g top ((l, a, b) :: P)) (htop : top < 2 ^ 64)
     (hlast : ¬ l < e → ∀ m', State L W m₀ m' g top ((l, a, b) :: P) →
-      Push ctx ⟨(P.length + 1).toU256 :: post :: L.n.toU256 :: ap :: x :: L.pend.toU256 ::
-        pre :: i.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells :: lvl.toU256 ::
-        L.pend.toU256 :: s, m'⟩ Q)
+      Push ctx ⟨(P.length + 1).toU256 :: post :: lvl.toU256 :: ap :: pre :: i.toU256 ::
+        L.pend.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells :: L.n.toU256 :: s, m'⟩ Q)
     (hnone : l < e → rise (gapOf W sib) path (l - lvl) lvl g pre post = none →
       ∀ out, Q (.reverted out))
     (hsome : l < e → ∀ r, rise (gapOf W sib) path (l - lvl) lvl g pre post = some r →
       ∀ m', State L W m₀ m' (g + (l - lvl)) top P →
-      Enter prog ctx settleLoop ⟨P.length.toU256 :: join b r.2 :: L.n.toU256 :: ap :: x ::
-        L.pend.toU256 :: join a r.1 :: i.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells ::
-        (l + 1).toU256 :: L.pend.toU256 :: s, m'⟩ Q) :
-    Enter prog ctx settleLoop ⟨(P.length + 1).toU256 :: post :: L.n.toU256 :: ap :: x ::
-      L.pend.toU256 :: pre :: i.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells ::
-      lvl.toU256 :: L.pend.toU256 :: s, m⟩ Q := by
+      Enter prog ctx settleLoop ⟨P.length.toU256 :: join b r.2 :: (l + 1).toU256 :: ap :: join a
+        r.1 :: i.toU256 :: L.pend.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells :: L.n.toU256
+        :: s, m'⟩ Q) :
+    Enter prog ctx settleLoop ⟨(P.length + 1).toU256 :: post :: lvl.toU256 :: ap :: pre :: i.toU256
+      :: L.pend.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells :: L.n.toU256 :: s, m⟩ Q := by
   have := L.pend_ge; have := L.apart; have := L.cur_le; have := L.pend_le; have := L.cur_ge
   have := L.small
   obtain ⟨⟨q, q1, q2, q3, q4⟩, hl1, hPs⟩ := hS.pending
@@ -288,7 +286,7 @@ theorem pop_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
   by_cases hle : l < e
   · have hlt : ¬ (Nat.toU256 l).ltCheck (Nat.toU256 e) = 0 := U256.ltCheck_ne_zero_of_toNat_lt
       (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-    steps [R.place, code 25, ↓at_push, U256.eqCheck_eq_zero_iff, ne_eq, hlt, not_true_eq_false,
+    steps [R.place, code 30, ↓at_push, U256.eqCheck_eq_zero_iff, ne_eq, hlt, not_true_eq_false,
       not_false_eq_true, ite_true, ite_false, word_pred, word_pred',
       item_enter (show L.pend + 32 + 32 * L.n < 2 ^ 64 by omega) (show P.length < L.n by omega)
         (hS.length_eq hn), toNat_word (show L.pend + 32 + 32 * P.length < 2 ^ 256 by omega), q3,
@@ -326,7 +324,7 @@ theorem pop_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     exact hsome hle r hr1 _ (hS2.tail.kept (k2.trans (Kept.extend _ q 32)))
   · have hlt : (Nat.toU256 l).ltCheck (Nat.toU256 e) = 0 := U256.ltCheck_eq_zero_of_toNat_le
       (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-    steps [code 25, ↓at_push, hlt, U256.eqCheck_eq_zero_iff, ne_eq, not_true_eq_false,
+    steps [code 30, ↓at_push, hlt, U256.eqCheck_eq_zero_iff, ne_eq, not_true_eq_false,
       not_false_eq_true, ite_true, ite_false]
     exact hlast hle _ hS
 
@@ -334,18 +332,17 @@ theorem pop_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
 as `settle` does. -/
 theorem settle_loop (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     {m₀ : Memory} (hn : m₀.wordAt L.pend = L.n.toU256)
-    {cells ap x path : U256} {e i top : Nat} {s : List U256} (he : e ≤ 256)
+    {cells ap path : U256} {e i top : Nat} {s : List U256} (he : e ≤ 256)
     (htop : top + 96 < 2 ^ 64) :
     ∀ (P : List Pending) (lvl g : Nat) (pre post : U256) (m : Memory), P.length < L.n →
     lvl ≤ 257 → g + 256 * (P.length + 1) < 2 ^ 64 → State L W m₀ m g top P →
     (settle (gapOf W sib) path e P lvl g pre post = none → ∀ out, Q (.reverted out)) →
     (∀ g' P', settle (gapOf W sib) path e P lvl g pre post = some (g', P') →
       ∀ m', State L W m₀ m' g' (top + 96) P' →
-      Enter prog ctx cellLoop ⟨(i + 1).toU256 :: cells :: P'.length.toU256 :: L.n.toU256 ::
-        L.cur.toU256 :: ap :: x :: L.pend.toU256 :: s, m'⟩ Q) →
-    Enter prog ctx settleLoop ⟨P.length.toU256 :: post :: L.n.toU256 :: ap :: x ::
-      L.pend.toU256 :: pre :: i.toU256 :: e.toU256 :: L.cur.toU256 :: path :: cells ::
-      lvl.toU256 :: L.pend.toU256 :: s, m⟩
+      Enter prog ctx cellLoop ⟨P'.length.toU256 :: cells :: (i + 1).toU256 :: L.n.toU256 ::
+        L.cur.toU256 :: ap :: L.pend.toU256 :: s, m'⟩ Q) →
+    Enter prog ctx settleLoop ⟨P.length.toU256 :: post :: lvl.toU256 :: ap :: pre :: i.toU256 :: L.pend.toU256 ::
+      e.toU256 :: L.cur.toU256 :: path :: cells :: L.n.toU256 :: s, m⟩
       Q := by
   intro P
   induction P with
@@ -356,7 +353,7 @@ theorem settle_loop (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     steps [code settleLoop, ↓at_push, List.length_nil, U256.eqCheck_eq_zero_iff, word_zero, ne_eq, not_not,
       not_true_eq_false, not_false_eq_true, ite_true, ite_false]
     rw [← word_zero]
-    have h := push_enter R hunfit (Q := Q) hn (cells := cells) (ap := ap) (x := x) (i := i)
+    have h := push_enter R hunfit (Q := Q) hn (cells := cells) (ap := ap) (i := i)
       (s := s) he htop
       hP hl (by omega) hS hnone
       fun r hr m' hS' => hsome _ _ (by rw [settle, hr, Option.map_some]) m' hS'
@@ -428,21 +425,20 @@ structure LeavesAt (m : Memory) (base : Nat) (cs : List Cell) : Prop where
     m.wordAt (base + 32 + 32 * j) = q.toU256 ∧ Holds m q cs[j].path cs[j].pre cs[j].post
 
 /-- The head of `settleLoop`, where `cellLoop` runs into it. -/
-theorem at_settle {q : St} : Ends prog ctx t_13c0_c171 q Q ↔ Enter prog ctx settleLoop q Q :=
-  (Enter.of (show prog[settleLoop]? = some t_13c0_c171 from rfl)).symm
+theorem at_settle {q : St} : Ends prog ctx t_14d1_c182 q Q ↔ Enter prog ctx settleLoop q Q :=
+  (Enter.of (show prog[settleLoop]? = some t_14d1_c182 from rfl)).symm
 
 /-- **One cell's start**: its hashes, and the level where it meets the next. -/
 theorem leafWord_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : LeavesAt L m₀ base cs)
-    {ap x : U256} {i top g : Nat} {s : List U256} {P : List Pending} {m : Memory}
+    {ap : U256} {i top g : Nat} {s : List U256} {P : List Pending} {m : Memory}
     (hi : i < cs.length) (hS : State L W m₀ m g top P)
     (hne : ∀ h : i + 1 < cs.length, cs[i].path ≠ cs[i + 1].path)
     (h : ∀ m', State L W m₀ m' g top P →
-      Enter prog ctx settleLoop ⟨P.length.toU256 :: cs[i].post :: L.n.toU256 :: ap :: x ::
-        L.pend.toU256 :: cs[i].pre :: i.toU256 :: (endOf cs[i].path (cs.drop (i + 1))).toU256 ::
-        L.cur.toU256 :: cs[i].path :: base.toU256 :: (0 : Nat).toU256 :: L.pend.toU256 ::
-        s, m'⟩ Q) :
-    Enter prog ctx cellLoop ⟨i.toU256 :: base.toU256 :: P.length.toU256 :: L.n.toU256 ::
-      L.cur.toU256 :: ap :: x :: L.pend.toU256 :: s, m⟩ Q := by
+      Enter prog ctx settleLoop ⟨P.length.toU256 :: cs[i].post :: (0 : Nat).toU256 :: ap :: cs[i].pre ::
+        i.toU256 :: L.pend.toU256 :: (endOf cs[i].path (cs.drop (i + 1))).toU256 ::
+        L.cur.toU256 :: cs[i].path :: base.toU256 :: L.n.toU256 :: s, m'⟩ Q) :
+    Enter prog ctx cellLoop ⟨P.length.toU256 :: base.toU256 :: i.toU256 :: L.n.toU256 ::
+      L.cur.toU256 :: ap :: L.pend.toU256 :: s, m⟩ Q := by
   have hsm := hc.small
   have hcount := hc.count
   have hn : m.wordAt base = L.n.toU256 := (Same.wordAt (a := base) (n := 32)
@@ -494,26 +490,26 @@ theorem leafWord_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : Leave
                   exact hS)
 
 /-- What follows the walk: the proof must be used up, and the roots are read. -/
-def Finish (ctx : CallContext) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1228_c171 q Q
+def Finish (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1334_c182 q Q
 
 /-- That end, by its name. -/
-theorem at_finish {q : St} : Ends prog ctx t_1228_c171 q Q ↔ Finish ctx q Q := Iff.rfl
+theorem at_finish {q : St} : Ends prog ctx t_1334_c182 q Q ↔ Finish ctx q Q := Iff.rfl
 
 /-- **The walk of the deployed code is `runCells`.** -/
 theorem cell_loop (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     {m₀ : Memory} {cs : List Cell} {base : Nat}
     (hc : LeavesAt L m₀ base cs) (hn : m₀.wordAt L.pend = L.n.toU256) (hsm : L.n < 2 ^ 32)
-    (hne : ∀ j (h : j + 1 < cs.length), cs[j].path ≠ cs[j + 1].path) {ap x : U256} {s : List U256} :
+    (hne : ∀ j (h : j + 1 < cs.length), cs[j].path ≠ cs[j + 1].path) {ap : U256} {s : List U256} :
     ∀ (k i top g : Nat) (P : List Pending) (m : Memory), i + k = L.n → State L W m₀ m g top P →
     top ≤ L.free + 96 * i → P.length ≤ i → g + 256 * P.length ≤ 512 * i →
     (runCells (gapOf W sib) (cs.drop i) P g = none → ∀ out, Q (.reverted out)) →
     (∀ g' P', runCells (gapOf W sib) (cs.drop i) P g = some (g', P') →
       ∀ m' top', State L W m₀ m' g' top' P' → top' < 2 ^ 64 →
       g' + 256 * P'.length ≤ 512 * L.n →
-      Finish ctx ⟨L.n.toU256 :: base.toU256 :: P'.length.toU256 :: L.n.toU256 :: L.cur.toU256 ::
-        ap :: x :: L.pend.toU256 :: s, m'⟩ Q) →
-    Enter prog ctx cellLoop ⟨i.toU256 :: base.toU256 :: P.length.toU256 :: L.n.toU256 ::
-      L.cur.toU256 :: ap :: x :: L.pend.toU256 :: s, m⟩ Q := by
+      Finish ctx ⟨P'.length.toU256 :: base.toU256 :: L.n.toU256 :: L.n.toU256 :: L.cur.toU256 ::
+        ap :: L.pend.toU256 :: s, m'⟩ Q) →
+    Enter prog ctx cellLoop ⟨P.length.toU256 :: base.toU256 :: i.toU256 :: L.n.toU256 ::
+      L.cur.toU256 :: ap :: L.pend.toU256 :: s, m⟩ Q := by
   have hcount := hc.count; have hsmall := L.small
   intro k
   induction k with

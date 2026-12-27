@@ -10,7 +10,8 @@
 Remediation-plan unit JL.0 (`docs/planning/remediation_plan.md` §12.5).
 
 **Status: approved by the owner on 2026-12-27, the points of section 11 and
-the nine statements of `docs/planning/statements/sp5.md` included.**
+the nine statements of `docs/planning/statements/sp5.md` included.  Built the
+same day (JL.1 to JL.4), before the testnet by the owner's decision.**
 
 ## 1. In one paragraph
 
@@ -45,7 +46,7 @@ Whatever anybody does or fails to do, the deal ends at a known time.
 ## 3. State
 
 ```lean
-structure Pool where    -- number → pool
+structure JuryPool where    -- number → pool
   keeper  : ActorId     -- fills the places
   places  : UInt64
   maxDeal : Amount
@@ -55,7 +56,7 @@ structure Place where   -- (pool, place) → juror
   actor : ActorId
   since : Turn
   left  : Option Turn
-structure Terms where
+structure DealTerms where
   text     : ByteArray  -- the agreement's hash, 32 bytes
   resource : ResourceId
   payer    : ActorId    -- an account, or a room's treasury
@@ -66,20 +67,20 @@ structure Terms where
   fallback : Amount     -- the payee's part if nobody decides
   last     : Turn       -- when that applies to a deal nobody contested
   minPay   : Amount     -- the least a juror is paid
-structure Round where
+structure JuryRound where
   start    : Turn
   places   : UInt64     -- how many the pool had then
   forPayer : UInt64
   forPayee : UInt64
   decided  : Option (Turn × Side)
 structure Deal where    -- (payer, count) → deal
-  terms    : Terms
+  terms    : DealTerms
   accepted : Bool
   byPayer  : Option Amount   -- both offers are the payee's part
   byPayee  : Option Amount
   offered  : Turn
-  first    : Option Round
-  appeal   : Option (Round × ActorId)
+  first    : Option JuryRound
+  appeal   : Option (JuryRound × ActorId)
 ```
 
 Five kinds of cell, from 22: a pool, a place, a payer's count of deals, a
@@ -119,8 +120,9 @@ and the ballots cast.
 |---|---|---|---|---|---|---|---|---|---|
 | Cells touched, my count | 4 | 5 | 7 | 5 | 7 | 8 | 7 | 9 | 8 |
 
-The limit for a step is 32.  A swap order touches 9, so no action here should be
-dearer than what DG.7 measured.  That has to be measured again.
+The limit for a step is 32.  A swap order touches 9.  The dearest segment DG.7
+measures is now four closing deals: 8.3 million gas for the refutation, of a
+transaction's 16.8 million, against 8.25 million for four swap orders.
 
 ## 5. The draw
 
@@ -173,14 +175,17 @@ gets 40.
 | No juror votes | −1,000 (the fallback) | +1,000 | 0 |
 
 Without a dispute a deal takes 3 actions.  With one it takes 7 or 8, and an
-appeal adds 5 to 8.
+appeal adds 5 to 8.  An action of a deal takes two or
+three slots of a turn.
 
 ## 7. What was checked
 
-The laws are written as a runnable Lean model, in the form the repository's
-laws have.  `statements/sp5.md` holds it whole.
+The laws were first written as a runnable Lean model, which
+`statements/sp5.md` holds whole.  They are now laws of the ledger
+(`LegalKernel/Deals/`), and the statements hold along every run of the runtime
+(`LegalKernel/Deals/Book.lean`, `LegalKernel/Runtime/DealReachable.lean`).
 
-- **Proved on the model**, with the three standard axioms at most:
+- **Proved**, with the three standard axioms at most:
 
 | Theorem | Says |
 |---|---|
@@ -190,12 +195,11 @@ laws have.  `statements/sp5.md` holds it whole.
 | `loser_pays` | The winner gets its share and its whole deposit |
 | `result_final` | A final result never changes |
 | `juror_is_drawn` | A ballot is cast only by the person drawn, who joined 4 weeks before, is no side of the deal and has no other ballot in it; the randomness is recorded after the case is complete |
-| `ballot_stays` | A ballot stays, so a person votes once in a deal, its appeal included |
+| `juror_votes_once` | A person votes once in a deal, its appeal included |
+| `court_holds_what_it_owes` | The court has at least what its open deals hold.  The runtime lets anybody send it money, which nobody gets back |
+| `tally_is_ballots` | A jury's count is the ballots cast |
 
-- **Stated and tested, not proved yet:** `CourtHoldsWhatItOwes` (the court's
-  balance is the sum of what its deals hold) and `TallyIsBallots` (a tally is
-  the ballots cast).
-- **Random runs:** 200 runs of 1,500 attempted
+- **Random runs of the model:** 200 runs of 1,500 attempted
   actions, spoiled ones among them.  After each one the money adds
   up, the court holds what it owes, tallies are the ballots, limits hold, and
   a final result stays.  At the end a stranger could close every deal, and
@@ -203,8 +207,10 @@ laws have.  `statements/sp5.md` holds it whole.
 - **Cases:** the example above, and 17
   forbidden moves, all refused.
 
-The model leaves out signatures, action prices, asset choice, encodings, size limits,
-rooms and the L1 contracts.  Nothing here has been measured on L1.
+- **The three stacks against each other:** random steps, segments and runs
+  written by Lean, which the L1 contracts decide the same way
+  (`scripts/verify_keccak_crossstack.sh`).  The nightly run fails if a rule of
+  `DealSteps.sol` is never reached, accepted and refused.
 
 ## 8. What is still trusted
 
@@ -234,17 +240,16 @@ rooms and the L1 contracts.  Nothing here has been measured on L1.
 
 | Where | Change |
 |---|---|
-| Step verifier | The draw of a period becomes an input of a step. A ballot needs one up to 8 days old, and a claim about a chain that is stuck can be disputed about 31 days after its period. The inbox keeps 128 periods, 32 days, so that record has to grow to about 40 days |
-| Exit (BF.8a) | A closed chain pays each open deal: its result if that is final, else the fallback, deposits and unspent bond included. The model checks that this sum is right too |
+| Step verifier | The draw of a period becomes an input of a step. A ballot needs one up to 8 days old, and a claim about a chain that is stuck can be disputed about 31 days after its period. The inbox kept 128 periods, 32 days, and now keeps 160, 40 days |
+| Exit (BF.8a) | A closed chain pays each open deal: its result if that is final, else the fallback, deposits and unspent bond included. `exit_covered` says that the bridge has it |
 | `treasury_outflow_requires_enactment` | Names the new effect beside the payout |
 | Licio | Terms, offers, files and the juror's page; the AI shortens the file, has no vote, and jurors do not see what it thinks. A ruling never touches money outside the deal, punishes nobody and overrules no safety rule |
 
 ## 10. Plan entry
 
-New laws are frozen until the testnet (plan §3.3), so workstream JL starts
-after M4.  Its units are in §12.5 of the plan.  The external audit (OP.7) has
-to see these laws, and MV.2 to prove their bytes.  Until then a trial with test
-money can run on the room laws, with one room for each deal.
+The units are in §12.5 of the plan.  The owner lifted the freeze on new laws
+(plan §3.3) for these on 2026-12-27, so that the testnet starts with them.  The
+external audit (OP.7) has to see them, and MV.2 to prove their bytes.
 
 ## 11. Points for the reviewer
 

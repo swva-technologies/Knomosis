@@ -50,6 +50,7 @@ open LegalKernel.Bridge
 open LegalKernel.Encoding
 open LegalKernel.Governance
 open LegalKernel.Swaps (SwapAction)
+open LegalKernel.Deals (DealAction DealTerms Side)
 
 /-! ## The signer's limits -/
 
@@ -84,17 +85,24 @@ def ruleMembers : String :=
     uint64 charterDelay,uint64 charterGrace,uint64 payoutQuorumBps,uint64 payoutThresholdBps,uint64 payoutMinApprovals,\
     uint64 payoutWindow,uint64 payoutDelay,uint64 payoutGrace"
 
+/-- The members of a deal's terms. -/
+def termMembers : String :=
+  "bytes agreement,uint64 resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,\
+    uint256 amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay"
+
 /-- The members of an effect. -/
 def effectMembers : Effect → String
   | .charter .. => "bytes charterHash,address exitAddress," ++ ruleMembers
   | .officers .. => "uint64 registrar,uint64 steward"
   | .payout .. => "uint64 resource,uint64 recipient,uint256 amount"
+  | .deal .. => termMembers
 
 /-- What an effect is called. -/
 def effectName : Effect → String
   | .charter .. => "Charter"
   | .officers .. => "Officers"
   | .payout .. => "Payout"
+  | .deal .. => "Deal"
 
 /-- A room action's type up to the members every type ends with.  A proposal
     has one type for each effect, so the wallet names what is being
@@ -114,6 +122,20 @@ def roomTypeHead : RoomAction → String
 def swapTypeHead : SwapAction → String
   | .order .. => "SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut,"
   | .settle .. => "SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut,"
+
+/-- A deal action's type up to the members every type ends with. -/
+def dealTypeHead : DealAction → String
+  | .openPool .. => "OpenPool(uint64 pool,uint256 largestDeal,uint256 mostOpen,"
+  | .setPlace .. => "SetPlace(uint64 pool,uint64 place,uint64 juror,"
+  | .openDeal .. => "OpenDeal(uint64 deal," ++ termMembers ++ ","
+  | .accept .. => "AcceptDeal(uint64 payer,uint64 deal,uint64 pool,"
+  | .offer .. => "OfferSplit(uint64 payer,uint64 deal,uint64 pool,uint256 payeeShare,bytes file,\
+      uint64 resource,uint256 deposit,"
+  | .ballot .. => "CastBallot(uint64 payer,uint64 deal,uint64 pool,bool onAppeal,uint64 seat,uint64 place,\
+      uint64 period,uint64 random,string choice,uint64 resource,uint256 pay,"
+  | .appeal .. => "AppealRuling(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint256 bond,"
+  | .close .. => "CloseDeal(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint64 payee,\
+      uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant,"
 
 /-- An action's type up to the members every type ends with: its name and
     its own members. -/
@@ -141,6 +163,7 @@ def typeHead : Action → String
   | .room a => roomTypeHead a
   | .sellBudget .. => "SellBudget(uint64 units,"
   | .swap a => swapTypeHead a
+  | .deal a => dealTypeHead a
 
 /-- The members every type ends with. -/
 def signedMembers : String :=
@@ -156,12 +179,19 @@ def ruleFields (r : VoteRule) : List TypedField :=
   [.word r.quorumBps.toNat, .word r.thresholdBps.toNat, .word r.minApprovals.toNat, .word r.window.toNat,
    .word r.delay.toNat, .word r.grace.toNat]
 
+/-- The terms' members. -/
+def termFields (t : DealTerms) : List TypedField :=
+  [.blob t.text, .word t.resource.toNat, .word t.payer.toNat, .word t.agent.toNat,
+   .word t.payee.toNat, .word t.pool.toNat, .word t.amount, .word t.fallback, .word t.last.toNat,
+   .word t.minPay]
+
 /-- An effect's members. -/
 def effectFields : Effect → List TypedField
   | .charter charterHash exitAddress charterRule payoutRule =>
       [.blob charterHash, .word exitAddress.val] ++ ruleFields charterRule ++ ruleFields payoutRule
   | .officers registrar steward => [.word registrar.toNat, .word steward.toNat]
   | .payout r to a => [.word r.toNat, .word to.toNat, .word a]
+  | .deal terms => termFields terms
 
 /-- The word a voter sees. -/
 def choiceText : Choice → String
@@ -186,6 +216,30 @@ def swapTypedFields : SwapAction → List TypedField
   | .settle number r account out =>
       [.word number.toNat, .word r.toNat, .word account.toNat, .word out]
 
+/-- The word a juror sees. -/
+def sideText : Side → String
+  | .payer => "payer"
+  | .payee => "payee"
+
+/-- A deal action's own members. -/
+def dealTypedFields : DealAction → List TypedField
+  | .openPool pool maxDeal maxOpen => [.word pool.toNat, .word maxDeal, .word maxOpen]
+  | .setPlace pool place juror => [.word pool.toNat, .word place.toNat, .word juror.toNat]
+  | .openDeal number terms => .word number.toNat :: termFields terms
+  | .accept (payer, n) pool => [.word payer.toNat, .word n.toNat, .word pool.toNat]
+  | .offer (payer, n) pool share file r deposit =>
+      [.word payer.toNat, .word n.toNat, .word pool.toNat, .word share, .blob file, .word r.toNat,
+       .word deposit]
+  | .ballot (payer, n) pool onAppeal seat place period random choice r pay =>
+      [.word payer.toNat, .word n.toNat, .word pool.toNat, .word onAppeal.toNat, .word seat.toNat,
+       .word place.toNat, .word period.toNat, .word random.toNat, .blob (sideText choice).toUTF8,
+       .word r.toNat, .word pay]
+  | .appeal (payer, n) pool r bond =>
+      [.word payer.toNat, .word n.toNat, .word pool.toNat, .word r.toNat, .word bond]
+  | .close (payer, n) pool r payee appellant toPayer toPayee toAppellant =>
+      [.word payer.toNat, .word n.toNat, .word pool.toNat, .word r.toNat, .word payee.toNat,
+       .word appellant.toNat, .word toPayer, .word toPayee, .word toAppellant]
+
 /-- An action's own members, in the order its type names them. -/
 def typedFields : Action → List TypedField
   | .transfer r s r' a => [.word r.toNat, .word s.toNat, .word r'.toNat, .word a]
@@ -204,6 +258,7 @@ def typedFields : Action → List TypedField
   | .room a => roomTypedFields a
   | .sellBudget units => [.word units]
   | .swap a => swapTypedFields a
+  | .deal a => dealTypedFields a
 
 /-- Every member of the struct that is signed. -/
 def signedFields (action : Action) (signer : ActorId) (nonce : Nonce) (limits : Limits) :
@@ -321,6 +376,17 @@ private theorem choiceText_inj {a b : Choice} (h : (choiceText a).toUTF8 = (choi
   have h := String.toByteArray_inj.mp h
   cases a <;> cases b <;> first | rfl | simp [choiceText] at h
 
+/-- A juror's word names the side. -/
+private theorem sideText_inj {a b : Side} (h : (sideText a).toUTF8 = (sideText b).toUTF8) :
+    a = b := by
+  have h := String.toByteArray_inj.mp h
+  cases a <;> cases b <;> first | rfl | simp [sideText] at h
+
+/-- Two words of amounts that a deal may hold name one amount. -/
+private theorem small_inj {m n : Nat} (hm : m < Swaps.sizeLimit) (hn : n < Swaps.sizeLimit)
+    (h : encodeUint256BE m = encodeUint256BE n) : m = n :=
+  word_inj (Nat.lt_trans hm (by decide)) (Nat.lt_trans hn (by decide)) h
+
 attribute [local irreducible] encodeUint256BE UInt64.toNat in
 /-- Two signed room actions of one type with one list of words are one
     action, by one signer, at one nonce, under one set of limits.  Strategy: the type string fixes
@@ -337,22 +403,26 @@ private theorem roomSignedFields_inj (hH : Hash32 H) {a b : RoomAction} {s₁ s�
     Fin.ext (word_inj (Nat.lt_trans x.isLt (by decide)) (Nat.lt_trans y.isLt (by decide)) h)
   cases a <;> cases b <;> (try rename Effect => e₁; cases e₁) <;>
     (try rename Effect => e₂; cases e₂) <;> (repeat (rename VoteRule => r; cases r)) <;>
+    (repeat (rename DealTerms => t; cases t)) <;>
     first
-    | (exfalso; simp [roomTypeHead, effectName, effectMembers, ruleMembers] at hstr; done)
+    | (exfalso; simp [roomTypeHead, effectName, effectMembers, ruleMembers, termMembers] at hstr; done)
     | skip
   all_goals
     replace h := encodeFields_inj hH _ _ (by rfl) h
-    simp only [signedFields, typedFields, roomTypedFields, effectFields, ruleFields,
+    simp only [signedFields, typedFields, roomTypedFields, effectFields, ruleFields, termFields,
       List.cons_append, List.nil_append, List.map_cons, List.map_nil, TypedField.encode,
       List.cons.injEq, and_true] at h
-    simp only [signedFields, typedFields, roomTypedFields, effectFields, ruleFields, fieldBlobs,
+    simp only [signedFields, typedFields, roomTypedFields, effectFields, ruleFields, termFields, fieldBlobs,
       List.cons_append, List.nil_append, List.mem_singleton, forall_eq] at hcf
-    simp only [RoomAction.fieldsBounded, Effect.fieldsBounded] at ha hb
+    simp only [RoomAction.fieldsBounded, Effect.fieldsBounded, DealTerms.fieldsBounded] at ha hb
   all_goals repeat first
     | cases id_inj h.1; replace h := h.2
     | cases addr h.1; replace h := h.2
     | cases bool_inj h.1; replace h := h.2
     | cases word_inj ha hb h.1; replace h := h.2
+    | cases small_inj ha.2.1 hb.2.1 h.1; replace h := h.2
+    | cases small_inj ha.2.2.1 hb.2.2.1 h.1; replace h := h.2
+    | cases small_inj ha.2.2.2 hb.2.2.2 h.1; replace h := h.2
     | cases choiceText_inj (hcf h.1); replace h := h.2
     | cases hcf h.1; replace h := h.2
   all_goals
@@ -384,6 +454,46 @@ private theorem swapSignedFields_inj (hH : Hash32 H) {a b : SwapAction} {s₁ s�
     obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ h
     exact ⟨rfl, rfl, rfl, rfl⟩
 
+attribute [local irreducible] encodeUint256BE UInt64.toNat in
+/-- The same for two signed deal actions. -/
+private theorem dealSignedFields_inj (hH : Hash32 H) {a b : DealAction} {s₁ s₂ : ActorId}
+    {n₁ n₂ : Nonce} {l₁ l₂ : Limits} (ha : DealAction.fieldsBounded a)
+    (hb : DealAction.fieldsBounded b) (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8)
+    (hstr : dealTypeHead a = dealTypeHead b)
+    (hcf : ∀ x ∈ fieldBlobs (signedFields (.deal a) s₁ n₁ l₁),
+      ∀ y ∈ fieldBlobs (signedFields (.deal b) s₂ n₂ l₂), H x = H y → x = y)
+    (h : encodeFields H (signedFields (.deal a) s₁ n₁ l₁)
+      = encodeFields H (signedFields (.deal b) s₂ n₂ l₂)) : a = b ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ := by
+  cases a <;> cases b <;> (repeat (rename DealTerms => t; cases t)) <;>
+    (repeat (rename Deals.DealId => d; cases d)) <;> first
+    | (exfalso; simp [dealTypeHead, termMembers] at hstr; done)
+    | skip
+  all_goals
+    replace h := encodeFields_inj hH _ _ (by rfl) h
+    simp only [signedFields, typedFields, dealTypedFields, termFields, List.cons_append,
+      List.nil_append, List.map_cons, List.map_nil, TypedField.encode, List.cons.injEq,
+      and_true] at h
+    simp only [signedFields, typedFields, dealTypedFields, termFields, fieldBlobs,
+      List.cons_append, List.nil_append, List.mem_singleton, forall_eq] at hcf
+    simp only [DealAction.fieldsBounded, DealTerms.fieldsBounded] at ha hb
+  all_goals repeat first
+    | cases id_inj h.1; replace h := h.2
+    | cases bool_inj h.1; replace h := h.2
+    | cases small_inj ha.1 hb.1 h.1; replace h := h.2
+    | cases small_inj ha.2 hb.2 h.1; replace h := h.2
+    | cases small_inj ha.2.1 hb.2.1 h.1; replace h := h.2
+    | cases small_inj ha.2.2.1 hb.2.2.1 h.1; replace h := h.2
+    | cases small_inj ha.2.2.2 hb.2.2.2 h.1; replace h := h.2
+    | cases word_inj ha hb h.1; replace h := h.2
+    | cases word_inj ha.1 hb.1 h.1; replace h := h.2
+    | cases word_inj ha.2.1 hb.2.1 h.1; replace h := h.2
+    | cases word_inj ha.2.2 hb.2.2 h.1; replace h := h.2
+    | cases sideText_inj (hcf h.1); replace h := h.2
+    | cases hcf h.1; replace h := h.2
+  all_goals
+    obtain ⟨rfl, rfl⟩ := limits_inj hn₁ hn₂ h
+    exact ⟨rfl, rfl, rfl, rfl⟩
+
 /-- The type string names the kind: two actions of one type have the same
     constructor. -/
 theorem ctorIdx_eq_of_typeHead (a₁ a₂ : Action) (h : typeHead a₁ = typeHead a₂) :
@@ -394,17 +504,29 @@ theorem ctorIdx_eq_of_typeHead (a₁ a₂ : Action) (h : typeHead a₁ = typeHea
     cases b <;> first
       | rfl
       | (exfalso; cases a <;> (try rename Effect => e; cases e) <;>
-          (try rename SwapAction => w; cases w) <;>
-          simp [typeHead, roomTypeHead, swapTypeHead, effectName, effectMembers, ruleMembers] at h)
+          (try rename SwapAction => w; cases w) <;> (try rename DealAction => w; cases w) <;>
+          simp [typeHead, roomTypeHead, swapTypeHead, dealTypeHead, effectName, effectMembers,
+            ruleMembers, termMembers] at h)
   have swap (a : SwapAction) : ∀ b, typeHead (.swap a) = typeHead b →
       b.ctorIdx = (Action.swap a).ctorIdx := by
     intro b h
     cases b <;> first
       | rfl
       | (rename RoomAction => a; exact (room a _ h.symm).symm)
-      | (exfalso; cases a <;> simp [typeHead, swapTypeHead] at h)
+      | (exfalso; cases a <;> (try rename DealAction => w; cases w) <;>
+          simp [typeHead, swapTypeHead, dealTypeHead, termMembers] at h)
+  have deal (a : DealAction) : ∀ b, typeHead (.deal a) = typeHead b →
+      b.ctorIdx = (Action.deal a).ctorIdx := by
+    intro b h
+    cases b <;> first
+      | rfl
+      | (rename RoomAction => a; exact (room a _ h.symm).symm)
+      | (rename SwapAction => a; exact (swap a _ h.symm).symm)
+      | (exfalso; cases a <;> simp [typeHead, dealTypeHead, termMembers] at h)
   cases a₁ <;> cases a₂ <;> first
     | rfl
+    | exact deal _ _ h.symm
+    | exact (deal _ _ h).symm
     | exact swap _ _ h.symm
     | exact (swap _ _ h).symm
     | exact room _ _ h.symm
@@ -456,6 +578,11 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
     exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   case swap.swap a b =>
     obtain ⟨rfl, rfl, rfl, rfl⟩ := swapSignedFields_inj hH ha₁ ha₂ hn₁ hn₂ hstr hfields
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  case deal.deal a b =>
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := dealSignedFields_inj hH ha₁ ha₂ hn₁ hn₂ hstr (fun x hx y hy =>
+      hcf.apply (List.mem_append_left _ (List.mem_append_right [_, _, _, _] hx))
+        (List.mem_append_right _ (List.mem_append_right [_, _, _, _] hy))) hfields
     exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   clear hstr
   all_goals

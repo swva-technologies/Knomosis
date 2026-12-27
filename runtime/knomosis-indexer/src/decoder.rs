@@ -35,6 +35,7 @@
 
 use knomosis_amount::AMOUNT_BYTES;
 
+use crate::deal::{Deal, DealAction, DealId, JuryPool, JuryRound, Place, Side, Terms, SIZE_LIMIT};
 use crate::event::{Amount, EthAddress, Event};
 use crate::room::{Charter, Choice, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
 use crate::swap::{Pool, Round, RoundRecord, SwapAction};
@@ -52,6 +53,9 @@ pub const CBE_TAG_AMOUNT: u8 = 0x06;
 /// CBE tag byte for a byte string.  Matches Lean's
 /// `Encoding.CBOR.cbeTagBytes`.
 pub const CBE_TAG_BYTES: u8 = 0x02;
+
+/// CBE type tag of an array, which an optional value is: of none or one.
+pub const CBE_TAG_ARRAY: u8 = 0x04;
 
 /// Length of a CBE uint head (1-byte tag + 8-byte LE u64).
 pub const HEAD_LEN: usize = 9;
@@ -131,6 +135,12 @@ pub enum DecodeError {
         offset: usize,
         /// The value read.
         value: u64,
+    },
+    /// An amount is larger than what a deal or a jury pool can hold.
+    #[error("the amount at offset {offset} is more than a deal can hold")]
+    AmountTooLarge {
+        /// Byte offset of the offending head.
+        offset: usize,
     },
     /// A byte-string was expected to be exactly N bytes long
     /// (e.g. `EthAddress` is always 20 bytes); the declared
@@ -343,17 +353,18 @@ impl<'a> Cursor<'a> {
     }
 
     fn read_effect(&mut self) -> Result<Effect, DecodeError> {
-        Ok(match self.read_case(&[0, 1, 2])? {
+        Ok(match self.read_case(&[0, 1, 2, 3])? {
             0 => Effect::Charter(self.read_charter()?),
             1 => Effect::Officers {
                 registrar: self.read_uint()?,
                 steward: self.read_uint()?,
             },
-            _ => Effect::Payout {
+            2 => Effect::Payout {
                 resource: self.read_uint()?,
                 recipient: self.read_uint()?,
                 amount: self.read_amount()?,
             },
+            _ => Effect::Deal(self.read_terms()?),
         })
     }
 
@@ -423,6 +434,137 @@ impl<'a> Cursor<'a> {
             }
         };
         Ok(Event::Swap { signer, action })
+    }
+
+    /// Read an optional value: how many there are, then it.
+    fn read_option<T>(
+        &mut self,
+        read: impl FnOnce(&mut Self) -> Result<T, DecodeError>,
+    ) -> Result<Option<T>, DecodeError> {
+        let offset = self.offset;
+        match self.read_head_raw()? {
+            (CBE_TAG_ARRAY, 0) => Ok(None),
+            (CBE_TAG_ARRAY, 1) => read(self).map(Some),
+            (CBE_TAG_ARRAY, value) => Err(DecodeError::BadCase { offset, value }),
+            (actual, _) => Err(DecodeError::BadHeadTag {
+                offset,
+                expected: CBE_TAG_ARRAY,
+                actual,
+            }),
+        }
+    }
+
+    /// Read an amount that a deal holds, which is at most `limit`.
+    fn read_held(&mut self, limit: u128) -> Result<u128, DecodeError> {
+        let offset = self.offset;
+        let amount = self.read_amount()?.to_u128();
+        amount
+            .filter(|a| *a <= limit)
+            .ok_or(DecodeError::AmountTooLarge { offset })
+    }
+
+    fn read_small(&mut self) -> Result<u128, DecodeError> {
+        self.read_held(SIZE_LIMIT - 1)
+    }
+
+    /// Read an offer: 0 for none, and one more than it otherwise.
+    fn read_offer(&mut self) -> Result<Option<u128>, DecodeError> {
+        Ok(self.read_held(SIZE_LIMIT)?.checked_sub(1))
+    }
+
+    fn read_side(&mut self) -> Result<Side, DecodeError> {
+        self.read_case(&[Side::Payer, Side::Payee])
+    }
+
+    fn read_deal_id(&mut self) -> Result<DealId, DecodeError> {
+        Ok((self.read_uint()?, self.read_uint()?))
+    }
+
+    fn read_terms(&mut self) -> Result<Terms, DecodeError> {
+        Ok(Terms {
+            agreement: self.read_hash()?,
+            resource: self.read_uint()?,
+            payer: self.read_uint()?,
+            agent: self.read_uint()?,
+            payee: self.read_uint()?,
+            pool: self.read_uint()?,
+            amount: self.read_small()?,
+            fallback: self.read_small()?,
+            last: self.read_uint()?,
+            min_pay: self.read_small()?,
+        })
+    }
+
+    fn read_jury_round(&mut self) -> Result<JuryRound, DecodeError> {
+        Ok(JuryRound {
+            start: self.read_uint()?,
+            places: self.read_uint()?,
+            for_payer: self.read_uint()?,
+            for_payee: self.read_uint()?,
+            decided: self.read_option(|c| Ok((c.read_uint()?, c.read_side()?)))?,
+        })
+    }
+
+    /// Read the fields of the deal event with this tag, 35 to 42.
+    fn read_deal_event(&mut self, tag: u64) -> Result<Event, DecodeError> {
+        let signer = self.read_uint()?;
+        let action = match tag {
+            35 => DealAction::OpenPool {
+                pool: self.read_uint()?,
+                max_deal: self.read_small()?,
+                max_open: self.read_small()?,
+            },
+            36 => DealAction::SetPlace {
+                pool: self.read_uint()?,
+                place: self.read_uint()?,
+                juror: self.read_uint()?,
+            },
+            37 => DealAction::Open {
+                number: self.read_uint()?,
+                terms: self.read_terms()?,
+            },
+            38 => DealAction::Accept {
+                deal: self.read_deal_id()?,
+                pool: self.read_uint()?,
+            },
+            39 => DealAction::Offer {
+                deal: self.read_deal_id()?,
+                pool: self.read_uint()?,
+                share: self.read_amount()?,
+                file: self.read_hash()?,
+                resource: self.read_uint()?,
+                deposit: self.read_amount()?,
+            },
+            40 => DealAction::Ballot {
+                deal: self.read_deal_id()?,
+                pool: self.read_uint()?,
+                on_appeal: self.read_case(&[false, true])?,
+                seat: self.read_uint()?,
+                place: self.read_uint()?,
+                period: self.read_uint()?,
+                random: self.read_uint()?,
+                choice: self.read_side()?,
+                resource: self.read_uint()?,
+                pay: self.read_amount()?,
+            },
+            41 => DealAction::Appeal {
+                deal: self.read_deal_id()?,
+                pool: self.read_uint()?,
+                resource: self.read_uint()?,
+                bond: self.read_amount()?,
+            },
+            _ => DealAction::Close {
+                deal: self.read_deal_id()?,
+                pool: self.read_uint()?,
+                resource: self.read_uint()?,
+                payee: self.read_uint()?,
+                appellant: self.read_uint()?,
+                to_payer: self.read_amount()?,
+                to_payee: self.read_amount()?,
+                to_appellant: self.read_amount()?,
+            },
+        };
+        Ok(Event::Deal { signer, action })
     }
 }
 
@@ -524,6 +666,75 @@ pub fn decode_order(bytes: &[u8]) -> Result<Amount, DecodeError> {
     decode_all(bytes, |c| c.read_amount())
 }
 
+/// Decode the kernel's bytes for a jury pool.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_jury_pool(bytes: &[u8]) -> Result<JuryPool, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(JuryPool {
+            keeper: c.read_uint()?,
+            places: c.read_uint()?,
+            max_deal: c.read_small()?,
+            max_open: c.read_small()?,
+            opened: c.read_small()?,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for a place in a jury pool.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_place(bytes: &[u8]) -> Result<Place, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Place {
+            actor: c.read_uint()?,
+            since: c.read_uint()?,
+            left: c.read_option(Cursor::read_uint)?,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for how many deals an account has opened.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_count(bytes: &[u8]) -> Result<u64, DecodeError> {
+    decode_all(bytes, |c| c.read_uint())
+}
+
+/// Decode the kernel's bytes for a ballot: the side a juror picked.
+///
+/// # Errors
+///
+/// The bytes are not one side.
+pub fn decode_side(bytes: &[u8]) -> Result<Side, DecodeError> {
+    decode_all(bytes, |cursor| cursor.read_side())
+}
+
+/// Decode the kernel's bytes for a deal.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_deal(bytes: &[u8]) -> Result<Deal, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Deal {
+            terms: c.read_terms()?,
+            accepted: c.read_case(&[false, true])?,
+            by_payer: c.read_offer()?,
+            by_payee: c.read_offer()?,
+            offered: c.read_uint()?,
+            first: c.read_option(Cursor::read_jury_round)?,
+            appeal: c.read_option(|c| Ok((c.read_jury_round()?, c.read_uint()?)))?,
+        })
+    })
+}
+
 /// Decode an event from its CBE-encoded payload.
 ///
 /// # Errors
@@ -614,6 +825,7 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
             amount: cursor.read_amount()?,
         },
         33 | 34 => cursor.read_swap_event(tag)?,
+        35..=42 => cursor.read_deal_event(tag)?,
         other => return Err(DecodeError::UnknownTag { tag: other }),
     };
     // Reject trailing bytes — the encoder is supposed to produce a
@@ -707,6 +919,148 @@ fn write_effect(out: &mut Vec<u8>, effect: &Effect) {
             write_uint(out, *resource);
             write_uint(out, *recipient);
             write_amount(out, *amount);
+        }
+        Effect::Deal(terms) => {
+            write_uint(out, 3);
+            write_terms(out, terms);
+        }
+    }
+}
+
+fn write_option<T>(out: &mut Vec<u8>, value: Option<T>, write: impl FnOnce(&mut Vec<u8>, T)) {
+    out.push(CBE_TAG_ARRAY);
+    out.extend_from_slice(&u64::from(value.is_some()).to_le_bytes());
+    if let Some(value) = value {
+        write(out, value);
+    }
+}
+
+fn write_deal_id(out: &mut Vec<u8>, (payer, number): DealId) {
+    write_uint(out, payer);
+    write_uint(out, number);
+}
+
+fn write_terms(out: &mut Vec<u8>, terms: &Terms) {
+    write_byte_string(out, &terms.agreement);
+    for n in [
+        terms.resource,
+        terms.payer,
+        terms.agent,
+        terms.payee,
+        terms.pool,
+    ] {
+        write_uint(out, n);
+    }
+    write_amount(out, terms.amount.into());
+    write_amount(out, terms.fallback.into());
+    write_uint(out, terms.last);
+    write_amount(out, terms.min_pay.into());
+}
+
+fn write_jury_round(out: &mut Vec<u8>, round: &JuryRound) {
+    for n in [round.start, round.places, round.for_payer, round.for_payee] {
+        write_uint(out, n);
+    }
+    write_option(out, round.decided, |out, (turn, side)| {
+        write_uint(out, turn);
+        write_uint(out, side as u64);
+    });
+}
+
+fn write_deal_action(out: &mut Vec<u8>, action: &DealAction) {
+    match *action {
+        DealAction::OpenPool {
+            pool,
+            max_deal,
+            max_open,
+        } => {
+            write_uint(out, pool);
+            write_amount(out, max_deal.into());
+            write_amount(out, max_open.into());
+        }
+        DealAction::SetPlace { pool, place, juror } => {
+            write_uint(out, pool);
+            write_uint(out, place);
+            write_uint(out, juror);
+        }
+        DealAction::Open { number, ref terms } => {
+            write_uint(out, number);
+            write_terms(out, terms);
+        }
+        DealAction::Accept { deal, pool } => {
+            write_deal_id(out, deal);
+            write_uint(out, pool);
+        }
+        DealAction::Offer {
+            deal,
+            pool,
+            share,
+            ref file,
+            resource,
+            deposit,
+        } => {
+            write_deal_id(out, deal);
+            write_uint(out, pool);
+            write_amount(out, share);
+            write_byte_string(out, file);
+            write_uint(out, resource);
+            write_amount(out, deposit);
+        }
+        DealAction::Ballot {
+            deal,
+            pool,
+            on_appeal,
+            seat,
+            place,
+            period,
+            random,
+            choice,
+            resource,
+            pay,
+        } => {
+            write_deal_id(out, deal);
+            for n in [
+                pool,
+                u64::from(on_appeal),
+                seat,
+                place,
+                period,
+                random,
+                choice as u64,
+                resource,
+            ] {
+                write_uint(out, n);
+            }
+            write_amount(out, pay);
+        }
+        DealAction::Appeal {
+            deal,
+            pool,
+            resource,
+            bond,
+        } => {
+            write_deal_id(out, deal);
+            write_uint(out, pool);
+            write_uint(out, resource);
+            write_amount(out, bond);
+        }
+        DealAction::Close {
+            deal,
+            pool,
+            resource,
+            payee,
+            appellant,
+            to_payer,
+            to_payee,
+            to_appellant,
+        } => {
+            write_deal_id(out, deal);
+            for n in [pool, resource, payee, appellant] {
+                write_uint(out, n);
+            }
+            for amount in [to_payer, to_payee, to_appellant] {
+                write_amount(out, amount);
+            }
         }
     }
 }
@@ -834,6 +1188,62 @@ pub fn encode_proposal(proposal: &Proposal) -> Vec<u8> {
     ] {
         write_uint(&mut out, n);
     }
+    out
+}
+
+/// The kernel's bytes for a jury pool.  Inverse of [`decode_jury_pool`].
+#[must_use]
+pub fn encode_jury_pool(pool: &JuryPool) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, pool.keeper);
+    write_uint(&mut out, pool.places);
+    for amount in [pool.max_deal, pool.max_open, pool.opened] {
+        write_amount(&mut out, amount.into());
+    }
+    out
+}
+
+/// The kernel's bytes for a place.  Inverse of [`decode_place`].
+#[must_use]
+pub fn encode_place(place: &Place) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, place.actor);
+    write_uint(&mut out, place.since);
+    write_option(&mut out, place.left, write_uint);
+    out
+}
+
+/// The kernel's bytes for a count.  Inverse of [`decode_count`].
+#[must_use]
+pub fn encode_count(count: u64) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, count);
+    out
+}
+
+/// The kernel's bytes for a ballot.
+#[must_use]
+pub fn encode_side(side: Side) -> Vec<u8> {
+    encode_count(side as u64)
+}
+
+/// The kernel's bytes for a deal.  Inverse of [`decode_deal`].
+#[must_use]
+pub fn encode_deal(deal: &Deal) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_terms(&mut out, &deal.terms);
+    write_uint(&mut out, u64::from(deal.accepted));
+    for offer in [deal.by_payer, deal.by_payee] {
+        write_amount(&mut out, offer.map_or(0, |x| x + 1).into());
+    }
+    write_uint(&mut out, deal.offered);
+    write_option(&mut out, deal.first, |out, round| {
+        write_jury_round(out, &round);
+    });
+    write_option(&mut out, deal.appeal, |out, (round, appellant)| {
+        write_jury_round(out, &round);
+        write_uint(out, appellant);
+    });
     out
 }
 
@@ -971,6 +1381,10 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
         Event::Swap { signer, action } => {
             write_uint(&mut out, *signer);
             write_swap_action(&mut out, action);
+        }
+        Event::Deal { signer, action } => {
+            write_uint(&mut out, *signer);
+            write_deal_action(&mut out, action);
         }
         Event::PosterPaid { poster, units } => {
             write_uint(&mut out, *poster);

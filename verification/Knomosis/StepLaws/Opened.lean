@@ -17,6 +17,7 @@ what that state holds (MV.1e).
 namespace Knomosis.StepLaws
 
 open LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance LegalKernel.Swaps
+open LegalKernel.Deals (JuryPool Place JuryRound Deal DealTerms Side)
 open LegalKernel.Authority (ExtendedState)
 
 /-! ### One entry -/
@@ -86,7 +87,7 @@ theorem Coded.option_holds (C : Coded P) (o' : Option α) (v : ByteArray) (h : �
 
 end Entry
 
-/-! ### The encodings of rooms and swaps -/
+/-! ### The encodings of rooms, swaps and deals -/
 
 /-- The parts of a reading that succeeded. -/
 theorem read_bind {α β : Type} {x : Except DecodeError α} {f : α → Except DecodeError β} {y : β} (h : x.bind f = .ok y) :
@@ -147,6 +148,21 @@ theorem coded_choice : Coded fun _ : Choice => True where
   back x _ := by simpa using choice_roundtrip x []
   only _ _ _ _ := trivial
 
+/-- Terms that were read are ones. -/
+theorem terms_only {l r : Stream} {x : DealTerms} (h : Encodable.decode l = .ok (x, r)) : DealTerms.fieldsBounded x := by
+  obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+  obtain ⟨⟨_, _⟩, h4, h⟩ := read_bind h
+  cases h
+  exact ⟨hash_only h1, small_only h2, small_only h3, small_only h4⟩
+
 /-- An effect that was read is one. -/
 theorem effect_only {l r : Stream} {x : Effect} (h : Encodable.decode l = .ok (x, r)) : Encoding.Effect.fieldsBounded x := by
   obtain ⟨⟨n, _⟩, -, h⟩ := read_bind h
@@ -167,6 +183,9 @@ theorem effect_only {l r : Stream} {x : Effect} (h : Encodable.decode l = .ok (x
     obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
     cases h
     exact amount_only h1
+  · obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
+    cases h
+    exact terms_only h1
   · cases h
 
 /-- A proposal. -/
@@ -225,9 +244,60 @@ theorem coded_order : Coded fun o : Order => o.amount < sizeLimit where
     cases h
     exact small_only h1
 
+/-- A jury pool. -/
+theorem coded_juryPool : Coded JuryPool.fieldsBounded where
+  ne x := by simp [Encodable.encode, cborHeadEncode]
+  back x h := by simpa using juryPool_roundtrip x [] h
+  only l r x h := by
+    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
+    cases h
+    exact ⟨small_only h1, small_only h2, small_only h3⟩
+
+/-- A juror's place. -/
+theorem coded_place : Coded fun _ : Place => True where
+  ne x := by simp [Encodable.encode, cborHeadEncode]
+  back x _ := by simpa using place_roundtrip x []
+  only _ _ _ _ := trivial
+
+/-- A side. -/
+theorem coded_side : Coded fun _ : Side => True where
+  ne x := by simp [Encodable.encode, cborHeadEncode]
+  back x _ := by simpa using side_roundtrip x []
+  only _ _ _ _ := trivial
+
+/-- An offer that was read is small. -/
+theorem offer_only {l r : Stream} {x : Option Nat} (h : decodeOffer l = .ok (x, r)) : ∀ a ∈ x, a < sizeLimit := by
+  obtain ⟨⟨n, s⟩, -, h⟩ := read_bind h
+  dsimp only at h
+  split at h
+  · cases h; exact nofun
+  · split at h
+    · next h0 h1 =>
+      cases h; rintro a ⟨⟩; omega
+    · cases h
+
+/-- A deal. -/
+theorem coded_deal : Coded Deal.fieldsBounded where
+  ne x := by simp [Encodable.encode, cborHeadEncode]
+  back x h := by simpa using deal_roundtrip x [] h
+  only l r x h := by
+    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
+    cases h
+    exact ⟨terms_only h1, offer_only h2, offer_only h3⟩
+
 /-! ### A cell -/
 
-/-- A value that a cell of a room, a swap or a balance may hold. -/
+/-- A value that a cell of a room, a swap, a deal or a balance may hold. -/
 def Canon : CellTag → ByteArray → Prop
   | .balance _ _ => fun v => ∃ n < 256 ^ 32, v = amountCellValue n
   | .room _ => Holds Encoding.Room.fieldsBounded
@@ -237,6 +307,11 @@ def Canon : CellTag → ByteArray → Prop
   | .swapPool => Holds Encoding.Pool.fieldsBounded
   | .swapRound _ => Holds fun r : RoundRecord => Encoding.Round.fieldsBounded r.round
   | .swapOrder _ _ _ => Holds fun o : Order => o.amount < sizeLimit
+  | .juryPool _ => Holds JuryPool.fieldsBounded
+  | .juryPlace _ _ => Holds fun _ : Place => True
+  | .dealCount _ => Holds fun _ : Turn => True
+  | .deal _ => Holds Deal.fieldsBounded
+  | .ballot _ _ => Holds fun _ : Side => True
   | _ => fun _ => True
 
 /-- What is written to such a cell is read. -/
@@ -256,9 +331,14 @@ theorem cell_self {t : CellTag} {v : ByteArray} (ht : t.isRead = true) (h : Cano
   | swapPool => exact coded_pool.option_self _ h
   | swapRound => exact coded_round.entry_self _ _ h
   | swapOrder => exact coded_order.entry_self _ _ h
+  | juryPool => exact coded_juryPool.entry_self _ _ h
+  | juryPlace => exact coded_place.entry_self _ _ h
+  | dealCount => exact coded_turn.entry_self _ _ h
+  | deal => exact coded_deal.entry_self _ _ h
+  | ballot => exact coded_side.entry_self _ _ h
   | _ => cases ht
 
-/-- A state whose rooms, swaps and balances can be encoded. -/
+/-- A state whose rooms, swaps, deals and balances can be encoded. -/
 def Sound (es : ExtendedState) : CellTag → Prop
   | .balance r a => getBalance es.base r a < 256 ^ 32
   | .room r => ∀ x, es.governance.room? r = some x → Encoding.Room.fieldsBounded x
@@ -266,20 +346,22 @@ def Sound (es : ExtendedState) : CellTag → Prop
   | .swapPool => ∀ x, es.swaps.pool = some x → Encoding.Pool.fieldsBounded x
   | .swapRound n => ∀ x, es.swaps.round? n = some x → Encoding.Round.fieldsBounded x.round
   | .swapOrder n r a => ∀ x, es.swaps.order? n r a = some x → x.amount < sizeLimit
+  | .juryPool p => ∀ x, es.deals.pool? p = some x → JuryPool.fieldsBounded x
+  | .deal d => ∀ x, es.deals.deal? d = some x → Deal.fieldsBounded x
   | _ => True
 
 /-- Its cells may hold what they hold. -/
 theorem Sound.canon {es : ExtendedState} {t : CellTag} (h : Sound es t) : Canon t (getCellValue es t) := by
   cases t with
   | balance r a => exact ⟨_, h, getCellValue_balance ..⟩
-  | room | proposal | swapPool | swapRound | swapOrder => exact ⟨_, h, rfl⟩
-  | role | vote => exact ⟨_, fun _ _ => trivial, rfl⟩
+  | room | proposal | swapPool | swapRound | swapOrder | juryPool | deal => exact ⟨_, h, rfl⟩
+  | role | vote | juryPlace | dealCount | ballot => exact ⟨_, fun _ _ => trivial, rfl⟩
   | _ => trivial
 
 /-- What a state holds depends on its cell alone. -/
 theorem sound_iff (es es' : ExtendedState) (t : CellTag) (h : cellDatum es t = cellDatum es' t) : Sound es t ↔ Sound es' t := by
   cases t <;> simp only [cellDatum, CellDatum.amount.injEq, CellDatum.room.injEq, CellDatum.proposal.injEq, CellDatum.pool.injEq,
-    CellDatum.round.injEq, CellDatum.order.injEq] at h <;> simp only [Sound, h]
+    CellDatum.round.injEq, CellDatum.order.injEq, CellDatum.juryPool.injEq, CellDatum.deal.injEq] at h <;> simp only [Sound, h]
 
 /-- It stays when a cell is written. -/
 theorem Sound.set {es : ExtendedState} (h : ∀ t, Sound es t) (t : CellTag) (v : ByteArray) : ∀ u, Sound (setCell es t v) u := by
@@ -298,6 +380,8 @@ theorem Sound.set {es : ExtendedState} (h : ∀ t, Sound es t) (t : CellTag) (v 
     | swapPool => exact coded_pool.option_holds _ _ hc
     | swapRound => exact coded_round.entry_holds _ _ _ hc
     | swapOrder => exact coded_order.entry_holds _ _ _ hc
+    | juryPool => exact coded_juryPool.entry_holds _ _ _ hc
+    | deal => exact coded_deal.entry_holds _ _ _ hc
     | _ => trivial
   · exact (sound_iff _ _ _ (cellDatum_setCell_ne _ _ _ _ e)).2 (h u)
 
@@ -305,9 +389,9 @@ theorem Sound.set {es : ExtendedState} (h : ∀ t, Sound es t) (t : CellTag) (v 
 theorem sound_empty (t : CellTag) : Sound .empty t := by
   cases t with
   | balance r a => exact (by decide : 0 < 256 ^ 32)
-  | room | proposal | swapPool | swapRound | swapOrder =>
+  | room | proposal | swapPool | swapRound | swapOrder | juryPool | deal =>
     simp [Sound, ExtendedState.empty, GovernanceState.room?, GovernanceState.proposal?, SwapState.round?, SwapState.order?,
-      GovernanceState.empty, SwapState.empty]
+      GovernanceState.empty, SwapState.empty, Deals.DealState.pool?, Deals.DealState.deal?, Deals.DealState.empty]
   | _ => trivial
 
 /-! ### The state -/
@@ -377,7 +461,7 @@ theorem opened_read {read : CellValueReader} {ts : List CellTag} {es : ExtendedS
     exact ⟨this ▸ (Sound.writes sound_empty cells _).canon, this⟩
   · cases h
 
-/-- **The opened cells make a state** when each is there, and those of rooms, swaps and balances hold encodings. -/
+/-- **The opened cells make a state** when each is there, and those of rooms, swaps, deals and balances hold encodings. -/
 theorem opened_of {read : CellValueReader} {ts : List CellTag} (h : ∀ t ∈ ts, ∃ v, read t = some v ∧ (t.isRead = true → Canon t v)) :
     ∃ es, openedState read ts = some es := by
   obtain ⟨cells, hc⟩ := mapM_of fun t ht => (h t ht).imp fun _ h => h.1

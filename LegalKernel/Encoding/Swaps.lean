@@ -27,17 +27,6 @@ namespace Encoding
 open LegalKernel.Swaps
 open LegalKernel.Governance (pairCmp)
 
-/-- Read an amount that a round or an order holds. -/
-def decodeSmallAmount (s : Stream) : Except DecodeError (Amount × Stream) := do
-  let (a, s) ← decodeAmount s
-  if a < sizeLimit then .ok (a, s) else .error (.invalidLength "no round holds this much")
-
-/-- Such an amount reads back. -/
-theorem smallAmount_roundtrip (a : Amount) (rest : Stream) (h : a < sizeLimit) :
-    decodeSmallAmount (encodeAmount a ++ rest) = .ok (a, rest) := by
-  have h' : a < 256 ^ 32 := Nat.lt_trans h (by decide)
-  simp [decodeSmallAmount, amount_roundtrip _ _ h', bind, Except.bind, h]
-
 /-- What a round must satisfy to be stored. -/
 def Round.fieldsBounded (r : Round) : Prop :=
   r.x < sizeLimit ∧ r.y < sizeLimit ∧ r.tx < sizeLimit ∧ r.ty < sizeLimit

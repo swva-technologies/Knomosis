@@ -33,8 +33,8 @@ import {SlotReader} from "../lib/SlotReader.sol";
 ///         round the ring it is from.  The record itself is in an event,
 ///         and whoever needs it shows it.
 ///
-///         The ring holds 128 periods.  A place is written again only for a
-///         period 128 later, and by then the old one has settled: nothing is
+///         The ring holds 160 periods.  A place is written again only for a
+///         period 160 later, and by then the old one has settled: nothing is
 ///         recorded for a period that far past the marker.  So a view either
 ///         answers for the period it is asked about or reverts.
 ///
@@ -428,7 +428,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
 
     /// @notice Record L1's randomness for the next period, if nobody has.
     function draw() external {
-        if (_now() / ClaimClock.PERIOD_BLOCKS + 1 >= CHAIN.marker() + ClaimClock.RING_PERIODS) {
+        if (_now() / ClaimClock.PERIOD_BLOCKS + 1 >= CHAIN.marker() + ClaimClock.OPEN_PERIODS) {
             revert NothingToDraw();
         }
         if (!_draw()) revert NothingToDraw();
@@ -563,8 +563,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         return _period(period).reposted;
     }
 
-    /// @notice The randomness L1 gave a period, or 0 if none was recorded in
-    ///         the one before it.  Then nobody holds its turns.
+    /// @inheritdoc IKnomosisInbox
     function drawOf(uint256 period) external view returns (uint256) {
         return _period(period).draw;
     }
@@ -635,7 +634,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         // it, for which this call may draw, may still hold what has to settle.
         if (
             turn > _now() / ClaimClock.TURN_BLOCKS + HORIZON_TURNS
-                || turn / ClaimClock.PERIOD_TURNS + 1 >= CHAIN.marker() + ClaimClock.RING_PERIODS
+                || turn / ClaimClock.PERIOD_TURNS + 1 >= CHAIN.marker() + ClaimClock.OPEN_PERIODS
         ) revert NoPlace();
         // At most 60 turns, so the powers stay below 2^191.
         fee = slots_ * (lane == Lane.Relayed ? RELAY_SLOT_GAS : SLOT_GAS) * baseFee

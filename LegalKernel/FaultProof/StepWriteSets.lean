@@ -413,6 +413,15 @@ theorem productionApplyBudget_getBalance_of_not_written
     cases ra
     case enact room n e =>
       cases e
+      case deal t =>
+        simp only [Action.writeCells, RoomAction.writeCells, Action.stateWriteCells,
+          List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
+          not_or] at h
+        show LegalKernel.getBalance ((Laws.transfer t.resource (Governance.treasuryOf room)
+          Bridge.courtActor (t.amount + t.deposit)).apply_impl es.base) r a = _
+        simp only [Laws.transfer]
+        rw [getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.2.1)]
+        exact getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.1)
       case payout r' recipient amount =>
         simp only [Action.writeCells, RoomAction.writeCells, Action.stateWriteCells,
           List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
@@ -424,6 +433,19 @@ theorem productionApplyBudget_getBalance_of_not_written
         exact getBalance_setBalance_of_ne _ r' _ _ r a (balance_pair_ne h.1.1)
       all_goals rfl
     all_goals rfl
+  | deal da =>
+    rw [hact] at h
+    replace h : CellTag.balance r a ∉ paymentCells (da.payment? st.signer) := fun hm =>
+      h (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hm)))
+    dsimp only
+    split
+    · next r' payer cs h_pay =>
+      rw [h_pay] at h
+      refine Laws.getBalance_payOut_of_not_named r' r payer a cs es.base ?_
+      by_cases hr : r' = r
+      · exact .inr fun hm => h (hr ▸ List.mem_map_of_mem hm)
+      · exact .inl hr
+    · rfl
   | swap sa =>
     rw [hact] at h
     cases sa <;>
@@ -583,6 +605,8 @@ theorem writeSetComplete_stepFunction
       fun hm => h (mem_writeCellsAt hm))
     (fun _ h => swapDatum_nextSwaps_of_not_written _ st.action st.signer es.base es.swaps
       fun hm => h (mem_writeCellsAt hm))
+    (fun _ h => dealDatum_nextDeals_of_not_written _ st.action st.signer es.deals
+      fun hm => h (mem_writeCellsAt hm))
 
 /-! ## Inverting write-set membership
 
@@ -604,8 +628,9 @@ than argued.
     why `deriveNonceCellValue_correct` can be action-independent. -/
 theorem nonce_eq_signer (a : Action) (signer x : ActorId)
     (h : CellTag.nonce x ∈ a.writeCells signer) : x = signer := by
-  have hr (a) := not_mem_roomAction_writeCells (t := .nonce x) signer a rfl nofun
+  have hr (a) := not_mem_roomAction_writeCells (t := .nonce x) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .nonce x) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .nonce x) signer a rfl nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- A registry cell in the write set names the action's own actor, and
@@ -613,8 +638,9 @@ theorem nonce_eq_signer (a : Action) (signer x : ActorId)
 theorem registry_cases (a : Action) (signer x : ActorId)
     (h : CellTag.registry x ∈ a.writeCells signer) :
     ∃ k, a = .replaceKey x k := by
-  have hr (a) := not_mem_roomAction_writeCells (t := .registry x) signer a rfl nofun
+  have hr (a) := not_mem_roomAction_writeCells (t := .registry x) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .registry x) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .registry x) signer a rfl nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- A local-policy cell in the write set is the SIGNER's — an actor
@@ -623,8 +649,9 @@ theorem registry_cases (a : Action) (signer x : ActorId)
 theorem localPolicy_cases (a : Action) (signer x : ActorId)
     (h : CellTag.localPolicy x ∈ a.writeCells signer) :
     x = signer ∧ ((∃ p, a = .declareLocalPolicy p) ∨ a = .revokeLocalPolicy) := by
-  have hr (a) := not_mem_roomAction_writeCells (t := .localPolicy x) signer a rfl nofun
+  have hr (a) := not_mem_roomAction_writeCells (t := .localPolicy x) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .localPolicy x) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .localPolicy x) signer a rfl nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- A consumed cell in the write set carries the action's own deposit
@@ -634,16 +661,18 @@ theorem bridgeConsumed_cases (a : Action) (signer : ActorId) (d : LegalKernel.Br
     (h : CellTag.bridgeConsumed d ∈ a.writeCells signer) :
     (∃ r rcp amt, a = .deposit r rcp amt d) ∨
       (∃ rcp ua pam sa, a = .depositWithFee rcp ua pam d sa) := by
-  have hr (a) := not_mem_roomAction_writeCells (t := .bridgeConsumed d) signer a rfl nofun
+  have hr (a) := not_mem_roomAction_writeCells (t := .bridgeConsumed d) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .bridgeConsumed d) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .bridgeConsumed d) signer a rfl nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- The next-withdrawal-id counter is written by `withdraw` alone. -/
 theorem bridgeNextWdId_cases (a : Action) (signer : ActorId)
     (h : CellTag.bridgeNextWdId ∈ a.writeCells signer) :
     ∃ r s amt rcp maxFee, a = .withdraw r s amt rcp maxFee := by
-  have hr (a) := not_mem_roomAction_writeCells (t := .bridgeNextWdId) signer a rfl nofun
+  have hr (a) := not_mem_roomAction_writeCells (t := .bridgeNextWdId) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .bridgeNextWdId) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .bridgeNextWdId) signer a rfl nofun
   cases a <;> simp_all [Action.writeCells]
 
 end FaultProof

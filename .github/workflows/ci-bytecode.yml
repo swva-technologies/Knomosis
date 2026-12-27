@@ -23,6 +23,8 @@ on:
     paths:
       - 'solidity/src/**'
       - 'solidity/foundry.toml'
+      - 'solidity/Makefile'
+      - 'solidity/script/**'
       - 'solidity/scripts/vendor-deps.sh'
       - 'LegalKernel/**'
       - '!LegalKernel/Test/**'
@@ -36,6 +38,8 @@ on:
     paths:
       - 'solidity/src/**'
       - 'solidity/foundry.toml'
+      - 'solidity/Makefile'
+      - 'solidity/script/**'
       - 'solidity/scripts/vendor-deps.sh'
       - 'LegalKernel/**'
       - '!LegalKernel/Test/**'

@@ -80,17 +80,20 @@ def noFees : PostingFees := ⟨0, 0, 0, none⟩
 def least : SlotRates := { price := 1 }
 
 /-- The start of a request to follow a turn up to slot `stop`, in which
-    `posted` slots were posted at `fees`. -/
-def turnHead (turn stop lease : Nat) (posted : Nat := 0) (fees := noFees) : ByteArray :=
-  question 2 [turn] ++ beU32 stop ++ beU32 lease ++ beU32 posted ++
-    beU64 fees.poster.toNat ++ beU64 fees.baseFee ++ beU64 fees.blobBaseFee
+    `posted` slots were posted at `fees`, and what L1 drew by period. -/
+def turnHead (turn stop lease : Nat) (posted : Nat := 0) (fees := noFees)
+    (draws : List (Nat × UInt64) := []) : ByteArray :=
+  draws.foldl (init := question 2 [turn] ++ beU32 stop ++ beU32 lease ++ beU32 posted ++
+      beU64 fees.poster.toNat ++ beU64 fees.baseFee ++ beU64 fees.blobBaseFee ++ beU32 draws.length)
+    fun acc (period, random) => acc ++ beU64 period ++ beU64 random.toNat
 
 /-- The request to follow `turn` up to `stop`, whose list is runs of posted
     slots and inbox entries, each at its slot, behind what `list` holds. -/
 def turnFrame (turn : Nat) (parts : List (Nat × (List Stream ⊕ Nat × Action)))
-    (stop : Nat := 3272) (lease : Nat := 0) (fees := noFees) (list : ByteArray := .empty) : ByteArray :=
+    (stop : Nat := 3272) (lease : Nat := 0) (fees := noFees) (list : ByteArray := .empty)
+    (draws : List (Nat × UInt64) := []) : ByteArray :=
   let posted := (parts.map fun (_, part) => part.elim List.length fun _ => 0).sum
-  parts.foldl (init := turnHead turn stop lease posted fees ++ list) fun acc (slot, part) => acc ++ match part with
+  parts.foldl (init := turnHead turn stop lease posted fees draws ++ list) fun acc (slot, part) => acc ++ match part with
     | .inl slots => ByteArray.mk #[0] ++ beU64 slot ++ beU32 slots.length ++
         ByteArray.mk (slots.flatMap slotToElements).flatten.toArray
     | .inr (account, action) => entryBytes slot account (encodeShortAction action)
@@ -169,23 +172,23 @@ def requestsDecode : TestCase := {
     ok (question 1 [7]) (.query (.stateRoot 7)) "state root"
     let slot : Stream := List.replicate 124 5
     ok (turnFrame 2 [(3, .inl [slot, slot]), (9, .inr (7, .revokeLocalPolicy))])
-      (.follow 2 3272 0 noFees [(6547, .posted least [slot, slot]), (6548, .posted least [slot]),
+      (.follow 2 3272 0 noFees [] [(6547, .posted least [slot, slot]), (6548, .posted least [slot]),
         (6553, .queued 7 .revokeLocalPolicy)]) "a turn"
-    ok (turnFrame 2 [] 8 60) (.follow 2 8 60 noFees []) "an empty start of a turn"
+    ok (turnFrame 2 [] 8 60) (.follow 2 8 60 noFees [] []) "an empty start of a turn"
     ok (request 3 (beU64 2 ++ beU32 8 ++ beU32 5)) (.posting 2 8 5) "a posting"
     ok (question 4 [7]) (.settle 7) "a settled turn"
     ok (question 5 [7]) (.events (.start 7)) "the events from a position on"
     ok (question 5 [7] ++ zeroHash) (.events (.behind 7 zeroHash)) "the events behind an entry"
     let relay : PostingFees := ⟨9, 7, 3, some (2 ^ 70)⟩
     let batch := relayBytes 1 relay [slot]
-    ok (turnHead 2 3272 0 ++ batch) (.follow 2 3272 0 noFees [(6545, .posted (relay.rates 1) [slot])])
+    ok (turnHead 2 3272 0 ++ batch) (.follow 2 3272 0 noFees [] [(6545, .posted (relay.rates 1) [slot])])
       "a relayed batch keeps its own price"
     ok (turnFrame 2 [(8, .inl [slot])] (list := batch))
-      (.follow 2 3272 0 noFees [(6545, .posted (relay.rates 1) [slot]), (6552, .posted least [slot])])
+      (.follow 2 3272 0 noFees [] [(6545, .posted (relay.rates 1) [slot]), (6552, .posted least [slot])])
       "and the holder's slots have theirs"
     -- An element that no slot has makes its slot nothing, as in the contract.
     let raw := ByteArray.mk #[0] ++ beU64 3 ++ beU32 1 ++ ByteArray.mk (Array.replicate 128 1)
-    ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 noFees [(6547, .posted least [[]])]) "a slot with other bytes"
+    ok (turnHead 2 3272 0 ++ raw) (.follow 2 3272 0 noFees [] [(6547, .posted least [[]])]) "a slot with other bytes"
     ok (question 11 [7]) (.roots 7) "a turn's roots"
     ok (question 13 [7]) (.confirmed 7) "settled claims"
     ok (question 14 [7]) (.withdrawal 7) "a withdrawal's proof"
@@ -197,22 +200,38 @@ def requestsDecode : TestCase := {
     let short := encodeShortAction credit
     let deposit := beU64 5 ++ beU64 3 ++ beU32 short.length ++ ByteArray.mk short.toArray
     ok (question 16 [7, 0] ++ owner ++ deposit) (.owed 7 0 nine [(5, 3, credit)]) "with a deposit"
-    ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (45 + 13 + 128)))
+    ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (49 + 13 + 128)))
       (.steps 2 5 [(6553, .posted least [slot])]) "a segment's steps"
     let entry := encodeShortAction .revokeLocalPolicy
     -- Anybody can queue any bytes, and they must not stop the list.
     let after := entryBytes 12 7 entry
     for junk in [entry ++ [0], entry.dropLast, [], [255, 1, 2]] do
       ok (turnHead 2 16 60 ++ entryBytes 9 7 junk ++ after)
-        (.follow 2 16 60 noFees [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
-    for (frame, what) in [(.empty, "empty"), (question 1 [], "no position"),
+        (.follow 2 16 60 noFees [] [(6556, .queued 7 .revokeLocalPolicy)]) s!"{junk}: no action"
+    -- A ballot stays if it names what L1 drew, from the draw's period on and
+    -- while L1 still has it.
+    let ballot : Action := .deal (.ballot (7, 0) 1 false 0 0 9 5 .payer 0 20)
+    let listed (position : Nat) (e : ReadEntry) := [(position, e), (position + 1, .queued 7 .revokeLocalPolicy)]
+    let parts := [(9, .inr (7, ballot)), (10, .inr (7, .revokeLocalPolicy))]
+    for (turn, draws, stays) in ([(540, [(8, 6), (9, 5)], true), (2459, [(9, 5)], true),
+        (540, [(9, 6)], false), (540, [(8, 5)], false), (539, [(9, 5)], false), (2460, [(9, 5)], false)] :
+          List (Nat × List (Nat × UInt64) × Bool)) do
+      let e : ReadEntry := if stays then .queued 7 ballot else .posted {} []
+      ok (turnFrame turn parts (draws := draws)) (.follow turn 3272 0 noFees draws (listed (3272 * turn + 9) e))
+        s!"a ballot in turn {turn} by {draws}"
+      ok (request 12 ((turnFrame turn parts (draws := draws)).extract 1 (10 ^ 6)))
+        (.steps turn 0 (listed (3272 * turn + 9) e)) s!"its steps in turn {turn} by {draws}"
+    let draws (n : Nat) : List (Nat × UInt64) := (List.range n).map fun i => (i, 7)
+    ok (turnFrame 2 [] (draws := draws 32)) (.follow 2 3272 0 noFees (draws 32) []) "as many draws as L1 has"
+    for (frame, what) in [(turnFrame 2 [] (draws := draws 33), "one draw more"),
+        ((turnFrame 2 [] (draws := draws 1)).extract 0 64, "a draw cut short"), (.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
         (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 11 [], "no turn's roots"),
         (question 13 [], "no period"), (question 14 [], "no withdrawal"),
         (question 15 [], "no first withdrawal"), (question 16 [7], "no owner"),
         (question 16 [7, 0] ++ ByteArray.mk (Array.replicate 21 0), "a cut deposit"),
         (question 12 [2], "no list"), (question 5 [1, 2], "a short hash"), (question 2 [], "no turn"), (turnHead 2 1 0 ++ batch, "a relayed batch past the last slot"),
-        ((turnHead 2 9 0 ++ batch).extract 0 (45 + 53), "a relayed batch cut short"),
+        ((turnHead 2 9 0 ++ batch).extract 0 (49 + 53), "a relayed batch cut short"),
         (turnFrame 2 [(9, .inl [slot]), (9, .inl [slot])], "a slot twice"),
         (turnFrame 2 [(3271, .inl [slot, slot])], "slots past the turn"),
         (turnFrame 2 [(3272, .inr (7, .revokeLocalPolicy))], "an entry past the turn"),
@@ -358,7 +377,7 @@ def followsL1 : TestCase := {
         let before ← entriesOf log
         assertEq (some (4 * width)) (before[4]?.map (·.position)) s!"{what}: the fifth position"
         let frame := turnFrame 0 parts
-        let some (.follow _ _ _ _ list) := Request.decode frame
+        let some (.follow _ _ _ _ _ list) := Request.decode frame
           | throw <| IO.userError s!"{what}: the request does not decode"
         let (code, _, replies) ← talk (← serverOn log) [frame, frame, question 1 [3272]]
         let entries ← entriesOf log
@@ -394,6 +413,21 @@ def followsPrices : TestCase := {
     assertEq (es0.budgets.balance 20 + n) (sv.rs.state.budgets.balance 20) "the poster"
     assertEq [some (fees.rates n |>.terms n)]
       ((← entriesOf log).toList.map (some ·.action.terms)) "in the log"
+}
+
+/-- A ballot that names no draw of L1's would be an empty slot there. -/
+def refusesFalseDraws : TestCase := {
+  name := "a ballot that names a false draw is refused by name"
+  body := withLog fun log => do
+    let ballot (random : UInt64) : SignedAction :=
+      let action : Action := .deal (.ballot (7, 0) 1 false 0 0 0 random .payer 0 20)
+      ⟨action, 10, 0, sign (signingInput action 10 0 {} testDeploymentId), {}⟩
+    let submit (random : UInt64) := request 0 (bytesOf (ballot random))
+    let sv ← serverOn log
+    let (_, _, replies) ← talk sv
+      [submit 5, turnFrame 0 [] (stop := 0) (lease := 60) (draws := [(0, 5)]), submit 6, submit 5]
+    assertEq [((1 : UInt8), "FalseDraw"), (0, "1 0 0"), (1, "FalseDraw"), (1, "NotAdmissible")] replies
+      "with no draw, another one and the true one, for a deal that is not there"
 }
 
 /-- An action that costs more than its signer agreed to is refused by name,
@@ -827,7 +861,7 @@ def apiStable : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
-   oneWriter, followsL1, followsPrices, refusesPastLimits, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay,
+   oneWriter, followsL1, followsPrices, refusesPastLimits, refusesFalseDraws, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay,
    provesWithdrawals, tellsWhatIsOwed, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 

@@ -27,7 +27,7 @@ def openedOf (s : SwapState) (signer : ActorId) : SwapAction → Option Pool × 
   | .order number source _ _ => (s.pool, s.round? number, s.order? number source signer)
   | .settle number source account _ => (s.pool, s.round? number, s.order? number source account)
 
-/-- The seven values of the contract; a swap action opens the last three. -/
+/-- The twelve values of the contract; a swap action opens the last three. -/
 def swapValues (d : Option Pool × Option RoundRecord × Option Order) : Nat → List UInt8
   | 4 => cellBytes d.1
   | 5 => cellBytes d.2.1
@@ -57,7 +57,7 @@ theorem swap_unnamed {st : LedgerAction} {a : SwapAction} (ha : st.action = .swa
   | m + 7 => rfl
 
 /-- **A swap cell that the contract lets pass** is one, and only those. -/
-theorem takes_canon {t : CellTag} (h : 19 ≤ t.kindIndex) (v : List UInt8) (d : Pool × RoundRecord × Nat) :
+theorem draft_canon {t : CellTag} (h : 19 ≤ t.kindIndex) (h' : t.kindIndex ≤ 21) (v : List UInt8) (d : Pool × RoundRecord × Nat) :
     (∃ d', Takes t.kindIndex v d d') ↔ Canon t ⟨v.toArray⟩ := by
   have e {α : Type} [Encodable α] (o : Option α) : v = cellBytes o ↔ (⟨v.toArray⟩ : ByteArray) = entryCellValue o := by
     rw [entry_bytes]
@@ -80,13 +80,7 @@ theorem takes_canon {t : CellTag} (h : 19 ≤ t.kindIndex) (v : List UInt8) (d :
     | swapPool | swapRound | swapOrder =>
       simp only [Takes, CellTag.kindIndex, hv, Canon, held, false_or, or_false, Nat.reduceLT, Nat.reduceEqDiff, ite_true, ite_false]
       exact ⟨fun ⟨_, x, h1, h2, _⟩ => ⟨x, h1, h2⟩, fun ⟨x, h1, h2⟩ => ⟨_, x, h1, h2, rfl⟩⟩
-    | _ => simp [CellTag.kindIndex] at h
-
-/-- One encoding, one value. -/
-theorem Coded.inj {α : Type} [Encodable α] {P : α → Prop} (C : Coded P) {x y : α} (hx : P x) (hy : P y) (h : Encodable.encode x = Encodable.encode y) : x = y := by
-  have := C.back x hx
-  rw [h, C.back y hy] at this
-  cases this; rfl
+    | _ => simp [CellTag.kindIndex] at h h'
 
 /-- What the opened things have to be. -/
 structure Bounded (d : Option Pool × Option RoundRecord × Option Order) : Prop where
@@ -218,11 +212,11 @@ theorem swap_no (ha : st.action = .swap a) (O : Opens cs n read (admissionCells 
     (h : ∀ d', ¬ Takes (cs i).1.1.toNat (cs i).2 d d') : openedState read (admissionCells st) = none := by
   refine Option.eq_none_iff_forall_ne_some.2 fun es he => ?_
   by_cases h15 : 15 ≤ (cs i).1.1.toNat
-  · have h19 := (swap_kind ha O hi h15).1
+  · have h19 := swap_kind ha O hi h15
     obtain ⟨v, h1, h2⟩ := opened_read he _ (O.mem i hi)
     obtain rfl := Option.some.inj ((O.value i hi).symm.trans h1)
     rw [O.kind hi] at h
-    obtain ⟨d', hd⟩ := (takes_canon h19 _ d).2 (h2 (isRead_of (by omega))).1
+    obtain ⟨d', hd⟩ := (draft_canon h19.1 h19.2 _ d).2 (h2 (isRead_of (by omega))).1
     exact h d' hd
   · exact h d (by rw [Takes, ite_eq_left (.inl (by omega))])
 
@@ -238,11 +232,12 @@ theorem swap_state (ha : st.action = .swap a) (O : Opens cs n read (admissionCel
     exact balance_canon hv
   · obtain ⟨d, h⟩ := hd.takes i hi
     rw [O.kind hi] at h
-    exact (takes_canon (swap_kind ha O hi (by rwa [O.kind hi])).1 _ d).1 h
+    have h19 := swap_kind ha O hi (by rwa [O.kind hi])
+    exact (draft_canon h19.1 h19.2 _ d).1 h
 
 variable {es : ExtendedState}
 
-/-- **The seven values** are the state's. -/
+/-- **The twelve values** are the state's. -/
 theorem swap_valuesOf (ha : st.action = .swap a) (O : Opens cs n read (admissionCells st) u) (he : openedState read (admissionCells st) = some es) :
     (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).2 = swapValues (openedOf es.swaps st.signer a) ((cs i).1.1.toNat - 15)) ∧
       valuesOf cs n = swapValues (openedOf es.swaps st.signer a) := by
@@ -299,8 +294,8 @@ theorem swap_owns (O : Opens cs n read (admissionCells st) u) (he : openedState 
     | balance r' x' =>
       rw [hx] at g2 g3
       have := r.toNat_lt; have := r'.toNat_lt; have := x'.toNat_lt
-      have e1 : r'.toNat = r.toNat := (word_inj (by omega) (by omega)).1 g2
-      have e2 : x'.toNat = 3 := (word_inj (by omega) (by omega)).1 g3
+      have e1 : r'.toNat = r.toNat := (StepVMRoot.word_inj (by omega) (by omega)).1 g2
+      have e2 : x'.toNat = 3 := (StepVMRoot.word_inj (by omega) (by omega)).1 g3
       rw [UInt64.toNat_inj.1 e1, UInt64.toNat_inj.1 (e2.trans (by decide : 3 = ammReserveActor.toNat))]
     | _ => rw [hx] at g1; simp [CellTag.kindIndex] at g1
   rw [huj] at e2
@@ -310,9 +305,10 @@ theorem swap_owns (O : Opens cs n read (admissionCells st) u) (he : openedState 
 /-- **An answer keeps to the specification** when its flag and its values are the ledger's. -/
 theorem swap_kept (ha : st.action = .swap a) (he : openedState read (admissionCells st) = some es) {ok : Prop} [Decidable ok] {w : Nat → List UInt8}
     {o : Option SwapState} (ho : a.apply (Governance.turnOf position) st.signer (reserveOf es.base) es.swaps = o) (hok : ok ↔ o.isSome)
-    (hw : w = swapValues (openedOf (o.getD es.swaps) st.signer a)) (hl : (reply ok w).length < 2 ^ 40) : Kept read st position (reply ok w) := by
+    {V B : Prop} (hV : V)
+    (hw : w = swapValues (openedOf (o.getD es.swaps) st.signer a)) (hl : (reply True ok w).length < 2 ^ 40) : Kept V B read st position (reply True ok w) := by
   subst ho hw
-  refine ⟨ok, inferInstance, _, rfl, hl, ?_, fun t ht h15 => ?_⟩
+  refine ⟨True, ok, inferInstance, inferInstance, _, rfl, hl, iff_of_true trivial ⟨hV, by rw [ha]; trivial⟩, fun _ _ => ⟨?_, fun t ht h15 => ?_⟩⟩
   · rw [recordsApply, ha, hok]
     simp only [he, Option.some.injEq, exists_eq_left']
   · have k := swap_values ha { es with
@@ -390,23 +386,24 @@ theorem three_values (d d' : Option Pool × Option RoundRecord × Option Order) 
   | m + 7 => simp [upd, swapValues]
 
 section Answer
-variable {ctx : CallContext} {st : LedgerAction} {position : Nat}
+variable {ctx : Env} {st : LedgerAction} {position : Nat} {V B : Prop} [Decidable V]
 
 /-- The kinds of the cells are those of cells. -/
-theorem swap_kinds {a : SwapAction} (ha : st.action = .swap a) (O : Opens cs n read (admissionCells st) u) : ∀ i < n, ∃ j < 22, (cs i).1.1 = j.toU256 := fun i hi => by
-  refine ⟨(cs i).1.1.toNat, ?_, eq_word rfl⟩
-  by_cases h15 : 15 ≤ (cs i).1.1.toNat
-  · have := swap_kind ha O hi h15
-    rw [O.kind hi]; omega
-  · omega
+theorem swap_kinds {a : SwapAction} (ha : st.action = .swap a) (O : Opens cs n read (admissionCells st) u) :
+    ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256 ∧ (j < 15 ∨ 19 ≤ j) := fun i hi => by
+  refine ⟨(cs i).1.1.toNat, ?_, eq_word rfl, ?_⟩ <;>
+    (by_cases h15 : 15 ≤ (cs i).1.1.toNat
+     · have := swap_kind ha O hi h15
+       rw [O.kind hi]; omega
+     · omega)
 
 set_option maxRecDepth 4000 in
 /-- **An order, from the call to the answer.** -/
 theorem order_answers {number : RoundId} {source : ResourceId} {paid least : Amount} (ha : st.action = .swap (.order number source paid least))
-    (h : Question ctx 33 (fieldsOf st.action) st.signer.toNat position cs n) (hv : ctx.value = 0) (hn : n ≤ 64)
+    (h : Question ctx.toCallContext 33 (fieldsOf st.action) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
     (hpos : position < 2 ^ 64) (hp : paid < 2 ^ 256) (hl : least < 2 ^ 256) (O : Opens cs n read (admissionCells st) u)
     (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25) :
-    Enter prog ctx 0 ⟨[], .empty⟩ (Answers read st position) := by
+    Enter prog ctx 0 ⟨[], .empty⟩ (Answers V B read st position) := by
   rw [ha] at h
   have balance : source.toNat ≤ 1 → .balance 0 ammReserveActor ∈ admissionCells st ∧ .balance 1 ammReserveActor ∈ admissionCells st := fun hs => by
     obtain rfl | rfl : source = 0 ∨ source = 1 := by
@@ -416,8 +413,9 @@ theorem order_answers {number : RoundId} {source : ResourceId} {paid least : Amo
   obtain ⟨Y, hY⟩ := held_reserve (openedState read (admissionCells st)) 1
   refine order_answer (X := X) (Y := Y) h hv st.signer.toNat_lt hn hpos (swap_kinds ha O) hlen
     (fun i _ => Nat.lt_trans (valuesOf_short (by decide) hlen n (Nat.le_refl _) i) (by decide)) (order_fields ..) number.toNat_lt hp hl
-    (fun i hi h0 h _ => swap_bad O hi h0 h) (fun i hi d h _ => swap_no ha O hi h) (fun hb ⟨_, hd⟩ => ?_) (fun hb q r x hd => ?_) (fun q r x hd hno hb hl => ?_)
-    (fun q r x q' hd o hb w hw' hl => ?_)
+    (fun hV i hi h0 h _ => ⟨⟨hV, by rw [ha]; trivial⟩, fun _ => swap_bad O hi h0 h⟩) (fun hV i hi d h _ => ⟨⟨hV, by rw [ha]; trivial⟩, fun _ => swap_no ha O hi h⟩)
+    (fun hV => kept_unfit fun h => hV h.1) (fun _ hb ⟨_, hd⟩ => ?_) (fun _ hb q r x hd => ?_) (fun hV q r x hd hno hb hl => ?_)
+    (fun hV q r x q' hd o hb w hw' hl => ?_)
   · obtain ⟨es, he⟩ := swap_state ha O hb hd
     have hs := opened_sound he
     rw [hX es he, hY es he]
@@ -432,7 +430,7 @@ theorem order_answers {number : RoundId} {source : ResourceId} {paid least : Amo
     obtain rfl := hY es he
     have hvs := (swap_valuesOf ha O he).2
     have hap := order_apply_none (reserve := reserveOf es.base) (by rw [hvs]; rfl) (swap_bounded (a := .order number source paid least) he st.signer).pool hno
-    refine swap_kept ha he hap ?_ hvs hl
+    refine swap_kept ha he hap ?_ hV hvs hl
     exact ⟨False.elim, fun h => by cases h⟩
   · obtain ⟨es, he⟩ := swap_state ha O hb hd
     obtain ⟨rfl, rfl, rfl⟩ := swap_drew ha O he hd
@@ -440,7 +438,7 @@ theorem order_answers {number : RoundId} {source : ResourceId} {paid least : Amo
     obtain rfl := hY es he
     have hvs := (swap_valuesOf ha O he).2
     have hap := order_apply (reserve := reserveOf es.base) (by rw [hvs]; rfl) (swap_bounded (a := .order number source paid least) he st.signer).pool o
-    refine swap_kept ha he hap (by simp) ?_ hl
+    refine swap_kept ha he hap (by simp) hV ?_ hl
     have hsome : (valuesOf cs n 6).length = 0 ↔ ¬ (es.swaps.order? number source st.signer).isSome = true := by
       rw [hvs, Option.not_isSome_iff_eq_none]; exact cell_none coded_order.ne _
     have hr : (if (valuesOf cs n 6).length = 0 then (recordOf (es.swaps.round? number)).orders + 1 else (recordOf (es.swaps.round? number)).orders) =
@@ -458,15 +456,16 @@ theorem order_answers {number : RoundId} {source : ResourceId} {paid least : Amo
 set_option maxRecDepth 4000 in
 /-- **A settlement, from the call to the answer.** -/
 theorem settle_answers {number : RoundId} {source : ResourceId} {account : ActorId} {out : Amount} (ha : st.action = .swap (.settle number source account out))
-    (h : Question ctx 34 (fieldsOf st.action) st.signer.toNat position cs n) (hv : ctx.value = 0) (hn : n ≤ 64)
+    (h : Question ctx.toCallContext 34 (fieldsOf st.action) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
     (hpos : position < 2 ^ 64) (ho : out < 2 ^ 256) (O : Opens cs n read (admissionCells st) u)
     (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25) :
-    Enter prog ctx 0 ⟨[], .empty⟩ (Answers read st position) := by
+    Enter prog ctx 0 ⟨[], .empty⟩ (Answers V B read st position) := by
   rw [ha] at h
   refine settle_answer h hv st.signer.toNat_lt hn hpos (swap_kinds ha O) hlen
     (fun i _ => Nat.lt_trans (valuesOf_short (by decide) hlen n (Nat.le_refl _) i) (by decide)) (settle_fields ..) number.toNat_lt account.toNat_lt ho
-    (fun i hi h0 h _ => swap_bad O hi h0 h) (fun i hi d h _ => swap_no ha O hi h) (fun hb q r x hd => ?_) (fun q r x hd hno hb hl => ?_)
-    (fun q r x q' hd o hb w hw' hl => ?_)
+    (fun hV i hi h0 h _ => ⟨⟨hV, by rw [ha]; trivial⟩, fun _ => swap_bad O hi h0 h⟩) (fun hV i hi d h _ => ⟨⟨hV, by rw [ha]; trivial⟩, fun _ => swap_no ha O hi h⟩)
+    (fun hV => kept_unfit fun h => hV h.1) (fun _ hb q r x hd => ?_) (fun hV q r x hd hno hb hl => ?_)
+    (fun hV q r x q' hd o hb w hw' hl => ?_)
   · obtain ⟨es, he⟩ := swap_state ha O hb hd
     obtain ⟨rfl, rfl, rfl⟩ := swap_drew ha O he hd
     exact drawn_bounded (swap_bounded he st.signer)
@@ -474,13 +473,13 @@ theorem settle_answers {number : RoundId} {source : ResourceId} {account : Actor
     obtain ⟨rfl, rfl, rfl⟩ := swap_drew ha O he hd
     have hvs := (swap_valuesOf ha O he).2
     have hap := settle_apply_none (signer := st.signer) (reserve := reserveOf es.base) (by rw [hvs]; rfl) (by rw [hvs]; rfl) (by rw [hvs]; rfl) hno
-    refine swap_kept ha he hap ?_ hvs hl
+    refine swap_kept ha he hap ?_ hV hvs hl
     exact ⟨False.elim, fun h => by cases h⟩
   · obtain ⟨es, he⟩ := swap_state ha O hb hd
     obtain ⟨rfl, rfl, rfl⟩ := swap_drew ha O he hd
     have hvs := (swap_valuesOf ha O he).2
     have hap := (settle_apply (signer := st.signer) (reserve := reserveOf es.base) (by rw [hvs]; rfl) (by rw [hvs]; rfl) (by rw [hvs]; rfl)).1 o
-    refine swap_kept ha he hap (by simp) ?_ hl
+    refine swap_kept ha he hap (by simp) hV ?_ hl
     have hr : (if (recordOf (es.swaps.round? number)).orders = 1 then [] else Encodable.encode ({ round := (recordOf (es.swaps.round? number)).round, orders := (recordOf (es.swaps.round? number)).orders - 1 } : RoundRecord)) =
         cellBytes (if (recordOf (es.swaps.round? number)).orders = 1 then none
           else some ({ round := (recordOf (es.swaps.round? number)).round, orders := (recordOf (es.swaps.round? number)).orders - 1 } : RoundRecord)) := by split <;> rfl
@@ -496,10 +495,10 @@ theorem settle_answers {number : RoundId} {source : ResourceId} {account : Actor
 
 /-- **A swap action, from the call to the answer.** -/
 theorem swap_answers {a : SwapAction} (ha : st.action = .swap a)
-    (h : Question ctx a.tag (fieldsOf st.action) st.signer.toNat position cs n) (hv : ctx.value = 0) (hn : n ≤ 64)
+    (h : Question ctx.toCallContext a.tag (fieldsOf st.action) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
     (hpos : position < 2 ^ 64) (hw : SwapAction.fieldsBounded a) (O : Opens cs n read (admissionCells st) u)
     (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25) :
-    Enter prog ctx 0 ⟨[], .empty⟩ (Answers read st position) := by
+    Enter prog ctx 0 ⟨[], .empty⟩ (Answers V B read st position) := by
   cases a with
   | order => exact order_answers ha h hv hn hpos hw.1 hw.2 O hlen
   | settle => exact settle_answers ha h hv hn hpos hw O hlen

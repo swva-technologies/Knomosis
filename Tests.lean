@@ -112,6 +112,7 @@ import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
 import LegalKernel.Test.Runtime.GovernanceReachable
+import LegalKernel.Test.Runtime.DealReachable
 import LegalKernel.Test.Runtime.SwapReachable
 import LegalKernel.Test.Runtime.Exit
 import LegalKernel.Test.Runtime.ExtTransition
@@ -160,12 +161,14 @@ import LegalKernel.Test.Bridge.CrossCheck.WithdrawalSale
 import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
 import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
+import LegalKernel.Test.Bridge.CrossCheck.DealRecords
 import LegalKernel.Test.Bridge.CrossCheck.SwapRecords
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Governance.State
+import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.FaultProof.Smt
 import LegalKernel.Test.FaultProof.StateRoot
@@ -231,6 +234,7 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-dear-segments" Gen.DearSegments.tests)
   failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
   failed := failed + (← runAll "crosscheck-swap-records" Bridge.CrossCheck.SwapRecords.tests)
+  failed := failed + (← runAll "crosscheck-deal-records" Bridge.CrossCheck.DealRecords.tests)
   failed := failed + (← runAll "crosscheck-exit-claim" Bridge.CrossCheck.ExitClaim.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-claim"
     Bridge.CrossCheck.WithdrawalClaim.tests)
@@ -345,6 +349,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-replay-protection" Runtime.ReplayProtectionTests.tests)
   failed := failed + (← runAll "runtime-governance-reachable" Runtime.GovernanceReachable.tests)
   failed := failed + (← runAll "runtime-swap-reachable" Runtime.SwapReachable.tests)
+  failed := failed + (← runAll "runtime-deal-reachable" Runtime.DealReachable.tests)
   failed := failed + (← runAll "runtime-exit" Runtime.Exit.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
@@ -398,6 +403,7 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.Governance.Laws.tests)
   failed := failed + (← runAll "governance-state"
                                     LegalKernel.Test.Governance.State.tests)
+  failed := failed + (← runAll "deals-laws" LegalKernel.Test.Deals.Laws.tests)
   failed := failed + (← runAll "swaps-rounds"
                                     LegalKernel.Test.Swaps.Rounds.tests)
   failed := failed + (← runAll "faultproof-smt"

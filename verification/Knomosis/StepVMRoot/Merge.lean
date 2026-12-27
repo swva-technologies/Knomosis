@@ -18,7 +18,7 @@ namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
   {f f₀ p q : Nat} {cs : List (Option Raw)} {vs ws rs : List Raw}
 
 /-- An index into an array that is there. -/
@@ -54,34 +54,25 @@ theorem filled_set {vs : List Raw} {i : Nat} (h : i < vs.length) :
   · grind
   · grind
 
-/-- Two words added, as the compiler does. -/
-theorem sum_enter {x y : Nat} {ret : U256} (h : x + y < 2 ^ 256) :
-    Enter prog ctx 128 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔
-      Q (.returned ⟨(x + y).toU256 :: s, m⟩) := by
-  have e : x.toU256 + y.toU256 = (x + y).toU256 := Nat.toU256_add_toU256 ..
-  have hg : x.toU256.gtCheck (x + y).toU256 = 0 := U256.gtCheck_eq_zero_of_toNat_le (by
-    rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-  steps [code 128, e, hg, ite_true]
-
 set_option maxRecDepth 4000 in
 /-- Where the loop for the cells that are written begins. -/
-theorem at_writes {q : St} : Ends prog ctx t_0ffc_c22 q Q ↔ Enter prog ctx 166 q Q :=
-  (Enter.of (show prog[166]? = some t_0ffc_c22 from rfl)).symm
+theorem at_writes {q : St} : Ends prog ctx t_1108_c27 q Q ↔ Enter prog ctx 177 q Q :=
+  (Enter.of (show prog[177]? = some t_1108_c27 from rfl)).symm
 
 set_option maxRecDepth 4000 in
 /-- Where the loop for the cells that are only read begins. -/
-theorem at_reads {q : St} : Ends prog ctx t_1007_c166 q Q ↔ Enter prog ctx 153 q Q :=
-  (Enter.of (show prog[153]? = some t_1007_c166 from rfl)).symm
+theorem at_reads {q : St} : Ends prog ctx t_1113_c177 q Q ↔ Enter prog ctx 164 q Q :=
+  (Enter.of (show prog[164]? = some t_1113_c177 from rfl)).symm
 
 /-- The loop that copies the cells an action writes. -/
-theorem copy_writes {x64 act pre rp a : U256} (hf : Free m f) (hp : CellsAt m f p (ws.map some))
+theorem copy_writes {x64 act rp a : U256} (hf : Free m f) (hp : CellsAt m f p (ws.map some))
     (hv : ∀ i (h : i < ws.length), ∃ h' : i < vs.length, vs[i] = ws[i])
     (hQ : ∀ m', Making m f m' f₀ q (filled vs ws.length) →
-      Enter prog ctx 153 ⟨Nat.toU256 0 :: act :: pre :: rp :: q.toU256 :: x64 ::
-        ws.length.toU256 :: a :: s, m'⟩ Q) :
+      Enter prog ctx 164 ⟨Nat.toU256 0 :: act :: rp :: ws.length.toU256 :: x64 ::
+        q.toU256 :: a :: s, m'⟩ Q) :
     ∀ (k i : Nat) (m' : Memory), i + k = ws.length → Making m f m' f₀ q (filled vs i) →
-      Enter prog ctx 166 ⟨i.toU256 :: p.toU256 :: act :: pre :: rp :: q.toU256 :: x64 ::
-        ws.length.toU256 :: a :: s, m'⟩ Q := by
+      Enter prog ctx 177 ⟨i.toU256 :: p.toU256 :: act :: rp :: ws.length.toU256 :: x64 ::
+        q.toU256 :: a :: s, m'⟩ Q := by
   have hp1 := hp.high
   have hp2 := hp.low
   rw [List.length_map] at hp1
@@ -93,7 +84,7 @@ theorem copy_writes {x64 act pre rp a : U256} (hf : Free m f) (hp : CellsAt m f 
     have ht := h.grown.free.top
     have hle := h.grown.le
     subst hin
-    steps_lit [code 166, lt_len (show ws.length < 2 ^ 256 by omega) (show ws.length < 2 ^ 256 by omega) (Nat.le_refl _), ↓at_reads]
+    steps_lit [code 177, lt_len (show ws.length < 2 ^ 256 by omega) (show ws.length < 2 ^ 256 by omega) (Nat.le_refl _), ↓at_reads]
     exact hQ m' h
   | succ k ih =>
     intro i m' hi h
@@ -107,7 +98,7 @@ theorem copy_writes {x64 act pre rp a : U256} (hf : Free m f) (hp : CellsAt m f 
     have hp' := hp.grown h.grown
     obtain ⟨c, hc1, hc2, hc3, hc4⟩ := hp.cells i (by rw [List.length_map]; omega) ws[i]
       (by rw [List.getElem?_map, List.getElem?_eq_getElem]; rfl)
-    steps [code 166, hlt, ↓reduceIte]
+    steps [code 177, hlt, ↓reduceIte]
     have hb := h.base
     have hq : (p + 32 + 32 * i).toU256.toNat = p + 32 + 32 * i := toNat_word (by omega)
     have hq' : (q + 32 + 32 * i).toU256.toNat = q + 32 + 32 * i := toNat_word (by omega)
@@ -119,7 +110,7 @@ theorem copy_writes {x64 act pre rp a : U256} (hf : Free m f) (hp : CellsAt m f 
     steps [hq']
     refine Making.place h i ws[i] (by rw [filled_length]; exact hv1) (hc4.grown h.grown (by omega) hc3)
       hc2.1 (.inr (Nat.le_trans hc3 hb)) (Nat.le_trans hc3 hle) (by read_word) (by read_word) (by same_mem) (by same_mem)
-      fun m2 h2 => ?_
+      fun m2 h2 _ => ?_
     rw [← hv2, filled_set hv1] at h2
     rw [Making.item h2.cells.len h2 (by rw [filled_length]; exact hv1)]
     steps [Nat.toU256_add_toU256]
@@ -127,19 +118,19 @@ theorem copy_writes {x64 act pre rp a : U256} (hf : Free m f) (hp : CellsAt m f 
 
 set_option maxRecDepth 4000 in
 /-- Where the count of the distinct cells begins. -/
-theorem at_count {q : St} : Ends prog ctx t_104c_c153 q Q ↔ Enter prog ctx 167 q Q :=
-  (Enter.of (show prog[167]? = some t_104c_c153 from rfl)).symm
+theorem at_count {q : St} : Ends prog ctx t_1157_c164 q Q ↔ Enter prog ctx 178 q Q :=
+  (Enter.of (show prog[178]? = some t_1157_c164 from rfl)).symm
 
 /-- The loop that copies the cells an action only reads, after the first `n`. -/
-theorem copy_reads {x64 act pre a : U256} {n : Nat} (hf : Free m f)
+theorem copy_reads {x64 act a : U256} {n : Nat} (hf : Free m f)
     (hp : CellsAt m f p (rs.map some)) (hn : vs.length = n + rs.length)
     (hv : ∀ i (h : i < rs.length), vs[n + i] = rs[i])
     (hQ : ∀ m', Making m f m' f₀ q (vs.map some) →
-      Enter prog ctx 167 ⟨Nat.toU256 0 :: pre :: x64 :: n.toU256 :: q.toU256 :: act ::
-        Nat.toU256 0 :: p.toU256 :: q.toU256 :: x64 :: n.toU256 :: a :: s, m'⟩ Q) :
+      Enter prog ctx 178 ⟨Nat.toU256 0 :: x64 :: n.toU256 :: Nat.toU256 0 :: act :: q.toU256 ::
+        rs.length.toU256 :: act :: p.toU256 :: n.toU256 :: x64 :: q.toU256 :: a :: s, m'⟩ Q) :
     ∀ (k i : Nat) (m' : Memory), i + k = rs.length → Making m f m' f₀ q (filled vs (n + i)) →
-      Enter prog ctx 153 ⟨i.toU256 :: act :: pre :: p.toU256 :: q.toU256 :: x64 ::
-        n.toU256 :: a :: s, m'⟩ Q := by
+      Enter prog ctx 164 ⟨i.toU256 :: act :: p.toU256 :: n.toU256 :: x64 :: q.toU256 ::
+        a :: s, m'⟩ Q := by
   have hp1 := hp.high
   have hp2 := hp.low
   rw [List.length_map] at hp1
@@ -154,8 +145,9 @@ theorem copy_reads {x64 act pre a : U256} {n : Nat} (hf : Free m f)
     have hz : ¬ (i.toU256.ltCheck rs.length.toU256).eqCheck 0 = 0 := by
       rw [lt_len (show i < 2 ^ 256 by omega) (show rs.length < 2 ^ 256 by omega) (by omega)]
       decide +kernel
-    steps [code 153, toNat_word (show p < 2 ^ 256 by omega), hl, hz, ↓reduceIte, ↓at_count]
+    steps [code 164, toNat_word (show p < 2 ^ 256 by omega), hl, hz, ↓reduceIte, ↓at_count]
     rw [show n + i = vs.length by omega, filled_all] at h
+    obtain rfl : i = rs.length := by omega
     exact hQ _ (h.extend hf)
   | succ k ih =>
     intro i m' hi h
@@ -177,34 +169,36 @@ theorem copy_reads {x64 act pre a : U256} {n : Nat} (hf : Free m f)
       (h.grown.same.wordAt (by omega) (by omega)).trans hc1
     have hl := hp'.len
     rw [List.length_map] at hl
-    steps [code 153, toNat_word (show p < 2 ^ 256 by omega), hl, hz, ite_true]
+    steps [code 164, toNat_word (show p < 2 ^ 256 by omega), hl, hz, ite_true]
     rw [(hp'.grown h.grown.free.extend).item (by rw [List.length_map]; omega) ht]
-    steps [hq, wordAt_extend, hc, sum_enter (show n + i < 2 ^ 256 by omega)]
+    steps [hq, wordAt_extend, hc, sum_enter (show n + i < 2 ^ 256 by omega), sum_enter (show i + n < 2 ^ 256 by omega), Nat.add_comm i n]
     rw [Making.item (by read_word; exact h.cells.len) h (by rw [filled_length]; omega)]
     steps [hq']
     refine Making.place h (n + i) rs[i] (by rw [filled_length]; omega)
       (hc4.grown h.grown (by omega) hc3)
       hc2.1 (.inr (Nat.le_trans hc3 hb)) (Nat.le_trans hc3 hle) (by read_word) (by read_word)
-      (by same_mem) (by same_mem) fun m2 h2 => ?_
+      (by same_mem) (by same_mem) fun m2 h2 _ => ?_
     rw [← hv2, filled_set (by omega)] at h2
     rw [Making.item h2.cells.len h2 (by rw [filled_length]; omega)]
     steps [Nat.toU256_add_toU256]
     exact ih (i + 1) _ (by omega) (h2.extend hf)
 
 /-- **Both lists in one array**: the cells written, then those only read. -/
-theorem merge {x64 act pre a : U256} {rp : Nat} (hf : Free m f)
+theorem merge {x64 act a : U256} {rp : Nat} (hf : Free m f)
     (hw : CellsAt m f p (ws.map some)) (hr : CellsAt m f rp (rs.map some))
     (ht : f + 32 + 128 * (ws.length + rs.length) < 2 ^ 64)
     (hQ : ∀ m' q, Making m f m' (f + 32 + 128 * (ws.length + rs.length)) q ((ws ++ rs).map some) →
-      Enter prog ctx 167 ⟨Nat.toU256 0 :: pre :: x64 :: ws.length.toU256 :: q.toU256 :: act ::
-        Nat.toU256 0 :: rp.toU256 :: q.toU256 :: x64 :: ws.length.toU256 :: a :: s, m'⟩ Q) :
-    Enter prog ctx 22 ⟨pre :: rp.toU256 :: p.toU256 :: x64 :: act :: a :: s, m⟩ Q := by
+      Enter prog ctx 178 ⟨Nat.toU256 0 :: x64 :: ws.length.toU256 :: Nat.toU256 0 :: act ::
+        q.toU256 :: rs.length.toU256 :: act :: rp.toU256 :: ws.length.toU256 :: x64 :: q.toU256 ::
+        a :: s, m'⟩ Q) :
+    Enter prog ctx 27 ⟨rp.toU256 :: act :: x64 :: p.toU256 :: a :: s, m⟩ Q := by
+  have h0 := hw.low
   have h1 := hw.high
   have h2 := hr.high
   have l1 := hw.len
   have l2 := hr.len
   rw [List.length_map] at h1 h2 l1 l2
-  steps [code 22, toNat_word (show p < 2 ^ 256 by omega), toNat_word (show rp < 2 ^ 256 by omega),
+  steps [code 27, toNat_word (show p < 2 ^ 256 by omega), toNat_word (show rp < 2 ^ 256 by omega),
     wordAt_extend, l1, l2, sum_enter (show ws.length + rs.length < 2 ^ 256 by omega)]
   have g0 := hf.extend (a := p) (n := 32)
   have g0 := g0.trans hf (g0.free.extend (a := rp) (n := 32))

@@ -40,7 +40,7 @@ theorem guard_bind {α : Type} {c : Prop} [Decidable c] (h : c) (f : Unit → Op
   rw [guard, ite_eq_left h]; rfl
 
 /-- What a test says. -/
-theorem guard_some {c : Prop} [Decidable c] {u : Unit} : (guard c : Option Unit) = some u ↔ c := by
+theorem guard_iff {c : Prop} [Decidable c] {u : Unit} : (guard c : Option Unit) = some u ↔ c := by
   unfold guard; split
   · next h => exact ⟨fun _ => h, fun _ => rfl⟩
   · next h => exact ⟨nofun, fun e => absurd e h⟩
@@ -106,7 +106,7 @@ theorem order_apply_none {t : Turn} {number : RoundId} {source : ResourceId} {si
       (paidOf (s.order? number source signer)) q') :
     SwapAction.apply t signer reserve s (.order number source paid least) = none := by
   refine Option.eq_none_iff_forall_ne_some.2 fun s' hs => ?_
-  simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_some] at hs
+  simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_iff] at hs
   obtain ⟨-, ⟨rfl, h2, h3⟩, p, h5, -, ⟨hf, h6, h7⟩, -, ⟨h8, h9⟩, -⟩ := hs
   refine h p ⟨rfl, ?_, fun e => h3 (UInt64.toNat_inj.1 e), (running_iff h4 hb p).2 ⟨h5, hf⟩, h6, h7, ?_, h9⟩
   · rcases h2 with rfl | rfl <;> decide
@@ -124,7 +124,7 @@ theorem settle_apply {t : Turn} {number : RoundId} {source : ResourceId} {signer
   have e3 : account.toNat ≠ 3 ↔ account ≠ ammReserveActor := by rw [ne_eq, ne_eq, ← UInt64.toNat_inj]; rfl
   have over (p : Pool) : Pool.over p number.toNat = if p.number = number then p.close else p := by
     unfold Pool.over; simp only [UInt64.toNat_inj]
-  simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_some]
+  simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_iff]
   constructor
   · rintro ⟨h1, h2, h3, h7, h8, h9, h10, h11⟩
     rw [h4, ne_eq, cell_none coded_pool.ne] at h3
@@ -154,7 +154,7 @@ theorem settle_apply_none {t : Turn} {number : RoundId} {source : ResourceId} {s
     SwapAction.apply t signer reserve s (.settle number source account out) = none := by
   refine Option.eq_none_iff_forall_ne_some.2 fun s' hs => ?_
   have hs' := hs
-  simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_some] at hs
+  simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_iff] at hs
   obtain ⟨-, -, r, hr, o, ho, p, hp, -, -, q, h11, hq⟩ := hs
   refine h q ((settle_apply (reserve := reserve) (signer := signer) h4 h5 h6).2 ?_)
   rw [hs', ← hq, hr]

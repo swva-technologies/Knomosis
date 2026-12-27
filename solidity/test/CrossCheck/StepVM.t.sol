@@ -547,8 +547,8 @@ contract StepVMCrossCheck is CrossCheckFramework {
                     string.concat("canonicalAbsentValue reverted ", describeRevert(err)));
             }
         }
-        // 22 assigned cell kinds (0..21) less those seven.
-        assertEq(n, 15, "every live cell kind must be covered");
+        // 27 assigned cell kinds (0..26) less those seven.
+        assertEq(n, 20, "every live cell kind must be covered");
     }
 
     /// @notice A NON-marker value is not classified as absent.
@@ -669,10 +669,10 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
         // An unknown kind is refused too — a new `Action` constructor
         // must be considered rather than defaulting into the
-        // kernel-identity family.  35 is the first unassigned index.
+        // kernel-identity family.  43 is the first unassigned index.
         vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(35)));
-        proxy.deriveWriteSet(35, fields, 7, 6, 0);
+            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(43)));
+        proxy.deriveWriteSet(43, fields, 7, 6, 0);
         // ...and every adjudicable kind still derives.
         for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
             beginEntry(string.concat("#", vm.toString(k)));

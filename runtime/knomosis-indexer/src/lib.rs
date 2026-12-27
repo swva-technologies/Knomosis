@@ -17,7 +17,7 @@
 //!
 //!   * [`event`] — typed Rust `Event` enum mirroring Lean's
 //!     `Events.Event` constructor list and frozen tag indices
-//!     (0..34).  See `docs/abi.md` §5.3 and
+//!     (0..42).  See `docs/abi.md` §5.3 and
 //!     `LegalKernel/Events/Types.lean`.
 //!   * [`decoder`] — CBE decoder for `Event` payload bytes.
 //!     Mirrors the CBE conventions in `knomosis-action/src/encoding.rs`
@@ -46,6 +46,7 @@
 //! "u/" + actor(8BE)                  | remaining action budget         | 32-byte BE
 //! "r/", "p/"                         | rooms and proposals             | see [`room_view`]
 //! "s/", "w/", "o/"                   | swap pool, rounds and orders    | see [`swap_view`]
+//! "j/", "l/", "t/", "d/", "v/", "m/" | jury pools, deals and ballots   | see [`deal_view`]
 //! "e/" + seq(8BE)                    | the entry's events              | see [`event_log`]
 //! "c/cursor"                         | last successfully-processed seq | 8-byte BE u64
 //! "c/identifier"                     | indexer identifier string       | UTF-8 text
@@ -61,8 +62,8 @@
 //!
 //! ## Event dispatch
 //!
-//! The indexer dispatches on `Event.tag` to five views: balances,
-//! budgets, accounts, rooms and swap rounds.  A gas pool has no view of its own: its balance is its
+//! The indexer dispatches on `Event.tag` to six views: balances,
+//! budgets, accounts, rooms, swap rounds and deals.  A gas pool has no view of its own: its balance is its
 //! ledger cell, like any other actor's.
 //!
 //! **Balance view (tags 0/8/9/10):**
@@ -83,6 +84,9 @@
 //! **Rooms (tags 25 to 30):** see [`room_view`].
 //!
 //! **Swap rounds (tags 33 and 34):** see [`swap_view`].
+//!
+//! **Deals (tags 35 to 42, and 30 where a room opens one):** see
+//! [`deal_view`].
 //!
 //! Every other tag is a no-op.
 //!
@@ -126,6 +130,8 @@ pub mod budget_view;
 pub mod config;
 pub mod cursor;
 pub mod daemon;
+pub mod deal;
+pub mod deal_view;
 pub mod decoder;
 pub mod event;
 pub mod event_log;

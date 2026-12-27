@@ -180,6 +180,16 @@ inductive CellDatum where
   | round (r : Option Swaps.RoundRecord)
   /-- A swap order, if any. -/
   | order (o : Option Swaps.Order)
+  /-- A jury pool, if it exists. -/
+  | juryPool (p : Option Deals.JuryPool)
+  /-- A place in a pool, if somebody ever had it. -/
+  | juryPlace (p : Option Deals.Place)
+  /-- An account's count of deals, if it opened one. -/
+  | dealCount (n : Option UInt64)
+  /-- A deal, if it is open. -/
+  | deal (d : Option Deals.Deal)
+  /-- A ballot, if any. -/
+  | ballot (c : Option Deals.Side)
 
 /-- The bytes that encode a datum; an absent entry has none. -/
 def CellDatum.value : CellDatum → ByteArray
@@ -196,6 +206,11 @@ def CellDatum.value : CellDatum → ByteArray
   | .pool p        => entryCellValue p
   | .round r       => entryCellValue r
   | .order o       => entryCellValue o
+  | .juryPool p    => entryCellValue p
+  | .juryPlace p   => entryCellValue p
+  | .dealCount n   => entryCellValue n
+  | .deal d        => entryCellValue d
+  | .ballot c      => entryCellValue c
 
 /-- What a state holds at a cell. -/
 def cellDatum (es : ExtendedState) : CellTag → CellDatum
@@ -214,6 +229,11 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .swapPool                   => .pool es.swaps.pool
   | .swapRound n                => .round (es.swaps.round? n)
   | .swapOrder n r a            => .order (es.swaps.order? n r a)
+  | .juryPool p                 => .juryPool (es.deals.pool? p)
+  | .juryPlace p i              => .juryPlace (es.deals.place? p i)
+  | .dealCount a                => .dealCount (es.deals.count? a)
+  | .deal d                     => .deal (es.deals.deal? d)
+  | .ballot d a                 => .ballot (es.deals.ballot? d a)
 
 /-- A cell's bytes encode what it holds. -/
 theorem getCellValue_eq_value (es : ExtendedState) (t : CellTag) :

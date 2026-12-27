@@ -24,7 +24,7 @@ use knomosis_kernel_process::wire::{
 use crate::abi;
 use crate::blobs::Blobs;
 use crate::inbox::{
-    follow_request, word, Entry, Inbox, Layout, Relay, Word, CLOSING_BLOCKS, SEGMENT_SLOTS,
+    follow_request, word, Draws, Entry, Inbox, Layout, Relay, Word, CLOSING_BLOCKS, SEGMENT_SLOTS,
     TURN_BLOCKS, TURN_SLOTS,
 };
 use crate::rpc::L1Error;
@@ -95,14 +95,16 @@ impl ClosedTurn {
         });
         let blobs = blobs.collect::<Result<_, _>>()?;
         let posting = posting.map(|(_, posting)| (posting.first, posting.fees, posting.record));
-        Self::new(turn, inbox.entries(turn)?, relays, posting, blobs)
+        let draws = Draws::default().of_turn(inbox, turn, 0)?;
+        Self::new(turn, draws, inbox.entries(turn)?, relays, posting, blobs)
     }
 
-    /// Put together what L1 has of a turn: its entries, the relayed batches
+    /// Put together what L1 has of a turn: the draws, its entries, the relayed batches
     /// with their blobs, and the first slot, the fees and the record of what
     /// its holder posted, with those blobs.
     fn new(
         turn: u64,
+        draws: Vec<(u64, u64)>,
         entries: Vec<Entry>,
         relays: Vec<(Relay, BlobProver)>,
         posting: Option<(u32, PostingFees, Vec<u8>)>,
@@ -113,7 +115,7 @@ impl ClosedTurn {
         };
         let batches = relays.iter().map(of_slots).collect();
         let (first, fees, record) = posting.unwrap_or_default();
-        let mut request = follow_request(turn, 0, fees, entries.clone(), batches)?;
+        let mut request = follow_request(turn, 0, fees, draws, entries.clone(), batches)?;
         request.stop = TURN_SLOTS;
         let layout = Layout::new(turn, entries, relays)?;
         let mut batches = Vec::new();

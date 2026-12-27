@@ -97,6 +97,14 @@ int_types = "long"
 quote_style = "double"
 number_underscore = "thousands"
 
+# How a deployment compiles, and the proofs about its bytes (`verification/`).
+# With `via_ir`, solc can make other bytes of a contract when it compiles other
+# files along with it, so `make step-verifier` first compiles, alone, what the
+# proofs are about, and the script deploys that.
+[profile.deploy]
+out = "cache/deploy/out"
+cache_path = "cache/deploy"
+
 # ---------------------------------------------------------------------------
 # Public-testnet deployment (Sepolia) — see docs/sepolia_deployment_runbook.md.
 #

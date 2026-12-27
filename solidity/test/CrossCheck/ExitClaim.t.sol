@@ -21,6 +21,7 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 contract ExitClaimCrossCheck is CrossCheckFramework, BoldTestSupport {
     struct Case {
         bytes32 root;
+        uint256 marker;
         bytes call;
         address to;
         uint256 resource;
@@ -38,7 +39,7 @@ contract ExitClaimCrossCheck is CrossCheckFramework, BoldTestSupport {
 
     function test_the_bridge_pays_what_lean_pays() public {
         string memory json = readFixture("exit_claim.json");
-        assertEq(vm.parseJsonString(json, ".identifier"), "knomosis-bridge/exit-claim/v1");
+        assertEq(vm.parseJsonString(json, ".identifier"), "knomosis-bridge/exit-claim/v2");
         Case[] memory cases = abi.decode(vm.parseJsonBytes(json, ".casesHex"), (Case[]));
         Placed[] memory deposits =
             abi.decode(vm.parseJsonBytes(json, ".depositsHex"), (Placed[]));
@@ -59,6 +60,7 @@ contract ExitClaimCrossCheck is CrossCheckFramework, BoldTestSupport {
         uint256 before = vm.snapshotState();
         for (uint256 i = 0; i < cases.length; ++i) {
             inbox.settle(cases[i].root);
+            inbox.setMarker(cases[i].marker);
             inbox.close();
             if (_check(bridge, cases[i], vm.toString(i))) ++paid;
             assertTrue(vm.revertToState(before));

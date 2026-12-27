@@ -11,7 +11,8 @@ import Knomosis.StepLaws.Opening
 import Knomosis.StepLaws.Members
 import Knomosis.StepLaws.Cancelling
 import Knomosis.StepLaws.Voting
-import Knomosis.StepLaws.Enacting
+import Knomosis.StepLaws.RoomDeal
+import Knomosis.StepLaws.DealOpen
 import Knomosis.StepLaws.Proposing
 
 /-!
@@ -24,8 +25,8 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance
 open Knomosis.StepVMRoot hiding prog code
 
-variable {ctx : CallContext} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
-  {f C : Nat} {P : Nat → Nat} {signer : ActorId} {c : RoomCells}
+variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
+  {f C : Nat} {P : Nat → Nat} {signer : ActorId} {c : RoomCells} {cs : Nat → Raw × Bytes} {n : Nat} {room : Prop} [Decidable room]
 
 /-- The turn of a position. -/
 theorem turnOf_word {i : Nat} (hi : i < 2 ^ 64) : (turnOf i).toNat = i / 3272 := by
@@ -47,23 +48,52 @@ def enactedEffect : RoomAction → Option Effect
   | .enact _ _ x => some x
   | _ => none
 
+/-- Any other law leaves the deal's cell alone. -/
+theorem RoomLawful.alone {now : Turn} {a : RoomAction} (h : RoomLawful Q s f C now signer c a) (ha : roomDeal now c.deal a = some c.deal) :
+    Lawful Q s f C c (roomLaw now signer c a) := by
+  intro m' f' P' t hf
+  have := h m' f' P'
+  have e := roomLaw_deal (now := now) (signer := signer) (c := c) c.deal a
+  rw [roomAfter, ha] at this
+  cases h1 : roomLaw now signer c a with
+  | none => rw [h1] at t this; simpa using this t (by omega)
+  | some c' =>
+    rw [show { c with deal := c.deal } = c from rfl, h1] at e
+    rw [h1] at t this
+    have e : { c' with deal := c.deal } = c' := (Option.some.inj e).symm
+    simp only [Option.getD_some, e, Option.isSome_some, and_true, ite_true] at this t ⊢
+    exact this t (by omega)
+
 set_option maxRecDepth 4000 in
 /-- **`RoomSteps.run`**: the contract's law of a room action is the specification's. -/
-theorem rooms_enter {a : RoomAction} {i : Nat} (t : Table m f C P c.values) (hx : xs = Encoding.RoomAction.encodeFields a)
-    (ha : RoomAction.fieldsBounded a) (hc : c.Fits (enactedEffect a)) (h : BytesIn ctx d xs) (hi : i < 2 ^ 64) (hf : f + 2 ^ 20 < 2 ^ 64)
-    (hQ : Lawful Q s f C c (roomLaw (turnOf i) signer c a)) :
-    Enter prog ctx 86 ⟨C.toU256 :: a.tag.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: i.toU256 :: ret :: s, m⟩ Q := by
-  have T : (Nat.toU256 1 <<< 64 - Nat.toU256 1).and (i.toU256 / Nat.toU256 3272) = (turnOf i).toNat.toU256 := by
-    rw [turnOf_word hi, word_div (by omega) (by omega) (by omega), and_mask', toNat_word (by omega), Nat.mod_eq_of_lt (by omega)]
-  have back : Lawful (Then prog ctx t_0a93_c86 Q) (ret :: s) f C c (roomLaw (turnOf i) signer c a) := fun m' f' P' t' h' => by
+theorem rooms_enter {v : Nat → List UInt8} {a : RoomAction} {i : Nat} (t : Table m f C P v) (hx : xs = Encoding.RoomAction.encodeFields a)
+    (ha : RoomAction.fieldsBounded a) (h : BytesIn ctx d xs) (hf : f + 2 ^ 22 < 2 ^ 64)
+    (hq : Question ctx a.tag xs signer.toNat i cs n room) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 26)
+    (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
+    (no : a.tag = 31 → ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
+    (hQ : (a.tag = 31 → ∃ c, DealDrew cs n c) → ∃ c : RoomCells, v = c.values ∧ c.Fits (enactedEffect a) ∧
+      ∀ f' ≤ f + 1376, RoomLawful Q s f' C (turnOf i) signer c a) :
+    Enter prog ctx 205 ⟨C.toU256 :: a.tag.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: (turnOf i).toNat.toU256 ::
+      (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
+  have back {c : RoomCells} {f' : Nat} (h : RoomLawful Q s f' C (turnOf i) signer c a) :
+      RoomLawful (Then prog ctx t_0808_c205 Q) (ret :: s) f' C (turnOf i) signer c a := fun m' f'' P' t' h' => by
     steps_mem []
-    exact hQ m' f' P' t' h'
-  cases a <;> steps_mem [code 86, RoomAction.tag, T]
-  case openRoom => exact open_enter t hx ha h hf back
-  case setRole => exact setRole_enter t hx hc.hash h hf back
-  case propose => exact propose_enter t hx ha hc.hash h hf back
-  case castVote => exact castVote_enter t hx hc.effect h hf back
-  case cancelProposal => exact cancel_enter t hc.hash hc.effect hf back
-  case enact => exact enact_enter t hx ha hc.hash hc.effect h (fun p hp => hc.apart p _ hp rfl) hf back
+    exact h m' f'' P' t' h'
+  by_cases h31 : a.tag = 31
+  · cases a <;> simp only [RoomAction.tag, Nat.reduceEqDiff] at h31
+    steps_mem [code 205, RoomAction.tag]
+    refine readDeals_enter hq rfl hk once t.free (by omega) (no rfl) fun M c' hd _ g => ?_
+    obtain ⟨c, rfl, hc, hQ⟩ := hQ fun _ => ⟨c', hd⟩
+    steps_mem []
+    exact enacts_enter (t.grown g) hx ha hc.hash hc.effect h (fun p hp => hc.apart p _ hp rfl) (by omega) (back (hQ _ (Nat.le_refl _)))
+  · obtain ⟨c, rfl, hc, hQ⟩ := hQ fun h => absurd h h31
+    have back' (ha : roomDeal (turnOf i) c.deal a = some c.deal) := (back (hQ _ (Nat.le_add_right f _))).alone ha
+    cases a <;> steps_mem [code 205, RoomAction.tag]
+    case openRoom => exact open_enter t hx ha h (by omega) (back' rfl)
+    case setRole => exact setRole_enter t hx hc.hash h (by omega) (back' rfl)
+    case propose => exact propose_enter t hx ha hc.hash h (by omega) (back' rfl)
+    case castVote => exact castVote_enter t hx hc.effect h (by omega) (back' rfl)
+    case cancelProposal => exact cancel_enter t hc.hash hc.effect (by omega) (back' rfl)
+    case enact => exact absurd rfl h31
 
 end Knomosis.StepLaws

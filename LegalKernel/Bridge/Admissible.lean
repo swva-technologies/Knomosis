@@ -50,6 +50,7 @@ Coverage map:
 import LegalKernel.Authority.BudgetGate
 import LegalKernel.Authority.GovernanceGate
 import LegalKernel.Authority.SwapGate
+import LegalKernel.Authority.DealGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.BridgeActor
@@ -233,11 +234,11 @@ def apply_bridge_admissible_with
 /-! ## The runtime entry: admission, bridge state and budget gate -/
 
 /-- **The state advance the runtime runs.**  It refuses an action the
-    width gate, the top-up gate or the limits gate rejects, that the rooms or the swap
-    rounds refuse, or whose signer cannot pay for it; otherwise it applies the action with
+    width gate, the top-up gate or the limits gate rejects, that the rooms, the swap
+    rounds or the deals refuse, or whose signer cannot pay for it; otherwise it applies the action with
     `apply_bridge_admissible_with` and stores the new budgets
-    (`Authority.nextBudgets`), rooms (`Authority.nextGovernance`) and
-    swap rounds (`Authority.nextSwaps`).
+    (`Authority.nextBudgets`), rooms (`Authority.nextGovernance`),
+    swap rounds (`Authority.nextSwaps`) and deals (`Authority.nextDeals`).
 
     `position` is where this action sits in the deployment's log.  A
     withdrawal records it, so L1 withdrawal proofs carry it too, and it
@@ -251,15 +252,17 @@ def apply_bridge_admissible_with_budget
   if widthGate st es && topUpGate st.action st.signer es && limitsGate st (turnOf position) then
     (nextBudgets st.terms st.action st.signer es.budgets).bind fun budgets =>
       (nextGovernance (turnOf position) st.action st.signer es.governance).bind fun governance =>
-        (nextSwaps (turnOf position) st.action st.signer es.base es.swaps).map fun swaps =>
-          { apply_bridge_admissible_with verify P d es st position h with budgets, governance, swaps }
+        (nextSwaps (turnOf position) st.action st.signer es.base es.swaps).bind fun swaps =>
+          (nextDeals (turnOf position) st.action st.signer es.deals).map fun deals =>
+            { apply_bridge_admissible_with verify P d es st position h with
+              budgets, governance, swaps, deals }
   else none
 
 /-- **What an accepted step did.**  Every property of the runtime's
     state advance is read off this one characterisation: the gates
-    held, the signer paid, the rooms and the swap rounds agreed, and the result is the
-    unbudgeted step with the new budgets, rooms and swap
-    rounds stored. -/
+    held, the signer paid, the rooms, the swap rounds and the deals agreed, and the
+    result is the unbudgeted step with the new budgets, rooms, swap rounds
+    and deals stored. -/
 theorem apply_bridge_admissible_with_budget_eq_some_iff
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState}
@@ -271,15 +274,16 @@ theorem apply_bridge_admissible_with_budget_eq_some_iff
       ∃ governance,
         nextGovernance (turnOf idx) st.action st.signer es.governance = some governance ∧
       ∃ swaps, nextSwaps (turnOf idx) st.action st.signer es.base es.swaps = some swaps ∧
-        { apply_bridge_admissible_with verify P d es st idx h with budgets, governance, swaps }
-          = es' := by
+      ∃ deals, nextDeals (turnOf idx) st.action st.signer es.deals = some deals ∧
+        { apply_bridge_admissible_with verify P d es st idx h with
+          budgets, governance, swaps, deals } = es' := by
   unfold apply_bridge_admissible_with_budget
   split <;> rename_i hg <;> simp only [Bool.and_eq_true] at hg
   · simp [hg, Option.bind_eq_some_iff]
   · simp only [reduceCtorEq, false_iff]
     exact fun hs => hg ⟨⟨hs.1, hs.2.1⟩, hs.2.2.1⟩
 
-/-- An accepted step leaves every field but the budgets, rooms and swap rounds where the
+/-- An accepted step leaves every field but the budgets, rooms, swap rounds and deals where the
     unbudgeted step puts it. -/
 theorem apply_bridge_admissible_with_budget_eq_with_budgets
     {verify : PublicKey → ByteArray → Signature → Bool}
@@ -287,8 +291,9 @@ theorem apply_bridge_admissible_with_budget_eq_with_budgets
     {st : LedgerAction} {idx : Nat} {h : BridgeAdmissibleWith verify P d es st}
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
     es' = { apply_bridge_admissible_with verify P d es st idx h with
-              budgets := es'.budgets, governance := es'.governance, swaps := es'.swaps } := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
+              budgets := es'.budgets, governance := es'.governance, swaps := es'.swaps,
+              deals := es'.deals } := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
   rfl
 
 /-! ## Pass-through preservation theorems (§7.1.3) -/

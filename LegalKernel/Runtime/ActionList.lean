@@ -880,16 +880,62 @@ theorem postedIn_of_mem {s : L1Inbox} {p : Posting}
 
 /-! ## The whole list -/
 
+/-- The lowest 8 bytes of what L1 drew for a period. -/
+def drawOf (s : L1Inbox) (period : Nat) : Option UInt64 := (s.draws.lookup period).map UInt64.ofNat
+
+/-- What the ledger runs of a turn: its list, without the ballots that name a
+    false draw. -/
+def runsIn (s : L1Inbox) (turn : Nat) : List (Nat × ListEntry) :=
+  (s.turnList turn).map fun e => (e.1, e.2.drawn s.drawOf turn)
+
 /-- What the ledger runs in its first `turns` turns. -/
 def actionList (s : L1Inbox) (turns : Nat) : List (Nat × ListEntry) :=
-  (List.range turns).flatMap s.turnList
+  (List.range turns).flatMap s.runsIn
 
-/-- An entry of the list is what its slot does. -/
-private theorem mem_actionList {s : L1Inbox} {turns idx : Nat} {e : ListEntry}
-    (h : (idx, e) ∈ s.actionList turns) : ∃ turn slot, s.entryAt turn slot = e := by
+/-- **A draw is recorded in the period before its own.** -/
+theorem draws_by_call (R : InboxRules) (calls : List L1Call) :
+    ∀ d ∈ (ofCalls R calls).draws, ∃ c ∈ calls, periodAt c.block + 1 = d.1 ∧ c.random = d.2 := by
+  suffices ∀ (calls : List L1Call) (s : L1Inbox), ∀ d ∈ (calls.foldl (step R) s).draws,
+      d ∈ s.draws ∨ ∃ c ∈ calls, periodAt c.block + 1 = d.1 ∧ c.random = d.2 from
+    fun d hd => (this calls {} d hd).resolve_left nofun
+  intro calls
+  induction calls with
+  | nil => exact fun _ _ h => .inl h
+  | cons c calls ih =>
+    intro s d hd
+    have h_drawn {t : L1Inbox} (h : d ∈ (t.drawn c).draws) (h_t : t.draws = s.draws) :
+        d ∈ s.draws ∨ ∃ c' ∈ c :: calls, periodAt c'.block + 1 = d.1 ∧ c'.random = d.2 := by
+      unfold drawn at h
+      split at h
+      · exact .inl (h_t ▸ h)
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact .inr ⟨c, List.mem_cons_self, rfl, rfl⟩
+        · exact .inl (h_t ▸ h)
+    rcases ih _ d hd with h | ⟨c', h_c, h⟩
+    · unfold step at h
+      split at h <;> (try split at h) <;> first
+        | exact h_drawn h rfl
+        | exact .inl h
+    · exact .inr ⟨c', List.mem_cons_of_mem _ h_c, h⟩
+
+/-- **A ballot the ledger runs names the randomness L1 drew**, and L1 drew it
+    in the period before the one the ballot names. -/
+@[api] theorem ballot_names_l1_draw (R : InboxRules) (calls : List L1Call) (turns : Nat)
+    {position : Nat} {e : ListEntry} (h : (position, e) ∈ (ofCalls R calls).actionList turns)
+    {record : List L1Deposit} {es : ExtendedState} {st : LedgerAction}
+    (h_st : e.action? record es = some st) {period : Nat} {random : UInt64}
+    (h_named : namedDraw? st.action = some (period, random)) :
+    ∃ c ∈ calls, periodAt c.block + 1 = period ∧ UInt64.ofNat c.random = random := by
   obtain ⟨turn, _, h⟩ := List.mem_flatMap.mp h
-  obtain ⟨slot, _, h⟩ := List.mem_map.mp h
-  exact ⟨turn, slot, congrArg Prod.snd h⟩
+  obtain ⟨_, _, h⟩ := List.mem_map.mp h
+  obtain ⟨_, rfl⟩ := Prod.mk.inj h
+  have h_true := ListEntry.trueDraw_of_drawn h_st
+  simp only [trueDraw, h_named, Option.all_some, Bool.and_eq_true, decide_eq_true_eq, drawOf,
+    Option.map_eq_some_iff] at h_true
+  obtain ⟨_, x, h_x, rfl⟩ := h_true
+  obtain ⟨before, after, h_draws, _⟩ := List.lookup_eq_some_iff.mp h_x
+  obtain ⟨c, h_c, h_period, h_random⟩ := draws_by_call R calls (period, x) (by simp [h_draws])
+  exact ⟨c, h_c, h_period, congrArg UInt64.ofNat h_random⟩
 
 /-- Every entry of the queue acts for an account the inbox gave out. -/
 private theorem queue_given (R : InboxRules) (calls : List L1Call)
@@ -986,6 +1032,13 @@ private theorem entryAt_deposit {s : L1Inbox} {turn slot : Nat} {id : DepositId}
     subst h_turn
     subst h_turn'
     exact ⟨rfl, h_slot.symm.trans h_slot'⟩
+  have h_drawn : depositIds (s.actionList turns) =
+      depositIds ((List.range turns).flatMap s.turnList) := by
+    unfold depositIds actionList
+    simp only [List.filterMap_flatMap, runsIn, List.filterMap_map]
+    congr 1; funext turn; congr 1; funext e
+    exact ListEntry.depositId?_drawn ..
+  rw [h_drawn]
   unfold depositIds
   refine List.Pairwise.filterMap (R := fun a b : Nat × ListEntry =>
     ∀ id, a.2.depositId? = some id → b.2.depositId? ≠ some id) _

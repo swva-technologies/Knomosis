@@ -80,6 +80,8 @@ theorem exitState_canonical : ExtendedState.CanonicalBounds exitState where
     rw [this] at h; cases h
   swap_round := by decide +kernel
   swap_order := by decide +kernel
+  jury_pool := by decide +kernel
+  deal_fits := by decide +kernel
 
 /-! ## The claims -/
 
@@ -113,23 +115,23 @@ theorem exitClaims_preimages : ∀ c ∈ exitClaims, Separated c := by
 /-- What each is shown to be worth is what the state owes. -/
 theorem exitClaims_shown (c : ExitClaim) (hc : c ∈ exitClaims) :
     c.shown checksumHash exitBook l1WitnessRecord (commitExtendedStateWith checksumHash exitState)
-      (c.openings checksumHash l1WitnessRecord exitState) =
-      c.payment exitBook l1WitnessRecord exitState :=
-  ExitClaim.exit_claim_complete checksumHash_size exitBook l1WitnessRecord exitState c
+      240 (c.openings checksumHash l1WitnessRecord exitState) =
+      c.payment exitBook l1WitnessRecord exitState 240 :=
+  ExitClaim.exit_claim_complete checksumHash_size exitBook l1WitnessRecord exitState 240 c
     exitState_wellFormed exitState_canonical (by decide)
     (collisionFreeOn_of_cutHash (exitClaims_preimages c hc)).append_right
 
 /-- Account 7's ETH, by the openings anybody can build. -/
 @[witness_for ExitClaim.exit_claim_complete]
 theorem exit_claim_complete_witness : witness_type% ExitClaim.exit_claim_complete :=
-  ⟨checksumHash, checksumHash_size, exitBook, l1WitnessRecord, exitState, .balance 0 7,
+  ⟨checksumHash, checksumHash_size, exitBook, l1WitnessRecord, exitState, 240, .balance 0 7,
    exitState_wellFormed, exitState_canonical, by decide,
    (collisionFreeOn_of_cutHash (exitClaims_preimages _ (by decide))).append_right, trivial⟩
 
 /-- The same openings, to the bridge. -/
 @[witness_for ExitClaim.exit_claim_sound]
 theorem exit_claim_sound_witness : witness_type% ExitClaim.exit_claim_sound :=
-  ⟨checksumHash, checksumHash_size, exitBook, l1WitnessRecord, exitState, .balance 0 7,
+  ⟨checksumHash, checksumHash_size, exitBook, l1WitnessRecord, exitState, 240, .balance 0 7,
    ExitClaim.openings checksumHash l1WitnessRecord exitState (.balance 0 7),
    exitState_wellFormed, exitState_canonical, by decide, exitClaims_preimages _ (by decide),
    ⟨holderAddress, 0, 600⟩, (exitClaims_shown _ (by decide)).trans (by decide +kernel), trivial⟩
@@ -138,16 +140,16 @@ theorem exit_claim_sound_witness : witness_type% ExitClaim.exit_claim_sound :=
 
 /-- The chain is closed, and every claim is made twice. -/
 def exitCalls : List ExitBook.Call :=
-  .close (commitExtendedStateWith checksumHash exitState) ::
+  .close (commitExtendedStateWith checksumHash exitState) 240 ::
     (exitClaims ++ exitClaims).map fun c =>
       .exit c (c.openings checksumHash l1WitnessRecord exitState)
 
 /-- They are true of the ledger. -/
 theorem exitCalls_ofLedger : ∀ c ∈ exitCalls, c.OfLedger checksumHash exitBook l1WitnessRecord
-    exitState (commitExtendedStateWith checksumHash exitState) := by
+    exitState (commitExtendedStateWith checksumHash exitState) 240 := by
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
-  · rfl
+  · exact ⟨rfl, rfl⟩
   · obtain ⟨claim, h_claim, rfl⟩ := List.mem_map.mp hc
     exact fun p h => (exitClaims_shown claim
       ((List.mem_append.mp h_claim).elim id id)).symm.trans h
@@ -155,15 +157,15 @@ theorem exitCalls_ofLedger : ∀ c ∈ exitCalls, c.OfLedger checksumHash exitBo
 /-- The three payments. -/
 @[witness_for ExitBook.exit_paid_once]
 theorem exit_paid_once_witness : witness_type% ExitBook.exit_paid_once :=
-  ⟨checksumHash, exitBook, l1WitnessRecord, exitState, _, exitCalls, exitCalls_ofLedger, trivial⟩
+  ⟨checksumHash, exitBook, l1WitnessRecord, exitState, _, _, exitCalls, exitCalls_ofLedger, trivial⟩
 
 /-- The same payments, out of what the three deposits brought. -/
 @[witness_for exit_covered]
 theorem exit_covered_witness : witness_type% exit_covered :=
   ⟨checksumHash, binaryCfg, binaryTable, bridgedResources, exitGenesis, l1WitnessRecord, exitList,
    exitGenesis_deployment, l1WitnessRecord_accepted, binaryTable_poolGuarded,
-   binaryTable_reserveGuarded, by decide +kernel, rfl, by decide, by decide +kernel, exitBook, _,
-   exitCalls, exitCalls_ofLedger, trivial⟩
+   binaryTable_reserveGuarded, binaryTable_courtGuarded, by decide +kernel, rfl, rfl, by decide,
+   by decide, by decide +kernel, exitBook, _, _, exitCalls, exitCalls_ofLedger, trivial⟩
 
 /-! ## A chain that is not stuck -/
 

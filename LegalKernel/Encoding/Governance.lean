@@ -8,9 +8,8 @@
 -/
 
 
+import LegalKernel.Encoding.DealTerms
 import LegalKernel.Governance.Action
-import LegalKernel.Encoding.Encodable
-import LegalKernel.Meta.Attributes
 
 /-!
 LegalKernel.Encoding.Governance — the bytes of a governed room.
@@ -37,6 +36,7 @@ def Effect.fieldsBounded : Effect → Prop
   | .charter charterHash _ _ _ => charterHash.size = 32
   | .officers _ _ => True
   | .payout _ _ amount => amount < 256 ^ 32
+  | .deal terms => DealTerms.fieldsBounded terms
 
 instance (r : Room) : Decidable (Room.fieldsBounded r) :=
   inferInstanceAs (Decidable (_ = _))
@@ -59,11 +59,6 @@ def decodeEthAddress (s : Stream) : Except DecodeError (EthAddress × Stream) :=
 instance instEncodableEthAddress : Encodable EthAddress where
   encode a := Encodable.encode a.toBytes
   decode := decodeEthAddress
-
-/-- A 32-byte hash, and nothing longer or shorter. -/
-def decodeHash (s : Stream) : Except DecodeError (ByteArray × Stream) := do
-  let (bs, s) ← Encodable.decode (T := ByteArray) s
-  if bs.size = 32 then .ok (bs, s) else .error (.invalidLength "a hash is 32 bytes")
 
 instance instEncodableVoteRule : Encodable VoteRule where
   encode r := Encodable.encode r.quorumBps ++ (Encodable.encode r.thresholdBps ++
@@ -104,6 +99,7 @@ instance instEncodableEffect : Encodable Effect where
     | .payout resource recipient amount =>
       Encodable.encode (T := Nat) 2 ++ (Encodable.encode resource ++
         (Encodable.encode recipient ++ encodeAmount amount))
+    | .deal terms => Encodable.encode (T := Nat) 3 ++ Encodable.encode terms
   decode s := do
     let (tag, s) ← Encodable.decode (T := Nat) s
     match tag with
@@ -122,6 +118,9 @@ instance instEncodableEffect : Encodable Effect where
       let (recipient, s) ← Encodable.decode s
       let (amount, s) ← decodeAmount s
       .ok (.payout resource recipient amount, s)
+    | 3 =>
+      let (terms, s) ← Encodable.decode s
+      .ok (.deal terms, s)
     | n => .error (.invalidConstructorIndex n)
 
 instance instEncodableOutcome : Encodable Outcome where
@@ -192,12 +191,6 @@ theorem ethAddress_roundtrip (a : EthAddress) (rest : Stream) :
   rw [decodeEthAddress, byteArray_roundtrip _ _ (by rw [EthAddress.toBytes_size]; decide)]
   simp only [EthAddress.ofBytes_toBytes]
 
-private theorem hash_roundtrip (h : ByteArray) (rest : Stream) (hs : h.size = 32) :
-    decodeHash (Encodable.encode h ++ rest) = .ok (h, rest) := by
-  unfold decodeHash
-  rw [byteArray_roundtrip _ _ (by rw [hs]; decide)]
-  simp [bind, Except.bind, hs]
-
 /-- A rule reads back. -/
 theorem voteRule_roundtrip (r : VoteRule) (rest : Stream) :
     Encodable.decode (Encodable.encode r ++ rest) = .ok (r, rest) := by
@@ -224,6 +217,8 @@ theorem effect_roundtrip (e : Effect) (rest : Stream) (h : Effect.fieldsBounded 
   | payout r a n =>
     simp [instEncodableEffect, nat_roundtrip, uInt64_roundtrip, amount_roundtrip _ _ h,
       bind, Except.bind]
+  | deal t =>
+    simp [instEncodableEffect, nat_roundtrip, dealTerms_roundtrip _ _ h, bind, Except.bind]
 
 /-- An outcome reads back. -/
 theorem outcome_roundtrip (o : Outcome) (rest : Stream) :
@@ -316,9 +311,9 @@ theorem roomAction_roundtrip (a : RoomAction) (rest : Stream) (h : RoomAction.fi
       bool_roundtrip, voteRule_roundtrip, ethAddress_roundtrip, choice_roundtrip, h,
       hash_roundtrip, effect_roundtrip, bind, Except.bind, pure, Except.pure]
 
-/-- The longest room action opens a room or proposes a charter. -/
+/-- The longest room action proposes a deal, or enacts it. -/
 theorem roomAction_length_le (a : RoomAction) (h : RoomAction.fieldsBounded a) :
-    (RoomAction.encodeFields a).length ≤ 205 := by
+    (RoomAction.encodeFields a).length ≤ 221 := by
   have nat (n : Nat) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ n
   have id (n : UInt64) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ _
   have bool (b : Bool) : (Encodable.encode b).length = 9 := cborHeadEncode_length _ _
@@ -331,10 +326,10 @@ theorem roomAction_length_le (a : RoomAction) (h : RoomAction.fieldsBounded a) :
     rw [bytes, EthAddress.toBytes_size]
   have rule (r : VoteRule) : (Encodable.encode r).length = 54 := by
     rw [Encodable.encode]; simp [instEncodableVoteRule, id]
-  have effect (e : Effect) (he : Effect.fieldsBounded e) : (Encodable.encode e).length ≤ 187 := by
+  have effect (e : Effect) (he : Effect.fieldsBounded e) : (Encodable.encode e).length ≤ 203 := by
     rw [Encodable.encode]
     cases e <;> simp only [Effect.fieldsBounded] at he <;>
-      simp [instEncodableEffect, nat, id, amount, bytes, address, rule, he]
+      simp [instEncodableEffect, nat, id, amount, bytes, address, rule, dealTerms_length, he]
   cases a with
   | propose _ _ e | enact _ _ e =>
     have := effect e h

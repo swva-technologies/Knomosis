@@ -175,8 +175,11 @@ theorem CellTag.keyBounded_of_bridge {t : CellTag}
   | bridgeConsumed d => exact ⟨h_consumed d rfl, zero⟩
   | bridgePending w => exact ⟨h_pending w rfl, zero⟩
   | balance r a | role r a => exact ⟨key r, key a⟩
-  | nonce a | registry a | localPolicy a | budget a | room a | swapRound a => exact ⟨key a, zero⟩
-  | proposal r n => exact ⟨pair r n, zero⟩
+  | nonce a | registry a | localPolicy a | budget a | room a | swapRound a | juryPool a
+  | dealCount a => exact ⟨key a, zero⟩
+  | proposal r n | juryPlace r n => exact ⟨pair r n, zero⟩
+  | deal d => exact ⟨pair d.1 d.2, zero⟩
+  | ballot d a => exact ⟨pair d.1 d.2, key a⟩
   | vote r n a | swapOrder r n a => exact ⟨pair r n, key a⟩
   | _ => exact ⟨zero, zero⟩
 
@@ -194,7 +197,7 @@ private theorem halves_inj {a b c d : UInt64} :
 theorem CellTag.flatKey_injective (t₁ t₂ : CellTag)
     (h : t₁.flatKey = t₂.flatKey) : t₁ = t₂ := by
   cases t₁ <;> cases t₂ <;>
-    simp_all [CellTag.flatKey, CellTag.kindIndex, CellTag.keyParts,
+    simp_all [CellTag.flatKey, CellTag.kindIndex, CellTag.keyParts, Prod.ext_iff,
       UInt64.toNat_inj, halves_inj]
 
 /-- Pre-image injectivity for bounded tags: the hypothesis

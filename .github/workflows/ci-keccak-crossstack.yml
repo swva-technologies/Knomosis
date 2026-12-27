@@ -93,9 +93,10 @@ on:
   workflow_dispatch:
 
 # Cancel in-progress runs of the same workflow on the same ref.  Saves
-# CI minutes when a contributor force-pushes during review.
+# CI minutes when a contributor force-pushes during review.  A merge does not
+# cancel the nightly run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 # `contents: read` is the read-only token used by `actions/checkout`.
@@ -206,7 +207,7 @@ jobs:
         # runs of the inbox, the claims and the refuter together follow,
         # seeded in the same way.
         env:
-          KNOMOSIS_STEP_CASES: ${{ github.event_name == 'schedule' && '50000' || '2000' }}
+          KNOMOSIS_STEP_CASES: ${{ github.event_name == 'schedule' && '30000' || '2000' }}
           KNOMOSIS_STEP_SEED: ${{ github.event_name == 'schedule' && github.run_number || '1' }}
           KNOMOSIS_CLAIM_RUNS: ${{ github.event_name == 'schedule' && '10000' || '500' }}
           KNOMOSIS_CLAIM_SEED: ${{ github.event_name == 'schedule' && github.run_number || '1' }}

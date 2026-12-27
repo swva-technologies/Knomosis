@@ -184,6 +184,15 @@ theorem balancesBounded_bulk_foldl (r : ResourceId)
       rw [getBalance_setBalance_other _ r r hd.1 kv.1 _ (Or.inr hne)]
       exact hall kv (List.mem_cons_of_mem _ hkv)
 
+/-- Credits that stay under the ceiling keep every balance there. -/
+theorem balancesBounded_creditAll (r : ResourceId) (cs : Laws.Credits) (s : State)
+    (hs : ∀ r' a', LegalKernel.getBalance s r' a' < Laws.maxAmount)
+    (h : Laws.CreditsBounded r cs s) :
+    ∀ r' a', LegalKernel.getBalance (Laws.creditAll r cs s) r' a' < Laws.maxAmount := by
+  induction cs generalizing s with
+  | nil => exact hs
+  | cons c cs ih => exact ih _ (balancesBounded_setBalance hs h.1) h.2
+
 /-! ## One admitted advance preserves the bound
 
 The per-action case analysis.  Eleven variants do not touch `State` at
@@ -222,6 +231,14 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
       | some p =>
         simp only [hp] at hpre ⊢
         exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
+  -- So does a deal action, by the law that pays several.
+  | deal a =>
+      unfold Action.toTransition at hpre ⊢
+      cases hp : a.payment? signer with
+      | none => simp only [hp]; exact hs
+      | some p =>
+        simp only [hp] at hpre ⊢
+        exact balancesBounded_creditAll _ _ _ (balancesBounded_setBalance_sub hs) hpre.2
   -- Credits: the bound is the precondition's own conjunct.
   | mint r to amount => exact balancesBounded_setBalance hs hpre.2
   | reward r to amount => exact balancesBounded_setBalance hs hpre.2

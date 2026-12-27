@@ -87,7 +87,7 @@ fn test_state() -> Arc<AppState> {
             deployment_id: String::new(),
             host_addr: None,
             events_addr: None,
-            accounts: None,
+            l1_inbox: None,
             auth_token_file: Some(token_path),
             rate_limit_rps: 0,
             host_pool_size: 8,

@@ -148,6 +148,9 @@ pub struct FollowRequest {
     pub lease: u32,
     /// What the posted slots cost.
     pub fees: PostingFees,
+    /// What L1 drew for the turn's period and those before it that a ballot
+    /// may name: each period with the lowest 8 bytes of its draw.
+    pub draws: Vec<(u64, u64)>,
     /// The queue's entries and the deposits, in the order of their slots.
     pub entries: Vec<InboxEntry>,
     /// The batches relayed behind them, in the same order.
@@ -179,6 +182,13 @@ impl FollowRequest {
             self.fees.blob_base_fee,
         ] {
             out.extend_from_slice(&number.to_be_bytes());
+        }
+        // The kernel refuses more than 32.
+        let count = u32::try_from(self.draws.len()).unwrap_or(u32::MAX);
+        out.extend_from_slice(&count.to_be_bytes());
+        for (period, random) in &self.draws {
+            out.extend_from_slice(&period.to_be_bytes());
+            out.extend_from_slice(&random.to_be_bytes());
         }
         for entry in &self.entries {
             // An action L1 takes is at most 17 slots long.
@@ -335,7 +345,7 @@ pub struct OwedRequest {
 /// A payment that somebody can have of `KnomosisBridge`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Payment {
-    /// What it is for: a balance, the budget, an order or a deposit.
+    /// What it is for: a balance, the budget, an order, a deal or a deposit.
     pub what: String,
     /// The resource.
     pub resource: u64,
@@ -1070,6 +1080,7 @@ mod tests {
             stop: 3272,
             lease: 60,
             fees: super::PostingFees::default(),
+            draws: vec![(1, 5)],
             entries: Vec::new(),
             relayed: Vec::new(),
             posted: None,

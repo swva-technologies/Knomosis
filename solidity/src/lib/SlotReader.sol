@@ -5,8 +5,10 @@
 pragma solidity 0.8.36;
 
 import {CBEDecode} from "./CBEDecode.sol";
+import {DealSteps} from "./DealSteps.sol";
 import {Approval, Limits} from "./LedgerAction.sol";
 import {RoomFields} from "./RoomFields.sol";
+import {StepWrites} from "./StepWrites.sol";
 
 /// @title SlotReader
 /// @notice What a slot of a blob holds: an action, or nothing.  Lean's
@@ -131,7 +133,9 @@ library SlotReader {
         kind = uint8(_byte(c));
         fields = kind == 15
             ? _policy(c)
-            : kind >= 26 && kind <= 31 ? _room(c, kind) : _plain(c, kind);
+            : StepWrites.isRoomAction(kind)
+                ? _room(c, kind)
+                : StepWrites.isDealAction(kind) ? _deal(c, kind) : _plain(c, kind);
     }
 
     /// @dev The bytes the first slot claims, put side by side.  No slots
@@ -286,12 +290,64 @@ library SlotReader {
         return _copy(start, c.pos - start);
     }
 
+    /// @dev Read the short form of a deal action's fields and write each in
+    ///      CBE.  A hash is its 32 bytes, and a yes or no and a side are
+    ///      numbers.  An amount that no deal can hold is read all the same,
+    ///      and the step refuses it.  Mirrors `readShortDeal`.
+    function _deal(Cursor memory c, uint8 kind) private pure returns (bytes memory fields) {
+        bytes memory list = RoomFields.actionFields(kind);
+        // No field is wider than a hash and its head.
+        fields = new bytes((9 + HASH) * list.length + 32);
+        uint256 start;
+        assembly ("memory-safe") {
+            start := add(fields, 32)
+        }
+        uint256 to = start;
+        for (uint256 i = 0; i < list.length; ++i) {
+            bytes1 field = list[i];
+            uint8 tag = CBEDecode.TAG_UINT;
+            uint256 value;
+            uint256 size = 8;
+            if (field == RoomFields.HASH) {
+                (tag, value) = (CBEDecode.TAG_BYTES, HASH);
+            } else if (field == RoomFields.AMOUNT || field == RoomFields.SMALL) {
+                (tag, size) = (CBEDecode.TAG_AMOUNT, 32);
+                value = _short(c, 32);
+            } else {
+                bool isBit = field == RoomFields.BOOL || field == RoomFields.SIDE;
+                value = _short(c, isBit ? 1 : 8);
+                if (isBit && value > 1) c.bad = true;
+            }
+            uint256 word = _reverse(value);
+            assembly ("memory-safe") {
+                mstore8(to, tag)
+                mstore(add(to, 1), word)
+            }
+            to += 1 + size;
+            if (field == RoomFields.HASH) {
+                uint256 from = c.pos;
+                _skip(c, HASH);
+                assembly ("memory-safe") {
+                    mstore(to, mload(from))
+                }
+                to += HASH;
+            }
+        }
+        assembly ("memory-safe") {
+            // Bytes past the last field are not part of it.
+            mstore(fields, sub(to, start))
+        }
+    }
+
     /// @dev Read the items `list` names, in `RoomFields`' letters.
     function _items(Cursor memory c, bytes memory list) private pure {
         for (uint256 i = 0; i < list.length; ++i) {
             bytes1 field = list[i];
             if (field == RoomFields.AMOUNT) {
                 _amount(c);
+            } else if (field == RoomFields.SMALL) {
+                _amount(c);
+                if (_reverse(_word(c.pos - 32)) >= DealSteps.SIZE_LIMIT) c.bad = true;
             } else if (field == RoomFields.HASH || field == RoomFields.ADDRESS) {
                 uint256 size = field == RoomFields.HASH ? HASH : ADDRESS;
                 if (_item(c, CBEDecode.TAG_BYTES) != size) c.bad = true;

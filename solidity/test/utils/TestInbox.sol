@@ -11,6 +11,7 @@ contract TestInbox is IKnomosisInbox {
     uint256 public immutable START = block.number;
     mapping(uint256 turn => uint256 count) internal _slots;
     mapping(uint256 period => bool) public hasBatch;
+    mapping(uint256 period => uint256) public drawOf;
     mapping(uint256 period => uint256) public reposted;
     mapping(uint256 turn => mapping(bytes32 record => bool)) internal _batches;
 
@@ -19,6 +20,10 @@ contract TestInbox is IKnomosisInbox {
     function record(uint256 turn, uint256 count) external {
         _slots[turn] += count;
         hasBatch[turn / 60] = true;
+    }
+
+    function setDraw(uint256 period, uint256 draw) external {
+        drawOf[period] = draw;
     }
 
     function postAgain(uint256 period, uint256 inBlock) external {

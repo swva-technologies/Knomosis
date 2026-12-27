@@ -260,15 +260,15 @@ library Admission {
         return consents;
     }
 
-    /// @dev Whether the action leaves every room's treasury alone: only an
-    ///      enacted payout takes money from one, and nothing gives it a
+    /// @dev Whether the action leaves every room's treasury alone: only a
+    ///      room's vote takes money from one, and nothing gives it a
     ///      key.  Mirrors `Authority.Action.controls`.
     function _treasuriesSafe(uint8 kind, uint64 signer, Facts memory facts)
         private
         pure
         returns (bool)
     {
-        if (kind == 20 || kind == 33) return signer < RoomFields.FIRST_TREASURY;
+        if (kind == 20 || kind == 33 || kind == 37 || kind == 39 || kind == 41) return signer < RoomFields.FIRST_TREASURY;
         return facts.principal < RoomFields.FIRST_TREASURY;
     }
 

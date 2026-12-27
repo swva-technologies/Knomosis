@@ -72,12 +72,13 @@ def canonicalAbsentValue : CellTag → ByteArray
   | .bridgeNextWdId             => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .budget _                   => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .room _ | .role _ _ | .proposal _ _ | .vote _ _ _
-  | .swapPool | .swapRound _ | .swapOrder _ _ _ => ByteArray.empty
+  | .swapPool | .swapRound _ | .swapOrder _ _ _
+  | .juryPool _ | .juryPlace _ _ | .dealCount _ | .deal _ | .ballot _ _ => ByteArray.empty
 
 /-! ## Map entries
 
-A governance or swap cell is one entry of a map: its encoding if it is there,
-nothing if it is not.  Writing nothing removes the entry, so reading and
+A governance, swap or deal cell is one entry of a map: its encoding if it is
+there, nothing if it is not.  Writing nothing removes the entry, so reading and
 writing need no side condition. -/
 
 /-- The bytes of an entry that may be absent. -/
@@ -169,6 +170,11 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
   | .swapPool       => entryCellValue es.swaps.pool
   | .swapRound n    => entryCellValue (es.swaps.round? n)
   | .swapOrder n r a => entryCellValue (es.swaps.order? n r a)
+  | .juryPool p     => entryCellValue (es.deals.pool? p)
+  | .juryPlace p i  => entryCellValue (es.deals.place? p i)
+  | .dealCount a    => entryCellValue (es.deals.count? a)
+  | .deal d         => entryCellValue (es.deals.deal? d)
+  | .ballot d a     => entryCellValue (es.deals.ballot? d a)
 
 /-! ## `isCellAbsent` (§12.3.4 helper) -/
 
@@ -296,6 +302,11 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
     { es with swaps.rounds := writeEntry es.swaps.rounds n value }
   | .swapOrder n r a =>
     { es with swaps.orders := writeEntry es.swaps.orders ((n, r), a) value }
+  | .juryPool p => { es with deals.pools := writeEntry es.deals.pools p value }
+  | .juryPlace p i => { es with deals.places := writeEntry es.deals.places (p, i) value }
+  | .dealCount a => { es with deals.counts := writeEntry es.deals.counts a value }
+  | .deal d => { es with deals.deals := writeEntry es.deals.deals d value }
+  | .ballot d a => { es with deals.ballots := writeEntry es.deals.ballots (d, a) value }
 
 end FaultProof
 end LegalKernel

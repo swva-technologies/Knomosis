@@ -18,7 +18,7 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.FaultProof LegalKernel.Encoding
   LegalKernel.Authority LegalKernel.FaultProof.StepVMCoherence
 
-variable {ctx : CallContext} {m : Memory} {f : Nat} {d nextWd : U256} {poster : Nat}
+variable {ctx : Env} {m : Memory} {f : Nat} {d nextWd : U256} {poster : Nat}
 
 /-- An action's kind. -/
 def kindOf (a : Action) : Nat := (actionKindByte a).toNat
@@ -32,7 +32,17 @@ def InWords : Action → Prop
   | .declareLocalPolicy p =>
     p.clauses.length < 256 ^ 8 ∧ p.clauses.all (fun c => decide (LocalPolicyClause.fieldsBounded c)) = true
   | .replaceKey _ _ => True
+  | .deal (.openPool _ x y) => x < 2 ^ 256 ∧ y < 2 ^ 256
+  | .deal (.openDeal _ t) => t.text.size = 32 ∧ t.amount < 2 ^ 256 ∧ t.fallback < 2 ^ 256 ∧ t.minPay < 2 ^ 256
   | a => Action.fieldsBounded a
+
+/-- **A pool or a deal can hold what it names.**  Any other action holds what its words do. -/
+def Holdable : Action → Prop
+  | .deal (.openPool _ x y) => x < Swaps.sizeLimit ∧ y < Swaps.sizeLimit
+  | .deal (.openDeal _ t) => t.amount < Swaps.sizeLimit ∧ t.fallback < Swaps.sizeLimit ∧ t.minPay < Swaps.sizeLimit
+  | _ => True
+
+instance (a : Action) : Decidable (Holdable a) := by unfold Holdable; split <;> infer_instance
 
 /-! ### Bytes at a place -/
 
@@ -75,10 +85,43 @@ theorem encode_payout (q : ResourceId) (x : ActorId) (v : Nat) :
     Encodable.encode (Governance.Effect.payout q x v) = Encodable.encode (T := Nat) 2 ++
       (Encodable.encode q.toNat ++ (Encodable.encode x.toNat ++ Encoding.encodeAmount v)) := rfl
 
+/-- It after an amount. -/
+theorem has_skip33 {v : Nat} {ys mid : List UInt8} {o : Nat} (h : Has ys o mid) :
+    Has (encodeAmount v ++ ys) (o + 33) mid := Encoding.encodeAmount_length v ▸ has_skip h
+
+/-- It after a hash. -/
+theorem has_skip41 {v : ByteArray} {ys mid : List UInt8} {o : Nat} (hv : v.size = 32) (h : Has ys o mid) :
+    Has (Encodable.encode v ++ ys) (o + 41) mid := by
+  have : (Encodable.encode v).length = 41 := by
+    rw [show Encodable.encode v = cborHeadEncode Encoding.cbeTagBytes v.data.toList.length ++ v.data.toList from rfl,
+      List.length_append, Encoding.cborHeadEncode_length, Array.length_toList, show v.data.size = 32 from hv]
+  exact this ▸ has_skip h
+
+/-- A yes or a no is encoded as a number. -/
+theorem encode_bool (b : Bool) : Encodable.encode b = Encodable.encode (T := Nat) (if b then 1 else 0) := rfl
+
+/-- So is a side. -/
+theorem encode_side (c : Deals.Side) : Encodable.encode c = Encodable.encode (T := Nat) c.ctorIdx := rfl
+
+/-- A deal is named by its payer and its number. -/
+theorem encode_dealId (x : Deals.DealId) :
+    Encodable.encode x = Encodable.encode x.1.toNat ++ Encodable.encode x.2.toNat := rfl
+
+/-- A deal's terms, in order. -/
+theorem encode_terms (t : Deals.DealTerms) : Encodable.encode t = Encodable.encode t.text ++
+    (Encodable.encode t.resource.toNat ++ (Encodable.encode t.payer.toNat ++ (Encodable.encode t.agent.toNat ++
+      (Encodable.encode t.payee.toNat ++ (Encodable.encode t.pool.toNat ++ (encodeAmount t.amount ++
+        (encodeAmount t.fallback ++ (Encodable.encode t.last.toNat ++ encodeAmount t.minPay)))))))) := rfl
+
+/-- An effect that opens a deal is encoded as its number and the deal's terms. -/
+theorem encode_opening (t : Deals.DealTerms) :
+    Encodable.encode (Governance.Effect.deal t) = Encodable.encode (T := Nat) 3 ++ Encodable.encode t := rfl
+
 /-- Finds a field of an action. -/
 macro "has" : tactic => `(tactic| (
   simp only [fieldsOf, actionFieldsForL1, ByteArray.data_append, Array.toList_append, List.append_assoc,
-    Encoding.RoomAction.encodeFields, List.append_assoc, encode_u64, encode_payout]
+    Encoding.RoomAction.encodeFields, Encoding.DealAction.encodeFields, encode_u64, encode_payout, encode_bool,
+    encode_side, encode_dealId, encode_terms, encode_opening]
   repeat first
     | with_reducible exact has_self _
     | with_reducible exact has_head _ _
@@ -86,6 +129,8 @@ macro "has" : tactic => `(tactic| (
     | with_reducible refine has_skip32 ?_
     | with_reducible refine has_skip20 ?_
     | with_reducible refine has_skip9 ?_
+    | with_reducible refine has_skip33 ?_
+    | with_reducible refine has_skip41 (by assumption) ?_
     | exact has_self _
     | exact has_head _ _))
 
@@ -205,6 +250,54 @@ theorem writes_of {a : Action} {signer : ActorId} {id : Nat} (h : ReadyToWrite c
           (by has) hr (by has) hn (by has) (by has) q.toNat_lt (by has) x.toNat_lt (by has) hw
         rw [halves n.toNat_lt, ← treasury_nat] at this
         exact this.to rfl rfl
+      | deal t =>
+        obtain ⟨ht, h4, -, h5⟩ : Encoding.DealTerms.fieldsBounded t := hw
+        have := enactDeal_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (num := n.toNat)
+          (res := t.resource.toNat) (amount := t.amount) (minPay := t.minPay)
+          (by has) hr (by has) hn (by has) (by has) t.resource.toNat_lt (by has) h4 (by has) h5
+        rw [halves n.toNat_lt, halves n.toNat_lt, ← treasury_nat] at this
+        exact this.to rfl rfl
+  | deal a =>
+    cases a with
+    | openPool p x y => exact (openPool_writes h (by has) p.toNat_lt).to rfl rfl
+    | setPlace p i x =>
+      have := setPlace_writes (poster := poster) (nextWd := id.toU256) h (pool := p.toNat) (place := i.toNat)
+        (by has) p.toNat_lt (by has) i.toNat_lt
+      rw [halves i.toNat_lt] at this
+      exact this.to rfl rfl
+    | openDeal n t =>
+      have ht := hw.1
+      have := openDeal_writes (poster := poster) (nextWd := id.toU256) h (num := n.toNat) (res := t.resource.toNat)
+        (payer := t.payer.toNat) (by has) n.toNat_lt (by has) t.resource.toNat_lt (by has) t.payer.toNat_lt
+      rw [halves n.toNat_lt] at this
+      exact this.to rfl rfl
+    | accept x p =>
+      have := accept_writes (poster := poster) (nextWd := id.toU256) h (payer := x.1.toNat) (num := x.2.toNat)
+        (pool := p.toNat) (by has) x.1.toNat_lt (by has) x.2.toNat_lt (by has) p.toNat_lt
+      rw [halves x.2.toNat_lt] at this
+      exact this.to rfl rfl
+    | offer x p v file r e =>
+      obtain ⟨-, ht, -⟩ : v < 256 ^ 32 ∧ file.size = 32 ∧ e < 256 ^ 32 := hw
+      have := offer_writes (poster := poster) (nextWd := id.toU256) h (payer := x.1.toNat) (num := x.2.toNat)
+        (r := r.toNat) (by has) x.1.toNat_lt (by has) x.2.toNat_lt (by has) r.toNat_lt
+      rw [halves x.2.toNat_lt] at this
+      exact this.to rfl rfl
+    | ballot x p b seat i u z c r v =>
+      have := ballot_writes (poster := poster) (nextWd := id.toU256) h (payer := x.1.toNat) (num := x.2.toNat)
+        (r := r.toNat) (by has) x.1.toNat_lt (by has) x.2.toNat_lt (by has) r.toNat_lt
+      rw [halves x.2.toNat_lt] at this
+      exact this.to rfl rfl
+    | appeal x p r v =>
+      have := appeal_writes (poster := poster) (nextWd := id.toU256) h (payer := x.1.toNat) (num := x.2.toNat)
+        (r := r.toNat) (by has) x.1.toNat_lt (by has) x.2.toNat_lt (by has) r.toNat_lt
+      rw [halves x.2.toNat_lt] at this
+      exact this.to rfl rfl
+    | close x p r y z u v w =>
+      have := close_writes (poster := poster) (nextWd := id.toU256) h (payer := x.1.toNat) (num := x.2.toNat)
+        (pool := p.toNat) (r := r.toNat) (payee := y.toNat) (appellant := z.toNat) (by has) x.1.toNat_lt (by has)
+        x.2.toNat_lt (by has) p.toNat_lt (by has) r.toNat_lt (by has) y.toNat_lt (by has) z.toNat_lt
+      rw [halves x.2.toNat_lt] at this
+      exact this.to rfl rfl
 
 attribute [local irreducible] ReadsOnly in
 /-- **It reads the cells the action does**, besides those. -/
@@ -230,6 +323,19 @@ theorem reads_of {a : Action} {signer : ActorId} (h : ReadyToWrite ctx m f d (fi
     | cancelProposal r n => exact (cancel_reads h (room := r.toNat) (by has) r.toNat_lt).to rfl rfl
     | castVote r n c => exact (castVote_reads h (room := r.toNat) (by has) r.toNat_lt).to rfl rfl
     | enact r n e => exact (plain_reads h (k := 31) (by decide)).to rfl rfl
+  | deal a =>
+    cases a with
+    | openPool => exact (plain_reads h (k := 35) (by decide)).to rfl rfl
+    | setPlace => exact (plain_reads h (k := 36) (by decide)).to rfl rfl
+    | openDeal => exact (plain_reads h (k := 37) (by decide)).to rfl rfl
+    | accept => exact (plain_reads h (k := 38) (by decide)).to rfl rfl
+    | offer x p => exact (pool_reads h (.inl rfl) (pool := p.toNat) (by has) p.toNat_lt).to rfl rfl
+    | appeal x p => exact (pool_reads h (.inr rfl) (pool := p.toNat) (by has) p.toNat_lt).to rfl rfl
+    | ballot x p b seat i =>
+      have := ballot_reads h (pool := p.toNat) (place := i.toNat) (by has) p.toNat_lt (by has) i.toNat_lt
+      rw [halves i.toNat_lt] at this
+      exact this.to rfl rfl
+    | close => exact (plain_reads h (k := 42) (by decide)).to rfl rfl
   | freezeResource => exact (plain_reads h (k := 3) (by decide)).to rfl rfl
   | transfer => exact (plain_reads h (k := 0) (by decide)).to rfl rfl
   | mint => exact (plain_reads h (k := 1) (by decide)).to rfl rfl
@@ -260,6 +366,7 @@ theorem buys_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (ha : FaultProofAd
   | topUpActionBudget x u => exact credit_topUp h (by has) x.toNat_lt (by has) hw.2
   | room a => cases a <;> exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
   | swap a => cases a <;> exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
+  | deal a => cases a <;> exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
   | _ => exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
 
 /-- **And what it sells.** -/
@@ -271,6 +378,7 @@ theorem sells_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (ha : FaultProofA
   | sellBudget u => exact .inr ⟨rfl, hw, field8_0 h (by has) hw⟩
   | room a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
   | swap a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
+  | deal a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
   | _ => exact .inl ⟨of_decide_eq_true rfl, rfl⟩
 
 end Knomosis.StepVMRoot

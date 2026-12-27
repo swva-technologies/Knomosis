@@ -9,6 +9,7 @@
 
 import LegalKernel.Kernel
 import LegalKernel.Bridge.AddressBook
+import LegalKernel.Deals.Terms
 
 /-!
 LegalKernel.Governance.State — rooms, member roles, proposals and votes.
@@ -105,6 +106,9 @@ inductive Effect
   | officers (registrar steward : ActorId)
   /-- Pay from the room's treasury. -/
   | payout (resource : ResourceId) (recipient : ActorId) (amount : Amount)
+  /-- Open a deal that the room's treasury pays (§8.13), numbered as the
+      proposal is. -/
+  | deal (terms : Deals.DealTerms)
   deriving Repr, DecidableEq
 
 /-- Where a proposal stands. -/

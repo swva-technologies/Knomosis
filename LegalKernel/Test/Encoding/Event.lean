@@ -20,6 +20,7 @@ the Workstream-GP gas-pool family, value-level tag-agreement checks
 constructor distinctness, and API-stability term checks.
 -/
 
+import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.Framework
@@ -69,7 +70,7 @@ def sampleEvents : List Event :=
   , .reserveSeeded 0 2500 3 12 ]
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
   ++ [ .posterPaid 8 3, .budgetSold 7 3 3000000000 ]
-  ++ Swaps.Rounds.sampleSwapActions.map (.swap 9)
+  ++ Swaps.Rounds.sampleSwapActions.map (.swap 9) ++ Deals.Laws.sampleDealActions.map (.deal 9)
 
 /-- The frozen tag every `Event` constructor must carry, spelled out
     by hand rather than read back from `Event.tag` — so this table is
@@ -109,6 +110,14 @@ def requiredTag : Event → Nat
   | .budgetSold                 .. => 32
   | .swap _ (.order ..)            => 33
   | .swap _ (.settle ..)           => 34
+  | .deal _ (.openPool ..)         => 35
+  | .deal _ (.setPlace ..)         => 36
+  | .deal _ (.openDeal ..)         => 37
+  | .deal _ (.accept ..)           => 38
+  | .deal _ (.offer ..)            => 39
+  | .deal _ (.ballot ..)           => 40
+  | .deal _ (.appeal ..)           => 41
+  | .deal _ (.close ..)            => 42
 
 /-- Assert that `e` encodes and decodes back to itself, consuming
     the whole stream (no trailing bytes). -/
@@ -129,7 +138,7 @@ def roundtripAllConstructors : TestCase := {
       assertRoundtrips e
 }
 
-/-- The round-trip sweep covers exactly the live frozen tags, 0..32
+/-- The round-trip sweep covers exactly the live frozen tags, 0..42
     minus the retired ones, in order (catches an omitted constructor in `sampleEvents`), and each
     sample's `Event.tag` agrees with the hand-spelled `requiredTag`
     table (catches a renumbering). -/
@@ -138,7 +147,7 @@ def roundtripCoversAllTags : TestCase := {
   body := do
     let tags := (sampleEvents.map Event.tag).eraseReps
     assertEq liveEventTags tags
-      "sample tags are 0..32 minus the retired ones, in order"
+      "sample tags are 0..42 minus the retired ones, in order"
     -- Non-circular cross-check against the total `requiredTag` match:
     -- `Event.tag` must agree with the independently spelled table, so
     -- a renumbering of either is caught here rather than silently

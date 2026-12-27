@@ -72,8 +72,12 @@ def noticeBlocks : Nat := 7200
     settled: a day. -/
 def releaseBlocks : Nat := 7200
 
-/-- Periods L1 keeps records for. -/
-def ringPeriods : Nat := 128
+/-- How far past the last settled period the inbox takes slots. -/
+def openPeriods : Nat := 128
+
+/-- Periods L1 keeps records for.  Slots of a period can name what L1 drew up
+    to `drawPeriods` before it, so there is room for those too. -/
+def ringPeriods : Nat := openPeriods + Bridge.drawPeriods
 
 /-- Slots in a turn, at most. -/
 def turnSlots : Nat := 3272
@@ -317,7 +321,7 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     Transaction Root → Option (ClaimChain Root)
   | .record turn slots blob => do
     guard (c.closed = none ∧ 0 < slots ∧ c.slots turn + slots ≤ turnSlots ∧
-      c.block < turnCloses turn ∧ turn / periodTurns + 1 < c.marker + ringPeriods ∧
+      c.block < turnCloses turn ∧ turn / periodTurns + 1 < c.marker + openPeriods ∧
       (blob → turnOpens turn < c.block ∧ ¬ c.paused turn))
     pure { c with slots := fun t => if t = turn then c.slots t + slots else c.slots t }
   | .postAgain period => do

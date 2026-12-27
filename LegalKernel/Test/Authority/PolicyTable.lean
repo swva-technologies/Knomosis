@@ -234,7 +234,7 @@ def tests : List TestCase :=
           @runtimeFoldLogged_adjudicable
         let _ : ∀ (a : ActorId) (act : Action),
             binaryTable.toPolicy.authorized a act ↔
-              a ≠ gasPoolActor ∧ a ≠ ammReserveActor ∧ act.tag ∉ unbackedMoverTags ∧
+              a ≠ gasPoolActor ∧ a ≠ courtActor ∧ a ≠ ammReserveActor ∧ act.tag ∉ unbackedMoverTags ∧
                 signerBinding a act :=
           @binaryTable_authorized_iff
         let _ : ∀ (a : ActorId) (act : Action),

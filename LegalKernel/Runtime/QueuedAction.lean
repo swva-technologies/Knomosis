@@ -54,7 +54,8 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
       | none =>
         dsimp only [Option.map]
         cases nextGovernance (Governance.turnOf idx) action signer es.governance <;>
-          cases nextSwaps (Governance.turnOf idx) action signer es.base es.swaps <;> rfl
+          cases nextSwaps (Governance.turnOf idx) action signer es.base es.swaps <;>
+          cases nextDeals (Governance.turnOf idx) action signer es.deals <;> rfl
     · unfold apply_bridge_admissible_with_budget
       rw [show (widthGate ⟨action, signer, .queued⟩ { es with nonces := nonces } &&
         topUpGate action signer { es with nonces := nonces }) =
@@ -64,7 +65,8 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
             es.budgets with
         | none => rfl
         | some _ => cases nextGovernance (Governance.turnOf idx) action signer es.governance <;>
-            cases nextSwaps (Governance.turnOf idx) action signer es.base es.swaps <;> rfl
+            cases nextSwaps (Governance.turnOf idx) action signer es.base es.swaps <;>
+            cases nextDeals (Governance.turnOf idx) action signer es.deals <;> rfl
       · rfl
   · rw [dite_eq_right h, dite_eq_right (mt h_adm.mp h)]
     rfl
@@ -84,7 +86,7 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
         ∃ es'', runtimeStep cfg { es with budgets := budgets } idx ⟨action, signer, .queued⟩ =
           .ok es'' := by
   obtain ⟨h_adm, h_apply⟩ := (runtimeStep_ok_iff ..).mp h
-  obtain ⟨h_width, h_topUp, _, _, h_next, _, h_gov, _, h_swaps, rfl⟩ :=
+  obtain ⟨h_width, h_topUp, _, _, h_next, _, h_gov, _, h_swaps, _, h_deals, rfl⟩ :=
     apply_bridge_admissible_with_budget_eq_some_iff.mp h_apply
   refine ⟨fun a => ?_, fun budgets h_le h_sold => ?_⟩
   · have := budget_changes_only_by_grant_or_charge h_next a
@@ -111,7 +113,7 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
       omega
     exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm,
       apply_bridge_admissible_with_budget_eq_some_iff.mpr
-        ⟨h_width', h_topUp, rfl, _, h_next', _, h_gov, _, h_swaps, rfl⟩⟩⟩
+        ⟨h_width', h_topUp, rfl, _, h_next', _, h_gov, _, h_swaps, _, h_deals, rfl⟩⟩⟩
 
 /-- **A disabled key signs nothing.**  While the registry holds the empty key
     for an account, the runtime refuses every signed action of it, whatever

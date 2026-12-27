@@ -150,6 +150,10 @@ def plannedBalances (read : BalanceReader)
   | .swap a =>
       let (r, payer, payee, amount) := a.payment signer
       deriveTransferBalances read r payer payee amount
+  | .deal a =>
+      match a.payment? signer with
+      | some (r, payer, cs) => derivePayOutBalances read r payer cs
+      | none => some []
   -- The variants that write no balance cell at all.
   | _ => some []
 
@@ -229,6 +233,12 @@ def derivedCellValue (read : CellValueReader)
       getCellValue { es with
         swaps := (nextSwaps (Governance.turnOf position) st.action st.signer es.base
           es.swaps).getD es.swaps } t
+  -- And a deal cell.
+  | .juryPool _ | .juryPlace _ _ | .dealCount _ | .deal _ | .ballot _ _ =>
+    (openedState read (admissionCells st)).map fun es =>
+      getCellValue { es with
+        deals := (nextDeals (Governance.turnOf position) st.action st.signer es.deals).getD
+          es.deals } t
 
 /-! ## Alias consistency
 
@@ -264,6 +274,11 @@ theorem plannedBalances_alias_consistent (read : BalanceReader) (a : Action)
       exact deriveTransferBalances_alias_consistent read 0 signer Bridge.gasPoolActor
         (weiPerBudgetUnit * units) plan h
   | swap a => exact deriveTransferBalances_alias_consistent read _ _ _ _ plan h
+  | deal a =>
+      dsimp only at h
+      split at h
+      · exact derivePayOutBalances_alias_consistent read _ _ _ plan h
+      · simp only [Option.some.injEq] at h; subst h; exact aliasConsistent_nil
   | room a =>
       dsimp only at h
       split at h
@@ -481,7 +496,7 @@ theorem payment_cells {a : Governance.RoomAction} {r : ResourceId}
     (h : a.payment? = some (r, treasury, recipient, amount)) (signer : ActorId) :
     CellTag.balance r treasury ∈ RoomAction.writeCells signer a ∧
       CellTag.balance r recipient ∈ RoomAction.writeCells signer a := by
-  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;>
+  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
     simp_all [Governance.RoomAction.payment?, RoomAction.writeCells]
 
 /-- Every cell the action declares it writes is a cell the frontier
@@ -596,6 +611,16 @@ theorem plannedBalances_of_reads (es : ExtendedState) (st : LedgerAction) (b : M
       exact deriveTransferBalances_congr _ _ _ _ _ _
         (key _ _ (by rw [h_act]; cases a <;> simp [Action.writeCells, SwapAction.writeCells]))
         (key _ _ (by rw [h_act]; cases a <;> simp [Action.writeCells, SwapAction.writeCells]))
+  | deal a =>
+      dsimp only
+      cases h_pay : a.payment? st.signer with
+      | none => rfl
+      | some p =>
+        obtain ⟨r, payer, cs⟩ := p
+        exact derivePayOutBalances_congr _ _ r payer cs fun x hx => key r x (by
+          rw [h_act]
+          refine List.mem_append_left _ (List.mem_append_left _ ?_)
+          rw [h_pay]; exact List.mem_map_of_mem hx)
   | room a =>
       dsimp only
       cases h_pay : a.payment? with
@@ -645,14 +670,16 @@ theorem writeCells_of_mem_verifierWriteCells (st : LedgerAction) (n : Nat)
     · exact Or.inl h''
     · cases h_act : st.action <;> simp_all
 
-/-- A room action that writes a balance is a payout. -/
+/-- A room action that writes a balance makes a payment, and the balance is
+    one side of it. -/
 private theorem balance_mem_room_writeCells {a : Governance.RoomAction} {signer x : ActorId}
     {r : ResourceId} (h : CellTag.balance r x ∈ (Action.room a).writeCells signer) :
-    ∃ n room r' recipient amount, a = .enact room n (.payout r' recipient amount) ∧
-      ((r = r' ∧ x = Governance.treasuryOf room) ∨ (r = r' ∧ x = recipient)) := by
-  rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | ⟨r', recipient, amount⟩⟩ <;>
-    simp [Action.writeCells, RoomAction.writeCells] at h
-  exact ⟨n, room, r', recipient, amount, rfl, h⟩
+    ∃ treasury recipient amount, a.payment? = some (r, treasury, recipient, amount) ∧
+      (x = treasury ∨ x = recipient) := by
+  rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | _ | _⟩ <;>
+    simp [Action.writeCells, RoomAction.writeCells] at h <;>
+    rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    first | exact ⟨_, _, _, rfl, .inl rfl⟩ | exact ⟨_, _, _, rfl, .inr rfl⟩
 
 /-- **The plan answers every balance cell the step writes**, with the
     value the step leaves there.
@@ -788,16 +815,38 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : LedgerAction) (idx :
           (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
   | room a =>
       rw [h_act] at h_plan h_mem
-      obtain ⟨n, room, r', recipient, amount, rfl, h_cell⟩ := balance_mem_room_writeCells h_mem
-      clear h_mem
-      dsimp only [plannedBalances, Governance.RoomAction.payment?] at h_plan
-      rw [deriveTransferBalances_correct es st idx r' (Governance.treasuryOf room) recipient amount
-        (by rw [h_act]; rfl)] at h_plan
+      obtain ⟨treasury, recipient, amount, h_pay, h_cell⟩ := balance_mem_room_writeCells h_mem
+      dsimp only [plannedBalances] at h_plan
+      rw [h_pay] at h_plan
+      dsimp only at h_plan
+      rw [deriveTransferBalances_correct es st idx r treasury recipient amount
+        (by rw [h_act]; simp only [Action.toTransition, h_pay])] at h_plan
       simp only [Option.some.injEq] at h_plan; subst h_plan
-      rcases h_cell with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      rcases h_cell with rfl | rfl
       · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
       · exact plannedBalanceAt?_of_mem _ _ _ _
           (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
+  | deal a =>
+      rw [h_act] at h_plan h_mem
+      have h_pays : CellTag.balance r x ∈ paymentCells (a.payment? st.signer) := by
+        rcases List.mem_append.mp h_mem with h | h
+        · refine (List.mem_append.mp h).resolve_right ?_
+          cases a <;> simp [DealAction.dealCells]
+        · simp at h
+      dsimp only [plannedBalances] at h_plan
+      cases h_pay : a.payment? st.signer with
+      | none => rw [h_pay] at h_pays; exact absurd h_pays List.not_mem_nil
+      | some p =>
+        obtain ⟨r', payer, cs⟩ := p
+        rw [h_pay] at h_plan h_pays
+        obtain ⟨_, hx, he⟩ := List.mem_map.mp h_pays
+        cases he
+        dsimp only at h_plan
+        rw [derivePayOutBalances_correct] at h_plan
+        simp only [Option.some.injEq] at h_plan; subst h_plan
+        rw [productionApplyBudget_base, h_act]
+        simp only [Action.toTransition, h_pay]
+        exact plannedBalanceAt?_of_mem _ _ _ _ (List.mem_map_of_mem hx) h_cons
   -- The variants that write no balance cell at all: the
   -- membership hypothesis is false.
   | _ => rw [h_act] at h_mem; simp [Action.writeCells] at h_mem
@@ -849,6 +898,30 @@ private theorem derivedSwapCell_of_reads (es : ExtendedState) (st : LedgerAction
     cases t <;> first | rfl | cases h_swap
   rw [h_unfold, h_opened, Option.map_some, getCellValue_eq_value, getCellValue_eq_value,
     cellDatum_eq_swapDatum _ h_swap, cellDatum_eq_swapDatum _ h_swap]
+  exact congrArg (some ·.value) h_next
+
+/-- **And a deal's.** -/
+private theorem derivedDealCell_of_reads (es : ExtendedState) (st : LedgerAction) (idx : Nat)
+    (b : MultiBundle) (h_read : BundleReads H es st b)
+    (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
+    (t : CellTag) (h_deal : t.isDeal = true) (h : t ∈ st.action.writeCells st.signer)
+    (plan : List ((ResourceId × ActorId) × Nat)) :
+    derivedCellValue (bundleValueAt b) st idx plan t
+      = some (getCellValue (productionApplyBudget es st idx) t) := by
+  obtain ⟨es', h_opened, h_cells⟩ := openedState_of_reads es h_bounds (bundleValueAt b)
+    (admissionCells st) fun u hu =>
+      h_read u (mem_multiFrontierOf_of_admissionCells es st h_inj u hu)
+  have h_next := (nextDeals_congr (Governance.turnOf idx) st.action st.signer
+    fun u hu => dealDatum_of_cellDatum (h_cells u (List.mem_cons_of_mem _ hu))).2 t h
+  have h_unfold : derivedCellValue (bundleValueAt b) st idx plan t =
+      (openedState (bundleValueAt b) (admissionCells st)).map fun es =>
+        getCellValue { es with
+          deals := (nextDeals (Governance.turnOf idx) st.action st.signer es.deals).getD
+            es.deals } t := by
+    cases t <;> first | rfl | cases h_deal
+  rw [h_unfold, h_opened, Option.map_some, getCellValue_eq_value, getCellValue_eq_value,
+    cellDatum_eq_dealDatum _ h_deal, cellDatum_eq_dealDatum _ h_deal]
   exact congrArg (some ·.value) h_next
 
 /-- **The verifier's derived value is the post-state's value**, at
@@ -942,9 +1015,10 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
   | bridgePending w =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, r, s, amt, rcp, maxFee, h_act⟩
       · exact absurd h (by
-          have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+          have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun nofun
           have hs (a) := not_mem_swapAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
-          cases st.action <;> simp [Action.writeCells, hr, hs])
+          have hd (a) := not_mem_dealAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+          cases st.action <;> simp [Action.writeCells, hr, hs, hd])
       · injection h_eq with hw
         subst hw
         show (match st.action with
@@ -969,6 +1043,10 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
   | swapPool | swapRound _ | swapOrder _ _ _ =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · exact derivedSwapCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
+      · exact absurd h_eq (by simp)
+  | juryPool _ | juryPlace _ _ | dealCount _ | deal _ | ballot _ _ =>
+      rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
+      · exact derivedDealCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
       · exact absurd h_eq (by simp)
 
 /-- **Every opened cell's post-value is the post-state's**: derived where
@@ -1006,6 +1084,13 @@ theorem plannedBalances_stateBalanceReader_isSome (es : ExtendedState)
     (a : Action) (signer : ActorId) :
     ∃ plan, plannedBalances (stateBalanceReader es) a signer = some plan := by
   cases a
+  case deal a =>
+    show ∃ plan, (match a.payment? signer with
+      | some (r, payer, cs) => derivePayOutBalances (stateBalanceReader es) r payer cs
+      | none => some []) = some plan
+    split
+    · exact ⟨_, derivePayOutBalances_correct ..⟩
+    · exact ⟨_, rfl⟩
   -- The three-leg chained triple's guard is too wide for the sweep's
   -- `repeat' split` (its branch count is combinatorial in the alias
   -- conditions), so the `depositWithFee` arm splits ONCE on the guard
@@ -1150,17 +1235,21 @@ private theorem verifierCells_keyBounded (st : LedgerAction) (n : Nat)
   have wide {d : Nat} (h : d < 256 ^ 8) : d < 256 ^ 32 := Nat.lt_of_lt_of_le h (by decide)
   intro t ht
   refine CellTag.keyBounded_of_bridge (fun d he => wide ?_) (fun w he => wide ?_) <;> subst he
-  · have hr (a) := not_mem_roomAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
+  · have hr (a) := not_mem_roomAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun nofun
     have hr' (a) := not_mem_roomAction_readCells (t := .bridgeConsumed d) st.signer a rfl
     have hs (a) := not_mem_swapAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
     have hs' (a) := not_mem_swapAction_readCells (t := .bridgeConsumed d) a nofun
+    have hd (a) := not_mem_dealAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
+    have hd' (a) := not_mem_dealAction_readCells (t := .bridgeConsumed d) a rfl
     cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, Action.fieldsBounded, List.mem_append, List.mem_cons, List.not_mem_nil,
       reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq]
-  · have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+  · have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun nofun
     have hr' (a) := not_mem_roomAction_readCells (t := .bridgePending w) st.signer a rfl
     have hs (a) := not_mem_swapAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
     have hs' (a) := not_mem_swapAction_readCells (t := .bridgePending w) a nofun
+    have hd (a) := not_mem_dealAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+    have hd' (a) := not_mem_dealAction_readCells (t := .bridgePending w) a rfl
     cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
       false_or, CellTag.bridgePending.injEq]

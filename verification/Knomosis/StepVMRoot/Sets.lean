@@ -19,7 +19,7 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
   {f f₀ p : Nat} {cs : List (Option Raw)}
 
 /-- An array that a function is filling, which began where free memory was at `f₀`. -/
@@ -107,11 +107,69 @@ local macro "uniform_of" fn:num i:num j:num name:ident : command => `(
     steps []
     exact hQ _ (h4.extend hf))
 
-uniform_of 150 1 2 uniform1_enter
-uniform_of 136 2 3 uniform2_enter
-uniform_of 122 3 4 uniform3_enter
-uniform_of 144 5 6 uniform5_enter
-uniform_of 152 6 7 uniform6_enter
+uniform_of 163 1 2 uniform1_enter
+uniform_of 147 2 3 uniform2_enter
+uniform_of 131 3 4 uniform3_enter
+uniform_of 155 5 6 uniform5_enter
+uniform_of 158 6 7 uniform6_enter
+
+/-- **`_appendUniform`** at any place: the signer's nonce cell, then its budget cell. -/
+theorem uniform_enter {i signer : Nat} {ret : U256} (hf : Free m₀ f₀) (h : Making m₀ f₀ m f p cs)
+    (hl : i + 1 < cs.length) (hsg : signer < 2 ^ 64) (ht : f + 192 < 2 ^ 64)
+    (hQ : ∀ m', Making m₀ f₀ m' (f + 192) p
+      ((cs.set i (some (Nat.toU256 1, signer.toU256, Nat.toU256 0))).set (i + 1)
+        (some (Nat.toU256 13, signer.toU256, Nat.toU256 0))) → Q (.returned ⟨s, m'⟩)) :
+    Enter prog ctx 227 ⟨p.toU256 :: i.toU256 :: signer.toU256 :: ret :: s, m⟩ Q := by
+  have h1 := h.cells.low
+  have h2 := h.cells.high
+  have hw := h.cells.len
+  have ha {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
+    alloc_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
+      (show f + 96 < 2 ^ 64 by omega)
+  have hg : i.toU256.gtCheck (i + 1).toU256 = 0 :=
+    U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
+  steps [code 227, h.grown.free.ptr, ha, low64 hsg, Nat.toU256_add_toU256,
+    toNat_word (show f < 2 ^ 256 by omega),
+    toNat_word (show f + 32 < 2 ^ 256 by omega), toNat_word (show f + 64 < 2 ^ 256 by omega)]
+  rw [h.item (by read_word; exact hw) (by omega)]
+  steps [toNat_word (show p + 32 + 32 * i < 2 ^ 256 by omega)]
+  put_cell h, i, (Nat.toU256 1, signer.toU256, Nat.toU256 0) => h3
+  have hw3 := h3.cells.len
+  rw [h3.item hw3 (by rw [List.length_set]; omega)]
+  have ha {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
+    alloc_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
+      (show f + 96 + 96 < 2 ^ 64 by omega)
+  steps [wordAt_extend, h3.grown.free.ptr, ha, low64 hsg, Nat.toU256_add_toU256, hg, ite_true,
+    toNat_word (show f + 96 < 2 ^ 256 by omega), toNat_word (show f + 96 + 32 < 2 ^ 256 by omega),
+    toNat_word (show f + 96 + 64 < 2 ^ 256 by omega)]
+  rw [h3.item (by read_word; exact hw3) (by rw [List.length_set]; omega)]
+  steps [toNat_word (show p + 32 + 32 * (i + 1) < 2 ^ 256 by omega)]
+  put_cell h3, (i + 1), (Nat.toU256 13, signer.toU256, Nat.toU256 0) => h4
+  rw [h4.item h4.cells.len (by rw [List.length_set, List.length_set]; omega)]
+  steps []
+  exact hQ _ (h4.extend hf)
+
+/-- Two less than a length, and that it is less. -/
+theorem two_less {n : Nat} (hn : n + 2 < 2 ^ 64) :
+    (n + 2).toU256 + ~~~ Nat.toU256 1 = n.toU256 ∧ n.toU256.gtCheck (n + 2).toU256 = 0 :=
+  ⟨eq_word (by
+    rw [show ~~~ Nat.toU256 1 = Nat.toU256 (2 ^ 256 - 2) by decide +kernel, U256.toNat_add,
+      toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]; omega),
+  U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)⟩
+
+/-- `_appendUniform` in the last two of `n + 2` places. -/
+macro "uniform_last" h:term "," i:num "," hf:term "," hsg:term "=>" h':ident : tactic => `(tactic| (
+  have hb1 := ($h).cells.low
+  have hb2 := ($h).cells.high
+  have hw := ($h).cells.len
+  simp only [List.length_set, List.length_replicate] at hb2 hw
+  steps_lit [code 97, toNat_word (show _ < 2 ^ 256 from Nat.lt_trans (Nat.lt_of_le_of_lt
+      (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _) hb2))
+      ($h).grown.free.top) (by decide)), hw, (two_less (n := $i) (by decide)).1,
+    (two_less (n := $i) (by decide)).2]
+  refine uniform_enter (i := $i) $hf (($h).extend $hf |>.extend $hf) (by simp) $hsg (by omega)
+    fun _ $h' => ?_
+  steps []))
 
 /-- `out[i]` with a constant `i`. -/
 local macro "index_of" fn:num i:num name:ident : command => `(
@@ -129,17 +187,17 @@ local macro "index_of" fn:num i:num name:ident : command => `(
       ite_true]
     rw [show ∀ k, k + p = p + k from fun k => Nat.add_comm k p])
 
-index_of 119 1 index1
-index_of 121 2 index2
-index_of 142 3 index3
-index_of 138 4 index4
-index_of 140 5 index5
-index_of 145 7 index7
+index_of 128 1 index1
+index_of 130 2 index2
+index_of 153 3 index3
+index_of 149 4 index4
+index_of 151 5 index5
+index_of 156 7 index7
 
 /-- `out[0]`. -/
 theorem index0 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
     (h : Making m₀ f₀ m f p cs) (hi : 0 < cs.length) :
-    Enter prog ctx 126 ⟨p.toU256 :: ret :: s, m'⟩ Q ↔
+    Enter prog ctx 134 ⟨p.toU256 :: ret :: s, m'⟩ Q ↔
       Q (.returned ⟨(p + 32 + 32 * 0).toU256 :: s, m'.extend p 32⟩) := by
   rw [show p + 32 + 32 * 0 = p + 32 from rfl]
   have h1 := h.cells.high
@@ -149,7 +207,7 @@ theorem index0 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
       have e := congrArg U256.toNat e
       rw [toNat_word (by omega)] at e
       exact absurd (show cs.length = 0 from e) (by omega)
-  steps [code 126, toNat_word (show p < 2 ^ 256 by omega), hn, hne, Nat.toU256_add_toU256,
+  steps [code 134, toNat_word (show p < 2 ^ 256 by omega), hn, hne, Nat.toU256_add_toU256,
     ite_true, Nat.add_comm]
 
 end Knomosis.StepVMRoot

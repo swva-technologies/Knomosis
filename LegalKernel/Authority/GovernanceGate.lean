@@ -37,6 +37,7 @@ def Action.debits (action : Action) (signer : ActorId) : List (ResourceId × Act
   | .sellBudget _ => [(0, Bridge.gasPoolActor)]
   | .room a => (a.payment?.map fun (r, treasury, _, _) => (r, treasury)).toList
   | .swap a => [((a.payment signer).1, (a.payment signer).2.1)]
+  | .deal a => ((a.payment? signer).map fun (r, payer, _) => (r, payer)).toList
   -- Every other constructor, by name: a new `Action` must decide.
   | .mint .. | .reward .. | .distributeOthers .. | .proportionalDilute .. | .deposit ..
   | .depositWithFee .. | .freezeResource .. | .replaceKey ..

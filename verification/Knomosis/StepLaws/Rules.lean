@@ -21,7 +21,7 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance
 open Knomosis.StepVMRoot hiding prog code
 
-variable {ctx : CallContext} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
+variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
 
 /-- The voting rule at `o` in a string. -/
 structure RuleAt (xs : List UInt8) (o : Nat) (r : VoteRule) : Prop where
@@ -79,7 +79,7 @@ local macro "rule_reader" name:ident fn:num o:num a:num b:num : command => `(
     have l4 := hr.grace.1
     simp only [Nat.reduceMul] at l1 l2 l3 l4
     steps [code $fn, readUint_at h hr.quorum, readUint_at h hr.threshold, readUint_at h hr.window, readUint_at h hr.grace,
-      code $a, code $b, code 66, low64 l1, low64 l2, low64 l3, low64 l4, low64' l1, low64' l2, low64' l3, low64' l4,
+      code $a, code $b, code 175, low64 l1, low64 l2, low64 l3, low64 l4, low64' l1, low64' l2, low64' l3, low64' l4,
       yes_gt (show r.quorumBps.toNat < 2 ^ 256 by omega) (show 10000 < 2 ^ 256 by omega),
       yes_gt (show r.thresholdBps.toNat < 2 ^ 256 by omega) (show 10000 < 2 ^ 256 by omega)]
     have z1 : r.window.toNat.toU256.eqCheck 0 = yes (r.window.toNat = 0) := yes_eq (b := 0) (by omega) (by omega)
@@ -97,7 +97,7 @@ local macro "rule_reader" name:ident fn:num o:num a:num b:num : command => `(
     simp only [c1, c2, c3, not_true_eq_false, not_false_eq_true, ite_true, ite_false,
       yes_congr (show (¬ r.grace.toNat = 0 ↔ r.valid = true) by rw [hv]; omega)])
 
-rule_reader rule97_enter 103 97 64 65
-rule_reader rule151_enter 104 151 68 69
+rule_reader rule97_enter 224 97 173 174
+rule_reader rule151_enter 225 151 177 178
 
 end Knomosis.StepLaws

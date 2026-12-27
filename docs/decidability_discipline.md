@@ -165,6 +165,7 @@ layer.
 | `depositWithFee`       | `LegalKernel/Laws/DepositWithFee.lean`      | `AmountBounded` on each of the three credit legs (user / pool / seed) `∧ seedAmount ≤ poolAmount` (the budget credit is `Authority.creditBudgets`) |
 | `topUpActionBudget`    | `LegalKernel/Laws/Transfer.lean`            | `transfer` of `weiPerBudgetUnit * units` ETH from the signer to the gas pool (consent enforced by `Authority.topUpGate`) |
 | `order`, `settle`    | `LegalKernel/Swaps/Action.lean`             | `transfer`, to and from the swap reserve (the round's own conditions are `SwapAction.apply`, evaluated by `Authority.nextSwaps`) |
+| `openDeal`, `offer`, `ballot`, `appeal`, `close` | `LegalKernel/Deals/Action.lean` | the payer has what is paid, and every credit is `AmountBounded` (`Laws.payOut`, into or out of the court; the deal's own conditions are `DealAction.apply`, evaluated by `Authority.nextDeals`) |
 
 The `AmountBounded` / `AmountBoundedAll` conjuncts are the shared
 credit ceiling (`LegalKernel/Laws/AmountBound.lean`); both are

@@ -114,6 +114,44 @@ def readEntries (record : List L1Deposit) (list : List (Nat × ListEntry)) :
       rw [List.filterMap_cons]
       cases h : record[id]? <;> simp [ListEntry.action?, runRead, ReadEntry.action?, L1Deposit.ledgerAction, h]
 
+/-- The entry, or one that holds nothing where it names a false draw. -/
+def ReadEntry.drawn (draws : Nat → Option UInt64) (turn : Nat) (e : ReadEntry) : ReadEntry :=
+  if (e.action? .empty).all (trueDraw draws turn ·.action) then e else .posted {} []
+
+/-- **A node leaves out what L1 leaves out**: the entries it reads, without
+    those that name a false draw, do what the ledger runs of the turn
+    (`L1Inbox.runsIn`). -/
+@[api] theorem runRead_drawn (cfg : RuntimeConfig) (record : List L1Deposit) (es : ExtendedState)
+    (draws : Nat → Option UInt64) (turn : Nat) (list : List (Nat × ListEntry)) :
+    runRead cfg es ((readEntries record list).map fun e => (e.1, e.2.drawn draws turn)) =
+      runList cfg record es (list.map fun e => (e.1, e.2.drawn draws turn)) := by
+  rw [← runRead_readEntries]
+  refine congrArg (runRead cfg es) ?_
+  simp only [readEntries, List.map_filterMap, List.filterMap_map]
+  refine congrArg (List.filterMap · list) (funext fun ⟨position, e⟩ => ?_)
+  cases e with
+  | posted rates slots =>
+    simp only [Option.map_some, Function.comp, ListEntry.drawn, ReadEntry.drawn,
+      ListEntry.action?, ReadEntry.action?]
+    by_cases h : ((headResult postedCodec slots).map fun x => x.toLedger .empty rates).all
+      (trueDraw draws turn ·.action)
+    · simp only [h, ite_true]
+    · simp only [h, ite_false, Bool.false_eq_true]
+  | queued account action =>
+    simp only [Option.map_some, Function.comp, ListEntry.drawn, ReadEntry.drawn,
+      ListEntry.action?, ReadEntry.action?]
+    by_cases h : (some (⟨action, account, .queued⟩ : LedgerAction)).all
+      (trueDraw draws turn ·.action)
+    · simp only [h, ite_true]
+    · simp only [h, ite_false, Bool.false_eq_true]
+  | deposit id =>
+    cases h : record[id]? with
+    | none => simp [ListEntry.drawn, ListEntry.action?, h]
+    | some d =>
+      have h_true : trueDraw draws turn (d.action id) := by
+        unfold trueDraw L1Deposit.action; split <;> rfl
+      simp [ListEntry.drawn, ListEntry.action?, ReadEntry.drawn, ReadEntry.action?, h, h_true]
+
 /-! ## What the log has of a list -/
 
 /-- What L1 says of an action: everything but the nonce, which the ledger

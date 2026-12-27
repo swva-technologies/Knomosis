@@ -10,7 +10,9 @@
 //! `tests/inbox_log.rs` holds [`Entry::decode`] and [`follow_request`] to
 //! the logs and requests Lean writes; the contract is held to the same logs.
 
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::ops::Range;
 use std::sync::LazyLock;
 
 use knomosis_kernel_process::peers::Promise;
@@ -47,6 +49,10 @@ pub const SEGMENT_SLOTS: u32 = 4;
 /// Turns in a period, which L1's randomness is drawn for
 /// (`ClaimClock.PERIOD_TURNS`).
 pub const PERIOD_TURNS: u64 = 60;
+
+/// The oldest draw a ballot may name, in periods before its own
+/// (`ClaimClock.DRAW_PERIODS`).
+const DRAW_PERIODS: u64 = 32;
 
 /// A 32-byte word of a log.
 pub type Word = [u8; 32];
@@ -93,6 +99,9 @@ pub static POSTED: LazyLock<Word> = LazyLock::new(|| {
 pub static RELAYED: LazyLock<Word> = LazyLock::new(|| {
     keccak("Relayed(uint256,(uint256,uint256,uint256,uint64,bytes32,uint256,uint256,uint256))")
 });
+
+/// The first topic of the log of what was drawn for a period.
+pub static DRAWN: LazyLock<Word> = LazyLock::new(|| keccak("Drawn(uint256,uint256)"));
 
 /// A batch that somebody relayed, as L1 logs it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -320,7 +329,8 @@ impl<B> Layout<B> {
 }
 
 /// The request that has the ledger follow `turn`, whose entries are these.
-/// Each relayed batch comes with its slots' field elements.
+/// Each relayed batch comes with its slots' field elements.  The draws are
+/// those that [`Draws::of_turn`] reads.
 ///
 /// # Errors
 ///
@@ -329,6 +339,7 @@ pub fn follow_request(
     turn: u64,
     lease: u32,
     fees: PostingFees,
+    draws: Vec<(u64, u64)>,
     entries: Vec<Entry>,
     relays: Vec<(Relay, Vec<u8>)>,
 ) -> Result<FollowRequest, L1Error> {
@@ -348,10 +359,63 @@ pub fn follow_request(
         stop: layout.stop,
         lease,
         fees,
+        draws,
         entries: layout.entries.into_iter().map(entry).collect(),
         relayed: layout.relays.into_iter().map(batch).collect(),
         posted: None,
     })
+}
+
+/// What L1 drew, as its logs say: the inbox itself forgets old draws, and a
+/// node that catches up needs them.
+#[derive(Debug, Default)]
+pub struct Draws {
+    /// The blocks whose logs are read for good.
+    read: Range<u64>,
+    /// What they have, by period.
+    kept: BTreeMap<u64, u64>,
+}
+
+impl Draws {
+    /// The draws that an entry of `turn`, which has opened, may name: each
+    /// period with the lowest 8 bytes of its draw.  Blocks before
+    /// `settled` are final, and are not read twice.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or not with an inbox's logs.
+    pub fn of_turn(
+        &mut self,
+        inbox: &Inbox,
+        turn: u64,
+        settled: u64,
+    ) -> Result<Vec<(u64, u64)>, L1Error> {
+        const PERIOD_BLOCKS: u64 = PERIOD_TURNS * TURN_BLOCKS;
+        let now = turn / PERIOD_TURNS;
+        // L1 draws for a period in the one before.
+        let (oldest, end) = ((now + 1).saturating_sub(DRAW_PERIODS), now * PERIOD_BLOCKS);
+        let first = oldest.saturating_sub(1) * PERIOD_BLOCKS;
+        if first < self.read.start || self.read.end < first {
+            self.read = first..first;
+            self.kept.clear();
+        }
+        let mut draws = self.kept.clone();
+        if self.read.end < end {
+            let found = inbox.draws(self.read.end..end)?;
+            self.read.end = end.min(settled).max(self.read.end);
+            for [block, period, random] in found {
+                draws.insert(period, random);
+                if block < self.read.end {
+                    self.kept.insert(period, random);
+                }
+            }
+        }
+        Ok(draws
+            .split_off(&oldest)
+            .into_iter()
+            .filter(|(p, _)| *p <= now)
+            .collect())
+    }
 }
 
 /// The contract, as a node shows it.
@@ -448,17 +512,18 @@ pub fn read_address(text: &str) -> Option<Address> {
         .ok()
 }
 
-/// Which account L1's inbox has given an address.  Nothing on L2 says it: the
-/// owner can have any key sign for the account.
+/// What a wallet has to ask L1's inbox.  Nothing on L2 says which account an
+/// address has: the owner can have any key sign for it.  Nor does it say what
+/// L1 drew, which a juror's ballot names.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Accounts {
+pub struct InboxReader {
     /// The node to ask.
     pub rpc: Rpc,
     /// The inbox.
     pub inbox: Address,
 }
 
-impl Accounts {
+impl InboxReader {
     /// The account of `owner`, or `None` while it has none.
     ///
     /// # Errors
@@ -470,6 +535,22 @@ impl Accounts {
         let account = number(&account).ok_or(L1Error::Answer("an account"))?;
         Ok(Some(account).filter(|account| *account != 0))
     }
+
+    /// What L1 drew for a period, its lowest 8 bytes, or `None` while nobody
+    /// has recorded it.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn draw(&self, period: u64) -> Result<Option<u64>, L1Error> {
+        let draw = view(&self.rpc, &self.inbox, "drawOf(uint256)", &[word(period)])?;
+        Ok((draw != [0; 32]).then(|| lowest(&draw)))
+    }
+}
+
+/// The number that a draw stands for in a ballot.
+fn lowest(draw: &Word) -> u64 {
+    draw[24..].iter().fold(0, |n, b| n << 8 | u64::from(*b))
 }
 
 impl Inbox {
@@ -624,11 +705,11 @@ impl Inbox {
     ///
     /// The node does not answer.
     pub fn account(&self, owner: &Address) -> Result<u64, L1Error> {
-        let accounts = Accounts {
+        let reader = InboxReader {
             rpc: self.rpc.clone(),
             inbox: self.address,
         };
-        Ok(accounts.of(owner)?.unwrap_or(0))
+        Ok(reader.of(owner)?.unwrap_or(0))
     }
 
     /// What a posting by `poster` would cost at the fees of a block, counted
@@ -684,6 +765,18 @@ impl Inbox {
         let topics = [events, &[word(turn)]];
         let blocks = self.start + first..=self.start + last;
         self.rpc.logs(&self.address, &topics, blocks, read)
+    }
+
+    /// What was drawn in some blocks: the block, the period, and the lowest 8
+    /// bytes of the draw.
+    fn draws(&self, blocks: Range<u64>) -> Result<Vec<[u64; 3]>, L1Error> {
+        let blocks = self.start + blocks.start..=self.start + blocks.end - 1;
+        let read = |log: &Value, topics: &[Word], data: &[u8]| {
+            let [_, period] = topics else { return None };
+            let random = lowest(data.try_into().ok()?);
+            Some([self.block_of(log)?, number(period)?, random])
+        };
+        self.rpc.logs(&self.address, &[&[*DRAWN]], blocks, read)
     }
 
     /// The entries of `turn`, which has opened.

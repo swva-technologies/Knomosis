@@ -20,14 +20,14 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm
 
 /-- `SmtMultiVerifier.reverseBytes`. -/
-abbrev reverseFn : Nat := 160
+abbrev reverseFn : Nat := 171
 
 /-- `SmtMultiVerifier.msb`. -/
-abbrev msbFn : Nat := 162
+abbrev msbFn : Nat := 173
 
 /-- `reverseBytes` returns a word whose bits are its argument's, byte by byte from the other end. -/
 theorem reverse_exists (x : U256) : ∃ y : U256,
-    (∀ {ctx : CallContext} {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop},
+    (∀ {ctx : Env} {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop},
       Enter prog ctx reverseFn ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨y :: s, m⟩)) ∧
     ∀ i < 256, y.toNat.testBit i = x.toNat.testBit (8 * (31 - i / 8) + i % 8) := by
   apply Exists.intro
@@ -48,7 +48,7 @@ theorem reverse_exists (x : U256) : ∃ y : U256,
 noncomputable def reverse (x : U256) : U256 := (reverse_exists x).choose
 
 /-- **`reverseBytes` returns `reverse`.** -/
-theorem reverse_enter {x : U256} {ctx : CallContext} {ret : U256} {s : List U256} {m : Memory}
+theorem reverse_enter {x : U256} {ctx : Env} {ret : U256} {s : List U256} {m : Memory}
     {Q : Res → Prop} : Enter prog ctx reverseFn ⟨x :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨reverse x :: s, m⟩) := (reverse_exists x).choose_spec.1
 
@@ -97,7 +97,7 @@ theorem Found.halve {x : U256} {k r : Nat} (h : Found x.toNat (k + 1) r) :
     rw [Nat.zero_shiftLeft, Nat.zero_mod, Nat.zero_or]
 
 /-- **`msb`** is the place of the highest set bit. -/
-theorem msb_enter {x : U256} (hx : x ≠ 0) {ctx : CallContext} {ret : U256} {s : List U256}
+theorem msb_enter {x : U256} (hx : x ≠ 0) {ctx : Env} {ret : U256} {s : List U256}
     {m : Memory} {Q : Res → Prop} : Enter prog ctx msbFn ⟨x :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨x.toNat.log2.toU256 :: s, m⟩) := by
   have h0 : Found x.toNat 8 0 := by

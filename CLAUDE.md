@@ -197,19 +197,16 @@ so `#print axioms` stays within `propext`, `Classical.choice`,
    `Digest` type; `@[extern "knomosis_hash_bytes"]` routes the compiled
    call to keccak-256 or the FNV fallback); collision resistance is the explicit hypothesis
    `Bridge.CollisionFreeOn S hashBytes` on the finite set the theorem
-   hashes.  A global-injectivity hypothesis would be refutable in Lean
-   (infinitely many inputs, finitely many outputs) and so vacuous;
-   `CollisionFreeOn` is satisfiable: `Meta/HashWitnesses.lean` exhibits
-   a 32-byte hash that meets it on each headline's own set.
+   hashes.  Global injectivity would be refutable and so vacuous;
+   `Meta/HashWitnesses.lean` shows that `CollisionFreeOn` can be met.
 
 ## Working with large files and agents
 
 * `docs/GENESIS_PLAN.md` is about 7,800 lines: read it in chunks
   (`offset`/`limit`) using its table of contents.  Read the region
   around an edit target first so `old_string` matches exactly.
-* Prefer Edit to Write for existing files; never rewrite a large file
-  with Write; one logical change per Edit; create a large new file with
-  a short Write followed by appends; spot-check the result.
+* Prefer Edit to Write for existing files, one logical change per Edit;
+  create a large new file with a short Write followed by appends.
 * Cap search output (`head_limit`, `files_with_matches` first, scoped
   paths; pipe long command output through `head`/`tail` or a file).
 * Background agents: never delegate a write to a file the foreground
@@ -347,6 +344,8 @@ The Genesis Plan promises a small set of type-level guarantees
 | CA | Chain bridge conservation | `Bridge.chain_conserves` | `Bridge/RuntimeAccounting.lean` |
 | CA | Chain bridge solvency | `Bridge.chain_solvent` | `Bridge/RuntimeAccounting.lean` |
 | CA | §7.6.4 escrow identity | `Bridge.chain_accounting_equation` | `Bridge/RuntimeAccounting.lean` |
+| DA | An inbox slot has one entry | `Bridge.Lane.batch_slots_disjoint` | `Bridge/InboxSchedule.lean` |
+| DA | Nobody can keep an inbox entry out | `Bridge.Lane.forced_included` | `Bridge/InboxSchedule.lean` |
 | B-3 | The root is order-independent | `FaultProof.smtRoot_perm` | `FaultProof/Smt.lean` |
 | M | Adjacent divergences are distinct | `FaultProof.adjacent_divBelow_ne` | `FaultProof/Frontier.lean` |
 | M | Path order is a strict total order | `FaultProof.pathLess_total`, `FaultProof.pathLess_trans` | `FaultProof/Frontier.lean` |
@@ -378,8 +377,6 @@ The Genesis Plan promises a small set of type-level guarantees
 | AD | Every slot has a verdict | `FaultProof.slot_step_total` | `FaultProof/SlotVerifier.lean` |
 | AD | Only a deposit made on L1 is credited | `Runtime.only_recorded_deposits_credited` | `Runtime/L1Deposits.lean` |
 | AD | A deposit the bridge took is always credited | `Runtime.deposit_always_applies` | `Runtime/L1Deposits.lean` |
-| DA | An inbox slot has one entry | `Bridge.Lane.batch_slots_disjoint` | `Bridge/InboxSchedule.lean` |
-| DA | Nobody can keep an inbox entry out | `Bridge.Lane.forced_included` | `Bridge/InboxSchedule.lean` |
 | DA | A queued action acts for its caller alone | `Bridge.Inbox.queued_acts_only_as_caller` | `Bridge/Inbox.lean` |
 | SQ | Nobody who knows the draw can change it | `Bridge.holder_fixed` | `Bridge/Seats.lean` |
 | SQ | A closed turn is fixed | `Runtime.L1Inbox.order_from_l1` | `Runtime/ActionList.lean` |
@@ -404,6 +401,15 @@ The Genesis Plan promises a small set of type-level guarantees
 | SR | An order gets its minimum | `Runtime.order_gets_its_minimum` | `Runtime/SwapReachable.lean` |
 | SR | An accepted order settles, once | `Runtime.accepted_order_settles` | `Runtime/SwapReachable.lean` |
 | SR | Swaps cost the pool nothing | `Runtime.round_conserves` | `Runtime/SwapReachable.lean` |
+| JL | A jury's result is one of the two offers | `Deals.Deal.ruling_is_an_offer` | `Deals/Book.lean` |
+| JL | A final result stays | `Deals.Deal.result_final` | `Deals/Book.lean` |
+| JL | The loser pays the jury | `Deals.Deal.loser_pays` | `Deals/Book.lean` |
+| JL | The court holds the money of every open deal | `Runtime.court_holds_what_it_owes` | `Runtime/DealReachable.lean` |
+| JL | Anyone can close a deal 18 days after its last turn | `Runtime.deal_always_closes` | `Runtime/DealReachable.lean` |
+| JL | A deal pays exactly what is held for it | `Runtime.close_pays_what_is_held` | `Runtime/DealReachable.lean` |
+| JL | Only a drawn juror votes, and never in its own case | `Runtime.juror_is_drawn` | `Runtime/DealReachable.lean` |
+| JL | A juror votes once in a deal | `Runtime.juror_votes_once` | `Runtime/DealReachable.lean` |
+| JL | A jury's count is the ballots cast | `Runtime.tally_is_ballots` | `Runtime/DealReachable.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
 | RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
 | RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
@@ -424,13 +430,8 @@ The Genesis Plan promises a small set of type-level guarantees
 
 <!-- headline-table:end -->
 
-The full per-theorem catalogue lives in source — each module's
-`/-! ... -/` docstring names the Genesis-Plan section it implements,
-and `#print axioms` confirms each theorem depends only on the
-canonical three Lean built-ins (or a strict subset).
-
-Modifying any TCB-tier property triggers the two-reviewer gate;
-modifying any non-TCB property needs one reviewer.
+The full catalogue is `lake exe decl_registry --list`.  Modifying a
+TCB-tier property triggers the two-reviewer gate; any other needs one.
 
 ## Implementation roadmap
 
@@ -441,6 +442,7 @@ modifying any non-TCB property needs one reviewer.
 | H, SC, SVC | One-step verifier over an SMT multiproof, which the L1 refuter runs | Complete; proved sound and complete; the two-party game is deleted (DG.1c) |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
 | SB, AX | L2 AMM, which clears in swap rounds (SR); L1-AMM excision (the L2 pool is the one venue; `Action` 8–12, 17, 18, 21–25 and `Event` 5–7, 13–15, 18, 19, 21–23 are permanent holes) | Complete |
+| JL | Deals whose money the ledger holds, and drawn juries that decide them (`docs/planning/jury_design.md`) | Complete here; Licio's pages (JL.5) open |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 107 closed, 5 superseded, 7 accepted, 7 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
@@ -473,7 +475,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.66`) is the single build identifier,
+`lakefile.lean`, currently `0.14.67`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
@@ -483,12 +485,9 @@ growth is expected; nothing pins them):
 | Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
 | Solidity | ~440 in 53 forge suites | `cd solidity && forge test` |
 
-A bare `lake test` runs on the FALLBACK hash, where the hash-dependent
-cross-stack assertions report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh`
-(the `ci-keccak-crossstack.yml` lane) runs them against real keccak on
-both sides, and the hash-dependent corpora refuse to be authored on a
-fallback build.  Notable suites are described in `docs/DEVELOPMENT.md`
-§12.
+A bare `lake test` runs on the FALLBACK hash, where hash-dependent assertions
+report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh` runs them under
+keccak.  `docs/DEVELOPMENT.md` §12 describes the notable suites.
 
 ## Vulnerability reporting
 

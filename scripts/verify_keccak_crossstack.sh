@@ -256,17 +256,20 @@ for ((done_cases = 0; done_cases < STEP_CASES; done_cases += STEP_BATCH)); do
     cat "${STEP_DIR}"/shard-* > "${STEP_DIR}/cases"
     KNOMOSIS_STEP_CORPUS=cache/step_corpus/cases KNOMOSIS_STEP_CASES="${STEP_BATCH}" \
         consume test/CrossCheck/StepVMRootMulti.t.sol test_generated_corpus_matches_lean
+    [ "${FULL}" -eq 0 ] || cp "${STEP_DIR}/cases" "${STEP_DIR}/batch-$((done_cases / STEP_BATCH % 4))"
 done
 
 # ------------------------------------------------------------------
-# 6. With --full, what the last batch reaches (MX.3): every line and
+# 6. With --full, what the last four batches reach (MX.3): every line and
 #    branch of the step verifier, on an instrumented build.
 # ------------------------------------------------------------------
 if [ "${FULL}" -eq 1 ]; then
-    log "step-verifier corpus: coverage of the last ${STEP_BATCH} cases ..."
+    cat "${STEP_DIR}"/batch-* > "${STEP_DIR}/cases"
+    covered="$(wc -l < "${STEP_DIR}/cases")"
+    log "step-verifier corpus: coverage of the last ${covered} cases ..."
     ( cd solidity && KNOMOSIS_STEP_CORPUS=cache/step_corpus/cases \
-        KNOMOSIS_STEP_CASES="${STEP_BATCH}" \
-        forge coverage --ir-minimum --gas-limit 500000000000 \
+        KNOMOSIS_STEP_CASES="${covered}" \
+        forge coverage --ir-minimum --gas-limit 5000000000000 \
             --match-test test_generated_corpus_matches_lean \
             --report lcov --report-file cache/step_corpus/lcov.info
       python3 scripts/check_step_coverage.py cache/step_corpus/lcov.info )

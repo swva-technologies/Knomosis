@@ -19,7 +19,7 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding LegalKernel.FaultProof
 open Knomosis.StepVMRoot hiding prog code
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256}
 
 /-! ### Numbers of a record -/
 
@@ -117,8 +117,8 @@ theorem Puts.same {a v b n : Nat} (h : Puts m m' a v) (hb : b + n ≤ a ∨ a + 
 /-- **`_put`** writes a number at `y` in the record at `x`. -/
 theorem put_enter {x y v : Nat} {ret : U256} (h : x + y + 33 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ m', Puts m m' (x + y + 33) v → Q (.returned ⟨s, m'⟩)) :
-    Enter prog ctx 109 ⟨x.toU256 :: y.toU256 :: v.toU256 :: ret :: s, m⟩ Q := by
-  steps [code 109, reverse_enter, low64 hv, low64' hv, Nat.toU256_add_toU256]
+    Enter prog ctx 230 ⟨x.toU256 :: y.toU256 :: v.toU256 :: ret :: s, m⟩ Q := by
+  steps [code 230, reverse_enter, low64 hv, low64' hv, Nat.toU256_add_toU256]
   rw [toNat_word (by omega)]
   refine hQ _ fun j => ?_
   have := puts_write (m := m.extend (x + y + 33) 32) (a := x + y + 33) hv j
@@ -205,9 +205,6 @@ theorem Laid.append {a b : Nat} {xs ys : List UInt8} (h : Laid m a xs) (h' : Lai
 theorem Laid.held {f p : Nat} {xs : List UInt8} (h : Laid m (p + 32) xs) (hl : m.wordAt p = xs.length.toU256)
     (hp : 96 ≤ p) (hf : p + 32 + xs.length ≤ f) : Held m f p xs := ⟨⟨hl, h⟩, hp, hf⟩
 
-/-- A string in memory, read. -/
-theorem Held.read {f p : Nat} {xs : List UInt8} (h : Held m f p xs) : (m.read (p + 32) xs.length).1 = xs := h.str.read
-
 /-- A part of a string in the call data. -/
 theorem slice {d : U256} {xs : List UInt8} (h : BytesIn ctx d xs) {o n a : Nat} (hn : o + n ≤ xs.length) (ha : a = d.toNat + o) :
     ctx.calldata.sliceD a n 0 = (xs.drop o).take n := by
@@ -233,27 +230,27 @@ theorem num_made {p v : Nat} (hf : Free m p) (hp : p + 64 < 2 ^ 64) (hv : v < 2 
   injection h with _ h
   exact ⟨M, h.symm, h'⟩
 
-/-! ### The seven values -/
+/-! ### The twelve values -/
 
 /-- One value changed. -/
 def upd (v : Nat → List UInt8) (i : Nat) (x : List UInt8) : Nat → List UInt8 := fun j => if j = i then x else v j
 
-/-- The seven values `v` in memory: an array at `C` of pointers `P`, where free memory begins at `f`. -/
+/-- The twelve values `v` in memory: an array at `C` of pointers `P`, where free memory begins at `f`. -/
 structure Table (m : Memory) (f C : Nat) (P : Nat → Nat) (v : Nat → List UInt8) : Prop where
   /-- Free memory. -/
   free : Free m f
   /-- The array is past the reserved words. -/
   low : 128 ≤ C
   /-- It is in use. -/
-  high : C + 224 ≤ f
+  high : C + 384 ≤ f
   /-- The pointers. -/
-  ptr : ∀ i < 7, m.wordAt (C + 32 * i) = (P i).toU256
+  ptr : ∀ i < 12, m.wordAt (C + 32 * i) = (P i).toU256
   /-- The values. -/
-  held : ∀ i < 7, Held m f (P i) (v i)
+  held : ∀ i < 12, Held m f (P i) (v i)
   /-- Each is past the array, or in the zero slot. -/
-  place : ∀ i < 7, P i = 96 ∧ v i = [] ∨ C + 224 ≤ P i
+  place : ∀ i < 12, P i = 96 ∧ v i = [] ∨ C + 384 ≤ P i
   /-- No two share memory. -/
-  apart : ∀ i < 7, ∀ j < 7, i ≠ j → P i = 96 ∨ P j = 96 ∨ P i + 32 + (v i).length ≤ P j ∨ P j + 32 + (v j).length ≤ P i
+  apart : ∀ i < 12, ∀ j < 12, i ≠ j → P i = 96 ∨ P j = 96 ∨ P i + 32 + (v i).length ≤ P j ∨ P j + 32 + (v j).length ≤ P i
 
 /-- It stays when memory grows. -/
 theorem Table.grown {f f' C : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (g : Grown m m' f f') :
@@ -292,12 +289,12 @@ theorem str_put {p n k : Nat} {a b : List UInt8} (h : Str m p (a ++ (num n ++ b)
 
 /-- **A number of a value changed in place.** -/
 theorem Table.put {f C i n k : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {a b : List UInt8} (h : Table m f C P v)
-    (hi : i < 7) (hv : v i = a ++ (num n ++ b)) (hp : Puts m m' (P i + a.length + 33) k) :
+    (hi : i < 12) (hv : v i = a ++ (num n ++ b)) (hp : Puts m m' (P i + a.length + 33) k) :
     Table m' f C P (upd v i (a ++ (num k ++ b))) := by
   have hl {k : Nat} : (a ++ (num k ++ b)).length = a.length + 9 + b.length := by
     rw [List.length_append, List.length_append, num_length]; omega
   have hh := h.held i hi
-  have hPi : C + 224 ≤ P i := (h.place i hi).resolve_left fun e => by
+  have hPi : C + 384 ≤ P i := (h.place i hi).resolve_left fun e => by
     have := congrArg List.length (hv.symm.trans e.2); rw [hl] at this; simp at this
   have h1 := hh.high
   have h2 := h.low
@@ -333,21 +330,21 @@ theorem Table.put {f C i n k : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {
 
 /-- **A value replaced** by a string made since. -/
 theorem Table.set {f f' C i p : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {x : List UInt8} (h : Table m f C P v)
-    (hi : i < 7) (g : Grown m m' f f') (hx : Held m' f' p x) (hp : f ≤ p ∨ p = 96 ∧ x = []) :
+    (hi : i < 12) (g : Grown m m' f f') (hx : Held m' f' p x) (hp : f ≤ p ∨ p = 96 ∧ x = []) :
     Table (m'.write (C + 32 * i) p.toU256.toBytes) f' C (fun j => if j = i then p else P j) (upd v i x) := by
   have t := h.grown g
   have h1 := h.low
   have h2 := h.high
   have h3 := t.free.low
-  have sf {j n : Nat} (hj : C + 224 ≤ j) : Same m' (m'.write (C + 32 * i) p.toU256.toBytes) j n := .word (.inr (by omega))
+  have sf {j n : Nat} (hj : C + 384 ≤ j) : Same m' (m'.write (C + 32 * i) p.toU256.toBytes) j n := .word (.inr (by omega))
   have sl {j n : Nat} (hj : j + n ≤ C) : Same m' (m'.write (C + 32 * i) p.toU256.toBytes) j n := .word (.inl (by omega))
-  have keep {q : Nat} {y : List UInt8} (hy : Held m' f' q y) (hq : q = 96 ∧ y = [] ∨ C + 224 ≤ q) :
+  have keep {q : Nat} {y : List UInt8} (hy : Held m' f' q y) (hq : q = 96 ∧ y = [] ∨ C + 384 ≤ q) :
       Held (m'.write (C + 32 * i) p.toU256.toBytes) f' q y := by
     refine ⟨hy.str.same ?_, hy.low, hy.high⟩
     rcases hq with ⟨e, e'⟩ | hq
     · rw [e, e']; exact sl (by simpa using h1)
     · exact sf hq
-  have hp' : p = 96 ∧ x = [] ∨ C + 224 ≤ p := hp.elim (fun h => .inr (by omega)) .inl
+  have hp' : p = 96 ∧ x = [] ∨ C + 384 ≤ p := hp.elim (fun h => .inr (by omega)) .inl
   refine ⟨⟨?_, t.free.low, t.free.top, ?_⟩, h.low, t.high, fun j hj => ?_, fun j hj => ?_, fun j hj => ?_, fun j hj l hl hjl => ?_⟩
   · exact ((sl (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)).trans t.free.ptr
   · exact ((sl (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)).trans t.free.zero
@@ -372,7 +369,7 @@ theorem Table.set {f f' C i p : Nat} {P : Nat → Nat} {v : Nat → List UInt8} 
 
 /-- **A value replaced** by a string made in free memory. -/
 theorem Table.make {f f' C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {x : List UInt8} (h : Table m f C P v)
-    (hi : i < 7) (hs : Same m m' 96 (f - 96)) (hx : Laid m' (f + 32) x) (hl : m'.wordAt f = x.length.toU256)
+    (hi : i < 12) (hs : Same m m' 96 (f - 96)) (hx : Laid m' (f + 32) x) (hl : m'.wordAt f = x.length.toU256)
     (hp : m'.wordAt 64 = f'.toU256) (hf : f + 32 + x.length ≤ f') (hf' : f' < 2 ^ 64) :
     Table (m'.write (C + 32 * i) f.toU256.toBytes) f' C (fun j => if j = i then f else P j) (upd v i x) :=
   have h0 := h.free.low

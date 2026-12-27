@@ -41,21 +41,22 @@ def rules : InboxRules := ⟨bridge, fun _ _ _ => 0, fun _ => false⟩
 
 /-- A call after the one in `block`. -/
 def genCall (block : Nat) : Gen L1Call := do
-  let block := block + (← weighted (pure 0) [(8, pure 0), (3, below 20), (1, below 120)])
+  let block := block + (← weighted (pure 0) [(8, pure 0), (3, below 20), (1, below 600)])
   let who := InboxQueue.address ((← below 8) + 1)
+  let random ← range 1 (2 ^ 168 - 1)
   let kind ← below 4
   if kind = 0 then
     let slots ← (List.range ((← below 20) + 1)).mapM fun _ => do
       pure (List.replicate (slotContentBytes + 1) (← below 256).toUInt8)
     -- L1's price of blobs passes through every value up to some millions.
-    pure ⟨who, block, 1, ← below (10 ^ 12), ← range 1 4000000, .relay slots 10000⟩
+    pure ⟨who, block, random, ← below (10 ^ 12), ← range 1 4000000, .relay slots 10000⟩
   else if kind = 1 then
     let resource ← below 2
     let pool ← if resource = 0 then weighted (pure 0) [(1, pure 0), (2, below (10 ^ 20))] else pure 0
-    pure ⟨bridge, block, 1, 0, 0, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
+    pure ⟨bridge, block, random, 0, 0, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
   else
     let size ← weighted (pure 0) [(3, below 3), (1, below 109)]
-    pure ⟨who, block, 1, 0, 0, .queue (InboxQueue.sized size) 10000⟩
+    pure ⟨who, block, random, 0, 0, .queue (InboxQueue.sized size) 10000⟩
 
 /-- `n` calls, each after the one before it. -/
 def genCalls (block : Nat) : Nat → Gen (List L1Call)
@@ -142,15 +143,21 @@ def lastLog (calls : List L1Call) : Option (Stream × Stream × Stream) := do
   | .relay .. => (relayedBy calls).map fun b => (b.elements, batchLog b)
   | _ => none
 
-/-- A call in seven numbers: the block, whom it is for, whether it queues (0),
+/-- The logs of the draws, in order: the topics and the data. -/
+def drawLogs : List (Stream × Stream) :=
+  inbox.draws.reverse.map fun (period, random) =>
+    (signature "Drawn(uint256,uint256)" ++ word period, word random)
+
+/-- A call in eight numbers: the block, whom it is for, whether it queues (0),
     deposits (1) or relays (2), a deposit's resource and amounts, and for a
-    batch how many slots it has and the block's two base fees. -/
+    batch how many slots it has and the block's two base fees; last the
+    block's randomness. -/
 def callWords (c : L1Call) : Stream :=
   let (who, rest) : EthAddress × List Nat := match c.msg with
     | .deposit owner r user pool seed => (owner, [1, r.toNat, user, pool, seed])
     | .relay slots _ => (c.caller, [2, 0, slots.length, c.baseFee, c.blobBaseFee])
     | _ => (c.caller, [0, 0, 0, 0, 0])
-  ([c.block, who.val] ++ rest).flatMap word
+  ([c.block, who.val] ++ rest ++ [c.random]).flatMap word
 
 /-- Every call with what it sends along and its log. -/
 def rows : List (L1Call × Stream × Stream × Stream) :=
@@ -162,6 +169,13 @@ def rows : List (L1Call × Stream × Stream × Stream) :=
 /-- What the slots of a turn do that are not empty. -/
 def entriesOf (turn : Nat) : List (Nat × ReadEntry) :=
   (readEntries inbox.record (inbox.turnList turn)).filter (!·.2 matches .posted _ [])
+
+/-- The draws that an entry of a turn can name: those of its period and the ones
+    before it that L1 still has. -/
+def drawsOf (turn : Nat) : List (Nat × UInt64) :=
+  inbox.draws.reverse.filterMap fun (period, random) =>
+    let now := turn / periodTurns
+    if period ≤ now ∧ now < period + drawPeriods then some (period, .ofNat random) else none
 
 /-- How long a request here opens its turn, in seconds. -/
 def lease : Nat := 60
@@ -186,7 +200,9 @@ def request (turn : Nat) : Stream :=
       (word (b.fees.relay?.getD 0)).drop 16 ++ b.elements
   [2] ++ (beU64 turn).toList ++ (beU32 (inbox.entriesEnd turn)).toList ++ (beU32 lease).toList ++
     (beU32 7).toList ++ (beU64 fees.poster.toNat).toList ++ (beU64 fees.baseFee).toList ++
-    (beU64 fees.blobBaseFee).toList ++ entries ++ relayed
+    (beU64 fees.blobBaseFee).toList ++ (beU32 (drawsOf turn).length).toList ++
+    ((drawsOf turn).flatMap fun (period, random) =>
+      (beU64 period).toList ++ (beU64 random.toNat).toList) ++ entries ++ relayed
 
 /-- The turns that have entries, and those around them. -/
 def turns : List Nat := List.range (max (max (lastTurn inbox.queue.places)
@@ -196,11 +212,13 @@ def turns : List Nat := List.range (max (max (lastTurn inbox.queue.places)
 def buildFixture : Json :=
   let hex (bytes : Stream) : Json := .str (hexFromBytes ⟨bytes.toArray⟩)
   .obj
-    [ ("identifier", .str "knomosis-inbox/log/v1")
+    [ ("identifier", .str "knomosis-inbox/log/v2")
     , ("calls", .arr (rows.map fun (c, _) => hex (callWords c)))
     , ("actions", .arr (rows.map fun (_, short, _) => hex short))
     , ("topics", .arr (rows.map fun (_, _, topics, _) => hex topics))
     , ("data", .arr (rows.map fun (_, _, _, data) => hex data))
+    , ("drawTopics", .arr (drawLogs.map (hex ·.1)))
+    , ("drawData", .arr (drawLogs.map (hex ·.2)))
     , ("requests", .arr (turns.map (hex ∘ request))) ]
 
 /-- The suite. -/
@@ -213,11 +231,12 @@ def tests : List TestCase :=
           inbox.queueEnd t > 8 ∧ usedIn t inbox.depositPlaces > 1 ∧
             (batches.filter (·.place.turn = t)).length > 1
         assertThat (mixed.length ≥ 3) s!"turns with several of each: {mixed}"
-        assertThat (turns.any (inbox.entriesEnd · = 0)) "a turn without entries" }
+        assertThat (turns.any (inbox.entriesEnd · = 0)) "a turn without entries"
+        assertThat (turns.any fun turn => (drawsOf turn).length > 1) "a turn that can name several draws" }
   , { name := "a request reads back as its turn"
     , body := for turn in turns do
         assertThat (Serve.Request.decode ⟨(request turn).toArray⟩ =
-          some (.follow turn (inbox.entriesEnd turn) lease fees (entriesOf turn))) s!"turn {turn}" }
+          some (.follow turn (inbox.entriesEnd turn) lease fees (drawsOf turn) (entriesOf turn))) s!"turn {turn}" }
   , { name := "write inbox_log.json fixture file"
     , body := CrossCheck.writeHashDependentFixture "inbox_log.json" buildFixture.encodeIndented } ]
 

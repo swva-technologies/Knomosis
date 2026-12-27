@@ -20,7 +20,7 @@ on 2026-12-23 and passed all four steps.**
 
 - **Target:** the deployed bytecode of `KnomosisStepVMRoot`, the contract
   that computes the root after a step, and since swap rounds (2026-12-24) of
-  `KnomosisStepLaws`, which it calls for the laws of rooms and swaps.  The theorem says that on every
+  `KnomosisStepLaws`, which it calls for the laws of rooms, swaps and deals.  The theorem says that on every
   calldata it returns `verifierPostRootMultiWith keccak256`'s root, or
   reverts where that function has none.
 - **Route:** prove the bytes, not the Solidity.  The semantics is Jaune,
@@ -155,6 +155,13 @@ did, so the lifter refused the contract.  Built without metadata
 (`cbor_metadata = false`, `bytecode_hash = "none"`) it lifts, and is 54
 bytes shorter.  MV.1a makes that the release setting.
 
+The bytes also depend on what is compiled along with a contract: `solc`
+names the functions of its intermediate code after numbers that count over
+all files, and with `via_ir` the optimizer can choose otherwise when they
+change.  So the proofs are about each contract compiled alone, and the
+deployment script deploys those bytes and refuses others
+(`make step-verifier`).
+
 **The size of the rest.**  The certificate of `KnomosisStepVMRoot` has
 25,199 nodes.  The climb and its helpers are about 570 of them, 2%, and
 took about 420 lines.  At that rate the contract is some 20,000 lines,
@@ -175,14 +182,15 @@ MV.1 splits into these units, each of size L.
 | MV.1b | The walk: `SmtMultiVerifier.roots` equals `SmtMultiProof.root` |
 | MV.1c | The derived cells: `StepWrites` equals `derivedCellValue`, kind by kind |
 | MV.1d | The entry point: calldata decoding, the verdict on every input |
-| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms and swaps (added when SR.1 split it off) |
+| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms, swaps and deals (added when SR.1 split it off) |
 
 MV.2 adds `KnomosisAdmission`, the slot reader and the refuter by the same
 method.  There the BLS12-381 precompiles stay assumptions, as planned.
 
 ## 8. The step contract is its specification
 
-The owner approved both statements on 2026-12-25.  Their text is in
+The owner approved both statements on 2026-12-25; the first has since
+changed, with deals and juries.  Their text is in
 `verification/Knomosis/Contract.lean` and `StepVMRoot/Honest.lean`.
 
 - `contract_correct`.  Take any call of the deployed `KnomosisStepVMRoot`
@@ -195,17 +203,22 @@ The owner approved both statements on 2026-12-25.  Their text is in
   contract refuses more than 32, which the specification does not.
 
 The first assumes four things: keccak-256 has no collision among one call's
-own inputs (`CollisionFree`), the call data are shorter than 2^25 bytes, the
-gas rules are today's, and the call to the laws' contract runs the bytes of
-`KnomosisStepLaws` and does not halt exceptionally (`LawsInPlace`).  What
-those bytes answer is proved: `room_answers` (`StepLaws/Law.lean`) and
-`swap_answers` (`StepLaws/SwapLaw.lean`).  A run that is out of gas is
+own inputs (`CollisionFree`); the call data are shorter than 2^25 bytes; slot
+0 of the step contract holds an address where a call runs the bytes of
+`KnomosisStepLaws` and does not halt exceptionally (`LawsInPlace`); and, for a
+juror's ballot, the number that the ledger draws for the seat is the
+keccak-256 of the same bytes (`DrawAgrees`).  What the second contract's
+bytes answer is proved: `room_answers` and `deal_answers`
+(`StepLaws/Law.lean`) and `swap_answers` (`StepLaws/SwapLaw.lean`).  It holds
+under any gas rules, those of EIP-8037 included.  A run that is out of gas is
 outside the theorem and belongs to MV.2.
 
 The proofs found two places where `SwapSteps` left the specification, both
 only on cells that no ledger reaches: an order whose total passes the size
 limit, and a round that says it has no order left.  Both are fixed, and the
-generated corpus now draws such cells.
+generated corpus now draws such cells.  They found one in `DealSteps`, on
+cells that no ledger reaches either: a jury round that holds votes before it
+begins kept them.  It is fixed.
 
 ## Sources
 

@@ -16,6 +16,7 @@ level API stability for the headline round-trip and injectivity
 theorems.
 -/
 
+import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.Framework
@@ -482,7 +483,7 @@ def topUpActionBudgetFieldInjective : TestCase := {
 
 /-! ## Per-constructor completeness oracle
 
-`Action` has 26 frozen constructors.  Before this, the suite pinned only
+Without this, the suite would pin only
 spot-checks, so nothing mechanically established that a sweep touched
 every variant — a constructor could be added, or an existing one's
 encoding changed, without any test noticing.
@@ -521,7 +522,7 @@ def sampleActions : List Action :=
   -- the decoder's refusal instead.
   ]
   ++ Governance.Laws.sampleRoomActions.map .room ++ [.sellBudget 3]
-  ++ Swaps.Rounds.sampleSwapActions.map .swap
+  ++ Swaps.Rounds.sampleSwapActions.map .swap ++ Deals.Laws.sampleDealActions.map .deal
 
 /-- The frozen tag every `Action` constructor must carry.  Total over
     `Action` — see the section note above. -/
@@ -549,8 +550,16 @@ def requiredActionTag : Action → Nat
   | .sellBudget           .. => 32
   | .swap (.order ..)          => 33
   | .swap (.settle ..)         => 34
+  | .deal (.openPool ..)       => 35
+  | .deal (.setPlace ..)       => 36
+  | .deal (.openDeal ..)       => 37
+  | .deal (.accept ..)         => 38
+  | .deal (.offer ..)          => 39
+  | .deal (.ballot ..)         => 40
+  | .deal (.appeal ..)         => 41
+  | .deal (.close ..)          => 42
 
-/-- The sweep covers exactly the live frozen tags — 0..34 minus the
+/-- The sweep covers exactly the live frozen tags — 0..42 minus the
     retired ones — in order, and `Action.tag` agrees with the
     hand-spelled table. -/
 def actionSweepCoversAllTags : TestCase := {
@@ -558,7 +567,7 @@ def actionSweepCoversAllTags : TestCase := {
   body := do
     let tags := (sampleActions.map Action.tag).eraseReps
     assertEq liveActionTags tags
-      "sample tags are 0..34 minus the retired ones, in order"
+      "sample tags are 0..42 minus the retired ones, in order"
     for a in sampleActions do
       assertEq (requiredActionTag a) (Action.tag a)
         s!"Action.tag agrees with requiredActionTag for tag {requiredActionTag a}"

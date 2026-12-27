@@ -387,10 +387,10 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         KnomosisInbox.Entry memory old = _enqueue(ann, _action(2));
         _post(119, 1);
         _claimAndSettle(1, 1);
-        _settleAndDraw(129);
-        uint256 later = old.turn + 128 * 60;
+        _settleAndDraw(161);
+        uint256 later = old.turn + 160 * 60;
         assertEq(inbox.slots(later), 0);
-        _goto(129 * PERIOD + 1);
+        _goto(161 * PERIOD + 1);
         KnomosisInbox.Entry memory e = _enqueue(ben, _action(3));
         assertEq(e.turn, later);
         vm.expectRevert(KnomosisInbox.Gone.selector);

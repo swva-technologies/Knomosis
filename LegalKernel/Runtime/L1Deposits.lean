@@ -9,6 +9,7 @@
 
 
 import LegalKernel.Bridge.RuntimeAccounting
+import LegalKernel.Bridge.InboxSchedule
 import LegalKernel.Bridge.PolicyTables
 import LegalKernel.FaultProof.SlotVerifier
 import LegalKernel.Meta.Attributes
@@ -127,6 +128,57 @@ theorem ListEntry.run_eq_action (cfg : RuntimeConfig) (record : List L1Deposit) 
   | deposit id =>
     simp only [ListEntry.run, ListEntry.action?]
     cases record[id]? <;> rfl
+
+/-! ## The draws a ballot names
+
+A juror's ballot says what L1 drew for its case (`Deals.DealAction.ballot`).
+Whether that is so is asked where L1's list is read, because the ledger does
+not hold the draws: an entry with a false one holds no action. -/
+
+/-- The draw an action names: its period, and what was drawn. -/
+def namedDraw? : Action → Option (Nat × UInt64)
+  | .deal (.ballot _ _ _ _ _ period random _ _ _) => some (period.toNat, random)
+  | _ => none
+
+/-- **Is a draw that the action names the one L1 recorded?**  `draws` has the
+    lowest 8 bytes of what L1 drew for each period.  L1 draws for a period in
+    the one before; an action can name the draw once its period has begun. -/
+def trueDraw (draws : Nat → Option UInt64) (turn : Nat) (action : Action) : Bool :=
+  (namedDraw? action).all fun (period, random) =>
+    period ≤ turn / periodTurns && turn / periodTurns < period + drawPeriods &&
+      draws period = some random
+
+/-- The entry, or one that holds nothing where it names a false draw. -/
+def ListEntry.drawn (draws : Nat → Option UInt64) (turn : Nat) (e : ListEntry) : ListEntry :=
+  if (e.action? [] .empty).all (trueDraw draws turn ·.action) then e else .posted {} []
+
+/-- **What an entry runs names no draw but L1's.** -/
+theorem ListEntry.trueDraw_of_drawn {draws : Nat → Option UInt64} {turn : Nat} {e : ListEntry}
+    {record : List L1Deposit} {es : ExtendedState} {st : LedgerAction}
+    (h : (e.drawn draws turn).action? record es = some st) : trueDraw draws turn st.action := by
+  unfold ListEntry.drawn at h
+  split at h
+  · next h_true =>
+    cases e with
+    | posted rates slots =>
+      obtain ⟨p, h_p, rfl⟩ := Option.map_eq_some_iff.mp h
+      simp only [ListEntry.action?, h_p, Option.map_some, Option.all_some] at h_true
+      exact h_true
+    | queued => cases h; simpa [ListEntry.action?] using h_true
+    | deposit id =>
+      obtain ⟨d, _, rfl⟩ := Option.map_eq_some_iff.mp h
+      unfold trueDraw L1Deposit.ledgerAction L1Deposit.action
+      dsimp only
+      split <;> rfl
+  · have h_none : headResult postedCodec [] = none := by decide +kernel
+    simp [ListEntry.action?, h_none] at h
+
+/-- It still names the deposit it named. -/
+theorem ListEntry.depositId?_drawn (draws : Nat → Option UInt64) (turn : Nat) (e : ListEntry) :
+    (e.drawn draws turn).depositId? = e.depositId? := by
+  cases e with
+  | deposit => rfl
+  | _ => unfold ListEntry.drawn; split <;> rfl
 
 /-- The ledger after a list of entries, each with its position. -/
 def runList (cfg : RuntimeConfig) (record : List L1Deposit) (genesis : ExtendedState)
@@ -490,6 +542,9 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
   have h_swaps : nextSwaps (Governance.turnOf idx) (d.action id) bridgeActor es.base es.swaps =
       some es.swaps := by
     unfold L1Deposit.action; split <;> rfl
+  have h_deals : nextDeals (Governance.turnOf idx) (d.action id) bridgeActor es.deals =
+      some es.deals := by
+    unfold L1Deposit.action; split <;> rfl
   have h_sold : budgetSold (d.action id) = 0 := by
     unfold L1Deposit.action; split <;> rfl
   obtain ⟨_, h_pays⟩ : ∃ b, nextBudgets (d.ledgerAction id).terms (d.action id) bridgeActor
@@ -497,6 +552,6 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     rw [← Option.ne_none_iff_exists', ne_eq, nextBudgets_eq_none_iff, h_sold]
     exact Nat.not_lt_zero _
   exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm, apply_bridge_admissible_with_budget_eq_some_iff.mpr
-    ⟨h_width, h_top, rfl, _, h_pays, _, h_gov, _, h_swaps, rfl⟩⟩⟩
+    ⟨h_width, h_top, rfl, _, h_pays, _, h_gov, _, h_swaps, _, h_deals, rfl⟩⟩⟩
 
 end LegalKernel.Runtime

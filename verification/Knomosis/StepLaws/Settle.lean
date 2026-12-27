@@ -16,7 +16,7 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding Le
 open Knomosis.StepVMRoot hiding prog code
 open LegalKernel.Swaps LegalKernel.FaultProof.StepVMCoherence
 
-variable {ctx : CallContext} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p r : Nat} {xs : Bytes}
+variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p r : Nat} {xs : Bytes}
 
 /-- **The fields of a settlement.** -/
 structure SettleFields (xs : Bytes) (number source account out : Nat) : Prop where
@@ -33,7 +33,7 @@ structure SettleFields (xs : Bytes) (number source account out : Nat) : Prop whe
 
 /-- The stack while a settlement is paid. -/
 def paying (l a p t C orders : Nat) (ret : U256) (s : List U256) : List U256 :=
-  l.toU256 :: Nat.toU256 388 :: Nat.toU256 0 :: p.toU256 :: a.toU256 :: orders.toU256 :: t.toU256 :: C.toU256 :: ret :: s
+  l.toU256 :: Nat.toU256 420 :: Nat.toU256 0 :: p.toU256 :: a.toU256 :: orders.toU256 :: t.toU256 :: C.toU256 :: ret :: s
 
 /-- The stack while a settlement is tested. -/
 def settling (l a p t C orders number : Nat) (ret : U256) (s : List U256) : List U256 := number.toU256 :: paying l a p t C orders ret s
@@ -42,7 +42,7 @@ def settling (l a p t C orders number : Nat) (ret : U256) (s : List U256) : List
 local macro "asks" name:ident fn:num next:num tree:ident i:num : command => `(
   /-- **Whether this value is empty**, if nothing refused before. -/
   theorem $name {l a t C orders number : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (T : Table m f C P v) (hff : f < 2 ^ 37)
-      (hv : ∀ i < 7, (v i).length < 2 ^ 32) {c : Prop} [Decidable c]
+      (hv : ∀ i < 12, (v i).length < 2 ^ 32) {c : Prop} [Decidable c]
       (go : ∀ M, Like m M → Enter prog ctx $next ⟨yes (c ∨ (v $i).length = 0) :: settling l a p t C orders number ret s, M⟩ Q) :
       Enter prog ctx $fn ⟨yes c :: settling l a p t C orders number ret s, m⟩ Q := by
     have := T.high
@@ -60,41 +60,41 @@ local macro "asks" name:ident fn:num next:num tree:ident i:num : command => `(
       steps_mem [code $fn, settling, paying, h, yes_not, yes_eq_zero, not_true, not_false_eq_true, ite_true, ite_false, hp, hl, zero_test, ↓next]
       exact go' _ fun _ _ _ => rfl)
 
-asks first_empty 42 43 t_162c_c43 4
-asks second_empty 43 44 t_1633_c44 5
-asks third_empty 44 45 t_163a_c45 6
+asks first_empty 128 129 t_3604_c129 4
+asks second_empty 129 130 t_360b_c130 5
+asks third_empty 130 131 t_3612_c131 6
 
 set_option maxRecDepth 4000 in
 /-- **A settlement's first tests.** -/
 theorem test_enter {number source account out C a t orders : Nat} {now : UInt64} {P : Nat → Nat} {v : Nat → List UInt8}
-    (hx : BytesIn ctx (Nat.toU256 388) xs) (F : SettleFields xs number source account out) (hn : number < 2 ^ 64) (hac : account < 2 ^ 64)
-    (T : Table m f C P v) (hff : f < 2 ^ 37) (hv : ∀ i < 7, (v i).length < 2 ^ 32)
+    (hx : BytesIn ctx (Nat.toU256 420) xs) (F : SettleFields xs number source account out) (hn : number < 2 ^ 64) (hac : account < 2 ^ 64)
+    (T : Table m f C P v) (hff : f < 2 ^ 37) (hv : ∀ i < 12, (v i).length < 2 ^ 32)
     (no : ¬ (number < now.toNat ∧ account ≠ 3 ∧ (v 4).length ≠ 0 ∧ (v 5).length ≠ 0 ∧ (v 6).length ≠ 0) → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : number < now.toNat → account ≠ 3 → (v 4).length ≠ 0 → (v 5).length ≠ 0 → (v 6).length ≠ 0 → ∀ M, Like m M →
-      Enter prog ctx 45 ⟨yes False :: settling xs.length a p t C orders number ret s, M⟩ Q) :
-    Enter prog ctx 81 ⟨C.toU256 :: p.toU256 :: t.toU256 :: orders.toU256 :: a.toU256 :: Nat.toU256 388 :: xs.length.toU256 :: now.toNat.toU256 ::
+      Enter prog ctx 131 ⟨yes False :: settling xs.length a p t C orders number ret s, M⟩ Q) :
+    Enter prog ctx 193 ⟨C.toU256 :: p.toU256 :: t.toU256 :: orders.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: now.toNat.toU256 ::
       ret :: s, m⟩ Q := by
   have := now.toNat_lt
   have hl := F.size
   have w16 := top_field hx F.account hac
   rw [toNat_word (by omega)] at w16
-  have at42 {M q} : Ends prog ctx t_1625_c42 ⟨q, M⟩ Q ↔ Enter prog ctx 42 ⟨q, M⟩ Q := (code 42).symm
-  have ff {ret : U256} {s : List U256} {Q : Res → Prop} : Enter prog ctx 126 ⟨Nat.toU256 388 :: Nat.toU256 56 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨number.toU256 :: s, m⟩) :=
+  have at42 {M q} : Ends prog ctx t_35fd_c128 ⟨q, M⟩ Q ↔ Enter prog ctx 128 ⟨q, M⟩ Q := (code 128).symm
+  have ff {ret : U256} {s : List U256} {Q : Res → Prop} : Enter prog ctx 296 ⟨Nat.toU256 420 :: Nat.toU256 56 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨number.toU256 :: s, m⟩) :=
     hl ▸ first_field hx F.number hn
   have last (c : Prop) [Decidable c] (hc : c ↔ ¬ (number < now.toNat ∧ account ≠ 3)) :
-      Enter prog ctx 42 ⟨yes c :: settling xs.length a p t C orders number ret s, m⟩ Q := by
+      Enter prog ctx 128 ⟨yes c :: settling xs.length a p t C orders number ret s, m⟩ Q := by
     refine first_empty T hff hv fun M1 h1 => second_empty (T.grown (h1.grown T.free)) hff hv fun M2 h2 =>
       third_empty ((T.grown (h1.grown T.free)).grown (h2.grown (h1.free T.free))) hff hv fun M3 h3 => ?_
     have h4 := h1.trans (h2.trans h3)
     by_cases h : ((c ∨ (v 4).length = 0) ∨ (v 5).length = 0) ∨ (v 6).length = 0
     · rw [yes_iff (iff_true_intro h)]
-      steps_mem [code 45, settling, paying, yes_eq_zero, not_true, ite_false]
+      steps_mem [code 131, settling, paying, yes_eq_zero, not_true, ite_false]
       exact no (by rw [hc] at h; tauto) M3 h4
     · rw [yes_iff (iff_false_intro h)]
       rw [hc] at h
       exact go (by tauto) (by tauto) (by tauto) (by tauto) (by tauto) M3 h4
   simp only [settling, paying, hl] at last
-  steps_mem [code 81, ff, low64, low64', yes_lt, yes_gt, yes_not, yes_eq, yes_eq_zero, hl, w16, not_not, not_false_eq_true, ite_true, ↓at42]
+  steps_mem [code 193, ff, low64, low64', yes_lt, yes_gt, yes_not, yes_eq, yes_eq_zero, hl, w16, not_not, not_false_eq_true, ite_true, ↓at42]
   split
   · next h => exact last _ ⟨fun h1 h2 => h1 h2.1, fun _ => h⟩
   · next h => exact last _ ⟨fun h1 h2 => h2.2 h1.symm, fun h1 => by_contra fun h2 => h1 ⟨not_not.1 h, fun e => h2 e.symm⟩⟩
@@ -107,12 +107,12 @@ set_option maxRecDepth 4000 in
 theorem over_enter {l a t C orders number : Nat} {q : Pool} (hn : number < 2 ^ 64) (hf : Free m f) (hff : f < 2 ^ 37) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q)
     (no : ¬ (Pool.over q number).fits → ∀ M, Free M f → Same m M 96 (p - 96) → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : (Pool.over q number).fits → ∀ M f' r', Free M f' → f ≤ f' → f' < 2 ^ 38 → PoolAt M f' p r' (Pool.over q number) → Same m M 96 (p - 96) →
-      Same m M (p + 128) (f - (p + 128)) → Enter prog ctx 46 ⟨yes False :: paying l a p t C orders ret s, M⟩ Q) :
-    Enter prog ctx 45 ⟨yes False :: settling l a p t C orders number ret s, m⟩ Q := by
+      Same m M (p + 128) (f - (p + 128)) → Enter prog ctx 132 ⟨yes False :: paying l a p t C orders ret s, M⟩ Q) :
+    Enter prog ctx 131 ⟨yes False :: settling l a p t C orders number ret s, m⟩ Q := by
   have := q.number.toNat_lt
   have := hf.low; have := hq.low; have := hq.after; have := hq.high
-  have at46 {M q} : Ends prog ctx t_1650_c46 ⟨q, M⟩ Q ↔ Enter prog ctx 46 ⟨q, M⟩ Q := (code 46).symm
-  steps_mem [code 45, settling, paying, yes_eq_zero, not_false_eq_true, ite_true, hq.pool.one, low64, yes_eq, yes_not, ↓at46]
+  have at46 {M q} : Ends prog ctx t_3628_c132 ⟨q, M⟩ Q ↔ Enter prog ctx 132 ⟨q, M⟩ Q := (code 132).symm
+  steps_mem [code 131, settling, paying, yes_eq_zero, not_false_eq_true, ite_true, hq.pool.one, low64, yes_eq, yes_not, ↓at46]
   split
   · next h =>
     rw [yes_iff (iff_false_intro h)]
@@ -122,8 +122,8 @@ theorem over_enter {l a t C orders number : Nat} {q : Pool} (hn : number < 2 ^ 6
   · next h =>
     have e : Pool.over q number = q.close := ite_eq_left (not_not.1 h)
     rw [e] at no go
-    refine close_enter hf.extend.free (by omega) (hq.same Same.extend) hb (fun hc M hM => ?_) fun hc M h1 h2 h3 h4 => ?_
-    · steps_mem [↓at46, code 46]
+    refine shut_enter hf.extend.free (by omega) (hq.same Same.extend) hb (fun hc M hM => ?_) fun hc M h1 h2 h3 h4 => ?_
+    · steps_mem [↓at46, code 132]
       refine no hc _ ⟨(hM.wordAt (by omega) (by omega)).trans hf.extend.free.ptr, hf.low, hf.top, (hM.wordAt (by omega) (by omega)).trans hf.extend.free.zero⟩ ?_
       exact Same.extend.trans (hM.part (by omega) (by omega))
     · steps_mem [↓at46]
@@ -132,20 +132,20 @@ theorem over_enter {l a t C orders number : Nat} {q : Pool} (hn : number < 2 ^ 6
 set_option maxRecDepth 8000 in
 /-- **What the order gets.** -/
 theorem due_enter {number account out a t C orders : Nat} {source : LegalKernel.ResourceId} {R : Round}
-    (hx : BytesIn ctx (Nat.toU256 388) xs) (F : SettleFields xs number source.toNat account out) (hob : out < 2 ^ 256) (hr : Four m t R.x R.y R.tx R.ty)
+    (hx : BytesIn ctx (Nat.toU256 420) xs) (F : SettleFields xs number source.toNat account out) (hob : out < 2 ^ 256) (hr : Four m t R.x R.y R.tx R.ty)
     (hb : Round.fieldsBounded R) (ha : a < 2 ^ 112) (ht : t < 2 ^ 38)
-    (go : ∀ M, Like m M → Enter prog ctx 120 ⟨(R.out source a).toU256 :: yes (source.toNat = 0) :: p.toU256 :: out.toU256 :: orders.toU256 :: t.toU256 ::
+    (go : ∀ M, Like m M → Enter prog ctx 282 ⟨(R.out source a).toU256 :: yes (source.toNat = 0) :: p.toU256 :: out.toU256 :: orders.toU256 :: t.toU256 ::
       C.toU256 :: ret :: s, M⟩ Q) :
-    Enter prog ctx 46 ⟨yes False :: paying xs.length a p t C orders ret s, m⟩ Q := by
+    Enter prog ctx 132 ⟨yes False :: paying xs.length a p t C orders ret s, m⟩ Q := by
   have := source.toNat_lt
   have hl := F.size
   have w24 := word_field hx F.out hob
   rw [toNat_word (by omega)] at w24
   obtain ⟨b1, b2, b3, b4⟩ := hb
-  have ff {ret : U256} {s : List U256} {Q : Res → Prop} : Enter prog ctx 113 ⟨Nat.toU256 388 :: Nat.toU256 56 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨source.toNat.toU256 :: s, m⟩) :=
+  have ff {ret : U256} {s : List U256} {Q : Res → Prop} : Enter prog ctx 277 ⟨Nat.toU256 420 :: Nat.toU256 56 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨source.toNat.toU256 :: s, m⟩) :=
     hl ▸ second_field hx F.source source.toNat_lt
-  steps_mem [code 46, paying, yes_eq_zero, not_false_eq_true, ite_true, hl, ff, w24, yes_gt, zero_test]
-  have at120 {M q} : Ends prog ctx t_168d_c46 ⟨q, M⟩ Q ↔ Enter prog ctx 120 ⟨q, M⟩ Q := (code 120).symm
+  steps_mem [code 132, paying, yes_eq_zero, not_false_eq_true, ite_true, hl, ff, w24, yes_gt, zero_test]
+  have at120 {M q} : Ends prog ctx t_3665_c132 ⟨q, M⟩ Q ↔ Enter prog ctx 282 ⟨q, M⟩ Q := (code 282).symm
   have wx : @LT.lt Nat _ R.x _ := b1
   have wy : @LT.lt Nat _ R.y _ := b2
   have wtx : @LT.lt Nat _ R.tx _ := b3
@@ -159,15 +159,15 @@ theorem due_enter {number account out a t C orders : Nat} {source : LegalKernel.
   · next h => rwa [Round.out, ite_eq_right fun e => h (congrArg UInt64.toNat e)] at go
 
 /-- **The round's new record**, and no order. -/
-theorem emptied_enter {f' a C : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {x : List UInt8} (h : Table m f C P v) (g : Grown m m' f f')
+theorem order_emptied {f' a C : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {x : List UInt8} (h : Table m f C P v) (g : Grown m m' f f')
     (hx : Held m' f' a x) (ha : f ≤ a) (hf' : f' < 2 ^ 40)
     (go : ∀ M P', Table M (f' + 32) C P' (upd (upd v 5 x) 6 []) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 47 ⟨a.toU256 :: C.toU256 :: ret :: s, m'⟩ Q := by
+    Enter prog ctx 133 ⟨a.toU256 :: C.toU256 :: ret :: s, m'⟩ Q := by
   have := h.low; have := h.high; have := g.le
   have t := h.set (i := 5) (by omega) g hx (.inl ha)
   have r32 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 32) (ret := r) (s := s') (Q := Q') (p := f') (by omega)
-  steps_mem [code 47, t.free.ptr, r32]
+  steps_mem [code 133, t.free.ptr, r32]
   exact go _ _ (t.clear (i := 6) (by omega) (by omega))
 
 set_option maxRecDepth 8000 in
@@ -175,11 +175,11 @@ set_option maxRecDepth 8000 in
 theorem settled_enter {t C : Nat} {R : Round} {orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8}
     (h : Table m f C P v) (hff : f < 2 ^ 38) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q) (hr : Four m t R.x R.y R.tx R.ty)
     (hR : Round.fieldsBounded R)
-    (ht : p ≤ t) (ht' : t + 128 ≤ f) (hC : C + 224 ≤ p)
+    (ht : p ≤ t) (ht' : t + 128 ≤ f) (hC : C + 384 ≤ p)
     (go : ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (if orders = 1 then [] else Encodable.encode (⟨R, orders - 1⟩ : RoundRecord))) 6 []) →
         Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 117 ⟨p.toU256 :: Nat.toU256 5817 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_16b9_c120 Q) := by
+    Enter prog ctx 280 ⟨p.toU256 :: Nat.toU256 13969 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_3691_c282 Q) := by
   have := h.low; have := h.free.low; have := hq.low; have := hq.after; have := hq.high; have := orders.toNat_lt
   obtain ⟨hb1, hb2, hb3⟩ := hb
   refine pool_enter h.free (by omega) hq hb1 hb2 hb3 fun M1 f1 v1 e1 l1 l1' k1 => ?_
@@ -189,14 +189,14 @@ theorem settled_enter {t C : Nat} {R : Round} {orders : UInt64} {q : Pool} {P : 
   steps_mem [low64]
   have hw : Nat.toU256 1 - orders.toNat.toU256 = 0 ↔ orders = 1 := by
     rw [sub_zero (by omega) (by omega)]; exact ⟨fun h => UInt64.toNat_inj.1 h.symm, fun h => h ▸ rfl⟩
-  have at47 {M q} : Ends prog ctx t_16e3_c47 ⟨q, M⟩ Q ↔ Enter prog ctx 47 ⟨q, M⟩ Q := (code 47).symm
+  have at47 {M q} : Ends prog ctx t_36bb_c133 ⟨q, M⟩ Q ↔ Enter prog ctx 133 ⟨q, M⟩ Q := (code 133).symm
   split
   · next h1 =>
     rw [e1.free.ptr]
     have r32 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
       room_enter (ctx := ctx) (m := M) (n := 32) (ret := r) (s := s') (Q := Q') (p := f1) (by omega)
     steps_mem [r32, ↓at47]
-    refine emptied_enter (f' := f1 + 32) (x := []) t1 ⟨⟨?_, by omega, by omega, ?_⟩, Nat.le_add_right _ _, ?_⟩ ((show Laid _ (f1 + 32) [] from fun i hi => absurd hi (Nat.not_lt_zero i)).held ?_ (by omega) (Nat.le_refl _)) (Nat.le_refl _) (by omega) fun M P' hM => ?_
+    refine order_emptied (f' := f1 + 32) (x := []) t1 ⟨⟨?_, by omega, by omega, ?_⟩, Nat.le_add_right _ _, ?_⟩ ((show Laid _ (f1 + 32) [] from fun i hi => absurd hi (Nat.not_lt_zero i)).held ?_ (by omega) (Nat.le_refl _)) (Nat.le_refl _) (by omega) fun M P' hM => ?_
     · simp (disch := omega) only [wordAt_other, wordAt_same]
     · simp (disch := omega) only [wordAt_other, wordAt_extend, e1.free.zero]
     · unwritten
@@ -220,7 +220,7 @@ theorem settled_enter {t C : Nat} {R : Round} {orders : UInt64} {q : Pool} {P : 
       (by rw [round_length]; have := k2'.high; rw [round_length] at this; omega) (by rw [num_length]; omega) fun M4 f4 e4 l4 l4' k4 => ?_
     rw [round_length, num_length] at l4 l4'
     steps_mem [↓at47]
-    refine emptied_enter t3 e4 ⟨str_of k4, by omega, by rw [List.length_append, round_length, num_length]; omega⟩ (Nat.le_refl _) (by omega) fun M P' hM => ?_
+    refine order_emptied t3 e4 ⟨str_of k4, by omega, by rw [List.length_append, round_length, num_length]; omega⟩ (Nat.le_refl _) (by omega) fun M P' hM => ?_
     exact go M (f4 + 32) P' (by omega) (by rw [ite_eq_right fun e => h1 (hw.2 e)]; exact hM)
 
 set_option maxRecDepth 8000 in
@@ -232,7 +232,7 @@ theorem owed_enter {f1 due out t C : Nat} {source : LegalKernel.ResourceId} {R :
     (go : out = due → ∀ q', q.pay source out = some q' → ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q')) 5 (if orders = 1 then [] else Encodable.encode (⟨R, orders - 1⟩ : RoundRecord))) 6 []) →
         Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 120 ⟨due.toU256 :: yes (source.toNat = 0) :: p.toU256 :: out.toU256 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 282 ⟨due.toU256 :: yes (source.toNat = 0) :: p.toU256 :: out.toU256 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
   have := h.low; have := h.high; have := h.free.low; have := hq.low; have := hq.after; have := hq.high; have := orders.toNat_lt
   obtain ⟨hb1, hb2, hb3⟩ := hb
   have wx : @LT.lt Nat _ q.owedX _ := hfit.1
@@ -242,15 +242,15 @@ theorem owed_enter {f1 due out t C : Nat} {source : LegalKernel.ResourceId} {R :
   -- One of the debts is made smaller.
   have tail {k x : Nat} {q' : Pool} (hk : k = 64 ∨ k = 96) (hp : q.pay source out = some q') (hq' : PoolAt ((m.extend (p + k) 32).write (p + k) x.toU256.toBytes) f p r q')
       (hb' : Pool.fieldsBounded q') (hdue : out = due) :
-      Enter prog ctx 117 ⟨p.toU256 :: Nat.toU256 5817 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, (m.extend (p + k) 32).write (p + k) x.toU256.toBytes⟩
-        (Then prog ctx t_16b9_c120 Q) := by
+      Enter prog ctx 280 ⟨p.toU256 :: Nat.toU256 13969 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, (m.extend (p + k) 32).write (p + k) x.toU256.toBytes⟩
+        (Then prog ctx t_3691_c282 Q) := by
     have hs : Same m' ((m.extend (p + k) 32).write (p + k) x.toU256.toBytes) 96 (p - 96) := hs.trans (by unwritten)
     refine settled_enter (h.grown ⟨⟨?_, by omega, hf.top, ?_⟩, by omega, hs.part (by omega) (by omega)⟩) hff hq' hb' (hr.same (by unwritten)) hR (by omega) ht' (by omega)
       (go hdue q' hp)
     · simp (disch := omega) only [wordAt_other, wordAt_extend, hf.ptr]
     · simp (disch := omega) only [wordAt_other, wordAt_extend, hf.zero]
   have hs0 : (yes (source.toNat = 0)).eqCheck 0 = 0 ↔ source.toNat = 0 := by rw [U256.eqCheck_eq_zero_iff, ne_eq, yes_eq_zero, not_not]
-  steps_mem [code 120, hs0, yes_eq_zero, not_not, hq.pool.three, hq.pool.four, sub_zero ho hd, gt_zero ho hb2, gt_zero ho hb3]
+  steps_mem [code 282, hs0, yes_eq_zero, not_not, hq.pool.three, hq.pool.four, sub_zero ho hd, gt_zero ho hb2, gt_zero ho hb3]
   split
   · next e =>
     split
@@ -262,7 +262,7 @@ theorem owed_enter {f1 due out t C : Nat} {source : LegalKernel.ResourceId} {R :
           ⟨hb1, hb2, Nat.lt_of_le_of_lt (Nat.sub_le ..) hb3⟩ e
         all_goals simp (disch := omega) only [wordAt_other, wordAt_same, wordAt_extend, hq.pool.one, hq.pool.two, hq.pool.three]
       · next hle =>
-        steps_mem [code 37]
+        steps_mem [code 14]
         exact no (by rw [Pool.pay, ite_eq_left (h0.1 hs), ite_eq_right hle]; simp) _ fun _ _ _ => rfl
     · next hs =>
       split
@@ -272,10 +272,10 @@ theorem owed_enter {f1 due out t C : Nat} {source : LegalKernel.ResourceId} {R :
           ⟨hb1, Nat.lt_of_le_of_lt (Nat.sub_le ..) hb2, hb3⟩ e
         all_goals simp (disch := omega) only [wordAt_other, wordAt_same, wordAt_extend, hq.pool.one, hq.pool.two, hq.pool.four]
       · next hle =>
-        steps_mem [code 37]
+        steps_mem [code 14]
         exact no (by rw [Pool.pay, ite_eq_right (fun e => hs (h0.2 e)), ite_eq_right hle]; simp) _ fun _ _ _ => rfl
   · next e =>
-    steps_mem [code 22]
+    steps_mem [code 35]
     exact no (fun h => e h.1) _ fun _ _ _ => rfl
 
 /-- **A settlement applies**, and `q'` is the pool after it. -/
@@ -326,14 +326,14 @@ theorem Pool.over_bounded {q : Pool} {number : Nat} (hb : Pool.fieldsBounded q) 
 set_option maxRecDepth 4000 in
 /-- **`_settle`.** -/
 theorem settle_run {number account out C a f1 : Nat} {source : LegalKernel.ResourceId} {now orders : UInt64} {q : Pool} {R : Round} {P : Nat → Nat} {v : Nat → List UInt8}
-    (hx : BytesIn ctx (Nat.toU256 388) xs) (F : SettleFields xs number source.toNat account out) (hnb : number < 2 ^ 64) (hac : account < 2 ^ 64) (hob : out < 2 ^ 256)
-    (t : Table m' f1 C P v) (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 7, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q)
+    (hx : BytesIn ctx (Nat.toU256 420) xs) (F : SettleFields xs number source.toNat account out) (hnb : number < 2 ^ 64) (hac : account < 2 ^ 64) (hob : out < 2 ^ 256)
+    (t : Table m' f1 C P v) (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 12, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q)
     (hb : Pool.fieldsBounded q) (hr : Four m (p + 256) R.x R.y R.tx R.ty) (hR : Round.fieldsBounded R) (hpf : p + 384 ≤ f) (ha : a < 2 ^ 112)
     (no : (∀ q', ¬ Settles v now number source account out q R a q') → ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : ∀ q', Settles v now number source account out q R a q' → ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q')) 5 (if orders = 1 then [] else Encodable.encode (⟨R, orders - 1⟩ : RoundRecord))) 6 []) →
         Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 81 ⟨C.toU256 :: p.toU256 :: (p + 256).toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 388 :: xs.length.toU256 :: now.toNat.toU256 ::
+    Enter prog ctx 193 ⟨C.toU256 :: p.toU256 :: (p + 256).toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: now.toNat.toU256 ::
       ret :: s, m⟩ Q := by
   have := t.low; have := t.high; have := t.free.low
   have := hq.low; have := hq.after; have := hq.high

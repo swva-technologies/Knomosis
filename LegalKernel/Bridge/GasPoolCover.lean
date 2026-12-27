@@ -150,6 +150,14 @@ theorem balance_nondecreasing_of_not_debited (s : State) (action : Action) (sign
   | swap a =>
       exact debit_credit_nondecreasing s
         (ne_of_not_mem_debits h (List.mem_singleton_self _)) _ _ _
+  | deal a =>
+      simp only [Action.toTransition]
+      cases hp : a.payment? signer with
+      | none => exact Nat.le_refl _
+      | some p =>
+        refine Nat.le_trans (Nat.le_of_eq ?_) (Laws.getBalance_le_creditAll p.1 r₀ a₀ p.2.2 _)
+        exact (getBalance_setBalance_other s p.1 r₀ p.2.1 a₀ _
+          (ne_of_not_mem_debits h (by simp [Action.debits, hp]))).symm
   | room a =>
       simp only [Action.toTransition]
       cases hp : a.payment? with
@@ -294,7 +302,7 @@ theorem pool_covers_budget_step
     (hpay : st.terms.pay ≤ st.terms.charge)
     (hcov : weiPerBudgetUnit * es.budgets.total ≤ getBalance es.base 0 gasPoolActor) :
     weiPerBudgetUnit * es'.budgets.total ≤ getBalance es'.base 0 gasPoolActor := by
-  obtain ⟨_, hgate, _, b, hb, _, _, _, _, hes⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
+  obtain ⟨_, hgate, _, b, hb, _, _, _, _, _, _, hes⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
   have hbud : es'.budgets = b := by rw [← hes]
   rw [hbud, apply_bridge_admissible_with_budget_base_eq_apply verify P d es st idx h hsuc]
   have htotal := total_nextBudgets hb

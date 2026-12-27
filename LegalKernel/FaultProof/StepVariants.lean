@@ -41,8 +41,8 @@ qualification.  The Lean compiler looks up
 `Action` argument; placing the definitions here aligns the
 namespace with the type. -/
 
-/-- The cells a room action writes.  A payout also moves two balances,
-    which lead. -/
+/-- The cells a room action writes.  A payout and a deal also move two
+    balances, which lead, and a deal is opened. -/
 def RoomAction.writeCells (signer : ActorId) : Governance.RoomAction → List CellTag
   | .openRoom room .. => [.room room]
   | .setRole room actor _ => [.room room, .role room actor]
@@ -50,6 +50,9 @@ def RoomAction.writeCells (signer : ActorId) : Governance.RoomAction → List Ce
   | .castVote room n _ => [.proposal room n, .vote room n signer]
   | .enact room n (.payout r to _) =>
       [.balance r (Governance.treasuryOf room), .balance r to, .proposal room n]
+  | .enact room n (.deal t) =>
+      [.balance t.resource (Governance.treasuryOf room), .balance t.resource Bridge.courtActor,
+       .proposal room n, .deal (Governance.treasuryOf room, n)]
   | .enact room n _ => [.room room, .proposal room n]
 
 /-- The cells a room action reads and does not write. -/
@@ -71,6 +74,31 @@ def SwapAction.writeCells (signer : ActorId) : Swaps.SwapAction → List CellTag
 def SwapAction.readCells : Swaps.SwapAction → List CellTag
   | .order _ r _ _ => [.balance (Swaps.paidIn r) Bridge.ammReserveActor]
   | .settle .. => []
+
+/-- The deal cells a deal action writes. -/
+def DealAction.dealCells (signer : ActorId) : Deals.DealAction → List CellTag
+  | .openPool pool _ _ => [.juryPool pool]
+  | .setPlace pool place _ => [.juryPool pool, .juryPlace pool place]
+  | .openDeal n t => [.dealCount signer, .deal (t.payer, n)]
+  | .accept d pool | .close d pool _ _ _ _ _ _ => [.deal d, .juryPool pool]
+  | .offer d _ _ _ _ _ | .appeal d _ _ _ => [.deal d]
+  | .ballot d _ _ _ _ _ _ _ _ _ => [.deal d, .ballot d signer]
+
+/-- The balances a payment to several moves: the payer's, then each
+    receiver's. -/
+def paymentCells : Option (ResourceId × ActorId × Laws.Credits) → List CellTag
+  | none => []
+  | some (r, payer, cs) => (payer :: cs.map Prod.fst).map (.balance r)
+
+/-- The cells a deal action writes: the balances of its payment lead. -/
+def DealAction.writeCells (signer : ActorId) (a : Deals.DealAction) : List CellTag :=
+  paymentCells (a.payment? signer) ++ DealAction.dealCells signer a
+
+/-- The cell a deal action reads and does not write. -/
+def DealAction.readCells : Deals.DealAction → List CellTag
+  | .offer _ pool _ _ _ _ | .appeal _ pool _ _ => [.juryPool pool]
+  | .ballot _ pool _ _ place _ _ _ _ _ => [.juryPlace pool place]
+  | _ => []
 
 /-- The cell tags an action writes.  Per the §4.13 contract,
     every action advances the signer's nonce; the per-action
@@ -142,16 +170,18 @@ def Action.writeCells : Action → ActorId → List CellTag
       [.balance 0 Bridge.gasPoolActor, .balance 0 signer, .nonce signer, .budget signer]
   | .room a, signer => RoomAction.writeCells signer a ++ [.nonce signer, .budget signer]
   | .swap a, signer => SwapAction.writeCells signer a ++ [.nonce signer, .budget signer]
+  | .deal a, signer => DealAction.writeCells signer a ++ [.nonce signer, .budget signer]
 
 /-- The cells admission reads besides those the action writes: the
     signer's key and policy, the policy of an actor whose budget somebody
-    else tops up, and what the rules of a room or a swap look at. -/
+    else tops up, and what the rules of a room, a swap or a deal look at. -/
 def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
   .registry signer :: .localPolicy signer ::
     (match a with
      | .topUpActionBudget recipient _   => [.localPolicy recipient]
      | .room a                          => RoomAction.readCells signer a
      | .swap a                          => SwapAction.readCells a
+     | .deal a                          => DealAction.readCells a
      | _                                => [])
 
 /-- The cells an action writes whose KEY is a function of the

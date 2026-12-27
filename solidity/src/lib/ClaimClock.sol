@@ -47,8 +47,16 @@ library ClaimClock {
     ///      two hours (`docs/planning/watcher_pay_design.md`).
     uint256 internal constant PAID_BLOCKS = 600;
 
-    /// @dev Periods L1 keeps records for.
-    uint256 internal constant RING_PERIODS = 128;
+    /// @dev Periods from the first unsettled one on that can take records.
+    uint256 internal constant OPEN_PERIODS = 128;
+
+    /// @dev The oldest draw a ballot may name, in periods before its own.
+    ///      Mirrors Lean's `Bridge.drawPeriods`.
+    uint256 internal constant DRAW_PERIODS = 32;
+
+    /// @dev Periods L1 keeps records for.  A dispute about a ballot in any
+    ///      open period finds the draw that the ballot names.
+    uint256 internal constant RING_PERIODS = OPEN_PERIODS + DRAW_PERIODS;
 
     /// @dev Slots in a segment, after each of which a claim has a root.
     uint256 internal constant SEGMENT_SLOTS = 4;

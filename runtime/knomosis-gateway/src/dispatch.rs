@@ -80,9 +80,25 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::ActorOrders { actor } => with_index(state, |index| {
             crate::reads::swaps::actor_orders(index, *actor)
         }),
+        Route::ActorDeals { actor } => with_index(state, |index| {
+            crate::reads::deals::actor_deals(index, *actor)
+        }),
+        Route::Deal { payer, deal } => with_index(state, |index| {
+            crate::reads::deals::deal_view(index, (*payer, *deal))
+        }),
+        Route::Jury { payer, deal } => with_index(state, |index| {
+            let l1_inbox = state.config.l1_inbox.as_ref();
+            crate::reads::deals::jury_view(index, l1_inbox, (*payer, *deal))
+        }),
+        Route::JuryPool { pool } => with_index(state, |index| {
+            crate::reads::deals::jury_pool_view(index, *pool)
+        }),
+        Route::JuryPlace { pool, place } => with_index(state, |index| {
+            crate::reads::deals::place_view(index, *pool, *place)
+        }),
         Route::Swaps => with_index(state, crate::reads::swaps::running_round),
         Route::AddressAccount { address } => with_index(state, |index| {
-            crate::reads::accounts::address_account(index, state.config.accounts.as_ref(), address)
+            crate::reads::accounts::address_account(index, state.config.l1_inbox.as_ref(), address)
         }),
         Route::Room { room } => {
             with_index(state, |index| crate::reads::rooms::room_view(index, *room))

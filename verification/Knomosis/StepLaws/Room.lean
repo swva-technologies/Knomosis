@@ -8,51 +8,139 @@
 -/
 
 import Knomosis.StepLaws.Answer
+import Knomosis.StepLaws.Entry
 
 /-!
-Knomosis.StepLaws.Room: `KnomosisStepLaws` on a room action, from its call to
-its answer (MV.1e).
+Knomosis.StepLaws.Room: `KnomosisStepLaws` on a room action and on a deal
+action, from its call to its answer (MV.1e).
 -/
 
 namespace Knomosis.StepLaws
 
-open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance
-open LegalKernel.Authority
+open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance LegalKernel.Deals
+open LegalKernel.Authority hiding Action
+open LegalKernel.Authority (Action)
 open Knomosis.StepVMRoot hiding prog code
 
-variable {ctx : CallContext} {Q : Res → Prop} {pos n : Nat} {signer : ActorId} {xs : Bytes} {cs : Nat → Raw × Bytes}
+variable {ctx : Env} {Q : Res → Prop} {pos n k signed : Nat} {signer : ActorId} {xs : Bytes} {cs : Nat → Raw × Bytes} {room E : Prop} [Decidable room] [Decidable E]
+
+/-- **From the call to the last turn of the loop**: nothing is decided where something does not fit. -/
+theorem read_run (h : Question ctx k xs signed pos cs n room) (hv : ctx.value = 0) (hk : k < 256) (hn : n ≤ 64)
+    (R : ¬ (k = 33 ∨ k = 34) → Readable k xs E) (hE : k = 33 ∨ k = 34 → E)
+    (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
+    (no : room ∧ E → ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
+    (unfit : ¬ (room ∧ E) → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
+    (hQ : room ∧ E → (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → ∀ M f P, f ≤ 2 ^ 33 →
+      Table M f 128 P (valuesOf cs n) →
+      Enter prog ctx 207 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) (yes True) [], M⟩ (Then prog ctx t_00b5_c0 Q)) :
+    Enter prog ctx 0 ⟨[], .empty⟩ Q := by
+  refine entry_enter h hv hk R hE fun M f w hf t => ?_
+  by_cases hr : room ∧ E
+  · rw [yes_iff (iff_true_intro hr)]
+    refine first_enter ?_
+    refine cells_enter (Q := Then prog ctx t_00b5_c0 Q) h hn hj hlen (fun i hi h1 h2 h3 z => no hr i hi h1 h2 h3 z) (hQ hr) n 0 f _ M rfl (by omega) t (fun _ h => absurd h (Nat.not_lt_zero _))
+  · rw [yes_iff (iff_false_intro hr)]
+    exact unfit_enter (answer_enter t (by omega) (fun _ _ => by simp) (unfit hr))
+
+/-- The turn, as the contract reckons it. -/
+theorem turn_word (hpos : pos < 2 ^ 64) : pos.toU256 / Nat.toU256 3272 = (turnOf pos).toNat.toU256 := by
+  rw [turnOf_word hpos, word_div (by omega) (by omega) (by decide)]
 
 set_option maxRecDepth 8000 in
-/-- **A room action.**  The answer is the law on the seven values that the cells give, and there is none if one
+/-- **After the last cell**, a room's law or a deal's has the word. -/
+theorem law_enter {signed : Nat} {ew : U256} {l : List U256} {m : Memory} (h : Question ctx k xs signed pos cs n room) (hk : k < 43) (hsw : ¬ (k = 33 ∨ k = 34)) (hpos : pos < 2 ^ 64) (hg : signed < 2 ^ 64)
+    (rooms : k < 35 → ∀ (r : U256) (tail : List U256) (Q' : Res → Prop), (∀ z, Q (.reverted z) → Q' (.reverted z)) → (∀ j M, Q (.returned ⟨Nat.toU256 128 :: j :: ew :: l, M⟩) → Q' (.returned ⟨j :: tail, M⟩)) →
+      Enter prog ctx 205 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
+        (cellsAt xs.length).toU256 :: n.toU256 :: r :: tail, m⟩ Q')
+    (deals : 35 ≤ k → ∀ (r : U256) (tail : List U256) (Q' : Res → Prop), (∀ z, Q (.reverted z) → Q' (.reverted z)) → (∀ j M, Q (.returned ⟨Nat.toU256 128 :: j :: ew :: l, M⟩) → Q' (.returned ⟨j :: tail, M⟩)) →
+      Enter prog ctx 204 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
+        (cellsAt xs.length).toU256 :: n.toU256 :: r :: tail, m⟩ Q') :
+    Enter prog ctx 207 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) ew l, m⟩ Q := by
+  have hs := h.short
+  have hlt : (Nat.toU256 n).ltCheck (Nat.toU256 n) = 0 := by have := h.places; rw [lt_zero (by omega) (by omega)]
+  have fields {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := string_enter (ctx := ctx) (m := M) (ret := r) (s := s')
+    (Q := Q') (b := 132) (a := 164) (o := 256) hs h.fields (by omega) h.size h.inside
+  have at4 {q : St} : Ends prog ctx t_0568_c4 q Q ↔ Enter prog ctx 4 q Q := (code 4).symm
+  steps_mem [code 207, asked, hlt, byte_enter h.kind (by decide) (show k < 256 by omega)]
+  refine isSwap_enter (by omega) ?_
+  steps_mem [yes_isnt hsw]
+  have kd {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := byte_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
+    h.kind (by decide) (show k < 256 by omega)
+  have acc {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := account_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
+    h.signer (by decide) hg
+  have e : k &&& 255 = k := by rw [Nat.and_two_pow_sub_one_eq_mod k 8]; exact Nat.mod_eq_of_lt (by omega)
+  steps_mem [turn_word hpos, low64 (turnOf pos).toNat_lt, kd, e, yes_lt, yes_not, yes_eq_zero, not_not]
+  by_cases h35 : k < 35
+  · rw [ite_eq_left h35, ite_eq_right (not_not.2 h35)]
+    steps_mem [Nat.toU256_add_toU256, Nat.reduceAdd, fields, acc]
+    refine rooms h35 _ _ _ (fun _ h => h) fun j M hj => ?_
+    steps_mem []
+    exact hj
+  · have y : ((Nat.toU256 k).gtCheck (Nat.toU256 42)).eqCheck 0 = yes True := by
+      rw [(gt_zero (by omega) (by omega)).2 (by omega)]; decide +kernel
+    rw [ite_eq_right h35]
+    steps_mem [y, code 4]
+    rw [ite_eq_left (by decide +kernel)]
+    steps_mem [kd, Nat.toU256_add_toU256, Nat.reduceAdd, fields, acc]
+    refine deals (by omega) _ _ _ (fun _ h => h) fun j M hj => ?_
+    steps_mem []
+    exact hj
+
+set_option maxRecDepth 8000 in
+/-- **A room action.**  The answer is the law on the twelve values that the cells give, and there is none if one
 of the cells cannot be a room's. -/
-theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs n) (hv : ctx.value = 0) (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
+theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs n room) (hv : ctx.value = 0) (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
     (hx : xs = Encoding.RoomAction.encodeFields a) (ha : RoomAction.fieldsBounded a)
-    (hj : ∀ i < n, ∃ j ≤ 18, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
-    (no : ∀ i < n, 15 ≤ (cs i).1.1.toNat → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
-    (hQ : (∀ i < n, 15 ≤ (cs i).1.1.toNat → Stored (cs i).1.1.toNat (cs i).2) → ∃ c : RoomCells, valuesOf cs n = c.values ∧
-      c.Fits (enactedEffect a) ∧ ∀ (o : Option RoomCells), o = roomLaw (turnOf pos) signer c a →
-        (reply (o.isSome = true) (o.getD c).values).length < 2 ^ 40 → Q (.finished (reply (o.isSome = true) (o.getD c).values))) :
+    (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
+    (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
+    (no : room → ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
+    (no' : room → a.tag = 31 → ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
+    (unfit : ¬ room → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
+    (hQ : room → (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → (a.tag = 31 → ∃ c, DealDrew cs n c) →
+      ∃ c : RoomCells, valuesOf cs n = c.values ∧
+      c.Fits (enactedEffect a) ∧ ∀ (ok : Prop) [Decidable ok], (ok ↔ (roomLaw (turnOf pos) signer c a).isSome = true ∧ (roomDeal (turnOf pos) c.deal a).isSome = true) →
+        (reply True ok (roomAfter (turnOf pos) signer c a).values).length < 2 ^ 40 → Q (.finished (reply True ok (roomAfter (turnOf pos) signer c a).values))) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   have hk : a.tag < 33 := by cases a <;> simp [RoomAction.tag]
   have hsw : ¬ (a.tag = 33 ∨ a.tag = 34) := by omega
-  refine entry_enter h hv (by omega) fun M w t => ?_
-  rw [first_enter rfl]
-  refine cells_enter h hn (fun i hi => ?_) hlen (fun i hi _ => no i hi) (fun st M f P hf t => ?_) n 0 352 _ M rfl (by omega) t (fun _ h => absurd h (Nat.not_lt_zero _))
+  refine read_run h hv (by omega) hn (fun _ => room_readable hx ha) (fun h => absurd h hsw) hj hlen (fun hr => no hr.1)
+    (fun hr => unfit fun h => hr ⟨h, trivial⟩) fun hr st M f P hf t => ?_
+  replace hr := hr.1
+  refine law_enter h (by omega) hsw hpos signer.toNat_lt (fun hl r tail Q' gone back => ?_) (fun hl => absurd hl (by omega))
+  refine rooms_enter t hx ha h.bytes (by omega) h (fun i hi => ?_) once ?_ fun hd => ?_
   · obtain ⟨j, h1, h2⟩ := hj i hi
-    exact ⟨j, by omega, fun _ => h1, h2⟩
-  obtain ⟨c, hc, fit, hQ⟩ := hQ fun i hi => st i hi hsw
-  rw [hc] at t
-  have hs := h.short
-  refine (code 96).2 ?_
-  have hlt : (Nat.toU256 n).ltCheck (Nat.toU256 n) = 0 := by rw [lt_zero (by omega) (by omega)]
-  have fields {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := string_enter (ctx := ctx) (m := M) (ret := r) (s := s')
-    (Q := Q') (b := 100) (o := 256) hs h.fields (by omega) h.size h.inside
-  steps [asked]
-  rw [ite_eq_left hlt, ite_eq_right (by rw [yes_not, yes_eq_zero, not_not]; exact hsw)]
-  steps [byte_enter h.kind (by decide) (show a.tag < 256 by omega), Nat.toU256_add_toU256, Nat.reduceAdd, fields,
-    account_enter h.signer (by decide) signer.toNat_lt]
-  refine rooms_enter t hx ha fit h.bytes hpos (by omega) fun m' f' P' t' hf' => ?_
-  steps []
-  exact answer_enter t' (by omega) (fun i hi => by have := (t'.held i hi).high; omega) (hQ _ rfl)
+    rw [h2, toNat_word (by omega)]; omega
+  · exact fun hk i hi c h z => gone z (no' hr hk i hi c h z)
+  obtain ⟨c, hc, fit, hQ⟩ := hQ hr st hd
+  refine ⟨c, hc, fit, fun f' hf' M' f'' P' t' hf'' => back _ _ ?_⟩
+  rw [flag_of]
+  exact answer_enter (ok := (roomLaw (turnOf pos) signer c a).isSome = true ∧ (roomDeal (turnOf pos) c.deal a).isSome = true) t' (by omega)
+    (fun i hi => by have := (t'.held i hi).high; omega) (hQ _ Iff.rfl)
+
+set_option maxRecDepth 8000 in
+/-- **A deal action**, likewise. -/
+theorem deal_run {a : DealAction} (h : Question ctx a.tag xs signer.toNat pos cs n room) (hv : ctx.value = 0) (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
+    (hx : xs = DealAction.encodeFields a) (ha : InWords (.deal a)) (hb : Holdable (.deal a) → DealAction.fieldsBounded a) (hh : DrawAgrees a)
+    (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
+    (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
+    (no : room ∧ Holdable (.deal a) → ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
+    (no' : room ∧ Holdable (.deal a) → ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
+    (unfit : ¬ (room ∧ Holdable (.deal a)) → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
+    (hc : ∀ c, DealDrew cs n c → valuesOf cs n = c.values)
+    (hQ : room ∧ Holdable (.deal a) → ∀ c, DealDrew cs n c → ∀ (ok : Prop) [Decidable ok], (ok ↔ (dealLaw (turnOf pos) signer c a).isSome = true) →
+        (reply True ok ((dealLaw (turnOf pos) signer c a).getD c).values).length < 2 ^ 40 → Q (.finished (reply True ok ((dealLaw (turnOf pos) signer c a).getD c).values))) :
+    Enter prog ctx 0 ⟨[], .empty⟩ Q := by
+  have hk : 35 ≤ a.tag ∧ a.tag < 43 := by cases a <;> simp [DealAction.tag]
+  have hsw : ¬ (a.tag = 33 ∨ a.tag = 34) := by omega
+  refine read_run h hv (by omega) hn (fun _ => deal_readable hx ha) (fun h => absurd h hsw) hj hlen no unfit fun hr st M f P hf t => ?_
+  refine law_enter h (by omega) hsw hpos signer.toNat_lt (fun hl => absurd hl (by omega)) (fun hl r tail Q' gone back => ?_)
+  refine deals_enter a t h rfl (fun i hi => ?_) once (by omega) h.bytes hx (hb hr.2) hh hc ?_ fun c hd M' f'' P' t' hf'' => ?_
+  · obtain ⟨j, h1, h2⟩ := hj i hi
+    rw [h2, toNat_word (by omega)]; omega
+  · exact fun i hi c h z => gone z (no' hr i hi c h z)
+  refine back _ _ ?_
+  rw [flag_of]
+  exact answer_enter (ok := (dealLaw (turnOf pos) signer c a).isSome = true) t' (by omega)
+    (fun i hi => by have := (t'.held i hi).high; omega) (hQ hr c hd _ Iff.rfl)
 
 end Knomosis.StepLaws

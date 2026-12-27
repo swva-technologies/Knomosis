@@ -17,20 +17,22 @@ kernel, which has no dependencies.  Nothing in the kernel imports it.
 |---|---|---|
 | `KnomosisStepVMRoot` | `SmtMultiVerifier._join` | `join_enter`: it returns `join`, for all inputs; `joinHash_wordBytes`: `join` is the specification's `joinHash` over keccak-256 |
 | `KnomosisStepVMRoot` | `SmtMultiVerifier.roots`, once the opened cells are hashed | `roots_enter`: where the proof's arrays are in the call data, at least one cell is opened, there are at most 32 cells with the witnesses, and `SmtMultiProof.root` over keccak-256 gives the claimed root before, it returns the root after; everywhere else it reverts |
-| `KnomosisStepLaws` | the whole contract, from the first byte of a call | `room_answers` and `swap_answers`: on the opened cells of a room or swap action, it says whether the ledger's law applies, with the new value of each cell of a room or a swap, or it reverts and the cells make no state |
+| `KnomosisStepLaws` | the whole contract, from the first byte of a call | `room_answers`, `swap_answers` and `deal_answers`: on the opened cells of a room, swap or deal action, it says whether the action fits its cells and whether the ledger's law applies, with the new value of each cell of a room, a swap or a deal, or it reverts and the cells make no state |
 | `KnomosisStepVMRoot` | the whole contract, from the first byte of a call, with its call to `KnomosisStepLaws` | `contract_correct`: on a call that poses a step of the ledger, it returns the root that `verifierPostRootMultiWith` over keccak-256 computes and whether the action applies, or it reverts and the call holds no readable bundle that the verifier accepts; `honest_short`: no honest bundle is too long for it |
 
-The theorems are about runs that do not halt exceptionally.  A run that is
-out of gas or stack is a revert to its caller.  `contract_correct` assumes that
-keccak-256 has no collision among one call's own inputs, and that the call
-to `KnomosisStepLaws` runs that contract's bytes and does not halt
-exceptionally (`LawsInPlace`).
+The theorems are about runs that do not halt exceptionally, under any gas
+rules, those of EIP-8037 included.  A run that is out of gas or stack is a
+revert to its caller.  `contract_correct` assumes that keccak-256 has no
+collision among one call's own inputs (`CollisionFree`), that slot 0 holds an
+address where a call runs the bytes of `KnomosisStepLaws` and does not halt
+exceptionally (`LawsInPlace`), and, for a juror's ballot, that the ledger's
+hash of the seat is its keccak-256 (`DrawAgrees`).
 
 ## How it works
 
-1. `lift.sh` builds the contract and runs Blanc's `lift.py`, which turns
-   the bytes into a program with functions and a certificate that the two
-   agree.  Neither is trusted.
+1. `lift.sh` builds the contracts as a deployment does (`make step-verifier`)
+   and runs Blanc's `lift.py`, which turns the bytes into a program with
+   functions and a certificate that the two agree.  Neither is trusted.
 2. Lean's kernel checks the certificate (`cert_check`).
 3. `Knomosis/Evm/Interp.lean` runs such a program without counting gas, and
    `Sound.lean` proves that every run of the bytes that does not halt
@@ -52,4 +54,6 @@ of memory and, the first time, 45 minutes on four cores.  Mathlib comes
 compiled from its cache.  Afterwards `lake build` checks what changed.
 
 When a contract's bytes change, `lift.sh` numbers its functions anew.  The
-names in `Knomosis/<contract>/` say which number is which function.
+names in `Knomosis/<contract>/` say which number is which function.  The new
+bytes' hash goes in `solidity/script/DeploySepolia.s.sol`, which deploys no
+others; `check.sh` compares the two and prints the hash to write there.

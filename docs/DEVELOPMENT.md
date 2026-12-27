@@ -168,8 +168,8 @@ crates against `Cargo.lock`. An outbound network policy must permit
 
 **For a public-testnet deployment ([§10.5](#105-deploying-to-a-public-testnet-sepolia)).**
 The build/test stacks above need nothing extra, but *broadcasting* to Sepolia
-additionally requires a **funded Sepolia deployer EOA** private key (4
-test-ETH cover the nine deploys, ≈182M gas in total, at 20 gwei), a
+additionally requires a **funded Sepolia deployer EOA** private key (5
+test-ETH cover the nine deploys, ≈214M gas in total, at 20 gwei), a
 **Sepolia RPC endpoint**
 (`SEPOLIA_RPC_URL`), and — for source-verification — an **Etherscan API key**
 (`ETHERSCAN_API_KEY`). See [§5.8](#58-deploy-time-environment-variables) for the
@@ -1038,6 +1038,10 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   along a run, as the indexer has to hold them.
 - `swaps-rounds`, `runtime-swap-reachable` — swap rounds, alone and through
   the runtime.
+- `crosscheck-deal-records` — the cells of jury pools, places, deals and
+  ballots along a run, as the indexer has to hold them.
+- `deals-laws`, `runtime-deal-reachable` — deals and juries, alone and
+  through the runtime.
 - `runtime-exit` — what the bridge pays once the chain is closed.
 - `faultproof-state-root` — the published root moves with every
   sub-state, and the bridge mirror fields round-trip.

@@ -54,11 +54,11 @@ theorem roomDatum_of_cellDatum {es es' : ExtendedState} {t : CellTag}
     roomDatum es.governance t = roomDatum es'.governance t := by
   cases t <;> first | rfl | exact h
 
-/-- A room action writes room cells and balances, nothing else. -/
+/-- A room action writes room cells and balances, and a deal it opens. -/
 theorem not_mem_roomAction_writeCells {t : CellTag} (signer : ActorId) (a : RoomAction)
-    (h_room : t.isRoom = false) (h_balance : ∀ r x, t ≠ .balance r x) :
-    t ∉ RoomAction.writeCells signer a := by
-  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;>
+    (h_room : t.isRoom = false) (h_balance : ∀ r x, t ≠ .balance r x)
+    (h_deal : ∀ d, t ≠ .deal d) : t ∉ RoomAction.writeCells signer a := by
+  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
     cases t <;> simp_all [RoomAction.writeCells, CellTag.isRoom]
 
 /-- And it reads room cells only. -/
@@ -76,7 +76,7 @@ theorem roomDatum_apply_of_not_written {now : Turn} {signer : ActorId} {g g' : G
   have erase_ne {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp] [Std.LawfulEqCmp cmp]
       (m : Std.TreeMap κ α cmp) {k k' : κ} (hk : k' ≠ k) : (m.erase k)[k']? = m[k']? := by
     rw [Std.TreeMap.getElem?_erase, ite_eq_right fun he => hk (Std.LawfulEqCmp.eq_of_compare he).symm]
-  rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _⟩
+  rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩
   all_goals
     simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard,
       Option.pure_def, Option.some.injEq] at h
@@ -96,7 +96,7 @@ theorem roomDatum_apply_congr (now : Turn) (signer : ActorId) {g g' : Governance
       roomDatum g t = roomDatum g' t) :
     ∀ t ∈ RoomAction.writeCells signer a ++ RoomAction.readCells signer a,
       (a.apply now signer g).map (roomDatum · t) = (a.apply now signer g').map (roomDatum · t) := by
-  rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;>
+  rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
     simp only [RoomAction.writeCells, RoomAction.readCells, roomDatum, List.cons_append,
       List.nil_append, List.append_nil, List.mem_cons, List.not_mem_nil, or_false,
       forall_eq_or_imp, forall_eq, CellDatum.room.injEq, CellDatum.role.injEq,
@@ -138,7 +138,7 @@ theorem nextGovernance_congr (now : Turn) (a : Action) (signer : ActorId)
       · exact .inr (.inr (.inr ht)))
     have h_some : (ra.apply now signer g).isSome = (ra.apply now signer g').isSome := by
       obtain ⟨t, ht⟩ : ∃ t, t ∈ RoomAction.writeCells signer ra := by
-        rcases ra with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _⟩ <;> exact ⟨_, List.mem_cons_self⟩
+        rcases ra with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> exact ⟨_, List.mem_cons_self⟩
       simpa using congrArg Option.isSome (key t (List.mem_append_left _ ht))
     refine ⟨h_some, fun t ht => ?_⟩
     simp only [nextGovernance]

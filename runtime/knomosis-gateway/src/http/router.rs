@@ -18,7 +18,7 @@
 //!
 //! **Surface (G1.2b → G3.3).**  The operational endpoints plus the 405 +
 //! `Allow` discipline and the `/v1` prefix, the read routes (accounts,
-//! balances, budgets, pools, rooms, proposals and swap rounds), `POST /v1/actions` (G2), and the
+//! balances, budgets, pools, rooms, proposals, swap rounds and deals), `POST /v1/actions` (G2), and the
 //! `GET /v1/events` page with its `since` / `limit` / repeatable
 //! `type` query parameters (G3.3) and the live SSE stream
 //! (`GET /v1/events/stream`, G3.5).
@@ -78,6 +78,37 @@ pub enum Route {
     ActorOrders {
         /// The actor id from the path.
         actor: u64,
+    },
+    /// `GET /v1/actors/{actor}/deals` — an account's open deals.
+    ActorDeals {
+        /// The actor id from the path.
+        actor: u64,
+    },
+    /// `GET /v1/deals/{payer}/{deal}` — an open deal.
+    Deal {
+        /// The payer from the path.
+        payer: u64,
+        /// The payer's number for the deal from the path.
+        deal: u64,
+    },
+    /// `GET /v1/deals/{payer}/{deal}/jury` — who is drawn to decide it.
+    Jury {
+        /// The payer from the path.
+        payer: u64,
+        /// The payer's number for the deal from the path.
+        deal: u64,
+    },
+    /// `GET /v1/juries/{pool}` — a pool of jurors.
+    JuryPool {
+        /// The pool from the path.
+        pool: u64,
+    },
+    /// `GET /v1/juries/{pool}/places/{place}` — a place in it.
+    JuryPlace {
+        /// The pool from the path.
+        pool: u64,
+        /// The place from the path.
+        place: u64,
     },
     /// `GET /v1/swaps` — the running swap round.
     Swaps,
@@ -305,8 +336,9 @@ pub fn apply_conditional(outcome: RouteOutcome, if_none_match: Option<&str>) -> 
 ///
 /// Surface:
 ///   * `GET /healthz` / `/readyz` / `/v1/info` / `/v1/limits` / `/v1/swaps` → the respective route.
-///   * `GET /v1/actors/{id}[/{balances[/{resource}]|budget|orders}]`,
+///   * `GET /v1/actors/{id}[/{balances[/{resource}]|budget|orders|deals}]`,
 ///     `/v1/addresses/{address}`, `/v1/rooms/{id}[/proposals/{id}]`,
+///     `/v1/deals/{payer}/{id}[/jury]`, `/v1/juries/{id}[/places/{id}]`,
 ///     `/v1/withdrawals/{id}` → the reads.
 ///   * `GET /v1/pools/{id}?resource={0|1}` → [`Route::Pool`].
 ///   * a known path with a non-permitted method → [`Route::MethodNotAllowed`].
@@ -336,8 +368,8 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
 }
 
 /// Parse the read paths that name records: accounts, balances, budgets,
-/// orders, rooms, proposals and withdrawals.  `None` where the path has none
-/// of their shapes
+/// orders, deals, juries, rooms, proposals and withdrawals.  `None` where the
+/// path has none of their shapes
 /// (→ 404); a method other than `GET` is a 405 and a malformed id a 400.
 fn route_v1_records(method: &str, path: &str) -> Option<Route> {
     let segs: Vec<&str> = path
@@ -356,6 +388,20 @@ fn route_v1_records(method: &str, path: &str) -> Option<Route> {
         }),
         ["actors", actor, "budget"] => id("actor", actor).map(|actor| Route::ActorBudget { actor }),
         ["actors", actor, "orders"] => id("actor", actor).map(|actor| Route::ActorOrders { actor }),
+        ["actors", actor, "deals"] => id("actor", actor).map(|actor| Route::ActorDeals { actor }),
+        ["deals", payer, deal] => id("payer", payer).and_then(|payer| {
+            let deal = id("deal", deal)?;
+            Ok(Route::Deal { payer, deal })
+        }),
+        ["deals", payer, deal, "jury"] => id("payer", payer).and_then(|payer| {
+            let deal = id("deal", deal)?;
+            Ok(Route::Jury { payer, deal })
+        }),
+        ["juries", pool] => id("pool", pool).map(|pool| Route::JuryPool { pool }),
+        ["juries", pool, "places", place] => id("pool", pool).and_then(|pool| {
+            let place = id("place", place)?;
+            Ok(Route::JuryPlace { pool, place })
+        }),
         ["addresses", address] => parse_address(address)
             .map(|address| Route::AddressAccount { address })
             .ok_or_else(|| format!("invalid address {address:?}")),
@@ -570,6 +616,21 @@ mod tests {
         };
         assert_eq!((parsed[0], parsed[19]), (0x7e, 0xdf));
         assert_eq!(r("GET", "/v1/rooms/1"), Route::Room { room: 1 });
+        let deal = |payer, deal| Route::Deal { payer, deal };
+        assert_eq!(r("GET", "/v1/deals/7/0"), deal(7, 0));
+        assert_eq!(
+            r("GET", "/v1/deals/7/2/jury"),
+            Route::Jury { payer: 7, deal: 2 }
+        );
+        assert_eq!(
+            r("GET", "/v1/actors/7/deals"),
+            Route::ActorDeals { actor: 7 }
+        );
+        assert_eq!(r("GET", "/v1/juries/4"), Route::JuryPool { pool: 4 });
+        assert_eq!(
+            r("GET", "/v1/juries/4/places/9"),
+            Route::JuryPlace { pool: 4, place: 9 }
+        );
         assert_eq!(
             r("GET", "/v1/rooms/1/proposals/3"),
             Route::Proposal {
@@ -583,6 +644,9 @@ mod tests {
             "/v1/withdrawals/x",
             "/v1/rooms/-1",
             "/v1/rooms/1/proposals/x",
+            "/v1/deals/1/x",
+            "/v1/deals/x/1/jury",
+            "/v1/juries/1/places/x",
             "/v1/addresses/7E5f",
             "/v1/addresses/0x7e",
             &address.replace("7E", "7G"),

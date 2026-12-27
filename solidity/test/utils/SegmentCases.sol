@@ -39,11 +39,18 @@ abstract contract SegmentCases is SlotSigner {
         bytes32 root;
     }
 
+    /// @notice What L1 drew for a period, its lowest 8 bytes.
+    struct Draw {
+        uint256 period;
+        uint256 random;
+    }
+
     /// @notice Lean's `segmentLine`.
     struct SegmentCase {
         bytes policyTable;
         bytes32 deploymentId;
         uint256 turn;
+        Draw[] draws;
         uint256 segment;
         bytes32 pre;
         bytes32 post;
@@ -60,6 +67,8 @@ abstract contract SegmentCases is SlotSigner {
 
     /// How many actions `_sign` has signed.
     uint256 internal signed;
+    /// How many ballots name a draw of L1's.
+    uint256 internal ballots;
 
     constructor() {
         for (uint256 secret = 1; secret <= KEYS; ++secret) {
@@ -86,8 +95,8 @@ abstract contract SegmentCases is SlotSigner {
         for (uint256 i = 0; slot < end; ++i) {
             Piece memory p = c.pieces[i];
             if (p.kind == 2 && slot == p.first) {
-                (bool found, uint8 kind,) = this.readAction(p.data);
-                if (found && StepWrites.isAdjudicable(kind)) ++steps;
+                (bool found, uint8 kind, bytes memory fields) = this.readAction(p.data);
+                if (found && _runs(c, kind, fields)) ++steps;
             }
             if (p.kind % 2 == 0) {
                 slot = p.end;
@@ -96,11 +105,27 @@ abstract contract SegmentCases is SlotSigner {
             bytes32[] memory elements = _elements(p.data);
             for (; slot < end && slot < p.end; ++slot) {
                 SlotReader.Posted memory a = SlotReader.read(elements, 4 * (slot - p.first));
-                if (!a.found || !StepWrites.isAdjudicable(a.kind)) continue;
+                if (!a.found || !_runs(c, a.kind, a.fields)) continue;
                 StepWrites.OpenedCell[] memory cells = c.steps[steps++].opened;
                 if (keccak256(a.approval.signature) == mark) _signFor(c, p, slot - p.first, a, cells);
             }
         }
+    }
+
+    /// @dev Whether the refuter opens the cells of an action.
+    function _runs(SegmentCase memory c, uint8 kind, bytes memory fields)
+        private
+        returns (bool)
+    {
+        if (kind != 40) return StepWrites.isAdjudicable(kind);
+        (uint256 period, uint64 random) = StepWrites.namedDraw(fields);
+        for (uint256 i = 0; i < c.draws.length; ++i) {
+            if (c.draws[i].period == period && c.draws[i].random == random) {
+                ++ballots;
+                return period <= c.turn / 60 && c.turn / 60 < period + 32;
+            }
+        }
+        return false;
     }
 
     function readAction(bytes calldata short) external pure returns (bool, uint8, bytes memory) {

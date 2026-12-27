@@ -323,24 +323,27 @@ whole transactions, their data and the KZG precompile's gas included:
 
 | Four slots of | Gas | Data |
 |---|---|---|
-| Swap orders | 8.23M | 110.0 KB |
-| Orders whose signatures do not count | 8.21M | 109.9 KB |
-| Swap settlements | 7.72M | 100.9 KB |
-| A deposit, a queued action and swaps | 7.67M | 103.7 KB |
-| Budget bought for somebody else | 7.59M | |
-| A 2 KB action after three others | 7.46M | |
-| Votes | 6.90M | |
-| Transfers | 6.17M | 75.0 KB |
-| Nothing | 1.04M | |
-| One order at the deepest path the tree allows | 5.76M | 100.5 KB |
+| Deals that close | 8.30M | 103.1 KB |
+| Swap orders | 8.25M | 109.8 KB |
+| Orders whose signatures do not count | 8.25M | 109.6 KB |
+| Jurors' ballots | 8.20M | 102.3 KB |
+| Swap settlements | 7.77M | 100.9 KB |
+| A deposit, a queued action and swaps | 7.70M | 103.7 KB |
+| Budget bought for somebody else | 7.62M | 96.2 KB |
+| Appeals to a larger jury | 7.58M | 94.0 KB |
+| A 2 KB action after three others | 7.50M | 96.7 KB |
+| Votes | 6.98M | 84.7 KB |
+| Transfers | 6.20M | 75.0 KB |
+| Nothing | 1.06M | 8.3 KB |
+| One order at the deepest path the tree allows | 5.77M | 100.5 KB |
 | DG.7's bound | 15M | 120 KB |
 | L1's limit | 16.8M (EIP-7825) | 128 KB (relay limit of nodes) |
 
 The attacker has ground each cell's key at 2^64 hashes, against a state of
-4 billion cells.  `Tests dear-segments` builds the 34 cases,
+4 billion cells.  `Tests dear-segments` builds the 45 cases,
 `solidity/test/DearRefutations.t.sol` refutes each and checks both limits,
 and the gas baseline holds the first and the last but two.  An honest watcher
-that defends the chain against the dearest one pays 0.82 ETH at 100 gwei
+that defends the chain against the dearest one pays 0.83 ETH at 100 gwei
 and gets it back from the bond.
 
 Under the Glamsterdam rules transaction data has a floor of 64 gas a byte,

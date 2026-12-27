@@ -115,7 +115,7 @@ def story : CommittedState × List Case := Gen.run' (seed := 23) do
   let cs := CommittedState.of (← genLedger)
   let mut book : PayoutBook := {}
   let mut cases := #[]
-  for _ in List.range 600 do
+  for _ in List.range 800 do
     let (case, next) ← genCase cs book
     book := next
     cases := cases.push case

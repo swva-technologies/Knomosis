@@ -83,6 +83,7 @@ fn a_turn_is_followed() {
         stop: 3272,
         lease: 60,
         fees: PostingFees::default(),
+        draws: Vec::new(),
         entries: vec![InboxEntry {
             slot: 0,
             account: 0,

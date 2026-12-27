@@ -107,14 +107,31 @@ def forgeBytes (bs : ByteArray) : Gen ByteArray := do
   let d ← range 1 255
   pure (if bs.size = 0 then ⟨#[UInt8.ofNat d]⟩ else bs.set! i (bs.get! i ^^^ UInt8.ofNat d))
 
-/-- Damage a cell value where a decoder looks: a tag, a head of 9 bytes
+/-- Where the tags of a cell value stand: numbers take 9 bytes, amounts 33,
+    and strings what their length says. -/
+def heads (bs : ByteArray) : List Nat :=
+  go 0 (bs.size / 9)
+where
+  /-- The tags from `at_` on. -/
+  go (at_ : Nat) : Nat → List Nat
+    | 0 => []
+    | fuel + 1 =>
+      if bs.size ≤ at_ then [] else
+        let length := match bs.get! at_ with
+          | 2 => 9 + (bs.get! (at_ + 1)).toNat
+          | 6 => 33
+          | _ => 9
+        at_ :: go (at_ + length) fuel
+
+/-- Damage a cell value where a decoder looks: a tag, a number
     set to zero or to a number near its greatest, or the length.  The
     greatest itself is left out: a counter there would wrap, which
     `ExtendedState.CanonicalBounds` rules out of every reached state. -/
 def damageBytes (bs : ByteArray) : Gen ByteArray := do
-  let head := 9 * (← below (bs.size / 9))
+  let head ← pick 0 (heads bs)
+  let width := if bs.size ≠ 0 && bs.get! head = 6 then 32 else 8
   let fill (b : UInt8) : ByteArray :=
-    (List.range 8).foldl (fun acc i => if head + 1 + i < acc.size
+    (List.range width).foldl (fun acc i => if head + 1 + i < acc.size
       then acc.set! (head + 1 + i) b else acc) bs
   weighted (forgeBytes bs)
     [ (2, pure (if bs.size = 0 then bs else bs.set! head 0xFF)),
@@ -194,7 +211,10 @@ def Mutation.apply (es : ExtendedState) (b : MultiBundle) :
       let ws := b.proof.witnesses ++ [(smtCellKey hashBytes t, hashBytes v)]
       pure (some { b with proof := { b.proof with witnesses := ws } })
   | .damagedCell => do
-      let i ← below b.cells.length
+      -- Often a deal or a proposal, which have the most fields.
+      let kind ← pick 25 [17, 25]
+      let i ← weighted (below b.cells.length)
+        [(1, below b.cells.length), (1, pure (b.cells.findIdx (·.1.kindIndex = kind) % b.cells.length))]
       let some (t, v) := b.cells[i]? | pure none
       pure (some { b with cells := b.cells.set i (t, ← damageBytes v) })
   | .shortFields | .unnamedField => pure (some b)
@@ -220,7 +240,7 @@ structure Attempt where
 /-- The kinds the step verifier reads fields of, all of a fixed length
     but for the key at the end of 4. -/
 def fieldKinds : List Nat :=
-  [0, 1, 2, 4, 5, 13, 14, 19, 20, 25, 26, 27, 28, 29, 30, 31, 32]
+  [0, 1, 2, 4, 5, 13, 14, 19, 20, 25, 26, 27, 28, 29, 30, 31, 32] ++ List.range' 33 10
 
 /-- The case's action as the ledger runs it: signed, or from the inbox. -/
 def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=

@@ -165,7 +165,8 @@ contract KnomosisInboxTest is InboxTestBase {
         assertEq(inbox.drawOf(3), 1, "0 would mean no draw");
     }
 
-    /// Nothing is written for a period 128 after the marker.
+    /// Nothing is written for a period 128 after the marker, and a settled one
+    /// goes 160 after it.
     function test_no_draw_into_an_unsettled_periods_place() public {
         _goto(126 * PERIOD);
         inbox.draw();
@@ -176,6 +177,9 @@ contract KnomosisInboxTest is InboxTestBase {
         _goto(127 * PERIOD);
         inbox.draw();
         assertEq(inbox.drawOf(128), 2);
+        assertFalse(inbox.hasBatch(0), "kept for 32 periods after it settled");
+        _settleAndDraw(160);
+        assertEq(inbox.drawOf(160), 2);
         vm.expectRevert(KnomosisInbox.Gone.selector);
         inbox.hasBatch(0);
     }
@@ -186,12 +190,12 @@ contract KnomosisInboxTest is InboxTestBase {
         _drawFor(1);
         _post(60, 37);
         _claimAndSettle(1, 1);
-        _settleAndDraw(129);
-        uint256 later = 129 * 60;
+        _settleAndDraw(161);
+        uint256 later = 161 * 60;
 
         // One lap on nothing was posted yet, and the old one is still there.
         assertEq(inbox.slots(later), 0);
-        assertFalse(inbox.hasBatch(129));
+        assertFalse(inbox.hasBatch(161));
         assertEq(inbox.slots(60), 37);
         _goto((later + 1) * 30 + 25);
         _assertBatch(inbox.batch(later, 0, _record(60)), 0, 0, 3272);
@@ -211,12 +215,12 @@ contract KnomosisInboxTest is InboxTestBase {
         _drawFor(1);
         _post(60, 5);
         _claimAndSettle(1, 1);
-        _settleAndDraw(129);
-        _goto(129 * PERIOD + 1);
+        _settleAndDraw(161);
+        _goto(161 * PERIOD + 1);
         vm.blobhashes(_blobs(2, 1));
         vm.startStateDiffRecording();
         vm.prank(even);
-        inbox.post(129 * 60, 1);
+        inbox.post(161 * 60, 1);
         Vm.AccountAccess[] memory seen = vm.stopAndReturnStateDiff();
         uint256 writes = 0;
         for (uint256 i = 0; i < seen.length; ++i) {
