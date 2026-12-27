@@ -22,6 +22,9 @@
 #   live_claims       some people claim false roots
 #   live_chaos        L1 is hard to reach besides, and takes blocks back
 #
+# `scripts/e2e.sh -- COMMAND...` gives such an L1 to a command instead, for the
+# clients of the gateway: it finds the deployment in KNOMOSIS_L1_MANIFEST.
+#
 # KNOMOSIS_PRODUCTION_BINARY is such a `knomosis`; without it
 # scripts/verify_release_crypto.sh builds one.  Needs foundry, cargo and jq, and
 # port 8545.  Some ten minutes, half of them for the binary.
@@ -49,6 +52,11 @@ export FOUNDRY_OFFLINE=true
 NODE=
 trap '[ -z "${NODE}" ] || kill "${NODE}" 2>/dev/null || true' EXIT
 
+RUN=()
+if [ "${1:-}" = -- ]; then
+    RUN=("${@:2}")
+    set -- "$2"
+fi
 [ $# -gt 0 ] || set -- live_stack production_kernel live_l1 live_sequencers live_postings live_claims live_chaos
 # The programs that live_stack starts.
 ( cd "${ROOT}/runtime" && cargo build -p knomosis-host -p knomosis-l1 -p knomosis-indexer -p knomosis-gateway )
@@ -67,7 +75,11 @@ for test in "$@"; do
 
     rm -f "${KNOMOSIS_L1_MANIFEST}"
     make -C "${ROOT}/solidity" deploy-local
-    ( cd "${ROOT}/runtime" && cargo test -p knomosis-l1 --test "${test}" -- --nocapture )
+    if [ ${#RUN[@]} -gt 0 ]; then
+        "${RUN[@]}"
+    else
+        ( cd "${ROOT}/runtime" && cargo test -p knomosis-l1 --test "${test}" -- --nocapture )
+    fi
     kill "${NODE}"
     wait "${NODE}" || true
     NODE=

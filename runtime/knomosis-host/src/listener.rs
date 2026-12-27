@@ -644,17 +644,13 @@ where
         if stop.load(Ordering::Relaxed) || dead.load(Ordering::Relaxed) {
             break;
         }
-        // A FRESH end-to-end deadline per request: the connection may
-        // live indefinitely across many pipelined frames, but each
-        // individual frame's read is wall-clock-bounded (the
-        // slow-loris defence — a trickling client resets the socket's
-        // per-read timeout forever, this deadline it cannot reset).
-        // An idle client still ends via the socket timeout below
-        // (`WouldBlock`/`TimedOut` → graceful close): the deadline
-        // only fires when reads keep making progress too slowly, which
-        // is a protocol error (`ParseError`), not a clean close.
-        let read_deadline = read_deadline_from(Instant::now(), config.bounded_connection_timeout());
-        match reader.read_next_with_deadline(&mut read_half, read_deadline) {
+        // Each frame's read is bounded; the wait for it is not part of that
+        // (see `read_next_frame`).
+        match read_next_frame(
+            &mut reader,
+            &mut read_half,
+            config.bounded_connection_timeout(),
+        ) {
             Ok((signer_hint, payload)) => {
                 let pending = dispatch(handle, config, conn_id, signer_hint, payload);
                 if resp_tx.send(pending).is_err() {
@@ -694,6 +690,101 @@ where
     let _ = writer.join();
     tracing::debug!(served, "persistent connection closed");
     HandleOutcome::PersistentClosed { served }
+}
+
+/// Read the next frame of a persistent connection, which may live
+/// indefinitely across many of them.
+///
+/// The wait for a frame's first byte is bounded by the socket's own
+/// timeout.  The frame then has `timeout` from that byte on: a trickling
+/// client resets the socket's timeout forever, and this deadline it cannot
+/// reset.  Were the deadline to run from the start of the wait, a frame that
+/// arrives as an idle connection is about to be closed would be answered
+/// with a `ParseError`, though nothing is wrong with it.
+fn read_next_frame<R: Read>(
+    reader: &mut ConnReader,
+    read_half: &mut R,
+    timeout: Duration,
+) -> Result<(SignerHint, Vec<u8>), FrameError> {
+    let mut first = [0_u8];
+    loop {
+        match read_half.read(&mut first) {
+            Ok(0) => return Err(FrameError::EofBeforeHeader),
+            Ok(_) => break,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(FrameError::Io(e)),
+        }
+    }
+    let deadline = read_deadline_from(Instant::now(), timeout);
+    reader.read_next_with_deadline(&mut first.as_slice().chain(read_half), deadline)
+}
+
+#[cfg(test)]
+mod next_frame_tests {
+    use super::read_next_frame;
+    use crate::frame::{encode_frame, ConnReader, FrameError};
+    use std::io::Read;
+    use std::time::Duration;
+
+    const TIMEOUT: Duration = Duration::from_millis(50);
+
+    /// A client that is silent before the byte at `pause_at`, for longer than
+    /// the timeout, and sends one byte at a time.
+    struct Pausing {
+        bytes: std::vec::IntoIter<u8>,
+        pause_at: usize,
+        sent: usize,
+    }
+
+    impl Read for Pausing {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if self.sent == self.pause_at {
+                std::thread::sleep(TIMEOUT * 2);
+            }
+            self.sent += 1;
+            Ok(self.bytes.next().map_or(0, |byte| {
+                buf[0] = byte;
+                1
+            }))
+        }
+    }
+
+    fn paused_at(pause_at: usize) -> Pausing {
+        let mut bytes = encode_frame(b"one").unwrap();
+        bytes.extend(encode_frame(b"two").unwrap());
+        Pausing {
+            bytes: bytes.into_iter(),
+            pause_at,
+            sent: 0,
+        }
+    }
+
+    /// The wait before a frame is not held against it.
+    #[test]
+    fn a_frame_after_a_long_wait_is_read() {
+        for pause_at in [0, 7] {
+            let mut reader = ConnReader::new();
+            let mut client = paused_at(pause_at);
+            for payload in [b"one", b"two"] {
+                let (_, read) = read_next_frame(&mut reader, &mut client, TIMEOUT).unwrap();
+                assert_eq!(read, payload);
+            }
+            assert!(matches!(
+                read_next_frame(&mut reader, &mut client, TIMEOUT),
+                Err(FrameError::EofBeforeHeader)
+            ));
+        }
+    }
+
+    /// A frame that takes too long once it has begun is refused.
+    #[test]
+    fn a_frame_that_trickles_is_refused() {
+        let mut reader = ConnReader::new();
+        assert!(matches!(
+            read_next_frame(&mut reader, &mut paused_at(2), TIMEOUT),
+            Err(FrameError::DeadlineExceeded)
+        ));
+    }
 }
 
 /// The writer half of [`run_persistent`]: drain `resp_rx` in order,

@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c02db3ea95f2af3c84e30842208178b42b13c2e6f578827444769d5341dcc4fc"
+    "source_digest": "cca66d7d541f851daa78de863d67c91f63738710191ee5a888c176ada30de051"
   },
   "summary": {
     "module_count": 199,
-    "declaration_count": 4530
+    "declaration_count": 4540
   },
   "modules": [
     {
@@ -17665,12 +17665,12 @@
     {
       "module": "runtime::knomosis-gateway::src::submit::pool",
       "path": "runtime/knomosis-gateway/src/submit/pool.rs",
-      "declaration_count": 31,
+      "declaration_count": 32,
       "declarations": [
         {
           "kind": "enum",
           "name": "SubmitError",
-          "line": 43,
+          "line": 47,
           "called": [
             "ResponseError",
             "from"
@@ -17679,7 +17679,7 @@
         {
           "kind": "struct",
           "name": "HostPool",
-          "line": 66,
+          "line": 70,
           "called": [
             "addr",
             "in_flight"
@@ -17688,13 +17688,13 @@
         {
           "kind": "impl",
           "name": "HostPool",
-          "line": 81,
+          "line": 85,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 85,
+          "line": 89,
           "called": [
             "addr",
             "in_flight",
@@ -17705,7 +17705,7 @@
         {
           "kind": "fn",
           "name": "submit",
-          "line": 111,
+          "line": 115,
           "called": [
             "Err",
             "SubmitError",
@@ -17724,7 +17724,7 @@
         {
           "kind": "fn",
           "name": "in_flight",
-          "line": 144,
+          "line": 148,
           "called": [
             "load"
           ]
@@ -17732,7 +17732,7 @@
         {
           "kind": "fn",
           "name": "idle_count",
-          "line": 150,
+          "line": 154,
           "called": [
             "len",
             "lock"
@@ -17741,7 +17741,7 @@
         {
           "kind": "fn",
           "name": "round_trip",
-          "line": 158,
+          "line": 162,
           "called": [
             "Attempt",
             "Err",
@@ -17757,7 +17757,7 @@
         {
           "kind": "fn",
           "name": "connect",
-          "line": 186,
+          "line": 190,
           "called": [
             "SubmitError",
             "addr",
@@ -17769,15 +17769,17 @@
         {
           "kind": "fn",
           "name": "pop_idle",
-          "line": 202,
+          "line": 206,
           "called": [
+            "conn",
+            "is_open",
             "lock"
           ]
         },
         {
           "kind": "fn",
           "name": "return_conn",
-          "line": 212,
+          "line": 222,
           "called": [
             "len",
             "lock",
@@ -17788,7 +17790,7 @@
         {
           "kind": "fn",
           "name": "acquire_permit",
-          "line": 225,
+          "line": 235,
           "called": [
             "Permit",
             "_",
@@ -17798,8 +17800,18 @@
         },
         {
           "kind": "fn",
+          "name": "is_open",
+          "line": 248,
+          "called": [
+            "_",
+            "conn",
+            "kind"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "is_timeout",
-          "line": 238,
+          "line": 262,
           "called": [
             "kind"
           ]
@@ -17807,7 +17819,7 @@
         {
           "kind": "enum",
           "name": "Attempt",
-          "line": 246,
+          "line": 270,
           "called": [
             "SubmitError",
             "VerdictResponse"
@@ -17816,7 +17828,7 @@
         {
           "kind": "struct",
           "name": "Permit",
-          "line": 258,
+          "line": 282,
           "called": [
             "HostPool",
             "pool"
@@ -17825,7 +17837,7 @@
         {
           "kind": "impl",
           "name": "Drop for Permit<'_>",
-          "line": 262,
+          "line": 286,
           "called": [
             "Permit",
             "_"
@@ -17834,7 +17846,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 263,
+          "line": 287,
           "called": [
             "in_flight",
             "pool"
@@ -17843,7 +17855,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 269,
+          "line": 293,
           "called": [
             "HostPool",
             "SubmitError",
@@ -17855,7 +17867,7 @@
         {
           "kind": "struct",
           "name": "MockHost",
-          "line": 284,
+          "line": 308,
           "called": [
             "accepted",
             "addr",
@@ -17866,13 +17878,13 @@
         {
           "kind": "impl",
           "name": "MockHost",
-          "line": 291,
+          "line": 315,
           "called": []
         },
         {
           "kind": "fn",
           "name": "start",
-          "line": 292,
+          "line": 316,
           "called": [
             "Err",
             "Verdict",
@@ -17895,7 +17907,7 @@
         {
           "kind": "fn",
           "name": "serve_conn",
-          "line": 333,
+          "line": 357,
           "called": [
             "Err",
             "Verdict",
@@ -17914,7 +17926,7 @@
         {
           "kind": "impl",
           "name": "Drop for MockHost",
-          "line": 368,
+          "line": 392,
           "called": [
             "MockHost"
           ]
@@ -17922,7 +17934,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 369,
+          "line": 393,
           "called": [
             "_",
             "handle",
@@ -17934,7 +17946,7 @@
         {
           "kind": "fn",
           "name": "pool_for",
-          "line": 377,
+          "line": 401,
           "called": [
             "HostPool",
             "MockHost",
@@ -17945,7 +17957,7 @@
         {
           "kind": "fn",
           "name": "round_trips_and_reuses_one_connection",
-          "line": 382,
+          "line": 406,
           "called": [
             "_",
             "accepted",
@@ -17962,7 +17974,7 @@
         {
           "kind": "fn",
           "name": "reason_round_trips",
-          "line": 397,
+          "line": 421,
           "called": [
             "host",
             "pool",
@@ -17974,7 +17986,7 @@
         {
           "kind": "fn",
           "name": "read_deadline_maps_to_timeout",
-          "line": 406,
+          "line": 430,
           "called": [
             "Err",
             "addr",
@@ -17988,7 +18000,7 @@
         {
           "kind": "fn",
           "name": "connect_failure_is_mapped",
-          "line": 418,
+          "line": 442,
           "called": [
             "Err",
             "_",
@@ -18002,7 +18014,7 @@
         {
           "kind": "fn",
           "name": "saturation_returns_saturated",
-          "line": 432,
+          "line": 456,
           "called": [
             "Err",
             "host",
@@ -18015,18 +18027,15 @@
         },
         {
           "kind": "fn",
-          "name": "reconnects_after_host_drops_idle_connection",
-          "line": 450,
+          "name": "reconnects_after_the_host_closes_an_idle_connection",
+          "line": 474,
           "called": [
             "accepted",
             "host",
             "idle_count",
             "load",
-            "ok",
             "pool",
             "pool_for",
-            "pop_idle",
-            "return_conn",
             "submit",
             "verdict"
           ]
@@ -24712,7 +24721,7 @@
     {
       "module": "runtime::knomosis-host::src::listener",
       "path": "runtime/knomosis-host/src/listener.rs",
-      "declaration_count": 71,
+      "declaration_count": 80,
       "declarations": [
         {
           "kind": "const",
@@ -25033,8 +25042,7 @@
             "payload",
             "persistent_writer_loop",
             "pipeline_capacity",
-            "read_deadline_from",
-            "read_next_with_deadline",
+            "read_next_frame",
             "reader",
             "saturating_add",
             "send",
@@ -25043,8 +25051,109 @@
         },
         {
           "kind": "fn",
+          "name": "read_next_frame",
+          "line": 703,
+          "called": [
+            "ConnReader",
+            "Err",
+            "FrameError",
+            "SignerHint",
+            "_",
+            "kind",
+            "read",
+            "read_deadline_from",
+            "read_next_with_deadline",
+            "reader"
+          ]
+        },
+        {
+          "kind": "mod",
+          "name": "next_frame_tests",
+          "line": 722,
+          "called": [
+            "ConnReader",
+            "FrameError",
+            "encode_frame"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "TIMEOUT",
+          "line": 728,
+          "called": []
+        },
+        {
+          "kind": "struct",
+          "name": "Pausing",
+          "line": 732,
+          "called": [
+            "bytes",
+            "sent"
+          ]
+        },
+        {
+          "kind": "impl",
+          "name": "Read for Pausing",
+          "line": 738,
+          "called": [
+            "Pausing"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "read",
+          "line": 739,
+          "called": [
+            "TIMEOUT",
+            "bytes",
+            "next",
+            "sent"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "paused_at",
+          "line": 751,
+          "called": [
+            "Pausing",
+            "bytes",
+            "encode_frame",
+            "extend",
+            "sent"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_frame_after_a_long_wait_is_read",
+          "line": 763,
+          "called": [
+            "Err",
+            "TIMEOUT",
+            "_",
+            "client",
+            "paused_at",
+            "payload",
+            "read",
+            "read_next_frame",
+            "reader"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_frame_that_trickles_is_refused",
+          "line": 780,
+          "called": [
+            "Err",
+            "TIMEOUT",
+            "paused_at",
+            "read_next_frame",
+            "reader"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "persistent_writer_loop",
-          "line": 704,
+          "line": 795,
           "called": [
             "PendingResponse",
             "bytes",
@@ -25056,7 +25165,7 @@
         {
           "kind": "mod",
           "name": "tcp",
-          "line": 722,
+          "line": 813,
           "called": [
             "ConnId",
             "ConnectionSlot",
@@ -25072,19 +25181,19 @@
         {
           "kind": "struct",
           "name": "TcpListener",
-          "line": 740,
+          "line": 831,
           "called": []
         },
         {
           "kind": "impl",
           "name": "TcpListener",
-          "line": 744,
+          "line": 835,
           "called": []
         },
         {
           "kind": "fn",
           "name": "bind",
-          "line": 750,
+          "line": 841,
           "called": [
             "addr"
           ]
@@ -25092,13 +25201,13 @@
         {
           "kind": "fn",
           "name": "local_addr",
-          "line": 758,
+          "line": 849,
           "called": []
         },
         {
           "kind": "fn",
           "name": "accept_loop",
-          "line": 771,
+          "line": 862,
           "called": [
             "Err",
             "HandlerConfig",
@@ -25125,7 +25234,7 @@
         {
           "kind": "fn",
           "name": "handle_single_connection",
-          "line": 873,
+          "line": 964,
           "called": [
             "ConnId",
             "ConnectionSlot",
@@ -25148,7 +25257,7 @@
         {
           "kind": "mod",
           "name": "tls",
-          "line": 914,
+          "line": 1005,
           "called": [
             "ConnId",
             "ConnectionSlot",
@@ -25163,7 +25272,7 @@
         {
           "kind": "struct",
           "name": "TlsListener",
-          "line": 931,
+          "line": 1022,
           "called": [
             "ServerConfig"
           ]
@@ -25171,13 +25280,13 @@
         {
           "kind": "impl",
           "name": "TlsListener",
-          "line": 936,
+          "line": 1027,
           "called": []
         },
         {
           "kind": "fn",
           "name": "bind",
-          "line": 942,
+          "line": 1033,
           "called": [
             "ServerConfig",
             "addr"
@@ -25186,13 +25295,13 @@
         {
           "kind": "fn",
           "name": "local_addr",
-          "line": 952,
+          "line": 1043,
           "called": []
         },
         {
           "kind": "fn",
           "name": "accept_loop",
-          "line": 961,
+          "line": 1052,
           "called": [
             "Err",
             "HandlerConfig",
@@ -25214,25 +25323,25 @@
         {
           "kind": "struct",
           "name": "DeadlineStream",
-          "line": 1052,
+          "line": 1143,
           "called": []
         },
         {
           "kind": "impl",
           "name": "DeadlineStream",
-          "line": 1058,
+          "line": 1149,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 1061,
+          "line": 1152,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Read for DeadlineStream",
-          "line": 1070,
+          "line": 1161,
           "called": [
             "DeadlineStream"
           ]
@@ -25240,7 +25349,7 @@
         {
           "kind": "fn",
           "name": "read",
-          "line": 1071,
+          "line": 1162,
           "called": [
             "Err",
             "_",
@@ -25253,7 +25362,7 @@
         {
           "kind": "impl",
           "name": "Write for DeadlineStream",
-          "line": 1094,
+          "line": 1185,
           "called": [
             "DeadlineStream"
           ]
@@ -25261,19 +25370,19 @@
         {
           "kind": "fn",
           "name": "write",
-          "line": 1095,
+          "line": 1186,
           "called": []
         },
         {
           "kind": "fn",
           "name": "flush",
-          "line": 1098,
+          "line": 1189,
           "called": []
         },
         {
           "kind": "fn",
           "name": "handle_tls_connection",
-          "line": 1103,
+          "line": 1194,
           "called": [
             "ConnId",
             "ConnectionSlot",
@@ -25297,7 +25406,7 @@
         {
           "kind": "mod",
           "name": "deadline_tests",
-          "line": 1149,
+          "line": 1240,
           "called": [
             "TcpListener"
           ]
@@ -25305,7 +25414,7 @@
         {
           "kind": "fn",
           "name": "idle_server_stream",
-          "line": 1158,
+          "line": 1249,
           "called": [
             "_",
             "addr",
@@ -25318,7 +25427,7 @@
         {
           "kind": "fn",
           "name": "read_past_the_deadline_is_timed_out_without_blocking",
-          "line": 1168,
+          "line": 1259,
           "called": [
             "checked_sub",
             "idle_server_stream",
@@ -25330,7 +25439,7 @@
         {
           "kind": "fn",
           "name": "an_idle_socket_read_is_bounded_by_the_deadline",
-          "line": 1184,
+          "line": 1275,
           "called": [
             "idle_server_stream",
             "read",
@@ -25341,7 +25450,7 @@
         {
           "kind": "mod",
           "name": "unix",
-          "line": 1209,
+          "line": 1300,
           "called": [
             "ConnId",
             "ConnectionSlot",
@@ -25357,7 +25466,7 @@
         {
           "kind": "struct",
           "name": "UnixListener",
-          "line": 1266,
+          "line": 1357,
           "called": [
             "path"
           ]
@@ -25365,7 +25474,7 @@
         {
           "kind": "fn",
           "name": "bind_socket",
-          "line": 1272,
+          "line": 1363,
           "called": [
             "Err",
             "kind",
@@ -25375,13 +25484,13 @@
         {
           "kind": "impl",
           "name": "UnixListener",
-          "line": 1302,
+          "line": 1393,
           "called": []
         },
         {
           "kind": "fn",
           "name": "bind",
-          "line": 1321,
+          "line": 1412,
           "called": [
             "bind_socket",
             "path"
@@ -25390,13 +25499,13 @@
         {
           "kind": "fn",
           "name": "path",
-          "line": 1331,
+          "line": 1422,
           "called": []
         },
         {
           "kind": "fn",
           "name": "accept_loop",
-          "line": 1340,
+          "line": 1431,
           "called": [
             "Err",
             "HandlerConfig",
@@ -25423,7 +25532,7 @@
         {
           "kind": "impl",
           "name": "Drop for UnixListener",
-          "line": 1414,
+          "line": 1505,
           "called": [
             "UnixListener"
           ]
@@ -25431,7 +25540,7 @@
         {
           "kind": "fn",
           "name": "drop",
-          "line": 1415,
+          "line": 1506,
           "called": [
             "Err",
             "kind",
@@ -25441,7 +25550,7 @@
         {
           "kind": "fn",
           "name": "handle_single_unix_connection",
-          "line": 1427,
+          "line": 1518,
           "called": [
             "ConnId",
             "ConnectionSlot",
