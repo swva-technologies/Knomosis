@@ -20,9 +20,13 @@
 //! it processed twice (the kernel nonce blocks the *replay*, but the
 //! client would then see the *second* verdict, not the first).  So the
 //! pool retries on a fresh connection **only** when the **write** failed
-//! (a stale idle connection the host had closed — the action never
-//! reached it).  A failure **after** a successful write is surfaced
-//! as-is; it is never retried.
+//! (the action never reached the host).  A failure **after** a successful
+//! write is surfaced as-is; it is never retried.
+//!
+//! **Stale connections.**  The host closes a connection that is idle for
+//! some seconds, and the first write to a closed one still succeeds: only
+//! the read after it fails.  So an idle connection is looked at before it
+//! is used, and dropped if the host has closed it.
 //!
 //! **Reconnect-on-drop.**  A connection is returned to the idle set only
 //! after a successful round-trip; any errored connection is dropped (its
@@ -199,12 +203,18 @@ impl HostPool {
         Ok(stream)
     }
 
-    /// Pop an idle connection for reuse, if any.
+    /// Pop an idle connection that the host has not closed, if any.
     fn pop_idle(&self) -> Option<TcpStream> {
-        self.idle
+        let mut idle = self
+            .idle
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .pop()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while let Some(conn) = idle.pop() {
+            if is_open(&conn) {
+                return Some(conn);
+            }
+        }
+        None
     }
 
     /// Return a healthy connection to the idle set (dropped if the set is
@@ -232,6 +242,20 @@ impl HostPool {
             Some(Permit { pool: self })
         }
     }
+}
+
+/// Whether the host still has an idle connection open.  It says nothing on one
+/// of its own accord, so there is nothing to read but the end.
+fn is_open(conn: &TcpStream) -> bool {
+    let silent = |conn: &TcpStream| {
+        conn.set_nonblocking(true)?;
+        let peeked = conn.peek(&mut [0]);
+        conn.set_nonblocking(false)?;
+        Ok::<_, std::io::Error>(
+            peeked.is_err_and(|error| error.kind() == std::io::ErrorKind::WouldBlock),
+        )
+    };
+    silent(conn).unwrap_or(false)
 }
 
 /// Whether an I/O error represents a deadline being exceeded (a
@@ -448,22 +472,14 @@ mod tests {
     }
 
     #[test]
-    fn reconnects_after_host_drops_idle_connection() {
+    fn reconnects_after_the_host_closes_an_idle_connection() {
         // First submit opens + pools a connection.
         let host = MockHost::start(Verdict::Ok, "", Duration::ZERO);
         let pool = pool_for(&host, 2, 2);
         assert!(pool.submit(b"a").is_ok());
         assert_eq!(pool.idle_count(), 1);
-        // Restart the host on the SAME port is not portable; instead,
-        // simulate a stale idle connection by shutting it down directly.
-        {
-            let idle = pool.pop_idle().expect("one idle");
-            idle.shutdown(std::net::Shutdown::Both).ok();
-            pool.return_conn(idle); // put the now-dead connection back
-        }
-        // The next submit finds the stale connection's write fails, then
-        // transparently reconnects and succeeds (no double-submit: the
-        // stale write never reached the host).
+        // The host closes it after 200 ms without a request.
+        thread::sleep(Duration::from_millis(600));
         let v = pool.submit(b"b").expect("verdict after reconnect");
         assert_eq!(v.verdict, Verdict::Ok);
         // Two connections accepted total (the original + the reconnect).
