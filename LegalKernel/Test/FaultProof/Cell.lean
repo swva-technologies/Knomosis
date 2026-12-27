@@ -56,6 +56,11 @@ def tests : List TestCase :=
         assertEq (expected := 19) (actual := CellTag.swapPool.kindIndex) "swapPool"
         assertEq (expected := 20) (actual := (CellTag.swapRound 5).kindIndex) "swapRound"
         assertEq (expected := 21) (actual := (CellTag.swapOrder 5 1 7).kindIndex) "swapOrder"
+        assertEq (expected := 22) (actual := (CellTag.juryPool 5).kindIndex) "juryPool"
+        assertEq (expected := 23) (actual := (CellTag.juryPlace 5 6).kindIndex) "juryPlace"
+        assertEq (expected := 24) (actual := (CellTag.dealCount 5).kindIndex) "dealCount"
+        assertEq (expected := 25) (actual := (CellTag.deal (5, 6)).kindIndex) "deal"
+        assertEq (expected := 26) (actual := (CellTag.ballot (5, 6) 7).kindIndex) "ballot"
     }
   , { name := "CellTag DecidableEq distinguishes balance keys"
     , body := do
@@ -142,7 +147,8 @@ def tests : List TestCase :=
           , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
           , .budget 7
           , .room 1, .role 1 7, .proposal 1 7, .vote 1 7 7
-          , .swapPool, .swapRound 1, .swapOrder 1 0 7 ]
+          , .swapPool, .swapRound 1, .swapOrder 1 0 7
+          , .juryPool 1, .juryPlace 1 7, .dealCount 7, .deal (7, 1), .ballot (7, 1) 7 ]
         for t in others do
           assertEq (expected := (getCellValue es t).toList)
             (actual := (getCellValue es' t).toList)
@@ -177,7 +183,9 @@ def tests : List TestCase :=
           , .bridgeNextWdId
           , .room 5, .role 5 6, .role 6 5, .proposal 5 6, .proposal 6 5
           , .vote 5 6 7, .vote 5 7 6, .vote 6 5 7
-          , .swapPool, .swapRound 5, .swapOrder 5 0 7, .swapOrder 5 1 7, .swapOrder 7 1 5 ]
+          , .swapPool, .swapRound 5, .swapOrder 5 0 7, .swapOrder 5 1 7, .swapOrder 7 1 5
+          , .juryPool 5, .juryPlace 5 6, .juryPlace 6 5, .dealCount 5, .deal (5, 6), .deal (6, 5)
+          , .ballot (5, 6) 7, .ballot (6, 5) 7, .ballot (5, 7) 6 ]
         for t in tags do
           assertEq (expected := 32) (actual := (smtCellKey LegalKernel.Runtime.hashBytes t).size)
             s!"key width for {repr t}"

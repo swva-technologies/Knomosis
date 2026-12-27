@@ -88,10 +88,11 @@ def tests : List TestCase :=
   , { name := "GP.7.1+GP.11.5: empty_assign_id_avoids_reserved (value-level)"
     , body := do
         -- The id `assign` issues for a fresh address is none of the
-        -- three reserved slots — the direct reservation guarantee.
+        -- four reserved slots — the direct reservation guarantee.
         let id := (AddressBook.empty.assign EthAddress.zero).snd
         assertThat (decide (id ≠ bridgeActor)) "assigned id ≠ bridgeActor"
         assertThat (decide (id ≠ gasPoolActor)) "assigned id ≠ gasPoolActor"
+        assertThat (decide (id ≠ courtActor)) "assigned id ≠ courtActor"
         assertThat (decide (id ≠ ammReserveActor)) "assigned id ≠ ammReserveActor"
     }
   , { name := "GP.7.1+GP.11.5: empty_assign_id_avoids_reserved term-level API"
@@ -99,6 +100,7 @@ def tests : List TestCase :=
         let _f : (addr : EthAddress) →
                  (AddressBook.empty.assign addr).snd ≠ bridgeActor ∧
                  (AddressBook.empty.assign addr).snd ≠ gasPoolActor ∧
+                 (AddressBook.empty.assign addr).snd ≠ courtActor ∧
                  (AddressBook.empty.assign addr).snd ≠ ammReserveActor :=
           empty_assign_id_avoids_reserved
         pure ()
@@ -210,6 +212,7 @@ def tests : List TestCase :=
                  4 ≤ b.nextActorId.toNat → b.lookup addr = none →
                  (b.assign addr).snd ≠ bridgeActor ∧
                  (b.assign addr).snd ≠ gasPoolActor ∧
+                 (b.assign addr).snd ≠ courtActor ∧
                  (b.assign addr).snd ≠ ammReserveActor :=
           fresh_assign_avoids_reserved
         pure ()

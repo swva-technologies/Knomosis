@@ -45,6 +45,11 @@ private def opening : RoomAction :=
   .openRoom 1 registrar steward charterHash exitAddress rule rule
 private def payout : Effect := .payout 1 9 40
 
+/-- A deal of room 1's, for which member 7 acts. -/
+def roomTerms : Deals.DealTerms :=
+  { text := charterHash, resource := 1, payer := treasuryOf 1, agent := 7, payee := 9, pool := 4
+    amount := 2 ^ 112 - 1, fallback := 40, last := 700, minPay := 10 }
+
 /-- One action of every kind and every effect, by kind. -/
 def sampleRoomActions : List RoomAction :=
   [ opening, .setRole 1 7 true, .setRole 1 7 false
@@ -53,7 +58,8 @@ def sampleRoomActions : List RoomAction :=
   , .castVote 1 0 .approve, .castVote 1 0 .reject, .castVote 1 0 .abstain
   , .cancelProposal 1 0
   , .enact 1 0 (.charter charterHash exitAddress rule rule), .enact 1 0 (.officers 7 8)
-  , .enact 1 0 (.payout 1 9 (2 ^ 255 + 1)) ]
+  , .enact 1 0 (.payout 1 9 (2 ^ 255 + 1))
+  , .propose 1 0 (.deal roomTerms), .enact 1 0 (.deal roomTerms) ]
 
 /-- Take the steps in order; `none` as soon as one is refused. -/
 private def run (g : GovernanceState) (steps : List (Turn × ActorId × RoomAction)) :

@@ -73,6 +73,12 @@ def corpusTags : List CellTag :=
   , .swapPool
   , .swapRound 5
   , .swapOrder 5 1 7
+  , .juryPool 5
+  , .juryPlace 5 6
+  , .dealCount 5
+  , .deal (5, 6)
+  , .deal (0xFFFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFE)
+  , .ballot (5, 6) 7
   ]
 
 /-- One corpus entry. -/

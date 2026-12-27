@@ -26,6 +26,7 @@ import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.VerifierWrites
 import LegalKernel.Test.Bridge.CrossCheck.Framework
+import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Framework
 import LegalKernel.Test.RetiredTags
 
@@ -468,8 +469,13 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
       -- What an enactment writes depends on the effect it names.
     , .room (.enact 5 6 (.charter charterHash .zero rule rule))
     , .room (.enact 5 6 (.officers 8 signer)), .room (.enact 5 6 (.payout 1 8 30))
+    , .room (.enact 5 6 (.deal { Deals.Laws.terms with payer := Governance.treasuryOf 5 }))
     , .sellBudget 2
-    , .swap (.order 5 0 30 1), .swap (.settle 5 1 8 30) ]
+    , .swap (.order 5 0 30 1), .swap (.settle 5 1 8 30)
+    , .deal (.openPool 5 30 40), .deal (.setPlace 5 6 8), .deal (.openDeal 6 Deals.Laws.terms)
+    , .deal (.accept (8, 6) 5), .deal (.offer (8, 6) 5 30 Deals.Laws.textHash 1 3)
+    , .deal (.ballot (8, 6) 5 false 1 2 3 4 .payer 1 3), .deal (.appeal (8, 6) 5 1 70)
+    , .deal (.close (8, 6) 5 1 9 10 11 12 13) ]
   probes.map (fun action =>
     let poster : ActorId := 6
     let st : LedgerAction := ⟨action, signer, .signed 0 .empty { charge := 1, poster, pay := 1 }⟩
@@ -510,7 +516,8 @@ def absentValueProbeTags : List CellTag :=
   , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
   , .budget 7
   , .room 1, .role 1 7, .proposal 1 0, .vote 1 0 7
-  , .swapPool, .swapRound 1, .swapOrder 1 0 7 ]
+  , .swapPool, .swapRound 1, .swapOrder 1 0 7
+  , .juryPool 1, .juryPlace 1 0, .dealCount 7, .deal (7, 0), .ballot (7, 0) 8 ]
 
 /-- The canonical absent bytes for every cell kind. -/
 def absentValueGoldens : List Test.Bridge.CrossCheck.Json :=

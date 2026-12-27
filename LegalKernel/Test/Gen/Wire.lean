@@ -60,9 +60,18 @@ def wireAddress : Gen EthAddress := do
 def wireRule : Gen Governance.VoteRule := do
   pure ⟨← wireId, ← wireId, ← wireId, ← wireId, ← wireId, ← wireId⟩
 
-/-- An effect of any of the three kinds. -/
+/-- An amount that a deal can hold. -/
+def wireDealAmount : Gen Amount := do pure (min (← wireNat 14) (Swaps.sizeLimit - 1))
+
+/-- A deal's terms. -/
+def wireTerms : Gen Deals.DealTerms := do
+  pure ⟨← wireBytes 32, ← wireId, ← wireId, ← wireId, ← wireId, ← wireId, ← wireDealAmount,
+    ← wireDealAmount, ← wireId, ← wireDealAmount⟩
+
+/-- An effect of any of the four kinds. -/
 def wireEffect : Gen Governance.Effect := do
-  match ← below 3 with
+  match ← below 4 with
+  | 3 => pure (.deal (← wireTerms))
   | 0 => pure (.charter (← wireBytes 32) (← wireAddress) (← wireRule) (← wireRule))
   | 1 => pure (.officers (← wireId) (← wireId))
   | _ => pure (.payout (← wireId) (← wireId) (← wireAmount))
@@ -106,7 +115,18 @@ def wireAction (kind : Nat) : Gen Action := do
   | 30 => pure (.room (.cancelProposal (← wireId) (← wireId)))
   | 31 => pure (.room (.enact (← wireId) (← wireId) (← wireEffect)))
   | 33 => pure (.swap (.order (← wireId) (← wireId) (← wireAmount) (← wireAmount)))
-  | _  => pure (.swap (.settle (← wireId) (← wireId) (← wireId) (← wireAmount)))
+  | 34 => pure (.swap (.settle (← wireId) (← wireId) (← wireId) (← wireAmount)))
+  | 35 => pure (.deal (.openPool (← wireId) (← wireDealAmount) (← wireDealAmount)))
+  | 36 => pure (.deal (.setPlace (← wireId) (← wireId) (← wireId)))
+  | 37 => pure (.deal (.openDeal (← wireId) (← wireTerms)))
+  | 38 => pure (.deal (.accept (← wireId, ← wireId) (← wireId)))
+  | 39 => pure (.deal (.offer (← wireId, ← wireId) (← wireId) (← wireAmount) (← wireBytes 32)
+                  (← wireId) (← wireAmount)))
+  | 40 => pure (.deal (.ballot (← wireId, ← wireId) (← wireId) (← chance 1 2) (← wireId) (← wireId)
+                  (← wireId) (← wireId) (← pick .payer [.payer, .payee]) (← wireId) (← wireAmount)))
+  | 41 => pure (.deal (.appeal (← wireId, ← wireId) (← wireId) (← wireId) (← wireAmount)))
+  | _  => pure (.deal (.close (← wireId, ← wireId) (← wireId) (← wireId) (← wireId) (← wireId)
+                  (← wireAmount) (← wireAmount) (← wireAmount)))
 
 /-- A signer's limits. -/
 def wireLimits : Gen Limits := do

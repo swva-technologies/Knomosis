@@ -74,7 +74,8 @@ def probes : List CellTag :=
   , .bridgeConsumed 77, .bridgePending 99
   , .budget 20
   , .room 1, .role 1 20, .proposal 1 0, .vote 1 0 20
-  , .swapRound 7, .swapOrder 7 0 20 ]
+  , .swapRound 7, .swapOrder 7 0 20
+  , .juryPool 7, .juryPlace 7 0, .dealCount 20, .deal (20, 0), .ballot (20, 0) 21 ]
 
 /-- Check every probe survives one advance of `a`, and that the probe
     really is outside the declared write set. -/

@@ -92,8 +92,10 @@ inductive Request where
   | query (q : LogQuery)
   /-- Kind 2: `list` is what L1 has of turn `turn` before its slot `stop`.
       Actions may be submitted behind it for `lease` seconds more, at
-      `fees`. -/
-  | follow (turn stop lease : Nat) (fees : PostingFees) (list : List (Nat × ReadEntry))
+      `fees`.  `draws` are what L1 drew for the last periods, and `list` is
+      without the entries that name another draw. -/
+  | follow (turn stop lease : Nat) (fees : PostingFees) (draws : List (Nat × UInt64))
+    (list : List (Nat × ReadEntry))
   /-- Kind 3: what does the holder of `turn` post, whose first slot is
       `first`, from the slot `used` of its posting on?  The answer is the
       field elements, in hex, to the end of the last action. -/
@@ -204,6 +206,12 @@ def readList (frame : ByteArray) (turn last : Nat) :
             readList frame turn last fuel (first + count) stop
       else none
 
+/-- Read `count` draws from `off` on, each a period and the lowest 8 bytes of
+    what L1 drew for it. -/
+def readDraws (frame : ByteArray) (off count : Nat) : List (Nat × UInt64) :=
+  (List.range count).map fun i =>
+    (beToNat frame (off + 16 * i) 8, UInt64.ofNat (beToNat frame (off + 16 * i + 8) 8))
+
 /-- Read signed actions from `off` to the end of the frame, each behind its
     4-byte length, and number them from `n` on.  One that does not decode is
     left out.  Each uses up a unit of `fuel`. -/
@@ -262,10 +270,14 @@ def Request.decode (frame : ByteArray) : Option Request :=
       let fees : PostingFees :=
         { poster := UInt64.ofNat (beToNat frame 21 8), baseFee := beToNat frame 29 8
           blobBaseFee := beToNat frame 37 8 }
-      if frame.size < 45 ∨ Governance.slotsPerTurn < stop then none
-      else (readList frame (arg 0) stop (stop + 1) 0 45).map fun list =>
-        let list := priced fees.rates (beToNat frame 17 4) list
-        if frame.get! 0 = 2 then .follow (arg 0) stop (beToNat frame 13 4) fees list
+      let count := beToNat frame 45 4
+      let first := 49 + 16 * count
+      if frame.size < first ∨ drawPeriods < count ∨ Governance.slotsPerTurn < stop then none
+      else (readList frame (arg 0) stop (stop + 1) 0 first).map fun list =>
+        let draws := readDraws frame 49 count
+        let list := (priced fees.rates (beToNat frame 17 4) list).map fun e =>
+          (e.1, e.2.drawn (draws.lookup ·) (arg 0))
+        if frame.get! 0 = 2 then .follow (arg 0) stop (beToNat frame 13 4) fees draws list
         else .steps (arg 0) (beToNat frame 13 4) list
     | 3, 16 => some (.posting (arg 0) (beToNat frame 9 4) (beToNat frame 13 4))
     | 4, 8 => some (.settle (arg 0))
@@ -442,6 +454,9 @@ structure Server where
   /-- Until when actions may be submitted into the turn before that one, in
       milliseconds of the monotonic clock. -/
   openTo  : Nat := 0
+  /-- What L1 drew for the last periods, as far as the last turn followed
+      said. -/
+  draws : List (Nat × UInt64) := []
   /-- The last request to follow a turn that was done, without its lease. -/
   told    : ByteArray := .empty
   /-- Where the readers of the events are. -/
@@ -513,8 +528,10 @@ def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
   | .ok st =>
     if st.limits.relayOnly then return (sv, .text .busy "RelayOnly")
     if sv.openTo ≤ (← IO.monoMsNow) then return (sv, .text .busy "NoTurnOpen")
-    if sv.turn ≤ sv.rs.placeOf st / Governance.slotsPerTurn then
-      return (sv, .text .busy "TurnFull")
+    let turn := sv.rs.placeOf st / Governance.slotsPerTurn
+    if sv.turn ≤ turn then return (sv, .text .busy "TurnFull")
+    if !trueDraw (sv.draws.lookup ·) turn st.action then
+      return (sv, .text .refused "FalseDraw")
     match ← processSignedActionWith sv.cfg.verify sv.cfg.deploymentId sv.rs st with
     | .ok r =>
       let sv ← saveKept { sv with
@@ -585,8 +602,8 @@ def renew (sv : Server) (turn lease : Nat) : IO Server := do
     client that is told of an earlier turn goes on from there, after a
     restart as well.  Neither does a settled one.  `told` is the request
     without its lease. -/
-def follow (sv : Server) (turn stop lease : Nat) (fees : PostingFees) (list : List (Nat × ReadEntry))
-    (told : ByteArray) : IO (Server × Reply) := do
+def follow (sv : Server) (turn stop lease : Nat) (fees : PostingFees)
+    (draws : List (Nat × UInt64)) (list : List (Nat × ReadEntry)) (told : ByteArray) : IO (Server × Reply) := do
   if sv.turn < turn ∨ turn < sv.settled then return (sv, standing sv)
   let sv ← renew sv turn lease
   let rs := sv.rs
@@ -610,6 +627,7 @@ def follow (sv : Server) (turn stop lease : Nat) (fees : PostingFees) (list : Li
       rates := if sv.turn ≤ turn + 1 then fees.rates else rs.rates }
     let sv ← saveKept { sv with
       history, rs, told, turn := max sv.turn (turn + 1)
+      draws := if sv.turn ≤ turn + 1 then draws else sv.draws
       saved := if stays < sv.saved then 0 else sv.saved }
     return (sv, standing sv)
 
@@ -623,7 +641,8 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   match Request.decode frame with
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
-  | some (.follow turn stop lease fees list) => follow sv turn stop lease fees list said
+  | some (.follow turn stop lease fees draws list) =>
+    follow sv turn stop lease fees draws list said
   | some (.settle turn) => settle sv turn
   | some (.posting turn first used) =>
     match sv.history.posting turn first used with
@@ -634,6 +653,7 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   | some (.relay turn waits fees wanted) =>
     let rates (slots : Nat) : SlotRates :=
       { fees with relay? := some (relayFee (L1Inbox.wholeSegments slots) fees.baseFee waits) }.rates slots
+    let wanted := wanted.filter (trueDraw (sv.draws.lookup ·) turn ·.2.action)
     let chosen := relayChoice sv.cfg turn rates sv.rs.state wanted
     let elements := ((relaySlots chosen).flatMap slotToElements).flatten
     return (sv, .text .ok <|

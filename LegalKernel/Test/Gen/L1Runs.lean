@@ -104,7 +104,8 @@ def rules : InboxRules := ⟨bridge, fun random turn _ => random + turn, w.chain
 def entries (s : SegmentId) : List (Nat × ListEntry) :=
   let turn := s.period * periodTurns + s.turn
   (List.range' (segmentSlots * s.segment) segmentSlots).map fun slot =>
-    (turn * Governance.slotsPerTurn + slot, w.inbox.entryAt turn slot)
+    (turn * Governance.slotsPerTurn + slot,
+      (w.inbox.entryAt turn slot).drawn w.inbox.drawOf turn)
 
 /-- The segment, if the ledger has run it and something is in it. -/
 def ran? (s : SegmentId) : Option Ran := w.ran.find? (·.segment = s)
@@ -151,7 +152,7 @@ def advance (w : World) (block : Nat) : World := Id.run do
     action at. -/
 def ahead : ExtendedState :=
   (List.range (2 * periodTurns)).foldl (init := w.state) fun es t =>
-    runList config w.inbox.record es (w.inbox.turnList (w.periods * periodTurns + t))
+    runList config w.inbox.record es (w.inbox.runsIn (w.periods * periodTurns + t))
 
 end World
 
@@ -225,11 +226,11 @@ def genCall (w : World) (block : Nat) : Gen L1Call := do
       (← range 1 4000000)
     let rates := (fees c).rates wanted
     let position := turn * Governance.slotsPerTurn + w.inbox.entriesEnd turn
-    pure { c with msg := msg (← genPostedSlots es w.inbox.record rates turn position wanted) }
+    pure { c with msg := msg (← genPostedSlots es w.inbox.record w.inbox.drawOf rates turn position wanted) }
   weighted (pure (at_ (address 101) .draw))
     [ (1, pure (at_ (address 101) .draw)),
       (4, do
-        let (signer, action) ← genAimedAction es now
+        let (signer, action) ← genAimedAction es w.inbox.drawOf now
         -- No call has an action that does not read back.
         let action := if readShortAction (encodeShortAction action) = some (action, []) then action
           else .revokeLocalPolicy

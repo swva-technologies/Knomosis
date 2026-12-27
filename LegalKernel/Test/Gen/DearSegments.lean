@@ -74,8 +74,18 @@ def policies : PolicyTable :=
 /-- The deployment's runtime. -/
 def config : RuntimeConfig := { Segments.config with policy := policies.toPolicy }
 
-/-- The turn of every segment.  Its round of swaps is number 4. -/
-def turn : Nat := 9
+/-- The turn from which the state's rooms and swaps count.  Before it there is
+    time for a juror's four weeks and for a draw. -/
+def epoch : Nat := 7080
+
+/-- The turn of every segment. -/
+def turn : Nat := epoch + 9
+
+/-- The period of the epoch, and what L1 drew for it. -/
+def draw : Nat × UInt64 := (epoch / periodTurns, 0xD1D2D3D4D5D6D7D8)
+
+/-- The `n`-th round of swaps from the epoch on.  The running one is number 4. -/
+def roundNumber (n : Nat) : Swaps.RoundId := UInt64.ofNat (epoch / 2 + n)
 
 /-! ## The state
 
@@ -125,9 +135,60 @@ def charter : Governance.Effect := .charter (digest 1) (address 1) rule rule
 /-- An effect that pays the `i`-th other account. -/
 def payout (i : Nat) : Governance.Effect := .payout 0 (other i) (10 ^ 18)
 
+/-- What two sides agreed on. -/
+def terms (i : Nat) (payer agent payee : ActorId) : Deals.DealTerms :=
+  { text := digest i, resource := 0, payer, agent, payee, pool := UInt64.ofNat i
+    amount := 9 * 10 ^ 18, fallback := 10 ^ 18, last := UInt64.ofNat (3 * epoch), minPay := 10 ^ 16 }
+
+/-- A deal of the `i`-th room's, which its member acts in. -/
+def roomDeal (i : Nat) : Governance.Effect :=
+  .deal (terms i (Governance.treasuryOf (room i)) (user i) (other i))
+
+/-- The jury's round of every case: one vote is missing. -/
+def juryRound (votes : UInt64) : Deals.JuryRound :=
+  ⟨UInt64.ofNat (epoch - 2 * periodTurns), 1, votes, votes, none⟩
+
+/-- A ruling of the first jury against `loser`, one turn ago. -/
+def ruling (loser : Deals.Side) : Deals.JuryRound :=
+  { juryRound 1 with
+    forPayer := if loser = .payer then 1 else 2, forPayee := if loser = .payer then 2 else 1
+    decided := some (UInt64.ofNat (turn - 1), loser.other) }
+
+/-- A deal whose sides have made their offers. -/
+def contested (t : Deals.DealTerms) : Deals.Deal :=
+  { terms := t, accepted := true, byPayer := some (2 * 10 ^ 18), byPayee := some (8 * 10 ^ 18)
+    offered := UInt64.ofNat (epoch - 2 * periodTurns), first := none, appeal := none }
+
+/-- The deals of the `i`-th pair, each before the action that is its number's:
+    0 is to be accepted, 1 to be answered, 2 voted on, 3 appealed, 4 closed. -/
+def deals (i : Nat) : List (Deals.DealId × Deals.Deal) :=
+  let theirs := terms i (other i) (other i) (user i)
+  let appealed (votes : UInt64) : Deals.Deal :=
+    { contested { theirs with payee := poster } with
+      first := some (ruling .payer), appeal := some (juryRound votes, other i) }
+  let voted := (juryRound 3).vote true (UInt64.ofNat turn) .payer
+  [ ((other i, 0), { contested theirs with accepted := false, byPayer := none, byPayee := none })
+  , ((other i, 1), { contested theirs with byPayee := none })
+  , ((other i, 2), appealed 3)
+  , ((user i, 3), { contested (terms i (user i) (user i) (other i)) with first := some (ruling .payer) })
+  , ((other i, 4), { appealed 3 with appeal := some (voted, other i) }) ]
+
+/-- What the `i`-th signer does with the deal of that number. -/
+def dealAction (n i : Nat) : Action := Id.run do
+  let some (id, d) := (deals i)[n]? | return .revokeLocalPolicy
+  let t := d.terms
+  return .deal <| match n with
+    | 0 => .accept id t.pool
+    | 1 => .offer id t.pool (8 * 10 ^ 18) t.text t.resource t.deposit
+    | 2 => .ballot id t.pool true 0 0 (UInt64.ofNat draw.1) draw.2 .payer t.resource d.pay
+    | 3 => .appeal id t.pool t.resource d.bond
+    | _ =>
+      let (toPayer, toPayee, rest) := d.split (d.rule .payer)
+      .close id t.pool t.resource t.payee d.appellant toPayer toPayee rest
+
 /-- An open proposal: enough members approved it. -/
-def proposal (opened : Governance.Turn) (effect : Governance.Effect) : Governance.Proposal :=
-  { effect, rule, opened, electorate := 1000, approve := 9, reject := 1, abstain := 1
+def proposal (afterEpoch : Nat) (effect : Governance.Effect) : Governance.Proposal :=
+  { effect, rule, opened := UInt64.ofNat (epoch + afterEpoch), electorate := 1000, approve := 9, reject := 1, abstain := 1
     outcome := .pending }
 
 /-- What the segments start from. -/
@@ -135,7 +196,7 @@ def before : ExtendedState := Id.run do
   let mut es : ExtendedState :=
     { base := genesisState, nonces := .empty, registry := ∅, localPolicies := ∅, budgets := ∅
       bridge := { consumed := ∅, pending := ∅, nextWdId := 1000 }
-      governance := .empty, swaps := .empty }
+      governance := .empty, swaps := .empty, deals := .empty }
   let mut base := es.base
   for r in ([0, 1] : List ResourceId) do
     for i in List.range segmentSlots do
@@ -143,6 +204,7 @@ def before : ExtendedState := Id.run do
         base := setBalance base r a rich
     base := setBalance base r ammReserveActor rich
     base := setBalance base r gasPoolActor rich
+    base := setBalance base r courtActor rich
   for i in List.range segmentSlots do
     for a in [user i, other i] do
       es := { es with
@@ -151,6 +213,7 @@ def before : ExtendedState := Id.run do
         budgets := es.budgets.insert a (2 ^ 40)
         localPolicies := es.localPolicies.insert a (policy i) }
     let number := UInt64.ofNat i
+    let pool := number
     es := { es with
       governance :=
         { es.governance with
@@ -160,15 +223,21 @@ def before : ExtendedState := Id.run do
           roles := es.governance.roles.insert (room i, user i) 1
           proposals := es.governance.proposals.insertMany
             [ ((room i, 1), proposal 8 charter), ((room i, 2), proposal 3 (payout i)),
-              ((room i, 3), proposal 3 charter) ] }
+              ((room i, 3), proposal 3 charter), ((room i, 4), proposal 3 (roomDeal i)) ] }
       swaps :=
         { es.swaps with
           rounds := es.swaps.rounds.insert number ⟨round, 100⟩
-          orders := es.swaps.orders.insert ((number, 0), other i) ⟨10 ^ 18⟩ } }
+          orders := es.swaps.orders.insert ((number, 0), other i) ⟨10 ^ 18⟩ }
+      deals :=
+        { pools := es.deals.pools.insert pool ⟨user i, 1, rich, rich, 10 ^ 20⟩
+          places := es.deals.places.insert (pool, 0) ⟨user i, 1, none⟩
+          counts := es.deals.counts.insert (user i) 9
+          deals := es.deals.deals.insertMany (deals i)
+          ballots := es.deals.ballots } }
   return { es with
     base
     budgets := es.budgets.insert poster (2 ^ 40)
-    swaps := { es.swaps with pool := some ⟨3, round, 10 ^ 25, 10 ^ 25⟩ } }
+    swaps := { es.swaps with pool := some ⟨roundNumber 3, round, 10 ^ 25, 10 ^ 25⟩ } }
 
 /-- The deposits L1 recorded: some that buy budget, then as many plain ones. -/
 def record : List L1Deposit :=
@@ -190,7 +259,7 @@ inductive Row where
   | bytes (slots : List Stream)
 
 /-- What the signers here agree to. -/
-def limits : Limits := { maxCharge := 10 ^ 9, lastTurn := 99, relayOnly := false }
+def limits : Limits := { maxCharge := 10 ^ 9, lastTurn := UInt64.ofNat (2 * epoch), relayOnly := false }
 
 /-- The slots of a signed action. -/
 def slotsOf (i : Nat) (action : Action) (sig : Signature := mark) : List Stream :=
@@ -236,11 +305,22 @@ def segments : List (String × List Row) :=
     ("propose a charter", signed fun i => .room (.propose (room i) 7 charter)),
     ("castVote", signed fun i => .room (.castVote (room i) 1 .approve)),
     ("cancelProposal", signed fun i => .room (.cancelProposal (room i) 1)),
+    ("propose a deal", signed fun i => .room (.propose (room i) 7 (roomDeal i))),
+    ("enact a deal", signed fun i => .room (.enact (room i) 4 (roomDeal i))),
     ("enact a payout", signed fun i => .room (.enact (room i) 2 (payout i))),
     ("enact a charter", signed fun i => .room (.enact (room i) 3 charter)),
     ("sellBudget", signed fun _ => .sellBudget 7),
     ("order", signed order),
     ("settle", signed settle),
+    ("openPool", signed fun i => .deal (.openPool (UInt64.ofNat (90 + i)) rich rich)),
+    ("setPlace", signed fun i => .deal (.setPlace (UInt64.ofNat i) 1 (other i))),
+    ("openDeal", signed fun i => .deal (.openDeal 9 (terms i (user i) (user i) (other i)))),
+    ("accept", signed (dealAction 0)),
+    ("offer", signed (dealAction 1)),
+    ("ballot", signed (dealAction 2)),
+    ("appeal", signed (dealAction 3)),
+    ("close", signed (dealAction 4)),
+    ("queued ballots", all (.queued (dealAction 2))),
     ("queued orders", all (.queued order)),
     ("queued policies", all (.queued fun i => .declareLocalPolicy (policy (i + 1)))),
     ("swaps, budget and a transfer",
@@ -292,7 +372,7 @@ def segmentLine (name : String) (rows : List Row) (levels : Nat) (steps : Nat :=
   let number := 3
   let batches := batches (segmentSlots * number) rows
   let seg := (List.range' (segmentSlots * number) segmentSlots).map fun slot =>
-    (turn * Governance.slotsPerTurn + slot, entryAt batches slot)
+    (turn * Governance.slotsPerTurn + slot, (entryAt batches slot).drawn ([draw].lookup ·) turn)
   let reached := (seg.foldl (init := (before, [])) fun (es, acc) (idx, e) =>
     (e.run config record es idx, acc ++ [((idx, e), es)]))
   let asked := (reached.2.take steps).filterMap fun ((idx, e), es) =>
@@ -311,7 +391,7 @@ def segmentLine (name : String) (rows : List Row) (levels : Nat) (steps : Nat :=
   let after := match reached.2[steps]? with
     | some (_, es) => es
     | none => reached.1
-  let case := caseAbi policies turn number (l1Root (root before)) (l1Root (root after)) batches
+  let case := caseAbi policies turn [draw] number (l1Root (root before)) (l1Root (root after)) batches
     bundles marks
   return s!"{name}|{hexFromBytes (uint256BE 32 ++ case.encode)}"
 
@@ -349,6 +429,17 @@ def tests : List TestCase :=
             if let some st := e.action? g.record g.es then
               assertThat (!FaultProofAdjudicable st.action || held.contains st.action.tag)
                 s!"kind {st.action.tag}"
+    }
+  , { name := "and the ledger takes every deal action in them"
+    , body := do
+        let mut base := 0
+        for (name, rows) in segments do
+          for (row, i) in rows.zipIdx do
+            let .signed action := row | continue
+            let .deal a := action i | continue
+            assertThat (a.apply (UInt64.ofNat turn) (user i) before.deals).isSome s!"{name} {i}"
+            base := base + 1
+        assertEq 32 base "deal actions"
     }
   , { name := "dear_segments.json has the dearest segment and the dearest slot"
     , body := do
