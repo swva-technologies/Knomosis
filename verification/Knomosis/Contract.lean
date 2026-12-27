@@ -196,7 +196,7 @@ the action applies; or it reverts, and then the call data hold no bundle that th
 theorem contract_correct {x : Frame.Running} {ex : Frame.Exit} {st : LedgerAction} {position : Nat} {queued relayed : Bool}
     (hcode : x.context.code = Lift.KnomosisStepVMRoot.code) (hpc : x.pc = 0)
     (hstack : x.state.machine.stack = []) (hmem : x.state.machine.memory = .empty)
-    (hrules : x.context.block.rules.stateGas = none) (t : Frame.Run x (.exit (.ok ex))) (hstops : Stops ex)
+    (t : Frame.Run x (.exit (.ok ex))) (hstops : Stops ex)
     (hl : x.context.calldata.length < 2 ^ 25) (hsel : x.context.calldata.take 4 = [0x3c, 0x65, 0x1d, 0x8e])
     (P : Poses x.context st position queued relayed) (N : CollisionFree x.context st position)
     (D : ∀ a, st.action = .deal a → StepLaws.DrawAgrees a) {laws : U256} (L : LawsInPlace ⟨x, .ok ex, t⟩ x.context laws) :
@@ -214,7 +214,7 @@ theorem contract_correct {x : Frame.Running} {ex : Frame.Exit} {st : LedgerActio
   have hword : lawsWord (storing x.context laws) = laws := rfl
   obtain ⟨r, hr, hs⟩ := of_program (ctx := storing x.context laws) hcode hpc hstack hmem hstops t rfl hw
     (contract_enter hl hsel P N rfl fun _ ht hs hlen V _ => hword ▸ laws_answer L hl P N D ht hs hlen)
-  obtain ⟨r, hr, hq⟩ := settled_sound hstops hrules hw hr (fun _ _ _ h => h) (fun _ _ h => h) hs
+  obtain ⟨r, hr, hq⟩ := settled_sound hstops hw hr (fun _ _ _ h => h) (fun _ _ h => h) hs
   cases r with
   | finished out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)
   | reverted out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)

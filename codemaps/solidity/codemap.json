@@ -15,7 +15,7 @@
       "**/*.sol"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "68d59d87533b6801dd430552c2059e8bd39dca342f79ca1aacc86f5776ea2344"
+    "source_digest": "b0680f9f8a10c463ca6912928d2b3708cc93748ecd6789a6bb2da3fadfc5348b"
   },
   "summary": {
     "module_count": 118,
@@ -4060,7 +4060,7 @@
         {
           "kind": "function",
           "name": "_cast",
-          "line": 573,
+          "line": 576,
           "called": [
             "Round"
           ]
@@ -4068,7 +4068,7 @@
         {
           "kind": "function",
           "name": "_sits",
-          "line": 579,
+          "line": 582,
           "called": [
             "Place"
           ]
@@ -4076,37 +4076,37 @@
         {
           "kind": "function",
           "name": "_pick",
-          "line": 585,
+          "line": 588,
           "called": []
         },
         {
           "kind": "function",
           "name": "_less",
-          "line": 594,
+          "line": 597,
           "called": []
         },
         {
           "kind": "function",
           "name": "_max",
-          "line": 598,
+          "line": 601,
           "called": []
         },
         {
           "kind": "function",
           "name": "_num",
-          "line": 607,
+          "line": 610,
           "called": []
         },
         {
           "kind": "function",
           "name": "_amount",
-          "line": 612,
+          "line": 615,
           "called": []
         },
         {
           "kind": "function",
           "name": "_bounded",
-          "line": 617,
+          "line": 620,
           "called": [
             "DealAmountTooLarge",
             "next"
@@ -4115,7 +4115,7 @@
         {
           "kind": "function",
           "name": "_read",
-          "line": 627,
+          "line": 630,
           "called": [
             "Opened",
             "Place",
@@ -4129,7 +4129,7 @@
         {
           "kind": "function",
           "name": "_present",
-          "line": 660,
+          "line": 663,
           "called": [
             "DealFieldOutOfRange",
             "next"
@@ -4138,7 +4138,7 @@
         {
           "kind": "function",
           "name": "_readSide",
-          "line": 671,
+          "line": 674,
           "called": [
             "DealFieldOutOfRange",
             "Side",
@@ -4148,7 +4148,7 @@
         {
           "kind": "function",
           "name": "_readTerms",
-          "line": 682,
+          "line": 685,
           "called": [
             "Deal",
             "_bounded"
@@ -4157,7 +4157,7 @@
         {
           "kind": "function",
           "name": "_readDeal",
-          "line": 695,
+          "line": 698,
           "called": [
             "Deal",
             "DealFieldOutOfRange",
@@ -4169,7 +4169,7 @@
         {
           "kind": "function",
           "name": "_readRound",
-          "line": 711,
+          "line": 714,
           "called": [
             "Round",
             "_present",
@@ -4179,7 +4179,7 @@
         {
           "kind": "function",
           "name": "_poolValue",
-          "line": 731,
+          "line": 734,
           "called": [
             "Pool"
           ]
@@ -4187,7 +4187,7 @@
         {
           "kind": "function",
           "name": "_placeValue",
-          "line": 738,
+          "line": 741,
           "called": [
             "Place",
             "_option"
@@ -4196,7 +4196,7 @@
         {
           "kind": "function",
           "name": "_dealValue",
-          "line": 746,
+          "line": 749,
           "called": [
             "Deal",
             "_roundValue",
@@ -4206,13 +4206,13 @@
         {
           "kind": "function",
           "name": "_terms",
-          "line": 755,
+          "line": 758,
           "called": []
         },
         {
           "kind": "function",
           "name": "_roundValue",
-          "line": 762,
+          "line": 765,
           "called": [
             "Round",
             "_option"
@@ -4221,7 +4221,7 @@
         {
           "kind": "function",
           "name": "_option",
-          "line": 776,
+          "line": 779,
           "called": []
         }
       ]

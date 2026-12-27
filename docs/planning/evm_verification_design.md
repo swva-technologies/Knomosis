@@ -182,7 +182,8 @@ method.  There the BLS12-381 precompiles stay assumptions, as planned.
 
 ## 8. The step contract is its specification
 
-The owner approved both statements on 2026-12-25.  Their text is in
+The owner approved both statements on 2026-12-25; the first has since
+changed, with deals and juries.  Their text is in
 `verification/Knomosis/Contract.lean` and `StepVMRoot/Honest.lean`.
 
 - `contract_correct`.  Take any call of the deployed `KnomosisStepVMRoot`
@@ -195,17 +196,22 @@ The owner approved both statements on 2026-12-25.  Their text is in
   contract refuses more than 32, which the specification does not.
 
 The first assumes four things: keccak-256 has no collision among one call's
-own inputs (`CollisionFree`), the call data are shorter than 2^25 bytes, the
-gas rules are today's, and the call to the laws' contract runs the bytes of
-`KnomosisStepLaws` and does not halt exceptionally (`LawsInPlace`).  What
-those bytes answer is proved: `room_answers` (`StepLaws/Law.lean`) and
-`swap_answers` (`StepLaws/SwapLaw.lean`).  A run that is out of gas is
+own inputs (`CollisionFree`); the call data are shorter than 2^25 bytes; slot
+0 of the step contract holds an address where a call runs the bytes of
+`KnomosisStepLaws` and does not halt exceptionally (`LawsInPlace`); and, for a
+juror's ballot, the number that the ledger draws for the seat is the
+keccak-256 of the same bytes (`DrawAgrees`).  What the second contract's
+bytes answer is proved: `room_answers` and `deal_answers`
+(`StepLaws/Law.lean`) and `swap_answers` (`StepLaws/SwapLaw.lean`).  It holds
+under any gas rules, those of EIP-8037 included.  A run that is out of gas is
 outside the theorem and belongs to MV.2.
 
 The proofs found two places where `SwapSteps` left the specification, both
 only on cells that no ledger reaches: an order whose total passes the size
 limit, and a round that says it has no order left.  Both are fixed, and the
-generated corpus now draws such cells.
+generated corpus now draws such cells.  They found one in `DealSteps`, on
+cells that no ledger reaches either: a jury round that holds votes before it
+begins kept them.  It is fixed.
 
 ## Sources
 

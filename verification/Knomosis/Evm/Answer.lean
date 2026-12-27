@@ -6,7 +6,7 @@
   This is free software, and you are welcome to redistribute it
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
-import Blanc.Lift.CallBoundary
+import Knomosis.Evm.Calls
 import Knomosis.Evm.Ends
 
 /-!
@@ -242,26 +242,9 @@ def Asked (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input out : 
 def Unanswered (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input : Bytes) : Prop :=
   ctx.depthLeft = 0 ∨ ∃ c, Called T ctx target input c ∧ ∃ r, c.result = .ok r ∧ r.failed = true
 
-/-- A `STATICCALL` that ends at once had no depth left. -/
-theorem done_depth {s s' : Frame.State} {gas target ii size oi os : U256} {rest : List U256}
-    (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest) (hn : ctx.block.rules.stateGas = none)
-    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) : ctx.depthLeft = 0 := by
-  rcases s with ⟨⟨operands, memory, gasLeft, stateGas, returnData⟩, world, substate, trail⟩
-  change operands = _ at hs
-  subst operands
-  simp only [MessageOp.step, hn, bind, Except.bind, Frame.State.pop, Frame.State.popToNat,
-    Frame.State.popToAddress, Frame.State.liftMachineValue, Machine.popToNat,
-    Machine.popToAddress, Machine.pop, Frame.State.withMachine] at hd
-  split at hd
-  · cases hd
-  · simp only [prepareCall.step] at hd
-    split at hd
-    · assumption
-    · cases hd
-
 /-- **What a `STATICCALL` leaves**: a zero, if the call failed; a one, and what the call returned, if not. -/
 theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target ii size oi os : U256} {rest : List U256}
-    (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest) (hn : ctx.block.rules.stateGas = none)
+    (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest)
     (h : StepIn T ctx s (.message .staticcall) s') :
     s'.stack = 0 :: rest ∧ Unanswered T ctx target (s.memory.read ii.toNat size.toNat).1 ∨
       ∃ out, Asked T ctx target (s.memory.read ii.toNat size.toNat).1 out ∧ s'.stack = 1 :: rest ∧ s'.machine.returnData = out ∧
@@ -274,7 +257,7 @@ theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target 
       | ok st =>
         simp only [MessageOp.Outcome.toStep, Step.ofHalt, Step.next.injEq] at hnext
         rw [hnext.2] at ho
-        exact .inl ⟨(message_step_done_eq_of_staticcall hs hn ho).2, .inl (done_depth hs hn ho)⟩
+        exact .inl ⟨(staticcall_done hs ho).2, .inl (staticcall_done hs ho).1⟩
     · cases hnext
   · have hm : MessageOp.step ctx s .staticcall = .spawn c.child pending := by
       rw [← hctx, ← hst]
@@ -285,7 +268,7 @@ theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target 
         rw [ho] at hspawn
         injection hspawn with hch hp
         rw [hch, hp]
-    obtain ⟨hk, -, hv, hrec, hcd, -, -, hcps, hcpm, htgt⟩ := message_step_spawn_eq_of_staticcall hs hn hm
+    obtain ⟨hk, hv, hrec, hcd, hcps, hcpm, htgt⟩ := staticcall_spawn hs hm
     have C : Called T ctx target (s.memory.read ii.toNat size.toNat).1 c := ⟨hc, hctx, hk, hv, hrec, hcd⟩
     cases hr : c.result with
     | error f => rw [hr] at hres; cases hres
@@ -300,14 +283,14 @@ theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target 
         | error e => cases e; cases hres
         | ok st =>
           rw [Except.ok.inj hres] at hr'
-          rcases resume_call_result hn htgt hr' with ⟨hf, hstk, -⟩ | ⟨out, g, sg, w', sub, tr, rfl, hstk, -, hrd, hmem⟩
+          rcases resume_leaves htgt hr' with ⟨hf, hstk⟩ | ⟨out, g, sg, w', sub, tr, rfl, hstk, hrd, hmem⟩
           · exact .inl ⟨by rw [hstk, hcps], .inr ⟨c, C, r, hr, hf⟩⟩
           · exact .inr ⟨out, ⟨c, C, g, sg, w', sub, tr, hr⟩, by rw [hstk, hcps], hrd, by rw [hmem, hcpm]⟩
 
 /-- **A question, answered.**  Where a run asked, the call was made, and the code went on with a zero
 if it failed and with what it returned if it did not. -/
 theorem answer_sound {T : Frame.Run.Node} {target ii size oi os : U256} {rest : List U256} {m : Memory}
-    {ks : List SFunc} {ex : Frame.Exit} (hg : Stops ex) (hn : ctx.block.rules.stateGas = none)
+    {ks : List SFunc} {ex : Frame.Exit} (hg : Stops ex)
     (hw : ∀ s s', StepIn T ctx s (.plain .sload) s' → ctx.Holds s.world)
     (h : (Res.asks f ⟨target :: ii :: size :: oi :: os :: rest, m⟩ ks).Of (StepIn T) fs ctx (.halted ex))
     (h0 : Unanswered T ctx target (m.read ii.toNat size.toNat).1 →
@@ -324,7 +307,7 @@ theorem answer_sound {T : Frame.Run.Node} {target ii size oi os : U256} {rest : 
     obtain ⟨n, r, hr, hq'⟩ := h
     subst hq
     exact goes_sound StepIn.run hw hg hgo (fun x hx => by cases hx; exact hrd) hr hq'
-  rcases staticcall_leaves hstack hn hstep with ⟨h, hu⟩ | ⟨out, ho, e1, e2, e3⟩
+  rcases staticcall_leaves hstack hstep with ⟨h, hu⟩ | ⟨out, ho, e1, e2, e3⟩
   · exact go (q := ⟨_, _⟩) (St.ext h rfl) rfl (h0 (hmem ▸ hu) _ s₁.machine.memory)
   · exact go (q := ⟨_, _⟩) (St.ext e1 (e3.trans (by rw [hmem]))) e2 (h1 out (hmem ▸ ho))
 
@@ -375,13 +358,13 @@ theorem settled_asking : Asking fs ctx answers (Settled fs ctx answers Q) Q :=
 
 /-- **A settled run ends as `Q` says.** -/
 theorem settled_sound {T : Frame.Run.Node} {r : Res} {ex : Frame.Exit} (hg : Stops ex)
-    (hn : ctx.block.rules.stateGas = none) (hw : ∀ s s', StepIn T ctx s (.plain .sload) s' → ctx.Holds s.world)
+    (hw : ∀ s s', StepIn T ctx s (.plain .sload) s' → ctx.Holds s.world)
     (h : r.Of (StepIn T) fs ctx (.halted ex))
     (ha : ∀ target input out, Asked T ctx target input out → answers target input (some out))
     (hz : ∀ target input, Unanswered T ctx target input → answers target input none)
     (hs : Settled fs ctx answers Q r) : ∃ r : Res, r.Of (StepIn T) fs ctx (.halted ex) ∧ Q r := by
   rcases hs with hq | ⟨f, target, ii, size, oi, os, rest, m, ks, rfl, h0, h1⟩
   · exact ⟨r, h, hq⟩
-  · exact answer_sound hg hn hw h (fun hu => h0 (hz _ _ hu)) fun out ho => h1 out (ha _ _ _ ho)
+  · exact answer_sound hg hw h (fun hu => h0 (hz _ _ hu)) fun out ho => h1 out (ha _ _ _ ho)
 
 end Knomosis.Evm
