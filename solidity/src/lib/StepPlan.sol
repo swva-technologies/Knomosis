@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {KnomosisStepLaws} from "../contracts/KnomosisStepLaws.sol";
 import {CBEDecode} from "./CBEDecode.sol";
+import {DealSteps} from "./DealSteps.sol";
 import {LedgerAction} from "./LedgerAction.sol";
 import {RoomFields} from "./RoomFields.sol";
 import {StepWrites} from "./StepWrites.sol";
@@ -22,6 +23,9 @@ import {StepWrites} from "./StepWrites.sol";
 ///         case is reachable in every one of them (a self-transfer, a
 ///         signer who IS the pool actor), cheaply, by anyone.  So the
 ///         pair is planned once, up front, from BOTH pre-values.
+///
+///         A deal's end pays up to three accounts, any two of which may be
+///         one; `_payOut` runs that payment cell by cell.
 ///
 ///         The balance cells always come right after the poster's
 ///         budget, which leads the write set: every balance-writing
@@ -44,18 +48,13 @@ library StepPlan {
     ///         does not survive passing five loose values plus the
     ///         openings under `via_ir`.
     struct Plan {
-        /// @dev Post-value of the first balance cell, if any.
-        uint256 newBal0;
-        /// @dev ...and of the second.
-        uint256 newBal1;
-        /// @dev ...and of the third, which only `depositWithFee` has.
-        uint256 newBal2;
+        /// @dev Post-values of the balance cells, as many as there are.
+        uint256[4] balances;
         /// @dev What the action does to budgets.
         StepWrites.BudgetMoves budget;
-        /// @dev The room cells after a room action or the swap cells after
-        ///      a swap action, in the order of their kinds; empty for every
-        ///      other action.
-        bytes[7] records;
+        /// @dev The room, swap and deal cells after the action, in the order
+        ///      of their kinds; empty where it opens none.
+        bytes[12] records;
         /// @dev Whether every field the action writes fits; where one
         ///      does not, the whole step is a no-op, nonce and budget
         ///      included, and nothing else here is set.
@@ -75,7 +74,7 @@ library StepPlan {
 
     /// @notice Everything one step's cells are derived from, read off the
     ///         action and the cells it opens.
-    /// @param  laws       the laws of rooms and swap rounds.
+    /// @param  laws       the laws of rooms, swap rounds and deals.
     /// @param  action     the action, of a kind the fault proof adjudicates.
     /// @param  logIndex   the step's position in the log.
     /// @param  cells      the step's write set; more may follow it.
@@ -98,22 +97,72 @@ library StepPlan {
             poster: action.poster,
             pay: action.pay
         });
-        plan.fits = _writesFit(kind, fields, opened)
+        bool lawApplies = true;
+        plan.fits = true;
+        if (kind >= 26 && kind != 32) {
+            (plan.fits, lawApplies, plan.records) = laws.run(action, logIndex, opened);
+        }
+        plan.fits = plan.fits && _writesFit(kind, fields, opened)
             && _creditsFit(plan.budget, recipient, units, opened)
             && _creditsFit(plan.budget, action.poster, action.pay, opened);
         if (!plan.fits) return plan;
-        (plan.applies, plan.newBal0, plan.newBal1, plan.newBal2) =
-            planBalances3(
+        for (uint256 i = 0; i < 4; ++i) plan.balances[i] = _balancePreAt(cells, opened, i);
+        if (StepWrites.isDealAction(kind)) {
+            plan.applies = _payOut(kind, fields, cells, plan.balances);
+        } else {
+            (plan.applies, plan.balances[0], plan.balances[1], plan.balances[2]) = planBalances3(
                 kind, fields, action.signer,
-                _balancePreAt(cells, opened, 0), _balancePreAt(cells, opened, 1),
-                _balancePreAt(cells, opened, 2));
-        if (StepWrites.isRoomAction(kind) || StepWrites.isSwapAction(kind)) {
-            bool lawApplies;
-            (lawApplies, plan.records) = laws.run(action, logIndex, opened);
-            plan.applies = plan.applies && lawApplies;
+                plan.balances[0], plan.balances[1], plan.balances[2]);
         }
-        plan.applies = plan.applies && StepWrites.canPay(
+        plan.applies = plan.applies && lawApplies && StepWrites.canPay(
             StepWrites.openedValue(opened, StepWrites.CELL_BUDGET, action.signer, 0), plan.budget);
+    }
+
+    /// @dev Run a deal action's payment on the balances it opened, and leave
+    ///      them where it does not apply.  Mirrors `Laws.payOut`: whoever pays
+    ///      is debited the whole, and each receiver is credited in turn, on
+    ///      what the ones before left.
+    /// @param  cells the write set: the balances from place 1 on, the payer's
+    ///         first.
+    /// @param  balances their values before the step, and after it.
+    /// @return whether the payment applies.
+    function _payOut(
+        uint8 kind,
+        bytes calldata fields,
+        StepWrites.Cell[] memory cells,
+        uint256[4] memory balances
+    ) private pure returns (bool) {
+        // openPool, setPlace and accept pay nobody.
+        if (kind == 35 || kind == 36 || kind == 38) return true;
+        uint256[4] memory credits;
+        uint256 receivers = 1;
+        if (kind == 37) {
+            (, credits[1]) = DealSteps.opening(fields[9:]);
+        } else if (kind == 42) {
+            receivers = 3;
+            for (uint256 i = 0; i < 3; ++i) {
+                (credits[i + 1],) = CBEDecode.readAmount(fields, 54 + 33 * i);
+            }
+        } else {
+            (credits[1],) = CBEDecode.readAmount(fields, kind == 39 ? 110 : kind == 40 ? 90 : 36);
+        }
+
+        uint256 rest = balances[0];
+        for (uint256 i = 1; i <= receivers; ++i) {
+            if (credits[i] > rest) return false;
+            rest -= credits[i];
+        }
+        // Where a cell first stands among the balances.
+        uint256[4] memory at;
+        uint256[4] memory left = [rest, balances[1], balances[2], balances[3]];
+        for (uint256 i = 1; i <= receivers; ++i) {
+            while (cells[at[i] + 1].keyB != cells[i + 1].keyB) ++at[i];
+            uint256 before = left[at[i]];
+            if (!StepWrites.creditFits(before, credits[i])) return false;
+            left[at[i]] = before + credits[i];
+        }
+        for (uint256 i = 0; i <= receivers; ++i) balances[i] = left[at[i]];
+        return true;
     }
 
     /// @notice The units an action sells back to the gas pool.  Mirrors
@@ -239,9 +288,10 @@ library StepPlan {
                 StepWrites.readFieldUint(fields, 24, 32)
             );
         }
-        if (StepWrites.isPayout(actionKind, fields)) {
-            // enact, of a payout: a transfer out of the room's treasury.
-            (, uint64 recipient, uint256 amount) = StepWrites.payout(fields);
+        if (StepWrites.isPayment(actionKind, fields)) {
+            // enact, of a payout or a deal: a transfer out of the room's
+            // treasury.
+            (, uint64 recipient, uint256 amount) = StepWrites.payment(fields);
             (uint64 room,) = CBEDecode.readUint(fields, 0);
             return StepWrites.deriveTransferBalances(
                 pre0, pre1, RoomFields.treasuryOf(room), recipient, amount);
@@ -294,8 +344,8 @@ library StepPlan {
     ///
     ///      Mirrors `Authority.widthGateAt`.  Of `Action.fieldsBounded`
     ///      only the policy size and the sum a fee deposit records need a
-    ///      check here: `fields` reads every other field at its
-    ///      head's own width.
+    ///      check here: `KnomosisStepLaws` checks what a deal can hold, and
+    ///      `fields` reads every other field at its head's own width.
     function _writesFit(
         uint8 actionKind,
         bytes calldata fields,
@@ -313,8 +363,6 @@ library StepPlan {
         if (actionKind == 14) {
             return StepWrites.openedNextWdId(opened) < type(uint64).max;
         }
-        // Bytes that encode no room action are refused, whatever fits.
-        if (StepWrites.isRoomAction(actionKind)) RoomFields.actionWords(actionKind, fields);
         return actionKind != 19 || StepWrites.creditFits(
             StepWrites.readFieldUint(fields, 8, 32), StepWrites.readFieldUint(fields, 40, 32));
     }

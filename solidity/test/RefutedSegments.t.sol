@@ -39,6 +39,7 @@ contract RefutedSegmentsTest is CrossCheckFramework, SegmentCases {
         assertEq(count, vm.envUint("KNOMOSIS_SEGMENT_COUNT"), "segments in the file");
         assertGt(signed, count / 2, "signed actions");
         assertGt(moved, count / 2, "segments that change the state");
+        assertGt(ballots, count / 50, "ballots");
     }
 
     /// The next line of the file, in a call of its own, whose memory goes
@@ -61,6 +62,10 @@ contract RefutedSegmentsTest is CrossCheckFramework, SegmentCases {
             new KnomosisAdmission(this.hashOfTable(c.policyTable), c.deploymentId),
             step
         );
+        for (uint256 i = 0; i < c.draws.length; ++i) {
+            // Only the lowest 8 bytes of a draw count.
+            inbox.setDraw(c.draws[i].period, uint256(1) << 100 | c.draws[i].random);
+        }
         KnomosisRefuter.Shown[] memory shown = new KnomosisRefuter.Shown[](c.pieces.length);
         for (uint256 i = 0; i < shown.length; ++i) {
             Piece memory p = c.pieces[i];

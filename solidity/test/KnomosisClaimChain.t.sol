@@ -165,14 +165,14 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
         _refuseClaim(alice, k.bond, 0, KnomosisClaimChain.AlreadyClaimed.selector);
         _goto(k.since + STAND);
         _settle(k);
-        _record(128);
-        _goto(_closes(127));
-        for (uint256 p = 1; p < 128; ++p) {
+        _record(160);
+        _goto(_closes(159));
+        for (uint256 p = 1; p < 160; ++p) {
             chain.settleEmpty();
         }
-        _goto(_closes(128));
+        _goto(_closes(160));
         KnomosisClaimChain.Claim memory later =
-            _claim(alice, k.bond, 128, GENESIS + 3, _truth(128, GENESIS + 3));
+            _claim(alice, k.bond, 160, GENESIS + 3, _truth(160, GENESIS + 3));
         assertFalse(chain.isClaim(k), "the older one is gone");
         _goto(later.since + STAND);
         _settle(later);

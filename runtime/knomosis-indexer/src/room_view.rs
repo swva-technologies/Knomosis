@@ -118,7 +118,7 @@ pub fn apply_room_event(
         RoomAction::Propose { proposal, effect } => {
             let r = get_room(tx, room)?;
             let rule = match effect {
-                Effect::Payout { .. } => r.charter.payout_rule,
+                Effect::Payout { .. } | Effect::Deal(_) => r.charter.payout_rule,
                 Effect::Charter(_) | Effect::Officers { .. } => r.charter.charter_rule,
             };
             let p = Proposal {
@@ -153,7 +153,7 @@ pub fn apply_room_event(
                     r.registrar = *registrar;
                     r.steward = *steward;
                 }
-                Effect::Payout { .. } => return Ok(()),
+                Effect::Payout { .. } | Effect::Deal(_) => return Ok(()),
             }
             put_room(tx, room, &r)
         }

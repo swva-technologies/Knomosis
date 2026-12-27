@@ -59,6 +59,11 @@ interface IKnomosisInbox {
     /// @notice The slots used in a turn, counted from the first of all.
     function slots(uint256 turn) external view returns (uint256);
 
+    /// @notice The randomness L1 gave a period, or 0 if none was recorded in
+    ///         the one before it.  Then nobody holds its turns, and nobody can
+    ///         vote on a jury that it draws.
+    function drawOf(uint256 period) external view returns (uint256);
+
     /// @notice Whether a batch was recorded in a period.
     function hasBatch(uint256 period) external view returns (bool);
 

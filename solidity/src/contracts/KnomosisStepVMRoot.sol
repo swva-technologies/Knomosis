@@ -69,9 +69,9 @@ contract KnomosisStepVMRoot {
         SmtMultiVerifier.MAX_OPENED_CELLS;
 
     /// @notice Field-buffer length `widestFrontier` probes with —
-    ///         comfortably past the longest layout `actionFieldsForL1`
-    ///         produces (`depositWithFee`'s 112 bytes).
-    uint256 internal constant PROBE_FIELD_BYTES = 160;
+    ///         past the longest layout whose length its kind fixes
+    ///         (`openDeal`'s 203 bytes).
+    uint256 internal constant PROBE_FIELD_BYTES = 208;
 
     /// @notice The frontier names a cell the write set does not, at a
     ///         position where only a write set cell can appear.
@@ -84,14 +84,15 @@ contract KnomosisStepVMRoot {
     ///         submitted pre-state root.
     error PreRootMismatch(bytes32 expected, bytes32 got);
 
-    /// @notice Create the contract with the laws of rooms and swap rounds.
+    /// @notice Create the contract with the laws of rooms, swap rounds and
+    ///         deals.
     constructor() {
         // The assertion is about the creation itself.
         // forge-lint: disable-next-line(assert-state-change)
         assert(new KnomosisStepLaws() == laws());
     }
 
-    /// @notice The laws of rooms and swap rounds: the first contract that this
+    /// @notice The laws of rooms, swap rounds and deals: the first contract that this
     ///         one created, hence at the address of its nonce 1.
     /// @dev    Computed, because an immutable would make the deployed bytes
     ///         differ between deployments, and proofs are about fixed bytes.
@@ -129,7 +130,7 @@ contract KnomosisStepVMRoot {
     ///         sets' LENGTHS are read, and those are functions of
     ///         the action kind alone, so degenerate values are as
     ///         informative as real ones here.  The one exception is
-    ///         `enact`, whose payout writes a cell more than the zero
+    ///         `enact`, whose deal writes two cells more than the zero
     ///         buffer's charter, and is still narrower than a swap order.
     ///
     ///         Separate from `assertConsistent` because `deriveWriteSet`
@@ -346,16 +347,15 @@ contract KnomosisStepVMRoot {
         bytes calldata actionFields = action.fields;
         uint8 kind = opened[i].cellKind;
         if (kind == StepWrites.CELL_BALANCE) {
-            uint256[3] memory balances = [plan.newBal0, plan.newBal1, plan.newBal2];
-            for (uint256 j = 0; j < 3 && j + 1 < cells.length; j++) {
+            for (uint256 j = 0; j < 4 && j + 1 < cells.length; j++) {
                 StepWrites.Cell memory cell = cells[j + 1];
                 if (cell.kind == kind && cell.keyA == opened[i].keyA
                     && cell.keyB == opened[i].keyB) {
-                    return CBEEncode.amountValue(balances[j]);
+                    return CBEEncode.amountValue(plan.balances[j]);
                 }
             }
             // Unreachable: `_requireFrontier` admitted this cell, so it
-            // is in the frontier, and only those three are balances.
+            // is in the frontier, and only those four are balances.
             revert WriteSetMismatch(i);
         }
         if (kind >= StepWrites.CELL_ROOM) return plan.records[kind - StepWrites.CELL_ROOM];

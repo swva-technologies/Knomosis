@@ -20,6 +20,7 @@
 //! | 16, 17, 20 | budget events     | see [`crate::budget_view`]                                  |
 //! | 25 to 30    | `Room`           | see [`crate::room_view`]                                    |
 //! | 33, 34      | `Swap`           | see [`crate::swap_view`]                                    |
+//! | 35 to 42    | `Deal`           | see [`crate::deal_view`]                                    |
 //! | All other tags                 | no-op                                                |
 //!
 //! ## Atomicity
@@ -40,6 +41,7 @@ use crate::budget_view::{apply_budget_event, BudgetError};
 use crate::cursor::{
     advance_cursor_in_tx, ensure_identifier, read_cursor, CursorError, GENESIS_KEYS_KEY,
 };
+use crate::deal_view::{apply_deal_event, DealError};
 use crate::decoder::DecodeError;
 use crate::event::{ActorId, Event, ResourceId};
 use crate::event_log::put_events;
@@ -65,6 +67,9 @@ pub enum IndexerError {
     /// Swap-view error (missing or corrupt record).
     #[error("swap-view error: {0}")]
     Swap(#[from] SwapError),
+    /// Deal-view error (missing or corrupt record).
+    #[error("deal-view error: {0}")]
+    Deal(#[from] DealError),
     /// Cursor error (non-monotone / corrupt cell / identifier
     /// mismatch).
     #[error("cursor error: {0}")]
@@ -309,6 +314,7 @@ pub fn stage_entry(
         apply_budget_event(tx, event)?;
         apply_account_event(tx, event)?;
         apply_room_event(tx, seq, event)?;
+        apply_deal_event(tx, seq, event)?;
     }
     apply_swap_events(tx, events)?;
     put_events(tx, seq, events)?;

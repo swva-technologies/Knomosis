@@ -73,7 +73,7 @@ library SwapSteps {
     /// @param  opened every cell the step opens.
     /// @return applies whether the law applies.
     function run(
-        bytes[7] memory cells,
+        bytes[12] memory cells,
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
@@ -138,7 +138,7 @@ library SwapSteps {
     /// @dev `SwapOrder`: round at 0, resource paid in at 8, amount at 16 (32),
     ///      the least it accepts at 48 (32).
     function _order(
-        bytes[7] memory cells,
+        bytes[12] memory cells,
         Pool memory pool,
         uint64 orders,
         uint256 amount,
@@ -185,7 +185,7 @@ library SwapSteps {
     /// @dev `SwapSettle`: round at 0, resource paid in at 8, account at 16,
     ///      amount paid out at 24 (32).
     function _settle(
-        bytes[7] memory cells,
+        bytes[12] memory cells,
         Pool memory pool,
         Round memory round,
         uint64 orders,

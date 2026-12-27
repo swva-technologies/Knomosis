@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
+import {ClaimClock} from "src/lib/ClaimClock.sol";
 import {ClaimRunner} from "./utils/ClaimRunner.sol";
 import {TestInbox} from "./utils/TestInbox.sol";
 
@@ -14,7 +15,7 @@ contract RunInbox is TestInbox {
     error Overwritten();
 
     function slots(uint256 turn) external view override returns (uint256) {
-        if (_slots[turn + 128 * 60] != 0) revert Overwritten();
+        if (_slots[turn + ClaimClock.RING_PERIODS * ClaimClock.PERIOD_TURNS] != 0) revert Overwritten();
         return _slots[turn];
     }
 }

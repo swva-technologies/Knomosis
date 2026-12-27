@@ -13,6 +13,7 @@ import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {ClaimClock} from "src/lib/ClaimClock.sol";
+import {DealSteps} from "src/lib/DealSteps.sol";
 import {RoomFields} from "src/lib/RoomFields.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -1033,10 +1034,12 @@ contract KnomosisBridge is ReentrancyGuard {
         SmtMultiVerifier.Proof proof;
     }
 
-    /// @notice The exit paid what a cell says: that of a balance, a budget, an
-    ///         order, or of the credit that a deposit never got.
+    /// @notice The exit paid a claim.  `claim` is the key of the cell it is
+    ///         about: a balance's, a budget's, an order's, or that of the
+    ///         credit that a deposit never got.  For a party of a deal it is
+    ///         the hash of the deal's key and the party.
     event ExitPaid(
-        bytes32 indexed cell, address indexed to, uint64 indexed resourceId, uint256 amount
+        bytes32 indexed claim, address indexed to, uint64 indexed resourceId, uint256 amount
     );
 
     /// @notice Nothing is sold any more.
@@ -1053,8 +1056,8 @@ contract KnomosisBridge is ReentrancyGuard {
     /// @notice The claim takes so many openings.
     error WrongOpenings(uint256 expected);
 
-    /// @notice Whether the exit has paid what a cell says.
-    mapping(bytes32 cell => bool) public exitPaid;
+    /// @notice Whether the exit has paid a claim.
+    mapping(bytes32 claim => bool) public exitPaid;
 
     /// @notice Pay an account's balance of a resource.
     /// @param  openings the balance's cell.
@@ -1101,6 +1104,37 @@ contract KnomosisBridge is ReentrancyGuard {
         if (openings[0].value.length == 0 || openings[1].value.length == 0) revert NothingOwed();
         uint256 amount = SwapSteps.orderPays(openings[1].value, openings[0].value, from);
         _payExit(cell, to, from == 0 ? RESOURCE_ID_BOLD : RESOURCE_ID_NATIVE_ETH, amount);
+    }
+
+    /// @notice Pay a party of an open deal what it gets: by the deal's result
+    ///         if that was final when the settled turns ended, and else as if
+    ///         nobody had decided.
+    /// @param  payer    the deal's payer, whose number it has.
+    /// @param  number   the deal's number.
+    /// @param  party    who is paid: 0 the payer, 1 the payee, 2 whoever
+    ///                  appealed, who gets what is left of the bond.
+    /// @param  account  the party's account.
+    /// @param  openings the deal's cell.
+    function exitDeal(
+        uint64 payer,
+        uint64 number,
+        DealSteps.Party party,
+        uint64 account,
+        address owner,
+        Opening[] calldata openings
+    ) external nonReentrant {
+        (bytes32 cell, address to) = _claim(
+            StepWrites.CELL_DEAL + 3, uint256(payer) << 64 | number, 0, account, owner, openings, 1
+        );
+        if (openings[0].value.length == 0) revert NothingOwed();
+        // Turns are counted in blocks.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint64 next = uint64(inbox.CHAIN().marker() * ClaimClock.PERIOD_TURNS);
+        (uint64 resourceId, uint64 owed, uint256 amount) =
+            DealSteps.dueAt(openings[0].value, next, party);
+        if (owed != account) revert NothingOwed();
+        // Each party is paid once.
+        _payExit(keccak256(abi.encode(cell, party)), to, resourceId, amount);
     }
 
     /// @notice Give back a deposit that the last settled state has not
@@ -1166,12 +1200,12 @@ contract KnomosisBridge is ReentrancyGuard {
         }
     }
 
-    /// @dev Pay what a cell says, once.
-    function _payExit(bytes32 cell, address to, uint64 resourceId, uint256 amount) private {
-        if (amount == 0 || exitPaid[cell]) revert NothingOwed();
-        exitPaid[cell] = true;
+    /// @dev Pay a claim, once.
+    function _payExit(bytes32 claim, address to, uint64 resourceId, uint256 amount) private {
+        if (amount == 0 || exitPaid[claim]) revert NothingOwed();
+        exitPaid[claim] = true;
         _release(resourceId, to, amount);
-        emit ExitPaid(cell, to, resourceId, amount);
+        emit ExitPaid(claim, to, resourceId, amount);
     }
 
     // ------------------------------------------------------------------

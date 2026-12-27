@@ -26,7 +26,7 @@ use serde::Deserialize;
 /// The highest event tag the frozen Lean `Event` set defines
 /// (`proposalEnacted`).  A fixture tag above this means the Lean
 /// corpus grew ahead of this pin — update both in lockstep.
-const MAX_KNOWN_TAG: u64 = 34;
+const MAX_KNOWN_TAG: u64 = 42;
 
 /// Pinned generator identifier (a Lean-side version bump forces an explicit
 /// update here, so the fixture can never silently change shape).
@@ -48,7 +48,7 @@ struct Entry {
     /// The Lean constructor name — the canonical §11A.5 event-type name the
     /// gateway must render (e.g. `"balanceChanged"`, `"reserveSeeded"`).
     kind: String,
-    /// The frozen constructor tag (`0..=34`).
+    /// The frozen constructor tag (`0..=42`).
     tag: u64,
     /// `"canonical"` (one per tag) or an edge-case label.
     category: String,

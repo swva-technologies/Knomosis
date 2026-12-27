@@ -107,8 +107,11 @@ abstract contract RefutationMeter is ClaimTestBase, SegmentCases {
             new KnomosisStepVMRoot()
         );
         chain = new KnomosisClaimChain(inbox, refuter, BOND, bytes32((GENESIS << 8) | 2));
+        for (uint256 i = 0; i < c.draws.length; ++i) {
+            inbox.setDraw(c.draws[i].period, c.draws[i].random);
+        }
         inbox.record(c.turn, (c.segment + 1) * ClaimClock.SEGMENT_SLOTS);
-        _goto(_closes(0));
+        _goto(_closes(c.turn / 60));
     }
 
     /// Refute a claim that is false after the segment.
@@ -117,7 +120,7 @@ abstract contract RefutationMeter is ClaimTestBase, SegmentCases {
         returns (uint256 gas, bytes memory data)
     {
         bytes memory witness = _witness(c);
-        uint256 place = c.turn + 60 * c.segment;
+        uint256 place = _place(c);
         KnomosisClaimChain.Claim memory k = _claimOf(c, uint256(c.post));
         bytes memory pre = _open(k, place - 60);
         bytes memory post = _open(k, place);
@@ -181,17 +184,22 @@ abstract contract RefutationMeter is ClaimTestBase, SegmentCases {
         vm.snapshotValue(group, name, gas);
     }
 
-    /// A claim of period 0 with the root before the segment and `after_` after
-    /// it.
+    /// The place in its period's roots of the one after the segment.
+    function _place(SegmentCase memory c) private pure returns (uint256) {
+        return c.turn % 60 + 60 * c.segment;
+    }
+
+    /// A claim of the segment's period with the root before the segment and
+    /// `after_` after it.
     function _claimOf(SegmentCase memory c, uint256 after_)
         private
         returns (KnomosisClaimChain.Claim memory)
     {
-        uint256 place = c.turn + 60 * c.segment;
+        uint256 place = _place(c);
         uint256[] memory roots = new uint256[](place + 1);
         roots[place - 60] = uint256(c.pre);
         roots[place] = after_;
-        return _claim(alice, _lock(alice), 0, GENESIS, roots);
+        return _claim(alice, _lock(alice), c.turn / 60, GENESIS, roots);
     }
 
     /// What the refuter needs to run the segment.

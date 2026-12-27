@@ -20,7 +20,7 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/inbox_log.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-inbox/log/v1";
+    string internal constant IDENTIFIER = "knomosis-inbox/log/v2";
 
     /// What a call asks for.
     enum Kind {
@@ -41,6 +41,8 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee {
         uint256 second;
         /// What of a deposit seeds the pool, or the base fee for blobs.
         uint256 third;
+        /// The block's randomness.
+        uint256 random;
     }
 
     function test_every_entry_is_logged_as_lean_reads_it() public {
@@ -51,6 +53,8 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee {
         bytes[] memory topics = vm.parseJsonBytesArray(json, ".topics");
         bytes[] memory data = vm.parseJsonBytesArray(json, ".data");
         assertGt(calls.length, 0);
+        drawTopics = vm.parseJsonBytesArray(json, ".drawTopics");
+        drawData = vm.parseJsonBytesArray(json, ".drawData");
 
         address chain = makeAddr("chain");
         vm.mockCall(chain, abi.encodeCall(IKnomosisClaimChain.marker, ()), abi.encode(uint256(0)));
@@ -65,6 +69,7 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee {
             vm.roll(inbox.START() + c.height);
             // Only a batch's fees are in its log, so nothing else pays any.
             vm.fee(c.kind == Kind.Relay ? c.second : 0);
+            vm.prevrandao(c.random);
             vm.recordLogs();
             if (c.kind == Kind.Deposit) {
                 inbox.deposit(who, c.resource, c.amount, c.second, c.third);
@@ -82,16 +87,26 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee {
             }
             _assertLogged(vm.getRecordedLogs(), topics[i], data[i]);
         }
+        assertEq(drawn, drawTopics.length, "draws");
     }
 
-    /// Exactly one of the logs is an entry's, and it is the one Lean has.
+    /// The draws' logs as Lean has them, and how many there were.
+    bytes[] internal drawTopics;
+    bytes[] internal drawData;
+    uint256 internal drawn;
+
+    /// Exactly one of the logs is an entry's, and it is the one Lean has.  So
+    /// is each that is a draw's.
     function _assertLogged(Vm.Log[] memory logs, bytes memory topics, bytes memory data)
         internal
-        pure
     {
         uint256 entries = 0;
         for (uint256 i = 0; i < logs.length; ++i) {
             bytes32 kind = logs[i].topics[0];
+            if (kind == KnomosisInbox.Drawn.selector) {
+                assertEq(abi.encodePacked(logs[i].topics), drawTopics[drawn]);
+                assertEq(logs[i].data, drawData[drawn++]);
+            }
             if (
                 kind != KnomosisInbox.Queued.selector && kind != KnomosisInbox.Deposited.selector
                     && kind != KnomosisInbox.Relayed.selector

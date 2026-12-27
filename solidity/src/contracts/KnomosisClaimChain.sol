@@ -398,8 +398,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         if (root == NONE) revert CannotSettle();
         Pay storage pay = _pay[k.period % ClaimClock.RING_PERIODS];
         if (pay.period == k.period && pay.claims != 0) {
-            // As much for each period of the ring, whatever came in during it.
-            uint256 aside = INBOX.pot() / ClaimClock.RING_PERIODS;
+            // As much for each period that can be open, whatever came in
+            // during it.
+            uint256 aside = INBOX.pot() / ClaimClock.OPEN_PERIODS;
             uint256 cost = pay.cost;
             if (cost > aside / 2) cost = aside / 2;
             // Neither is more than the pot, which has 64 bits.

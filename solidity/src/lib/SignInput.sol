@@ -7,6 +7,7 @@ pragma solidity 0.8.36;
 import {CBEDecode} from "./CBEDecode.sol";
 import {Limits} from "./LedgerAction.sol";
 import {RoomFields} from "./RoomFields.sol";
+import {StepWrites} from "./StepWrites.sol";
 
 /// @title SignInput
 /// @notice The digest a wallet signs to act on the ledger, rebuilt on L1
@@ -19,7 +20,7 @@ import {RoomFields} from "./RoomFields.sol";
 ///         are the action's fields, the signer, the nonce and the limits.  The packed
 ///         fields are those same members big-endian and narrow, so each
 ///         one is widened to a word, and a byte string is hashed.  A room
-///         action's fields are the ledger's own encoding (`RoomFields`).
+///         action's and a deal action's fields are the ledger's own encoding (`RoomFields`).
 ///
 ///         `signing_input.json` pins this library to Lean, and to
 ///         Foundry's own EIP-712, on every kind.
@@ -215,6 +216,11 @@ library SignInput {
                     "ProposeOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 );
             }
+            if (effect == RoomFields.DEAL) {
+                return keccak256(
+                    "ProposeDeal(uint64 room,uint64 proposal,bytes agreement,uint64 resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,uint256 amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                );
+            }
             return keccak256(
                 "ProposePayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
@@ -229,8 +235,55 @@ library SignInput {
                 "EnactOfficers(uint64 room,uint64 proposal,uint64 registrar,uint64 steward,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
+        if (effect == RoomFields.DEAL) {
+            return keccak256(
+                "EnactDeal(uint64 room,uint64 proposal,bytes agreement,uint64 resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,uint256 amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
         return keccak256(
             "EnactPayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+        );
+    }
+
+    /// @dev A deal action's EIP-712 type hash.
+    function _dealTypeHash(uint8 kind) private pure returns (bytes32) {
+        if (kind == 35) {
+            return keccak256(
+                "OpenPool(uint64 pool,uint256 largestDeal,uint256 mostOpen,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 36) {
+            return keccak256(
+                "SetPlace(uint64 pool,uint64 place,uint64 juror,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 37) {
+            return keccak256(
+                "OpenDeal(uint64 deal,bytes agreement,uint64 resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,uint256 amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 38) {
+            return keccak256(
+                "AcceptDeal(uint64 payer,uint64 deal,uint64 pool,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 39) {
+            return keccak256(
+                "OfferSplit(uint64 payer,uint64 deal,uint64 pool,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 40) {
+            return keccak256(
+                "CastBallot(uint64 payer,uint64 deal,uint64 pool,bool onAppeal,uint64 seat,uint64 place,uint64 period,uint64 random,string choice,uint64 resource,uint256 pay,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 41) {
+            return keccak256(
+                "AppealRuling(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint256 bond,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        return keccak256(
+            "CloseDeal(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
         );
     }
 
@@ -281,9 +334,10 @@ library SignInput {
     ) internal pure returns (bytes32) {
         bytes32 typeHash;
         bytes32[] memory words;
-        if (kind >= 26 && kind <= 31) {
+        bool isDeal = StepWrites.isDealAction(kind);
+        if (isDeal || StepWrites.isRoomAction(kind)) {
             words = RoomFields.actionWords(kind, fields);
-            typeHash = _roomTypeHash(kind, fields);
+            typeHash = isDeal ? _dealTypeHash(kind) : _roomTypeHash(kind, fields);
         } else {
             (typeHash, words) = _packedWords(kind, fields);
         }

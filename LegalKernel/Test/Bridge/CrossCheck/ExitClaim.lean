@@ -97,8 +97,9 @@ def genClaim (es : ExtendedState) : Gen ExitClaim := do
     [(5, pick 4 users), (3, do pure (treasuryOf (← pick 1 rooms))), (1, genActor)]
   match ← below 9 with
   | 5 | 6 =>
+    -- L1 holds nothing of the third resource.
+    let deals := es.deals.deals.toList.filter (·.2.terms.resource < 2)
     -- Half of the claims are on an appeal's bond, if there is one.
-    let deals := es.deals.deals.toList
     let appealed := deals.filter (·.2.appeal.isSome)
     let onBond := (← chance 1 2) && !appealed.isEmpty
     let deals := if onBond then appealed else deals

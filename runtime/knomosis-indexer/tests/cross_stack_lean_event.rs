@@ -30,7 +30,7 @@ use serde::Deserialize;
 
 /// The highest event tag the indexer's `Event` mirror models.
 /// The retired tags are holes INSIDE the range.
-const INDEXER_MAX_KNOWN_TAG: u64 = 34;
+const INDEXER_MAX_KNOWN_TAG: u64 = 42;
 
 /// Pinned generator identifier (a Lean-side version bump forces an
 /// explicit update here).
@@ -157,7 +157,7 @@ fn lean_event_bytes_round_trip_through_indexer() {
         }
     }
     // Sanity: the corpus exercised both the pre-GP family
-    // (tags 0..=15) and the extended family (tags 16..=34).
+    // (tags 0..=15) and the extended family (tags 16..=42).
     assert!(
         known_seen >= 10,
         "expected the ten live tags of 0..=15, saw {known_seen}"
@@ -168,7 +168,7 @@ fn lean_event_bytes_round_trip_through_indexer() {
     );
 }
 
-/// The extended-family entries (tags 16..=34) keep their field
+/// The extended-family entries (tags 16..=42) keep their field
 /// semantics, not just their byte shape: each projects an actor, and
 /// each but the resource-free `BudgetConsumed`, `PosterPaid` and room
 /// events projects a resource.
@@ -194,8 +194,9 @@ fn gp_family_field_projections_consistent() {
         // Most GP-family events have a `resource()`, EXCEPT tags
         // 20 and 31 (`BudgetConsumed`, `PosterPaid`) which are
         // resource-independent (budget units, not a resource) and the
-        // room events, 25 to 30.
-        if !matches!(e.tag, 20 | 25..=31) {
+        // room events, 25 to 30, and the deal events that move nothing,
+        // 35, 36 and 38.
+        if !matches!(e.tag, 20 | 25..=31 | 35 | 36 | 38) {
             assert!(
                 decoded.resource().is_some(),
                 "tag-{} event {} ({}) has no resource",

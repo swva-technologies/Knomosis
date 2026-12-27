@@ -13,18 +13,19 @@ import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 contract OpenChain is IKnomosisClaimChain, ISequencerSeats {
     bytes32[] public confirmedStateRoot;
     uint256 public closed;
+    uint256 public marker;
 
     function settle(bytes32 root) external returns (uint256 period) {
         period = confirmedStateRoot.length;
         confirmedStateRoot.push(root);
     }
 
-    function close() external {
-        closed = block.number;
+    function setMarker(uint256 period) external {
+        marker = period;
     }
 
-    function marker() external pure returns (uint256) {
-        return 0;
+    function close() external {
+        closed = block.number;
     }
 
     function lastStateRoot() external view returns (bytes32) {

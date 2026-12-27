@@ -4,11 +4,12 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {ClaimClock} from "./ClaimClock.sol";
 import {CBEDecode} from "./CBEDecode.sol";
 import {CBEEncode} from "./CBEEncode.sol";
+import {DealSteps} from "./DealSteps.sol";
 import {RoomFields} from "./RoomFields.sol";
 import {SmtMultiVerifier} from "./SmtMultiVerifier.sol";
+import {StepWrites} from "./StepWrites.sol";
 
 /// @title RoomSteps
 /// @notice The laws of the room actions (kinds 26 to 31), on the cells a
@@ -66,23 +67,23 @@ library RoomSteps {
     /// @param  kind the action's kind, 26 to 31.
     /// @param  fields the action's fields.
     /// @param  signer the action's signer.
-    /// @param  logIndex the step's position in the log.
+    /// @param  turn the step's turn.
+    /// @param  opened every cell the step opens.
     /// @return applies whether the law applies.
     function run(
-        bytes[7] memory cells,
+        bytes[12] memory cells,
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
-        uint256 logIndex
+        uint64 turn,
+        StepWrites.OpenedCell[] calldata opened
     ) internal pure returns (bool applies) {
-        // Lean's `UInt64` turn wraps too.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        uint64 turn = uint64(logIndex / ClaimClock.TURN_SLOTS);
         if (kind == 26) return _open(cells, fields);
         if (kind == 27) return _setRole(cells, fields, signer, turn);
         if (kind == 28) return _propose(cells, fields, turn);
         if (kind == 29) return _castVote(cells, fields, turn);
         if (kind == 30) return _cancel(cells, signer);
+        DealSteps.requireCells(opened);
         return _enact(cells, fields, turn);
     }
 
@@ -92,7 +93,7 @@ library RoomSteps {
 
     /// @dev The fields are the room's number and then the room, without
     ///      its count of members.
-    function _open(bytes[7] memory cells, bytes calldata fields) private pure returns (bool applies) {
+    function _open(bytes[12] memory cells, bytes calldata fields) private pure returns (bool applies) {
         if (_field(fields, 0) >= RoomFields.FIRST_TREASURY || cells[ROOM].length != 0
             || !_rulesValid(fields)) return false;
         cells[ROOM] = bytes.concat(
@@ -100,7 +101,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _setRole(bytes[7] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
+    function _setRole(bytes[12] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -122,7 +123,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _propose(bytes[7] memory cells, bytes calldata fields, uint64 turn)
+    function _propose(bytes[12] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -139,7 +140,7 @@ library RoomSteps {
             bytes.concat(fields[RoomFields.EFFECT_AT:], new bytes(TALLY_LEN));
         uint256 tally = proposal.length - TALLY_LEN;
         uint256 rule =
-            effect == RoomFields.PAYOUT ? ROOM_PAYOUT_RULE : ROOM_CHARTER_RULE;
+            effect >= RoomFields.PAYOUT ? ROOM_PAYOUT_RULE : ROOM_CHARTER_RULE;
         for (uint256 i = 0; i < RULE_LEN; i += 9) {
             _put(proposal, tally + i, _num(room, rule + i));
         }
@@ -149,7 +150,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _castVote(bytes[7] memory cells, bytes calldata fields, uint64 turn)
+    function _castVote(bytes[12] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -170,7 +171,7 @@ library RoomSteps {
         applies = true;
     }
 
-    function _cancel(bytes[7] memory cells, uint64 signer) private pure returns (bool applies) {
+    function _cancel(bytes[12] memory cells, uint64 signer) private pure returns (bool applies) {
         bytes memory proposal = cells[PROPOSAL];
         if (cells[ROOM].length == 0 || proposal.length == 0) return false;
         uint256 outcome = proposal.length - TALLY_LEN + OUTCOME;
@@ -181,9 +182,9 @@ library RoomSteps {
         applies = true;
     }
 
-    /// @dev A payout's balances are planned with the other kinds'
+    /// @dev The balances of a payout and of a deal are planned with the other kinds'
     ///      (`StepPlan`): they move by the law of a transfer.
-    function _enact(bytes[7] memory cells, bytes calldata fields, uint64 turn)
+    function _enact(bytes[12] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -194,8 +195,14 @@ library RoomSteps {
         if (proposal.length != tally + TALLY_LEN) return false;
         if (_num(proposal, tally + OUTCOME) != 0 || !_startsWith(proposal, effect)
             || !_passes(proposal, tally) || !_enactable(proposal, tally, turn)) return false;
+        applies = true;
         uint64 tag = _num(proposal, 0);
-        if (tag != RoomFields.PAYOUT) {
+        if (tag == RoomFields.DEAL) {
+            // The room pays, and the deal has the proposal's number.
+            bytes calldata terms = fields[RoomFields.TERMS_AT:];
+            applies = DealSteps.payer(terms) == RoomFields.treasuryOf(_field(fields, 0))
+                && DealSteps.open(cells, terms, turn);
+        } else if (tag != RoomFields.PAYOUT) {
             if (cells[ROOM].length == 0) return false;
             if (tag == RoomFields.OFFICERS) {
                 // The registrar and the steward lead the room.
@@ -209,7 +216,6 @@ library RoomSteps {
             }
         }
         _put(proposal, tally + OUTCOME, ENACTED);
-        applies = true;
     }
 
     /* ---------------------------------------------------------- */

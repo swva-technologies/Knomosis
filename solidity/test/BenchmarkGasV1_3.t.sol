@@ -807,7 +807,7 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
 /// forge-config: default.isolate = false
 contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain, ISequencerSeats {
     /// @dev Turns the inbox remembers before it writes over the first.
-    uint256 internal constant LAP = 128 * 60;
+    uint256 internal constant LAP = 160 * 60;
     uint256 internal constant SLOTS = 1024;
     address internal constant SEQUENCER = address(0xACE);
 
@@ -824,7 +824,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
         inbox.post(60, SLOTS);
         inbox.enqueue(_transfer(), 100);
         inbox.relay(SLOTS, 100);
-        marker = 3;
+        marker = 35;
         _reach(60 + LAP);
     }
 
@@ -925,7 +925,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
 ///         the records of an earlier lap.
 /// forge-config: default.isolate = false
 contract BenchmarkGasV1_3ClaimTest is BenchmarkGasV1_3Base, InboxTestBase {
-    uint256 internal constant LAP = 128;
+    uint256 internal constant LAP = 160;
     bytes32 internal constant ROOT = bytes32(uint256(2) << 248 | 77);
 
     uint256[2] internal bonds;

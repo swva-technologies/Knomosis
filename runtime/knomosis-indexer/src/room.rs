@@ -11,6 +11,7 @@
 //! The field order is the kernel's encoding order
 //! (`LegalKernel/Encoding/Governance.lean`).
 
+use crate::deal::Terms;
 use crate::event::{ActorId, Amount, EthAddress, ResourceId};
 
 /// The number of a room.
@@ -74,6 +75,8 @@ pub enum Effect {
         /// How much.
         amount: Amount,
     },
+    /// Open a deal that the room's treasury pays.
+    Deal(Terms),
 }
 
 /// A vote.

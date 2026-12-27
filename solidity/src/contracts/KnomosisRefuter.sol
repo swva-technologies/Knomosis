@@ -76,6 +76,9 @@ contract KnomosisRefuter is IKnomosisRefuter {
     ///      The root of an empty ledger is 0, and so is what was never kept.
     bytes32 private constant KEPT = bytes32(uint256(1) << 255);
 
+    /// @dev The kind of a ballot.
+    uint8 private constant BALLOT = 40;
+
     /// @dev Field elements in a slot.
     uint256 private constant ELEMENTS = 4;
 
@@ -225,6 +228,17 @@ contract KnomosisRefuter is IKnomosisRefuter {
         if (found) _step(r, LedgerAction(kind, fields, b.account, true, 0, 0, 0, false), none, w);
     }
 
+    /// @dev Whether a ballot names the draw that L1 recorded for a period not
+    ///      too long before its own.  Mirrors `Bridge.trueDraw`.
+    function _trueDraw(uint256 turn, bytes memory fields) private view returns (bool) {
+        (uint256 period, uint64 random) = StepWrites.namedDraw(fields);
+        if (turn / ClaimClock.PERIOD_TURNS >= period + ClaimClock.DRAW_PERIODS) return false;
+        uint256 draw = INBOX.drawOf(period);
+        // A juror's draw has eight bytes, and 0 is no draw.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return draw != 0 && uint64(draw) == random;
+    }
+
     /// @dev Lean's `actionPostRoot`.
     function _step(
         Run memory r,
@@ -234,6 +248,8 @@ contract KnomosisRefuter is IKnomosisRefuter {
     ) private view {
         // The ledger refuses a kind that no dispute can settle.
         if (!StepWrites.isAdjudicable(action.kind)) return;
+        // Nor does it see a ballot whose draw is not L1's.
+        if (action.kind == BALLOT && !_trueDraw(r.turn, action.fields)) return;
         Step calldata s = w.steps[r.steps++];
         uint256 index = r.turn * ClaimClock.TURN_SLOTS + r.slot;
         // This shows the cells, which admission takes as shown.
