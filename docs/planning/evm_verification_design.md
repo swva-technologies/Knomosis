@@ -20,7 +20,7 @@ on 2026-12-23 and passed all four steps.**
 
 - **Target:** the deployed bytecode of `KnomosisStepVMRoot`, the contract
   that computes the root after a step, and since swap rounds (2026-12-24) of
-  `KnomosisStepLaws`, which it calls for the laws of rooms and swaps.  The theorem says that on every
+  `KnomosisStepLaws`, which it calls for the laws of rooms, swaps and deals.  The theorem says that on every
   calldata it returns `verifierPostRootMultiWith keccak256`'s root, or
   reverts where that function has none.
 - **Route:** prove the bytes, not the Solidity.  The semantics is Jaune,
@@ -175,7 +175,7 @@ MV.1 splits into these units, each of size L.
 | MV.1b | The walk: `SmtMultiVerifier.roots` equals `SmtMultiProof.root` |
 | MV.1c | The derived cells: `StepWrites` equals `derivedCellValue`, kind by kind |
 | MV.1d | The entry point: calldata decoding, the verdict on every input |
-| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms and swaps (added when SR.1 split it off) |
+| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms, swaps and deals (added when SR.1 split it off) |
 
 MV.2 adds `KnomosisAdmission`, the slot reader and the refuter by the same
 method.  There the BLS12-381 precompiles stay assumptions, as planned.

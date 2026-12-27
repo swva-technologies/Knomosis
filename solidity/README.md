@@ -40,6 +40,7 @@ solidity/
 │       ├── CBEEncode.sol        — CBE value encoders (inverse of CBEDecode)
 │       ├── CellOpening.sol      — proves what cells of an EIP-4844 blob hold (EIP-2537)
 │       ├── ClaimClock.sol       — the claim chain's lengths (mirrors Lean FaultProof/ClaimChain)
+│       ├── DealSteps.sol        — the deal encodings and the eight laws of deals and juries (mirrors Lean Deals/Action)
 │       ├── ElementOpening.sol   — proves one element of an EIP-4844 blob
 │       ├── KzgSetup.sol         — the trusted setup's G1 points, as a contract's code
 │       ├── L1Root.sol           — a state root as a field element of a blob
@@ -53,7 +54,8 @@ solidity/
 │       ├── SlotReader.sol       — what a blob slot holds, for any bytes (mirrors Lean Encoding/BlobSlots, PostedAction)
 │       ├── SmtMultiVerifier.sol — state-tree multiproof verifier
 │       ├── StepPlan.sol         — per-variant scalars the cell derivations need
-│       └── StepWrites.sol       — cell keys, leaves, derived writes (mirrors Lean VerifierWrites)
+│       ├── StepWrites.sol       — cell keys, leaves, derived writes (mirrors Lean VerifierWrites)
+│       └── SwapSteps.sol        — the swap encodings and the two swap laws (mirrors Lean Swaps/Action)
 ├── scripts/
 │   ├── audit_compile_time_caps*.sh   — GP.5.2 cap gate + self-test
 │   ├── check_gas_baseline.py         — GP.11.9 gas-regression gate
@@ -419,7 +421,7 @@ claim with one transaction.  How to operate the contracts is in
   them (`LegalKernel/FaultProof/Refutation.lean`), with `BlobActionSource`
   for the slots, `KnomosisAdmission` for the ledger's rules and
   `KnomosisStepVMRoot` for the state root after an action, which calls
-  `KnomosisStepLaws` for the laws of rooms and swap rounds.
+  `KnomosisStepLaws` for the laws of rooms, swap rounds and deals.
 
 ## Production deployment notes
 

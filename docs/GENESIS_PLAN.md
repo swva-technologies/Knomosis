@@ -2379,6 +2379,52 @@ finished rounds owe while the pool's own part never loses to a round
 (`round_conserves`).  The full design is
 `docs/planning/swap_rounds_design.md`.
 
+### 8.13 Deals and Juries
+
+Two people can put money into a deal that the ledger holds.  Its payer
+opens it with terms that both sides sign: the hash of the agreement, the
+amount, the jury pool that decides if they disagree, the last turn, and the
+split if nobody decides.  Most deals end when one side closes them in the
+other's favour.  Otherwise each side files one split, and three jurors pick
+one of the two.  The side they reject pays them a tenth of the gap between
+the offers, and may appeal once, to seven other jurors, on a bond of its own.
+A deal ends at most 18 days after its last turn, whatever anybody does.
+
+`ExtendedState.deals` holds the pools of jurors, their places, the open
+deals and the ballots.  Eight laws (`Action` 35 to 42) act on it, and a room
+opens a deal that its treasury pays for by enacting a proposal.  The money is
+in the court's account (`courtActor`) throughout, which no key can be written for
+and nothing but these laws debits.
+
+A jury is drawn by what L1 draws for a period that begins after the
+case is complete.  The ledger does not hold L1's draws, so a ballot names the
+one that draws its juror, and an entry of L1's list whose ballot names a
+false one holds no action (`Runtime.ListEntry.drawn`).  The inbox keeps the
+draws of 32 periods beyond those a claim can still be about.
+
+The laws are `DealAction.apply` (`LegalKernel/Deals/Action.lean`), the
+encoding is `LegalKernel/Encoding/Deals.lean`, and `nextDeals` runs them
+beside the budget charge, in the runtime and in the dispute verifier alike.
+The entries are cells of the state root (kinds 22 to 26), and an empty
+component has none.  On L1 the laws are `DealSteps.sol`.
+
+Nine theorems say what the sides and the jurors can count on
+(`LegalKernel/Deals/Book.lean`, `LegalKernel/Runtime/DealReachable.lean`):
+
+  * A jury's result is one of the two offers (`ruling_is_an_offer`), the
+    winner gets its share and its whole deposit (`loser_pays`), and a final
+    result stays (`result_final`).
+  * Along every run of the runtime only the juror that was drawn votes, who
+    is no side of the deal (`juror_is_drawn`), and once (`juror_votes_once`); a
+    jury's count is the ballots cast (`tally_is_ballots`).
+  * The court holds at least what all open deals hold (`court_holds_what_it_owes`),
+    closing a deal pays exactly what is held for it
+    (`close_pays_what_is_held`), and anybody can close it from 18 days after
+    its last turn (`deal_always_closes`).
+
+What is still trusted is who fills a pool with jurors
+(`docs/TRUST_MODEL.md`).  The full design is `docs/planning/jury_design.md`.
+
 ---
 
 ## 9. Verification Methodology
@@ -4783,8 +4829,8 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
   * `KnomosisAdmission`: whether the ledger admits an action, from the
     opened cells and the deployment's policy table.
   * `KnomosisStepVMRoot`: the state root after one action.
-  * `KnomosisStepLaws`: the laws of rooms and swap rounds, which it creates and
-    calls.
+  * `KnomosisStepLaws`: the laws of rooms, swap rounds and deals, which the
+    contract above calls.
 
 None has an owner, and only the inbox, the sequencers' bond and the claim
 chain hold state beyond a refutation in progress.  All are immutable per Workstream-E §20
@@ -5130,7 +5176,7 @@ the existing pins (see `LegalKernel/Encoding/Action.lean` and
 `LegalKernel/Events/Types.lean`).
 
 ```
--- Action constructors (frozen indices 0..34)
+-- Action constructors (frozen indices 0..42)
 Action.transfer            := 0
 Action.mint                := 1
 Action.burn                := 2
@@ -5156,8 +5202,10 @@ Action.topUpActionBudget    := 20 -- Workstream GP (buy budget, §15E.4)
 -- (§8.11; one Lean constructor, `Action.room`).
 Action.sellBudget           := 32 -- budget back into L2 ETH (§15E.5)
 -- 33 and 34: order, settle (§8.12; one Lean constructor, `Action.swap`).
+-- 35 to 42: openPool, setPlace, openDeal, accept, offer, ballot, appeal,
+-- close (§8.13; one Lean constructor, `Action.deal`).
 
--- Event constructors (frozen indices 0..34)
+-- Event constructors (frozen indices 0..42)
 Event.balanceChanged       := 0
 Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
@@ -5184,6 +5232,8 @@ Event.reserveSeeded              := 24 -- Workstream SB (deposit seed leg)
 Event.posterPaid                 := 31 -- what an action paid its poster (§15E.6)
 Event.budgetSold                 := 32 -- budget turned back into ETH (§15E.5)
 -- 33 and 34: swapOrdered, swapSettled (§8.12; one Lean constructor, `swap`).
+-- 35 to 42: poolOpened, placeSet, dealOpened, dealAccepted, offerFiled,
+-- ballotCast, dealAppealed, dealClosed (§8.13; one Lean constructor, `deal`).
 ```
 
 Per-constructor field shapes are recorded in `docs/abi.md`
@@ -5373,13 +5423,14 @@ against the last settled root, and what came after it does not count
 | A room's money | The L1 address in its charter |
 | A deposit that the root does not credit | Its depositor |
 | An unsettled swap order: what its round pays | The account's L1 address |
+| An open deal: its result if that is final, and else as if nobody had decided | The L1 addresses of its sides, and of whoever appealed |
 | A withdrawal in the root | Its owner, as before; none is sold any more |
 
 A period holds whole swap rounds, so every round in a settled root is over.
 The swap pool's reserve and what the gas pool holds beyond the budgets have no
 owner on L1 and stay locked.
 
-The bridge takes these claims in `exitBalance`, `exitBudget`, `exitOrder` and
+The bridge takes these claims in `exitBalance`, `exitBudget`, `exitOrder`, `exitDeal` and
 `exitDeposit`, each with the openings of the cells that prove it, and
 `exit_claim.json` holds what it decides and pays to the model on random states
 and claims.  From the closing on it sells no withdrawal, the inbox takes no
@@ -5470,6 +5521,8 @@ full per-contract inventory lives in `solidity/README.md` and
     the six room laws (§8.11).
   * `SwapSteps.sol` — the swap records' encodings and the two swap laws
     (§8.12).
+  * `DealSteps.sol` — the deal records' encodings and the eight laws of deals
+    and juries (§8.13).
 
 #### 15D.8.1 Cross-contract reference shape
 
@@ -6193,6 +6246,7 @@ one-line summary, and a link to the amending discussion.
 | 1.76     | 2026-12-25 | **A segment has four slots** (unit DG.7).  Refuting eight slots of swap orders takes more transaction data than L1 nodes relay; four always fit, at no more than 8.2M gas and 110 KB.  A claim has up to twelve blobs, in two transactions.  The slot price counts 80,000 gas for a posting and 110,000 for a relayed batch, what they take after L1's Glamsterdam fork. |
 | 1.77     | 2026-12-25 | **The bridge pays everybody out of a closed chain** (unit BF.8b).  `KnomosisBridge` pays balances, budgets, swap orders and deposits against the last settled root, each once, and sells no withdrawal any more (§15D.6).  `knomosis-l1 --exit` prints an owner's calls. |
 | 1.78     | 2026-12-25 | **Whoever refutes gets its gas back, and whoever claims in time is paid** (units DG.6 and DG.8).  Burning a bond pays the caller its gas out of it at the base fee plus 2 gwei, never more than the bond; nobody else gets any of it.  Half the floor price of a place in the L1 queue and of a deposit goes to a pot, and each period that settles gives a 128th of it to the claims complete within two hours.  An action costs 1.1 times its share of the posting, all for the poster. |
+| 1.79     | 2026-12-27 | **The ledger holds the money of deals, and juries decide them** (units JL.1 to JL.4 of the remediation plan; design in `docs/planning/jury_design.md`).  New §8.13: eight laws (`Action` 35 to 42), five kinds of cell (22 to 26), an effect that opens a room's deal, and an account without a key that holds the money.  A ballot names the L1 draw that picked its juror, and L1 keeps the draws of 160 periods, up from 128.  A closed chain pays out open deals.  `KnomosisStepLaws` is deployed on its own, because it and `KnomosisStepVMRoot` no longer fit in one block together. |
 
 ---
 

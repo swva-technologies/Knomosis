@@ -49,7 +49,7 @@ papers are written after it.
 9. Phase 1b: connecting the proofs to what runs (RX, KR, PT, CB, BD, GL; RX.8 joins Phase 1a)
 10. Phase 2: protocol repair (DA, RF, AD, DG, BF, OP, WD, SQ, SR)
 11. Phase 3: mirrors and runtime (MX, CK, MV)
-12. Phase 4: Licio, production readiness and publication (LI, OP.6 to OP.8, PB, JL; BA after M5)
+12. Phase 4: Licio, production readiness and publication (LI, OP.6 to OP.8, PB; BA after M5), and JL, which lands before the testnet
 13. Milestones and schedule
 14. Risks
 15. Out of scope and open decisions
@@ -223,7 +223,7 @@ as history; this section replaces them.
 | 213 to 214 units, half a week more (2026-12-24) | BF.1b: a node serves the proof that BF.1's withdrawal takes | none |
 | 214 to 217 units, the same effort (2026-12-24) | MV.1 is split into MV.1a to MV.1d, as MV.0 proposed | none |
 | 217 to 218 units, about a week more (2026-12-25) | MV.1e: the laws of rooms and swaps moved to a contract of their own (SR.1), whose bytes need their own proof | none: it runs beside the rest of phase 4 |
-| 218 to 229 units, 26 to 27 workstreams, about 112 to about 119 effort-weeks (2026-12-27) | New workstream JL (§12.5): deals whose money the ledger holds, and juries that decide them. It starts after the testnet, so the §3.3 freeze stands | M5 moves from about week 77 to about week 84, because the audit and MV.2 wait for the laws; M4 does not move |
+| 218 to 229 units, 26 to 27 workstreams, about 112 to about 119 effort-weeks (2026-12-27) | New workstream JL (§12.5): deals whose money the ledger holds, and juries that decide them. The owner first put it after the testnet and, later the same day, before it: §3.3 lifts the freeze for these laws | OP.4 waits for JL, and OP.7 and MV.2 close over the laws; the first estimate, seven weeks, was for people reviewing at the pace of §13 |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -326,7 +326,7 @@ These are settled and are not re-opened by this plan.
 | Refutation, open sequencing and swap rounds (2026-12-23) | The three design notes as written.  Of them: a batch's slots share its cost in place of a fixed gas per slot, a sequencer's bond is 4 ETH, poster and watchers each get a tenth of the cost, joining a claim has the 10-day limit too, an unused `advance` is not refunded, and the exit pays open swap orders | RF, SQ, SR; BF.8a |
 | Rooms where N of M must approve (2026-12-23) | A voting rule names the least number of approvals, beside its quorum and its threshold. Abstentions count toward the quorum, so a quorum alone lets one approval and two abstentions pass in a 2 of 3 room | GL.8 |
 | What a room's agent may do with money (2026-12-23) | It may spend within a budget the members voted and trade between the treasury's own assets within limits they voted, each a kernel law; planned now and built after the testnet | GL.9a to GL.9f |
-| Deals and juries (2026-12-27) | The ledger holds the money of a deal between any two people. If they disagree, each files one split and three drawn jurors pick one of the two; the side they reject pays them 10% of the gap; one appeal goes to seven others, on the appellant's bond. Licio opens it with room grants. Rejected: jurors who set the split themselves, stakes in tokens, and an AI as the first judge | JL, after M4 |
+| Deals and juries (2026-12-27) | The ledger holds the money of a deal between any two people. If they disagree, each files one split and three drawn jurors pick one of the two; the side they reject pays them 10% of the gap; one appeal goes to seven others, on the appellant's bond. Licio opens it with room grants. Rejected: jurors who set the split themselves, stakes in tokens, and an AI as the first judge | JL, before the deployment of OP.4 |
 
 ### 3.2 Ground rules for every unit
 
@@ -362,7 +362,8 @@ Frozen until M4 (testnet): Phase 7 capabilities, Lex v2 and v3,
 parameterised laws (PA), gateway submit pipelining (G2.1c), new laws of
 any kind other than the governance laws of workstream GL (§9.6, lifted
 by the owner's LI.0 decision of 2026-12-14) and the swap-round laws of
-workstream SR (§10.9, lifted 2026-12-22), and GP.10 ratification
+workstream SR (§10.9, lifted 2026-12-22) and the deal and jury laws of
+workstream JL (§12.5, lifted 2026-12-27), and GP.10 ratification
 beyond what the two-reviewer pass needs.  Workstream BA (§12.4) is
 scheduled after M5 and so is outside the freeze.  A new workstream may start only after it has an entry in this
 plan with a dependency, an entry condition and an exit condition.
@@ -415,7 +416,7 @@ these files.
 | SP2g | week 11 | GL.2a, GL.2b, GL.4b | Governance-law proofs |
 | SP3 | week 19 (AD.2b: 2026-12-23) | RF.1 to RF.3; DA.1, DA.6a; AD.2b, AD.2c, AD.3, AD.4, AD.5; BF.1 | Phase 2 refutation and admission proofs |
 | SP4 | week 28 (RX.9 and RX.10: 2026-12-23) | WD.1; SQ.1, SQ.6, SQ.7a, SQ.8a; RX.9, RX.10; AD.8; BF.8a; DA.6d; SR.1 | Withdrawal-sale, sequencing and swap-round proofs |
-| SP5 | after M4 (approved over a model: 2026-12-27) | JL.2 | Deal and jury proofs |
+| SP5 | approved over a model and over runs of the runtime: 2026-12-27 | JL.2 | Deal and jury proofs |
 
 A statement that changes after approval goes back through review as a
 one-statement packet.
@@ -473,7 +474,7 @@ entries in the phase sections.
 | CK | Kernel process and throughput | 3 | RX.1 | 3.5 | Persistent kernel process with batch snapshots and an incremental root; published throughput measured with the Lean kernel, beside the blob-space ceiling |
 | MV | Verify the L1 refutation path | 3, 4 | VS.6, MX.2 | 13 | MV.1: one component proved equal to its Lean specification (M4). MV.2: the whole refutation path, total on every input and inside the gas limit (M5). MV.3: the other contracts that hold or release funds (M5) |
 | LI | Licio integration | 4 | LI.0: none | 2 | Licio CI runs a contract test against a pinned `knomosis-gateway` and passes |
-| JL | Deals and juries | 4 | M4 | 6.6 | Two people can hold money in a deal, a drawn jury decides a dispute and an appeal, every deal ends by theorem, and Licio runs room grants on it |
+| JL | Deals and juries | 2 | SR.3, BF.8b | 6.6 | Two people can hold money in a deal, a drawn jury decides a dispute and an appeal, every deal ends by theorem, and Licio runs room grants on it |
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
 | BA | Bulk distribution as an accumulator | after M5 | M5 | 1.6 | `distributeOthers` and `proportionalDilute` write O(1) cells, have no recipient cap, and are adjudicable on all three stacks |
 
@@ -569,11 +570,12 @@ flowchart LR
     VS6 --> GL4
     GL4 --> GL5[GL.5 mirrors] --> GL7[GL.7 Licio ratifies on-ledger]
     GL7 --> OP3
+    SR --> JL[JL.1 to JL.5 deals and juries]
   end
   subgraph P4[Phase 4]
     OP4 --> OP6[OP.6 soak] --> OP8[OP.8 readiness review, M5]
     OP4 --> OP7[OP.7 external audit] --> OP8
-    OP4 --> JL[JL.1 to JL.5 deals and juries] --> OP7
+    JL --> OP4
     JL --> MV2
     MV1[MV.1] --> OP4
     MV1 --> MV2[MV.2 refutation path proved] --> OP8
@@ -608,8 +610,8 @@ It costs M1 about a week and saves both re-proofs.
 ### 6.2 Critical path to the testnet (M4) and production readiness (M5)
 
 Verifier path → {AD.2a to AD.2c → AD.4 → RF.2a, DA.0 → DA.1a → DA.1b → DA.3} →
-DG.1b → {DG.3, DG.4a → DG.4b} → DG.5 → BF.2 → BF.6a → OP.3 → OP.4 (M4) →
-{OP.6, JL → {OP.7, MV.2 → MV.3}} → OP.8 (M5).
+DG.1b → {DG.3, DG.4a → DG.4b} → DG.5 → BF.2 → BF.6a → OP.3 → JL → OP.4 (M4) →
+{OP.6, OP.7, MV.2 → MV.3} → OP.8 (M5).
 
 SQ joins at OP.3 through SQ.5, WD through WD.3, the exit through BF.8b
 and SR through SR.3.
@@ -1903,7 +1905,7 @@ action that reads or writes it.  Every action then writes O(1) cells.
 | BA.2 | M | BA.1 | Step verifier: the new cells in the frontier and their derivations in `StepWrites.sol` and the Rust builders, through the MX generator | MX.3 coverage includes both laws in both precondition outcomes |
 | BA.3 | M | BA.2 | Migration note and a forge invariant test that the sum of settled and pending shares never exceeds the distributed total | Register entry for the 256-recipient cap closed |
 
-### 12.5 JL: deals and juries (after M4)
+### 12.5 JL: deals and juries (before OP.4)
 
 **Problem.**  Rooms can vote and pay, but two people cannot hold money in an
 agreement, and a dispute about whether work was good enough has nobody neutral to
@@ -1916,21 +1918,22 @@ one split.  Three jurors, drawn from L1 randomness recorded after both are
 in, pick one.  A deal ends at most 18 days after its last turn, whatever
 anybody does.
 
-JL adds laws, so it starts when M4 lifts the §3.3 freeze.  It lands before
-OP.7 looks at the laws and before MV.2 closes over their bytes.
+The owner lifted the §3.3 freeze for these laws on 2026-12-27.  They land before
+the deployment of OP.4, which pins the contracts and the policy table, and so
+before OP.7 looks at the laws and MV.2 closes over their bytes.
 
 | Unit | Size | Entry | Deliverable | Exit |
 |---|---|---|---|---|
 | JL.0 | S | none | Done (2026-12-27, approved by the owner with its nine statements): `jury_design.md` and `statements/sp5.md` | Both reviewed before any Lean in the tree |
-| JL.1a | L | JL.0, M4 | State of pools, places, deals and ballots in `ExtendedState`: five cell kinds, encoders with round-trip and injectivity, `CanonicalBounds` fields, the `GENESIS_PLAN.md` amendment | An empty component has no cell, so existing roots are unchanged; `commitExtendedStateWith_determines_cells` holds with the new cells |
-| JL.1b | L | JL.1a | The eight laws, their `Action` indices and `Event` tags, the runtime gate, and L1's draws as an input of the step | Every refusal in the note's sections 4 and 5 has a test |
-| JL.1c | M | JL.1b | The effect of `enact` that opens a room's deal | `treasury_outflow_requires_enactment` holds with the new effect, as approved |
-| JL.2 | L | JL.1c, SP5 | The nine statements over runs of the runtime | Merged with witnesses on a run with a ruling and an appeal |
-| JL.3a | L | JL.1c | Step verifier in Lean: read and write cells, the draw as an input | `writeSetComplete` and `derivedCellValue_correct` cover every action |
-| JL.3b | M | JL.3a, SP5 | Verifier soundness, completeness and admission over the extended action set | The approved statements are unchanged |
-| JL.3c | M | JL.1c | The exit pays open deals | `exit_claim_sound`, `exit_claim_complete` and `exit_covered` hold with deals |
-| JL.4a | L | JL.3a, JL.3c | Solidity: the laws in a contract of their own, draws kept for about 40 days instead of 32, the exit's claims; gas measured | Every law accepted and refused in the generated corpus; the dearest segment inside DG.7's bound |
-| JL.4b | L | JL.3a | Rust encoders, event decoders, indexer views and gateway pages | Cross-stack corpora green |
+| JL.1a | L | JL.0 | Done (2026-12-27): state of pools, places, deals and ballots in `ExtendedState`: five cell kinds, encoders with round-trip and injectivity, `CanonicalBounds` fields, the `GENESIS_PLAN.md` amendment | An empty component has no cell, so existing roots are unchanged; `commitExtendedStateWith_determines_cells` holds with the new cells |
+| JL.1b | L | JL.1a | Done (2026-12-27): the eight laws, their `Action` indices and `Event` tags, the runtime gate, and L1's draws as an input of the step | Every refusal in the note's sections 4 and 5 has a test |
+| JL.1c | M | JL.1b | Done (2026-12-27): the effect of `enact` that opens a room's deal | `treasury_outflow_requires_enactment` holds with the new effect, as approved |
+| JL.2 | L | JL.1c, SP5 | Done (2026-12-27): the nine statements over runs of the runtime | Merged with witnesses on a run with a ruling and an appeal |
+| JL.3a | L | JL.1c | Done (2026-12-27): step verifier in Lean: read and write cells, the draw as an input | `writeSetComplete` and `derivedCellValue_correct` cover every action |
+| JL.3b | M | JL.3a, SP5 | Done (2026-12-27): Verifier soundness, completeness and admission over the extended action set | The approved statements are unchanged |
+| JL.3c | M | JL.1c | Done (2026-12-27): the exit pays open deals | `exit_claim_sound`, `exit_claim_complete` and `exit_covered` hold with deals |
+| JL.4a | L | JL.3a, JL.3c | Done (2026-12-27): solidity: the laws in a contract of their own, draws kept for 40 days instead of 32, the exit's claims; gas measured: the dearest segment, four closing deals, costs 8.3 million | Every law accepted and refused in the generated corpus; the dearest segment inside DG.7's bound |
+| JL.4b | L | JL.3a | Done (2026-12-27): Rust encoders, event decoders, indexer views and gateway pages | Cross-stack corpora green |
 | JL.5 | M | JL.4a, JL.4b | In the Licio repository: terms, offers, files and the juror's page, for room grants first | A dispute and an appeal run end to end against `knomosis-gateway` |
 
 ## 13. Milestones and schedule
@@ -1947,8 +1950,8 @@ Each milestone is a version and a fact that can be checked.
 | M1 Verifier core | 12 | HP, RX.8, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
 | M2 Phase 1 exit | 24 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; GL.0 to GL.3 | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release; the governance laws and their theorems merged in Lean |
 | M3 Protocol proved | 40 | RF.0 to RF.3, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1a, DG.1b and DG.3 green; SQ.0, SQ.1, WD.1, SR.0, SR.1; GL.4a, GL.4b | 0.16.0 | `settled_root_true` merged; a blob-sourced refutation passes the generated corpus; verifier soundness covers the governance actions |
-| M4 Testnet | 56 | RF.4, the rest of DG, BF, DA and AD; WD, SQ, SR; OP.1 to OP.5; MV.1; GL.5a to GL.8 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance, multi-sequencer and withdrawal-sale scenarios included; no privileged role on L1; a stuck chain pays out; Sepolia manifest committed; first tagged release |
-| M5 Production-ready L2 | about 84 | LI.4; OP.6 to OP.8; GL.9a to GL.9f; JL.1a to JL.5; MV.2, MV.3 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; the refutation path and the other fund contracts proved; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
+| M4 Testnet | 56 | RF.4, the rest of DG, BF, DA and AD; WD, SQ, SR; OP.1 to OP.5; MV.1; GL.5a to GL.8; JL.1a to JL.5 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance, multi-sequencer and withdrawal-sale scenarios included; no privileged role on L1; a stuck chain pays out; Sepolia manifest committed; first tagged release |
+| M5 Production-ready L2 | about 84 | LI.4; OP.6 to OP.8; GL.9a to GL.9f; MV.2, MV.3 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; the refutation path and the other fund contracts proved; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
 | M6 Publication | after M5 | PB.2 to PB.5; BA runs beside it | none | Paper A submitted with its artefact; papers A2 and B drafted |
 
 Compared with the draft (M1 week 10, M2 week 21, M3 week 37, M4 week
@@ -1981,8 +1984,9 @@ The fixes of the fifth review, the same day, add about one week to M4
 same kind of estimate.  GL.8 adds a week to M4, and GL.9 about five and a
 half more to M5.
 
-JL (2026-12-27) adds about seven weeks to M5 on the same kind of estimate, and
-nothing to M4.
+JL (2026-12-27) comes before M4 by the owner's decision.  On the same kind of
+estimate it adds about seven weeks, to M4 now and no longer to M5 alone; its
+Lean, Rust and Solidity units were built the same day.
 
 ### 13.2 Lane schedule
 
@@ -1995,8 +1999,8 @@ nothing to M4.
 | 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, BD.4a, BD.4b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | DA.0, RF.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3; SQ.0, SR.0 design notes |
 | 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare the rest of SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
-| 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.1b, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, OP.1, OP.1b, OP.2 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, trust-model updates |
-| 56 to 84 | GL.9b to GL.9d; JL.2, JL.3b; MV.2, MV.3 | OP.6; GL.9e, GL.9f; JL.1a to JL.1c, JL.3a, JL.3c, JL.4a, JL.4b; OP.7 fixes as the report arrives | LI.4, JL.5, OP.8 |
+| 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a, JL.2, JL.3b | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.1b, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, JL.1a to JL.1c, JL.3a, JL.3c, JL.4a, JL.4b, OP.1, OP.1b, OP.2 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, JL.5, trust-model updates |
+| 56 to 84 | GL.9b to GL.9d; MV.2, MV.3 | OP.6; GL.9e, GL.9f; OP.7 fixes as the report arrives | LI.4, OP.8 |
 | after M5 | | BA.1 to BA.3 | PB.2 to PB.5 |
 
 ---
@@ -2038,9 +2042,9 @@ nothing to M4.
 
 - Phase 7 capabilities, Lex v2 and v3, parameterised laws and gateway
   submit pipelining, until M4.
-- New laws other than the governance laws of GL (§9.6) and the swap-round
-  laws of SR (§10.9), until M4; the deal and jury laws of JL (§12.5) come
-  after it.  Delegation,
+- New laws other than the governance laws of GL (§9.6), the swap-round
+  laws of SR (§10.9) and the deal and jury laws of JL (§12.5), until M4.
+  Delegation,
   parameterised voting rules and any seventh Licio action type stay
   frozen.
 - Validity proofs, in the bridge or in the plan's own tools.  Pools that

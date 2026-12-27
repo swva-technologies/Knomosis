@@ -1038,6 +1038,10 @@ Selected; `LegalKernel/Test/` holds the full catalogue.
   along a run, as the indexer has to hold them.
 - `swaps-rounds`, `runtime-swap-reachable` — swap rounds, alone and through
   the runtime.
+- `crosscheck-deal-records` — the cells of jury pools, places, deals and
+  ballots along a run, as the indexer has to hold them.
+- `deals-laws`, `runtime-deal-reachable` — deals and juries, alone and
+  through the runtime.
 - `runtime-exit` — what the bridge pays once the chain is closed.
 - `faultproof-state-root` — the published root moves with every
   sub-state, and the bridge mirror fields round-trip.

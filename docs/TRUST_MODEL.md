@@ -55,11 +55,24 @@ fixed at deployment, and what else may happen is open to everybody.
 |---|---|---|
 | **A room's registrar to admit the right members** | The registrar alone writes the member list, so a dishonest one can admit accounts of its own and win a later vote.  It cannot vote for a member, change a vote that is already open or touch the treasury: along every run a vote counts once, the tally is the votes cast, and a treasury falls only by payouts that passed their vote (`vote_counted_once`, `tally_eq_votes_cast`, `treasury_outflow_requires_enactment`).  Nobody holds a treasury's key (`treasury_keyless`). | Stays, by design: the list says who a person is, which the ledger cannot check.  Every role is public, the steward can cancel a payout, and the members can vote the registrar out. |
 
+## Deals and juries
+
+| You trust | Why, today | Removed by |
+|---|---|---|
+| **The keeper of a deal's jury pool** | The keeper alone fills the places.  One that fills them with its own people, and waits four weeks, can win every case in the pool.  It cannot change the jury of a case that has started, vote itself unless it was drawn, or touch a deal's money: a jury's result is one of the two offers (`ruling_is_an_offer`), and only a drawn person who is no side of the deal votes (`juror_is_drawn`), once (`juror_votes_once`). | Stays, by design: the ledger sees accounts and cannot tell people apart.  Both sides name the pool in the terms they sign, and its limits cap the loss |
+| **That jurors are honest, and right** | They are known once drawn, and their ballots are public, so somebody can bribe them.  It takes two of three and then four of seven others.  Honest jurors can also be wrong, and one misleading file misleads them together. | Stays.  A pool's limit on a deal should keep a bribe from paying off, and the side that loses may appeal once |
+| **The last L1 proposers before a draw** | A jury is drawn from what L1's randomness is when somebody next calls the inbox in the period.  The proposer of a block can withhold it and so choose between a few draws.  If nobody calls the inbox for a whole period, a case that was due its draw gets no jury, and the split that both sides signed for that applies. | Stays: it is how Ethereum's randomness works |
+
+Whatever they do, a deal ends by 18 days after its last turn
+(`deal_always_closes`), and pays exactly what the ledger holds for it
+(`close_pays_what_is_held`).  The first offer in a dispute is public on the
+ledger, so the side that answers may see it first.
+
 ## Code and mirrors
 
 | You trust | Why, today | Removed by |
 |---|---|---|
-| **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `KnomosisStepVMRoot`, which decides one step, and `KnomosisStepLaws`, which it asks about rooms and swaps, are proved equal to their Lean specification from their deployed bytes (`contract_correct`).  The others are checked on corpora only. | MX (generated differential corpus over every adjudicable kind), MV.2 (the whole refutation path) and MV.3 (the claim chain, inbox, payout, sale and exit), both required for M5 |
+| **Hand-written Solidity and Rust mirrors** | The L1 verifier and the Rust runtime re-implement the Lean model by hand.  `KnomosisStepVMRoot`, which decides one step, and `KnomosisStepLaws`, which it asks about rooms, swaps and deals, are proved equal to their Lean specification from their deployed bytes (`contract_correct`).  The others are checked on corpora only. | MX (generated differential corpus over every adjudicable kind), MV.2 (the whole refutation path) and MV.3 (the claim chain, inbox, payout, sale and exit), both required for M5 |
 | **The Lean compiler and the extern shims** | Proofs are about the Lean terms; the binary is what the Lean compiler emits plus the C/Rust adaptors behind `@[extern]` (`knomosis_verify_ecdsa`, the keccak hash).  `hash-check` / `verify-check` and `scripts/verify_release_crypto.sh` check that the production adaptors are linked; nothing proves the compiler or the adaptors correct. | Named assumption; stays (plan §15.1) |
 | **The Rust host, gateway and indexer** | They are tested, not verified. | Named assumption; stays (plan §15.1) |
 
