@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "cca66d7d541f851daa78de863d67c91f63738710191ee5a888c176ada30de051"
+    "source_digest": "c2114d51490beaf8f722ba0552970b7781f778c4b1861556046aae08edf61fdd"
   },
   "summary": {
     "module_count": 199,
-    "declaration_count": 4540
+    "declaration_count": 4541
   },
   "modules": [
     {
@@ -48947,7 +48947,7 @@
     {
       "module": "runtime::knomosis-l1::tests::live_postings",
       "path": "runtime/knomosis-l1/tests/live_postings.rs",
-      "declaration_count": 24,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "mod",
@@ -48978,6 +48978,7 @@
             "encode_amount",
             "encode_signed_action",
             "encode_u64",
+            "hex",
             "host",
             "number",
             "production_binary",
@@ -48991,19 +48992,25 @@
         {
           "kind": "const",
           "name": "RESERVE",
-          "line": 44,
+          "line": 45,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "DRAW",
+          "line": 50,
           "called": []
         },
         {
           "kind": "const",
           "name": "BOLD",
-          "line": 47,
+          "line": 53,
           "called": []
         },
         {
           "kind": "const",
           "name": "DEPLOYER",
-          "line": 50,
+          "line": 56,
           "called": [
             "Address"
           ]
@@ -49011,7 +49018,7 @@
         {
           "kind": "const",
           "name": "POOLED_ETHER",
-          "line": 57,
+          "line": 63,
           "called": [
             "ETHER"
           ]
@@ -49019,13 +49026,13 @@
         {
           "kind": "const",
           "name": "KIND",
-          "line": 61,
+          "line": 67,
           "called": []
         },
         {
           "kind": "struct",
           "name": "User",
-          "line": 64,
+          "line": 70,
           "called": [
             "ActionKey",
             "account",
@@ -49035,7 +49042,7 @@
         {
           "kind": "impl",
           "name": "User<'_>",
-          "line": 70,
+          "line": 76,
           "called": [
             "User",
             "_"
@@ -49044,7 +49051,7 @@
         {
           "kind": "fn",
           "name": "address",
-          "line": 72,
+          "line": 78,
           "called": [
             "Address",
             "account"
@@ -49053,7 +49060,7 @@
         {
           "kind": "fn",
           "name": "sign",
-          "line": 76,
+          "line": 82,
           "called": [
             "Action",
             "SIGNATURE_LEN",
@@ -49067,7 +49074,7 @@
         {
           "kind": "fn",
           "name": "submission",
-          "line": 83,
+          "line": 89,
           "called": [
             "Action",
             "account",
@@ -49079,7 +49086,7 @@
         {
           "kind": "fn",
           "name": "swap",
-          "line": 89,
+          "line": 95,
           "called": [
             "Swap",
             "account",
@@ -49104,7 +49111,7 @@
         {
           "kind": "fn",
           "name": "slot",
-          "line": 110,
+          "line": 116,
           "called": [
             "Action",
             "account",
@@ -49117,25 +49124,25 @@
         {
           "kind": "enum",
           "name": "Swap",
-          "line": 120,
+          "line": 126,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Swap",
-          "line": 127,
+          "line": 133,
           "called": []
         },
         {
           "kind": "fn",
           "name": "kind",
-          "line": 128,
+          "line": 134,
           "called": []
         },
         {
           "kind": "fn",
           "name": "type_text",
-          "line": 135,
+          "line": 141,
           "called": [
             "signed"
           ]
@@ -49143,7 +49150,7 @@
         {
           "kind": "fn",
           "name": "members",
-          "line": 148,
+          "line": 154,
           "called": [
             "Word",
             "account",
@@ -49158,7 +49165,7 @@
         {
           "kind": "fn",
           "name": "fields",
-          "line": 156,
+          "line": 162,
           "called": [
             "account",
             "amount",
@@ -49174,7 +49181,7 @@
         {
           "kind": "fn",
           "name": "elements",
-          "line": 169,
+          "line": 175,
           "called": [
             "bytes",
             "collect",
@@ -49185,7 +49192,7 @@
         {
           "kind": "fn",
           "name": "deposit_bold",
-          "line": 178,
+          "line": 184,
           "called": [
             "Address",
             "DEPLOYER",
@@ -49208,7 +49215,7 @@
         {
           "kind": "fn",
           "name": "did",
-          "line": 202,
+          "line": 208,
           "called": [
             "Node",
             "Swap",
@@ -49229,11 +49236,13 @@
         {
           "kind": "fn",
           "name": "every_slot_does_what_it_may",
-          "line": 213,
+          "line": 219,
           "called": [
             "ACCOUNT",
             "BOLD",
             "CLOSING_BLOCKS",
+            "DEPLOYER",
+            "DRAW",
             "ETHER",
             "KIND",
             "Node",
@@ -49255,6 +49264,7 @@
             "before",
             "binary",
             "buyer",
+            "call_data",
             "collect",
             "count",
             "deposit",
@@ -49269,9 +49279,11 @@
             "freeze",
             "from",
             "head",
+            "hex",
             "holder",
             "inbox",
             "join",
+            "json",
             "judge",
             "key",
             "len",
@@ -49300,6 +49312,7 @@
             "runs",
             "seat",
             "seats",
+            "send",
             "sender",
             "settle",
             "settled",
@@ -49310,11 +49323,13 @@
             "submission",
             "submit_when_open",
             "swap",
+            "tell",
             "tend",
             "text",
             "turn",
             "turns",
-            "wait_for"
+            "wait_for",
+            "word"
           ]
         }
       ]
