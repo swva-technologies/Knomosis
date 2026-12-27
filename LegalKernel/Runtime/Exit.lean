@@ -25,6 +25,9 @@ against the last settled root, and nothing after that root counts:
 * a deposit that the root does not credit, back to the depositor;
 * a swap order that is not settled, what its round pays it.  A period holds
   whole rounds, so every round in a settled root is over;
+* a deal that is still open, what each party gets by its result, if that was
+  final when the settled turns ended, and else as if nobody had decided
+  (`Deals.Deal.lastResult`);
 * a withdrawal in the root, to its owner, as before (`PayoutBook`).  No
   withdrawal is sold any more.
 
@@ -43,7 +46,8 @@ This module is **not** part of the trusted computing base.
 namespace LegalKernel.Runtime
 
 open LegalKernel.Authority LegalKernel.Bridge LegalKernel.FaultProof
-open LegalKernel.Governance (firstTreasury)
+open LegalKernel.Deals (DealId Deal)
+open LegalKernel.Governance (firstTreasury Turn)
 open LegalKernel.Swaps (RoundId paidIn)
 
 /-! ## What is owed -/
@@ -58,6 +62,8 @@ inductive ExitClaim
   | deposit (id : DepositId)
   /-- An account's order in a swap round, by the resource it paid in. -/
   | order (round : RoundId) (fromResource : ResourceId) (account : ActorId)
+  /-- What a party of an open deal gets, and its account. -/
+  | deal (deal : DealId) (party : Deal.Party) (account : ActorId)
   deriving Repr, DecidableEq
 
 /-- A payment of the bridge. -/
@@ -71,12 +77,12 @@ structure Payment where
   deriving Repr, DecidableEq
 
 /-- **Whom L1 pays for an account**: the address in the charter for a room's
-    account, and the address that has the number for any other.  The gas pool
-    and the swap pool belong to nobody, and nothing is sent to the zero
+    account, and the address that has the number for any other.  The gas pool,
+    the court and the swap pool belong to nobody, and nothing is sent to the zero
     address. -/
 def payee (book : AddressBook) (es : ExtendedState) (a : ActorId) : Option EthAddress :=
   let to :=
-    if a = gasPoolActor ∨ a = ammReserveActor then none
+    if a = gasPoolActor ∨ a = courtActor ∨ a = ammReserveActor then none
     else if a < firstTreasury then book.lookupRev a
     else (es.governance.room? (a - firstTreasury)).map (·.exitAddress)
   to.filter (· ≠ EthAddress.zero)
@@ -88,9 +94,9 @@ def payTo (book : AddressBook) (es : ExtendedState) (a : ActorId) (r : ResourceI
 
 namespace ExitClaim
 
-/-- **What the bridge pays for a claim** when the last settled state is `es`;
-    `none` if it pays nothing. -/
-def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) :
+/-- **What the bridge pays for a claim** when the last settled state is `es`,
+    and the last settled turn is before `now`; `none` if it pays nothing. -/
+def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) (now : Turn) :
     ExitClaim → Option Payment
   | balance r a => payTo book es a r (getBalance es.base r a)
   | budget a => payTo book es a 0 (weiPerBudgetUnit * es.budgets.balance a)
@@ -101,6 +107,9 @@ def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) 
   | order n r a => (es.swaps.round? n).bind fun round =>
     (es.swaps.order? n r a).bind fun order =>
       payTo book es a (paidIn r) (round.round.out r order.amount)
+  | deal n party a => (es.deals.deal? n).bind fun d =>
+    let (account, amount) := d.due (d.lastResult now) party
+    if a = account then payTo book es a d.terms.resource amount else none
 
 /-! ## Showing it on L1 -/
 
@@ -117,6 +126,7 @@ def cells (record : List L1Deposit) : ExitClaim → List CellTag
     | some d => .bridgeConsumed id :: payeeCells d.recipient
     | none => []
   | order n r a => .swapOrder n r a :: .swapRound n :: payeeCells a
+  | deal n _ a => .deal n :: payeeCells a
 
 /-- A cell's bytes and the proof that the state has them. -/
 abbrev Opening := ByteArray × SmtMultiProof
@@ -124,12 +134,13 @@ abbrev Opening := ByteArray × SmtMultiProof
 /-- **What L1 pays for a claim that is shown to it** by the openings of its
     cells against `root`; `none` if one does not verify. -/
 def shown (H : ByteArray → ByteArray) (book : AddressBook) (record : List L1Deposit)
-    (root : StateCommit) (c : ExitClaim) (openings : List Opening) : Option Payment := do
+    (root : StateCommit) (now : Turn) (c : ExitClaim) (openings : List Opening) :
+    Option Payment := do
   let ts := c.cells record
   guard (openings.length = ts.length ∧
     (ts.zip openings).all fun (t, v, p) => verifyStateCell H root t v p)
   let es ← openedState (fun t => ((ts.zip openings).lookup t).map (·.1)) ts
-  c.payment book record es
+  c.payment book record es now
 
 /-- The openings anybody can build from the state. -/
 def openings (H : ByteArray → ByteArray) (record : List L1Deposit) (es : ExtendedState)
@@ -151,8 +162,8 @@ def preimages (H : ByteArray → ByteArray) (record : List L1Deposit) (es : Exte
 
 /-- What a claim is worth is read from its cells alone. -/
 theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : ExtendedState}
-    (c : ExitClaim) (h : ∀ t ∈ c.cells record, cellDatum es t = cellDatum es' t) :
-    c.payment book record es = c.payment book record es' := by
+    (now : Turn) (c : ExitClaim) (h : ∀ t ∈ c.cells record, cellDatum es t = cellDatum es' t) :
+    c.payment book record es now = c.payment book record es' now := by
   have h_payTo (a : ActorId) (h : ∀ t ∈ payeeCells a, cellDatum es t = cellDatum es' t) :
       payTo book es a = payTo book es' a := by
     have : payee book es a = payee book es' a := by
@@ -192,6 +203,10 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
       CellDatum.order.inj (h (.swapOrder n r a) List.mem_cons_self)
     rw [payment, payment, h₁, h₂,
       h_payTo a fun t ht => h t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))]
+  | deal n party a =>
+    have h₁ : es.deals.deal? n = es'.deals.deal? n :=
+      CellDatum.deal.inj (h (.deal n) List.mem_cons_self)
+    rw [payment, payment, h₁, h_payTo a fun t ht => h t (List.mem_cons_of_mem _ ht)]
 
 /-- The keys of a claim's cells fit. -/
 theorem cells_keyBounded {record : List L1Deposit} (h_ids : record.length ≤ 2 ^ 64)
@@ -230,27 +245,27 @@ private theorem lookup_openings (es : ExtendedState) :
 /-- Openings that have the state's bytes and verify pay what the state owes. -/
 private theorem shown_eq {H : ByteArray → ByteArray} {book : AddressBook}
     {record : List L1Deposit} {es : ExtendedState} {root : StateCommit} {c : ExitClaim}
-    {openings : List Opening} (h_bounds : ExtendedState.CanonicalBounds es)
+    {now : Turn} {openings : List Opening} (h_bounds : ExtendedState.CanonicalBounds es)
     (h_len : openings.length = (c.cells record).length)
     (h_all : ((c.cells record).zip openings).all fun (t, v, p) => verifyStateCell H root t v p)
     (h : ∀ x ∈ (c.cells record).zip openings, x.2.1 = getCellValue es x.1) :
-    c.shown H book record root openings = c.payment book record es := by
+    c.shown H book record root now openings = c.payment book record es now := by
   obtain ⟨es', h_es', h_datum⟩ := openedState_of_reads es h_bounds _ (c.cells record)
     (lookup_openings es _ openings h_len h)
   unfold shown
   simp only [h_es', guard, h_len, h_all, and_self, ite_true]
-  exact payment_congr book record c h_datum
+  exact payment_congr book record now c h_datum
 
 /-- **The bridge pays only what the ledger owes.**  If a claim's openings pass
     against a state's root, what is paid is what that state owes by it. -/
 @[headline "BF" "The exit pays only what the ledger owes"]
 theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
-    (record : List L1Deposit) (es : ExtendedState) (c : ExitClaim) (openings : List Opening)
-    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim)
+    (openings : List Opening) (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_ids : record.length ≤ 2 ^ 64)
     (h_cf : CollisionFreeOn (c.preimages H record es openings) (cutHash H)) (p : Payment)
-    (h : c.shown H book record (commitExtendedStateWith H es) openings = some p) :
-    c.payment book record es = some p := by
+    (h : c.shown H book record (commitExtendedStateWith H es) now openings = some p) :
+    c.payment book record es now = some p := by
   have h_shown := h
   obtain ⟨_, h_guard, -⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨h_len, h_all⟩ : openings.length = (c.cells record).length ∧
@@ -273,12 +288,12 @@ theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : A
     from the last settled state pass, and the bridge pays what is owed. -/
 @[headline "BF" "Everything the ledger owes can be claimed at the exit"]
 theorem exit_claim_complete {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
-    (record : List L1Deposit) (es : ExtendedState) (c : ExitClaim)
+    (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_ids : record.length ≤ 2 ^ 64)
     (h_cf : CollisionFreeOn ((c.keyCells record es).map cellKeyPreimage) H) :
-    c.shown H book record (commitExtendedStateWith H es) (c.openings H record es) =
-      c.payment book record es := by
+    c.shown H book record (commitExtendedStateWith H es) now (c.openings H record es) =
+      c.payment book record es now := by
   obtain ⟨h_distinct, h_key⟩ := separated_shown hH
     (keyInjective_shown h_wf (cells_keyBounded h_ids c) h_cf)
   have h_zip : (c.cells record).zip (c.openings H record es) =
@@ -303,8 +318,9 @@ end ExitClaim
 structure ExitBook where
   /-- The withdrawals: sold and paid. -/
   withdrawals : PayoutBook := {}
-  /-- The last settled root, once the chain is closed. -/
-  closed : Option StateCommit := none
+  /-- The last settled root and the first turn after it, once the chain is
+      closed. -/
+  closed : Option (StateCommit × Turn) := none
   /-- What was paid after that, the newest first. -/
   paid : List (ExitClaim × Payment) := []
   deriving Repr, DecidableEq
@@ -319,9 +335,9 @@ def paidOut (b : ExitBook) (r : ResourceId) : Nat :=
 inductive Call where
   /-- Buy a withdrawal, or have one paid. -/
   | withdrawal (c : PayoutBook.Call)
-  /-- Close the bridge.  It asks the claim chain, which says whether it may
-      and which root settled last. -/
-  | close (root : StateCommit)
+  /-- Close the bridge.  It asks the claim chain, which says whether it may,
+      which root settled last, and which turn comes after it. -/
+  | close (root : StateCommit) (now : Turn)
   /-- Have a claim paid. -/
   | exit (claim : ExitClaim) (openings : List ExitClaim.Opening)
   deriving Repr
@@ -333,13 +349,13 @@ def act (H : ByteArray → ByteArray) (book : AddressBook) (record : List L1Depo
     guard (c.isBuy = true → b.closed = none)
     let withdrawals ← b.withdrawals.act H c
     some { b with withdrawals }
-  | .close root => do
+  | .close root now => do
     guard (b.closed = none)
-    some { b with closed := some root }
+    some { b with closed := some (root, now) }
   | .exit claim openings => do
-    let root ← b.closed
+    let (root, now) ← b.closed
     guard (b.paid.all (·.1 ≠ claim))
-    let p ← claim.shown H book record root openings
+    let p ← claim.shown H book record root now openings
     some { b with paid := (claim, p) :: b.paid }
 
 /-- A run of calls.  One that is refused changes nothing. -/
@@ -348,29 +364,29 @@ def run (H : ByteArray → ByteArray) (book : AddressBook) (record : List L1Depo
   calls.foldl (fun b c => (b.act H book record c).getD b) b
 
 /-- What a call shows the bridge is true of the last settled state `es`, whose
-    root is `root`.  For the ledger's own roots, `withdrawal_claim_sound` and
+    root is `root` and whose last turn is the one before `now`.  For the ledger's own roots, `withdrawal_claim_sound` and
     `exit_claim_sound` say so. -/
 def Call.OfLedger (H : ByteArray → ByteArray) (book : AddressBook) (record : List L1Deposit)
-    (es : ExtendedState) (root : StateCommit) : Call → Prop
+    (es : ExtendedState) (root : StateCommit) (now : Turn) : Call → Prop
   | .withdrawal c => c.OfLedger H es
-  | .close root' => root' = root
-  | .exit claim openings => ∀ p, claim.shown H book record root openings = some p →
-      claim.payment book record es = some p
+  | .close root' now' => root' = root ∧ now' = now
+  | .exit claim openings => ∀ p, claim.shown H book record root now openings = some p →
+      claim.payment book record es now = some p
 
 /-- What holds after every run. -/
 private structure Good (H : ByteArray → ByteArray) (book : AddressBook) (record : List L1Deposit)
-    (es : ExtendedState) (root : StateCommit) (b : ExitBook) : Prop where
+    (es : ExtendedState) (root : StateCommit) (now : Turn) (b : ExitBook) : Prop where
   withdrawals : ∃ calls : List PayoutBook.Call, (∀ c ∈ calls, c.OfLedger H es) ∧
     b.withdrawals = PayoutBook.run H {} calls
-  root : ∀ r, b.closed = some r → r = root
+  root : ∀ r, b.closed = some r → r = (root, now)
   once : (b.paid.map (·.1)).Nodup
-  owed : ∀ p ∈ b.paid, p.1.payment book record es = some p.2
+  owed : ∀ p ∈ b.paid, p.1.payment book record es now = some p.2
 
 /-- A call keeps it. -/
 private theorem Good.act {H : ByteArray → ByteArray} {book : AddressBook}
-    {record : List L1Deposit} {es : ExtendedState} {root : StateCommit} {b b' : ExitBook} {c : Call}
-    (g : Good H book record es root b) (h_c : c.OfLedger H book record es root)
-    (h : b.act H book record c = some b') : Good H book record es root b' := by
+    {record : List L1Deposit} {es : ExtendedState} {root : StateCommit} {now : Turn} {b b' : ExitBook}
+    {c : Call} (g : Good H book record es root now b) (h_c : c.OfLedger H book record es root now)
+    (h : b.act H book record c = some b') : Good H book record es root now b' := by
   cases c with
   | withdrawal c =>
     obtain ⟨-, h⟩ := guard_bind_eq_some.mp h
@@ -385,32 +401,34 @@ private theorem Good.act {H : ByteArray → ByteArray} {book : AddressBook}
       rw [List.foldl_append, ← h_run]
       show w = (b.withdrawals.act H c).getD _
       rw [h_w]; rfl
-  | close root' =>
+  | close root' now' =>
     obtain ⟨-, h⟩ := guard_bind_eq_some.mp h
     cases h
-    exact ⟨g.withdrawals, fun r h_r => (Option.some.inj h_r).symm.trans h_c, g.once, g.owed⟩
+    exact ⟨g.withdrawals, fun r h_r => (Option.some.inj h_r).symm.trans
+      (Prod.ext h_c.1 h_c.2), g.once, g.owed⟩
   | exit claim openings =>
-    obtain ⟨root', h_root, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨root', now'⟩, h_root, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨h_new, h⟩ := guard_bind_eq_some.mp h
     obtain ⟨p, h_p, h⟩ := Option.bind_eq_some_iff.mp h
     cases h
+    cases g.root _ h_root
     refine ⟨g.withdrawals, g.root, ?_, fun x hx => ?_⟩
     · rw [List.map_cons, List.nodup_cons]
       refine ⟨fun h_mem => ?_, g.once⟩
       obtain ⟨x, hx, h_eq⟩ := List.mem_map.mp h_mem
       exact of_decide_eq_true (List.all_eq_true.mp h_new x hx) h_eq
     · rcases List.mem_cons.mp hx with rfl | hx
-      · exact h_c p (g.root _ h_root ▸ h_p)
+      · exact h_c p h_p
       · exact g.owed x hx
 
 /-- So does a run. -/
 private theorem good_run {H : ByteArray → ByteArray} {book : AddressBook}
-    {record : List L1Deposit} {es : ExtendedState} {root : StateCommit} (calls : List Call)
-    (h : ∀ c ∈ calls, c.OfLedger H book record es root) :
-    Good H book record es root (run H book record {} calls) := by
-  suffices ∀ (calls : List Call) (b : ExitBook), Good H book record es root b →
-      (∀ c ∈ calls, c.OfLedger H book record es root) →
-        Good H book record es root (run H book record b calls) from
+    {record : List L1Deposit} {es : ExtendedState} {root : StateCommit} {now : Turn} (calls : List Call)
+    (h : ∀ c ∈ calls, c.OfLedger H book record es root now) :
+    Good H book record es root now (run H book record {} calls) := by
+  suffices ∀ (calls : List Call) (b : ExitBook), Good H book record es root now b →
+      (∀ c ∈ calls, c.OfLedger H book record es root now) →
+        Good H book record es root now (run H book record b calls) from
     this calls {} ⟨⟨[], nofun, rfl⟩, nofun, List.nodup_nil, nofun⟩ h
   intro calls
   induction calls with
@@ -424,8 +442,8 @@ private theorem good_run {H : ByteArray → ByteArray} {book : AddressBook}
 
 /-- What is paid of the withdrawals is no more than the ledger let go of. -/
 theorem withdrawals_covered {H : ByteArray → ByteArray} {book : AddressBook}
-    {record : List L1Deposit} {es : ExtendedState} {root : StateCommit} (calls : List Call)
-    (h : ∀ c ∈ calls, c.OfLedger H book record es root) (r : ResourceId) :
+    {record : List L1Deposit} {es : ExtendedState} {root : StateCommit} {now : Turn} (calls : List Call)
+    (h : ∀ c ∈ calls, c.OfLedger H book record es root now) (r : ResourceId) :
     (run H book record {} calls).withdrawals.paidOut r ≤ totalWithdrawn es r := by
   obtain ⟨payouts, h_payouts, h_eq⟩ := (good_run calls h).withdrawals
   rw [h_eq]
@@ -437,13 +455,13 @@ theorem withdrawals_covered {H : ByteArray → ByteArray} {book : AddressBook}
     owner, and each claim was paid what the last settled state owes by it. -/
 @[headline "BF" "The exit pays each thing once"]
 theorem exit_paid_once {H : ByteArray → ByteArray} (book : AddressBook) (record : List L1Deposit)
-    (es : ExtendedState) (root : StateCommit) (calls : List Call)
-    (h : ∀ c ∈ calls, c.OfLedger H book record es root) :
+    (es : ExtendedState) (root : StateCommit) (now : Turn) (calls : List Call)
+    (h : ∀ c ∈ calls, c.OfLedger H book record es root now) :
     let b := run H book record {} calls
     (b.withdrawals.paid.map (·.wd.wdId)).Nodup ∧ (b.paid.map (·.1)).Nodup ∧
       (∀ p ∈ b.withdrawals.paid,
         es.bridge.pending[p.wd.wdId]? = some p.wd ∧ p.to = b.withdrawals.ownerOf p.wd) ∧
-      ∀ p ∈ b.paid, p.1.payment book record es = some p.2 := by
+      ∀ p ∈ b.paid, p.1.payment book record es now = some p.2 := by
   have g := good_run calls h
   obtain ⟨payouts, h_payouts, h_eq⟩ := g.withdrawals
   have := PayoutBook.withdrawal_paid_once payouts h_payouts

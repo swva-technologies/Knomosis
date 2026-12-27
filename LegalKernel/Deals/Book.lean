@@ -230,6 +230,18 @@ theorem giveUp_share_le {d : Deal} {now : Nat} (h : d.Good now) (side : Side) :
     · exact Nat.zero_le _
   · rcases hx : d.byPayer with _ | x <;> simp_all
 
+/-- So does the end of a deal that no more turns come for. -/
+theorem lastResult_share_le {d : Deal} {now : Nat} (h : d.Good now) (t : Turn) :
+    (d.lastResult t).share ≤ d.terms.amount := by
+  unfold lastResult
+  cases hr : d.result t with
+  | some res => exact result_share_le h hr
+  | none =>
+    show (if d.accepted then d.terms.fallback else 0) ≤ _
+    split
+    · exact h.valid.2.2.2.2.2.2.1
+    · exact Nat.zero_le _
+
 /-- So whatever a deal is closed with gives the payee a part of the amount. -/
 theorem close_share_le {d : Deal} {now : Nat} (h : d.Good now) {t : Turn} {signer : ActorId}
     {res : Result} (hr : (d.result t).or

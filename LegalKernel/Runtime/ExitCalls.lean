@@ -27,7 +27,8 @@ namespace Runtime
 open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.FaultProof
-open LegalKernel.Governance (firstTreasury)
+open LegalKernel.Deals (Deal)
+open LegalKernel.Governance (firstTreasury Turn)
 open LegalKernel.Swaps (paidIn)
 
 /-! ## The calls -/
@@ -72,8 +73,14 @@ def exitCall (function : List UInt8) (about : List Abi) (owner : EthAddress)
   let shown := Abi.array (openings.map fun (v, p) => .struct [.bytes v, proofAbi p])
   ⟨function.toArray⟩ ++ (Abi.struct (about ++ [.nat owner.val, shown])).encode
 
+/-- The number that L1 knows a party by. -/
+def partyCode : Deal.Party → Nat
+  | .payer => 0
+  | .payee => 1
+  | .appellant => 2
+
 /-- The call that shows the bridge a claim: `exitBalance`, `exitBudget`,
-    `exitOrder` or `exitDeposit`.  The last is about a deposit that the inbox
+    `exitOrder`, `exitDeal` or `exitDeposit`.  The last is about a deposit that the inbox
     tells of; `none` if that is missing. -/
 def ExitClaim.call (owner : EthAddress) (told : Option InboxDeposit) (openings : List Opening) :
     ExitClaim → Option ByteArray
@@ -83,6 +90,9 @@ def ExitClaim.call (owner : EthAddress) (told : Option InboxDeposit) (openings :
   | .order n r a =>
     some (exitCall [0x67, 0xe1, 0x1d, 0x51] [.nat n.toNat, .nat r.toNat, .nat a.toNat] owner
       openings)
+  | .deal n party a =>
+    some (exitCall [0x4c, 0x0e, 0x66, 0x97]
+      [.nat n.1.toNat, .nat n.2.toNat, .nat (partyCode party), .nat a.toNat] owner openings)
   | .deposit _ => told.map fun d =>
     exitCall [0x93, 0xea, 0xc0, 0x67]
       [ .nat d.turn, .nat d.first
@@ -109,16 +119,16 @@ def owedAtOnce : Nat := 32
 
 /-- **What a closed chain owes an account**, room or address, with the call for
     each payment: the next `count` after the first `skipped`.  `cs` is the last
-    settled state.  `owner` is the address that has the account's number, of
+    settled state, and `now` the first turn after it.  `owner` is the address that has the account's number, of
     which 0 stands for none.  `deposits` has its deposits, and may have others.
     Withdrawals are owed to addresses, and L1 pays them as before. -/
-def owedAt (cs : CommittedState) (account : ActorId) (owner : EthAddress)
+def owedAt (cs : CommittedState) (now : Turn) (account : ActorId) (owner : EthAddress)
     (deposits : List InboxDeposit) (skipped count : Nat) : List Owed :=
   let es := cs.state
   let book : AddressBook :=
     { AddressBook.empty with reverse := if account = 0 then ∅ else .ofList [(account, owner)] }
   let held (what : String) (c : ExitClaim) :=
-    (c.payment book [] es).map fun p => (what, p, c.cells [], (ExitClaim.call owner none · c))
+    (c.payment book [] es now).map fun p => (what, p, c.cells [], (ExitClaim.call owner none · c))
   let returned (d : InboxDeposit) :=
     let payment := if es.bridge.consumed[d.id]? = none then
       payTo book es account d.deposit.resource (d.deposit.userAmount + d.deposit.poolAmount)
@@ -127,10 +137,14 @@ def owedAt (cs : CommittedState) (account : ActorId) (owner : EthAddress)
       ("deposit", p, .bridgeConsumed d.id :: ExitClaim.payeeCells account,
         (ExitClaim.call owner (some d) · (.deposit d.id)))
   let orders := es.swaps.orders.keys.filter (·.2 = account)
+  let parties := es.deals.deals.toList.flatMap fun (n, d) =>
+    [Deal.Party.payer, .payee, .appellant].filterMap fun p =>
+      if (d.due (d.lastResult now) p).1 = account then some (ExitClaim.deal n p account) else none
   let owed :=
     (es.base.balances.keys.filterMap fun r => held "balance" (.balance r account)) ++
       (held "budget" (.budget account)).toList ++
       (orders.filterMap fun ((n, r), a) => held "order" (.order n r a)) ++
+      parties.filterMap (held "deal") ++
       ((deposits.filter (·.deposit.recipient = account)).filterMap returned)
   -- The proofs are the work, and are made for these alone.
   ((owed.drop skipped).take count).filterMap fun (what, p, cells, call) =>

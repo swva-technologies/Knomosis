@@ -257,6 +257,27 @@ def split (d : Deal) (res : Result) : Amount × Amount × Amount :=
 /-- Who gets what is left of the bond. -/
 def appellant (d : Deal) : ActorId := d.appeal.elim d.terms.payee (·.2)
 
+/-- How the deal ends when no turn comes after `now`: as it would have, if that
+    is final, and else as if nobody decided. -/
+def lastResult (d : Deal) (now : Turn) : Result :=
+  (d.result now).getD ⟨if d.accepted then d.terms.fallback else 0, none⟩
+
+/-- Who is paid when a deal ends. -/
+inductive Party
+  /-- Who pays by the terms, and gets back what is left. -/
+  | payer
+  /-- Who is paid by the terms. -/
+  | payee
+  /-- Who appealed, and gets the rest of the bond. -/
+  | appellant
+  deriving Repr, DecidableEq
+
+/-- The account of a party, and what it gets by a result. -/
+def due (d : Deal) (res : Result) : Party → ActorId × Amount
+  | .payer => (d.terms.payer, (d.split res).1)
+  | .payee => (d.terms.payee, (d.split res).2.1)
+  | .appellant => (d.appellant, (d.split res).2.2)
+
 /-- What the court holds for the deal. -/
 def held (d : Deal) : Amount :=
   d.terms.amount + d.terms.deposit + d.payeeDeposit - d.firstFee + d.bondLeft

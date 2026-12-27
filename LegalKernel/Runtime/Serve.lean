@@ -672,12 +672,13 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   | some (.owed account skipped owner deposits) =>
     let deposits := deposits.filterMap fun (turn, first, action) => InboxDeposit.of turn first action
     -- Before anything settles, that is the state that the ledger starts from.
+    let now := UInt64.ofNat ((sv.confirmed.map (·.1)).getD 0 * Bridge.periodTurns)
     let settled : Except ReplayError (CommittedState × History) := match sv.confirmed with
       | some (_, cs) => .ok (cs, sv.history)
       | none => sv.history.stateAt sv.cfg 0
     match settled with
     | .ok (cs, history) =>
-      let lines := (owedAt cs account owner deposits skipped owedAtOnce).map fun o =>
+      let lines := (owedAt cs now account owner deposits skipped owedAtOnce).map fun o =>
         s!"{o.what} {o.resource} {o.amount} {HexFormat.bytesHex o.call}"
       return ({ sv with history }, .text .ok ("\n".intercalate (HexFormat.bytesHex cs.root :: lines)))
     | .error e => return (sv, .text .refused s!"replay failed: {repr e}")
