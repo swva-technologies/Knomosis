@@ -1,0 +1,484 @@
+<!--
+  Knomosis  - A Societal Kernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
+-->
+
+# Statement packet SP5: deals and juries
+
+Remediation plan §4.3 and §12.5; design note `docs/planning/jury_design.md`.
+
+## Review record
+
+- **2026-12-27.**  The owner approved the nine statements as written.
+
+They speak of the model at the end of this packet, which has no
+signatures, action prices, assets or encodings.  JL.2 restates them over runs
+of the runtime, as SP2g's are, and those statements come back for approval.
+Seven are proved on the model; two were only tested, on 300,000 attempted
+random actions.
+
+`Reached c now s` says that the laws lead from the empty state to `s`, the
+last action being no later than turn `now`.  `c` is what L1 gives: the
+randomness of each period, and the hash that draws from it.
+
+## The statements
+
+### `deal_always_closes`
+status: approved · unit: JL.2 · on the model: proved
+
+Whoever is silent, the money does not stay stuck.
+
+```lean
+theorem deal_always_closes {c : Chance} {now : Nat} {s : St} (h : Reached c now s)
+    {n : DealId} {d : Deal} (hd : s.deals[n]? = some d)
+    (ht : d.terms.last + answer + 2 * limit + day ≤ now) (anyone : Acc) :
+    ∃ split, (apply c now anyone s (.close n split)).isSome
+```
+
+### `close_pays_what_is_held`
+status: approved · unit: JL.2 · on the model: proved
+
+No ending creates money, loses money, or pays from another deal.
+
+```lean
+theorem close_pays_what_is_held {c : Chance} {now : Nat} {s s' : St} (h : Reached c now s)
+    {n : DealId} {d : Deal} (hd : s.deals[n]? = some d) {signer : Acc} {split : List (Acc × Nat)}
+    (hc : apply c now signer s (.close n split) = some s') :
+    (split.map (·.2)).sum = d.held
+```
+
+### `ruling_is_an_offer`
+status: approved · unit: JL.2 · on the model: proved
+
+Jurors cannot invent a result.
+
+```lean
+theorem ruling_is_an_offer {d : Deal} {now : Nat} (h : d.Good now) {res : Deal.Result} {l : Side}
+    (hr : d.result now = some res) (hl : res.loser = some l) :
+    d.offer l.other = some res.share
+```
+
+### `loser_pays`
+status: approved · unit: JL.2 · on the model: proved
+
+After a ruling the winner loses nothing to fees. By the theorem on what is held, the loser pays them.
+
+```lean
+theorem loser_pays {d : Deal} {res : Deal.Result} :
+    (res.loser = some .payee → (d.split res)[0]? =
+        some (d.terms.payer, d.terms.amount - res.share + d.terms.deposit)) ∧
+    (res.loser = some .payer → d.byPayee.isSome → (d.split res)[1]? =
+        some (d.terms.payee, res.share + d.terms.deposit))
+```
+
+### `result_final`
+status: approved · unit: JL.2 · on the model: proved
+
+Nobody can wait for a better answer.
+
+```lean
+theorem result_final {d : Deal} {now t : Nat} {res : Deal.Result}
+    (hr : d.result now = some res) (ht : now ≤ t) : d.result t = some res
+```
+
+### `juror_is_drawn`
+status: approved · unit: JL.2 · on the model: proved
+
+Nobody chooses a juror, and no side judges its own case.
+
+```lean
+theorem juror_is_drawn {c : Chance} {now : Nat} {s s' : St} {signer : Acc} {n : DealId}
+    {ap : Bool} {seat place : Nat} {choice : Side} {pay : Nat}
+    (h : apply c now signer s (.ballot n ap seat place choice pay) = some s') :
+    ∃ d r m, s.deals[n]? = some d ∧
+      d.round ap = some r ∧
+      s.places[(d.terms.pool, place)]? = some m ∧ m.actor = signer ∧ m.since + standing ≤ r.start ∧
+      r.drawn c n ap seat = some place ∧ (r.start / period + 1 < r.drawPeriod) ∧
+      signer ≠ d.terms.payer ∧ signer ≠ d.terms.agent ∧ signer ≠ d.terms.payee ∧
+      s.ballots[(n, signer)]? = none ∧ s'.ballots[(n, signer)]? = some choice
+```
+
+### `ballot_stays`
+status: approved · unit: JL.2 · on the model: proved
+
+With `juror_is_drawn`, whose ballot must be the first: one vote for a person, the appeal included.
+
+```lean
+theorem ballot_stays {c : Chance} {now : Nat} {s s' : St} {signer : Acc} {a : Act}
+    (h : apply c now signer s a = some s') {k : DealId × Acc} {v : Side}
+    (hk : s.ballots[k]? = some v) : s'.ballots[k]? = some v
+```
+
+### `CourtHoldsWhatItOwes`
+status: approved · unit: JL.2 · on the model: tested, not proved
+
+The court's balance is what its deals hold. In 300,000 attempted actions it never failed.
+
+```lean
+def CourtHoldsWhatItOwes : Prop :=
+  ∀ (c : Chance) (now : Nat) (w : World), WorldReached c now w → w.get court = w.st.owed
+```
+
+### `TallyIsBallots`
+status: approved · unit: JL.2 · on the model: tested, not proved
+
+A tally is the ballots cast. Tested in the same runs.
+
+```lean
+def TallyIsBallots : Prop :=
+  ∀ (c : Chance) (now : Nat) (s : St), Reached c now s → ∀ (n : DealId) (d : Deal), s.deals[n]? = some d →
+    d.first.elim 0 (·.cast) + d.appeal.elim 0 (·.1.cast)
+      = (s.ballots.toList.filter (·.1.1 = n)).length
+```
+
+## Definitions they use
+
+`Deal.Good` holds of every deal in a reached state (proved on the model), so
+the hypothesis of `ruling_is_an_offer` is no restriction.
+
+```lean
+/-- The states that the laws reach from an empty ledger, with the turn of the
+    last action. -/
+inductive Reached (c : Chance) : Nat → St → Prop
+  | start (now : Nat) : Reached c now {}
+  | wait {now t : Nat} {s : St} : Reached c now s → now ≤ t → Reached c t s
+  | act {now : Nat} {s s' : St} (signer : Acc) (a : Act) :
+      Reached c now s → apply c now signer s a = some s' → Reached c now s'
+
+/-- How far a round is, and that its votes fit its size. -/
+structure Round.Good (r : Round) (appeal : Bool) (now : Nat) : Prop where
+  started : r.start ≤ now
+  fits : r.cast ≤ size appeal
+  undecided : r.decided = none → 2 * r.forPayer < size appeal ∧ 2 * r.forPayee < size appeal
+  timely : ∀ t w, r.decided = some (t, w) → r.start ≤ t ∧ t < r.start + limit ∧ t ≤ now
+
+/-- What holds of every deal the ledger keeps. -/
+structure Deal.Good (d : Deal) (now : Nat) : Prop where
+  valid : d.terms.valid
+  payer : ∀ x, d.byPayer = some x → x ≤ d.terms.amount
+  payee : ∀ x, d.byPayee = some x → x ≤ d.terms.amount
+  offered : (d.byPayer.isSome ∨ d.byPayee.isSome) → d.offered < d.terms.last ∧ d.offered ≤ now
+  first : ∀ r, d.first = some r → r.Good false now ∧ d.byPayer.isSome ∧ d.byPayee.isSome ∧
+    r.start < d.offered + answer
+  appeal : ∀ r a, d.appeal = some (r, a) → r.Good true now ∧
+    ∃ f t w, d.first = some f ∧ f.decided = some (t, w) ∧ r.start < t + day
+
+/-- The ledgers that the actions reach from one where the court holds nothing. -/
+inductive WorldReached (c : Chance) : Nat → World → Prop
+  | start (now : Nat) (w : World) : w.st = {} → w.get court = 0 → WorldReached c now w
+  | wait {now t : Nat} {w : World} : WorldReached c now w → now ≤ t → WorldReached c t w
+  | act {now : Nat} {w w' : World} (signer : Acc) (a : Act) : signer ≠ court →
+      WorldReached c now w → w.step c now signer a = some w' → WorldReached c now w'
+
+/-- What the court owes. -/
+def St.owed (s : St) : Nat := (s.deals.toList.map (·.2.held)).sum
+```
+
+## The model
+
+```lean
+import LegalKernel.Governance.Action
+/-! A runnable model of held deals and their juries (design draft). -/
+namespace LegalKernel.Deals
+open Std LegalKernel.Governance
+
+abbrev Acc := Nat
+/-- Turns in a day, and in a period of L1 randomness. -/
+def day : Nat := 240
+def period : Nat := 60
+/-- Turns to answer the other side's offer, for a jury to decide, and between
+    joining a pool and the first case. -/
+def answer : Nat := 3 * day
+def limit : Nat := 7 * day
+def standing : Nat := 28 * day
+
+/-- The account that holds every deal's money; no key is ever written for it. -/
+def court : Acc := 2
+inductive Side | payer | payee deriving Repr, DecidableEq, Inhabited
+def Side.other : Side → Side | .payer => .payee | .payee => .payer
+/-- Three jurors, and seven on appeal. -/
+def size (appeal : Bool) : Nat := if appeal then 7 else 3
+
+structure Pool where
+  keeper : Acc
+  places : Nat := 0
+  maxDeal : Nat
+  maxOpen : Nat
+  opened : Nat := 0
+  deriving Repr, DecidableEq
+structure Place where
+  actor : Acc
+  since : Nat
+  /-- The turn its juror left in. -/
+  left : Option Nat := none
+  deriving Repr, DecidableEq
+structure Terms where
+  payer : Acc
+  /-- Who acts for the payer: itself, or a person its room named. -/
+  agent : Acc
+  payee : Acc
+  pool : Nat
+  amount : Nat
+  /-- What the payee gets if nobody decides. -/
+  fallback : Nat
+  /-- The turn from which a deal nobody contested is paid by `fallback`. -/
+  last : Nat
+  minPay : Nat
+  deriving Repr, DecidableEq
+structure Round where
+  /-- The turn the case or the appeal was complete in. -/
+  start : Nat
+  /-- How many places the pool had then. -/
+  places : Nat
+  forPayer : Nat := 0
+  forPayee : Nat := 0
+  /-- When one side had enough votes, and which. -/
+  decided : Option (Nat × Side) := none
+  deriving Repr, DecidableEq
+def Round.cast (r : Round) : Nat := r.forPayer + r.forPayee
+def Round.votes (r : Round) : Side → Nat | .payer => r.forPayer | .payee => r.forPayee
+
+structure Deal where
+  terms : Terms
+  accepted : Bool := false
+  /-- The payee's share that each side offers. -/
+  byPayer : Option Nat := none
+  byPayee : Option Nat := none
+  /-- The turn of the first offer. -/
+  offered : Nat := 0
+  first : Option Round := none
+  /-- The appeal's jury, and who appealed. -/
+  appeal : Option (Round × Acc) := none
+  deriving Repr, DecidableEq
+
+/-- The most a jury of three can cost a side, which it deposits. -/
+def Terms.deposit (t : Terms) : Nat := 3 * max t.minPay (t.amount / 30)
+
+namespace Deal
+def offer (d : Deal) : Side → Option Nat | .payer => d.byPayer | .payee => d.byPayee
+/-- The first jury's round, or the appeal's. -/
+def round (d : Deal) (appeal : Bool) : Option Round :=
+  if appeal then d.appeal.map (·.1) else d.first
+def gap (d : Deal) : Nat := d.byPayee.getD 0 - d.byPayer.getD 0
+/-- A juror's pay: a thirtieth of the gap, so three get a tenth. -/
+def pay (d : Deal) : Nat := max d.terms.minPay (d.gap / 30)
+/-- The offers meet, or are no further apart than a jury costs. -/
+def meets (d : Deal) : Bool := d.gap ≤ 3 * d.terms.minPay
+def bond (d : Deal) : Nat := 7 * d.pay
+
+/-- How a deal ends: the payee's share, and who lost a jury's ruling. -/
+structure Result where
+  share : Nat
+  loser : Option Side := none
+  deriving Repr, DecidableEq
+def rule (d : Deal) (w : Side) : Result := ⟨(d.offer w).getD 0, some w.other⟩
+
+/-- **How the deal ends**, once that is final in turn `now`. -/
+def result (d : Deal) (now : Nat) : Option Result :=
+  match d.first with
+  | none =>
+    match d.byPayer, d.byPayee with
+    | none, none => if d.terms.last ≤ now then some ⟨if d.accepted then d.terms.fallback else 0, none⟩ else none
+    | some x, none | none, some x => if d.offered + answer ≤ now then some ⟨x, none⟩ else none
+    | some b, some a => some ⟨(a + b) / 2, none⟩
+  | some r =>
+    match r.decided with
+    | none => if r.start + limit ≤ now then some ⟨d.terms.fallback, none⟩ else none
+    | some (t, w) =>
+      match d.appeal with
+      | none => if t + day ≤ now then some (d.rule w) else none
+      | some (r₂, _) =>
+        match r₂.decided with
+        | some (_, w₂) => some (d.rule w₂)
+        | none => if r₂.start + limit ≤ now then some (d.rule w) else none
+
+/-- What a side gives up when it ends the deal itself: the payer takes the
+    payee's offer, or pays everything; the payee takes the payer's, or nothing. -/
+def giveUp (d : Deal) : Side → Result
+  | .payer => ⟨if d.accepted then d.byPayee.getD d.terms.amount else 0, none⟩
+  | .payee => ⟨d.byPayer.getD 0, none⟩
+
+/-- What the first jury was paid. -/
+def firstFee (d : Deal) : Nat := d.pay * d.first.elim 0 (·.cast)
+/-- What a side pays of it: all if it lost, half if nobody did. -/
+def owes (d : Deal) (res : Result) (s : Side) : Nat :=
+  match res.loser with
+  | some l => if l = s then d.firstFee else 0
+  | none => match s with
+    | .payee => d.firstFee / 2
+    | .payer => d.firstFee - d.firstFee / 2
+
+/-- The split: the payer's part, the payee's, and what is left of the bond. -/
+def split (d : Deal) (res : Result) : List (Acc × Nat) :=
+  [(d.terms.payer, d.terms.amount - res.share + d.terms.deposit - d.owes res .payer),
+   (d.terms.payee, res.share + (if d.byPayee.isSome then d.terms.deposit else 0) - d.owes res .payee)]
+  ++ (d.appeal.map fun (r, a) => (a, d.bond - d.pay * r.cast)).toList
+
+/-- What the court holds for the deal. -/
+def held (d : Deal) : Nat :=
+  d.terms.amount + d.terms.deposit + (if d.byPayee.isSome then d.terms.deposit else 0) - d.firstFee
+    + (d.appeal.map fun (r, _) => d.bond - d.pay * r.cast).getD 0
+def sideOf (d : Deal) (a : Acc) : Option Side :=
+  if a = d.terms.agent then some .payer else if a = d.terms.payee then some .payee else none
+end Deal
+
+/-- A deal is named by its payer and the payer's count of deals. -/
+abbrev DealId := Acc × Nat
+structure St where
+  pools : TreeMap Nat Pool := ∅
+  places : TreeMap (Nat × Nat) Place (pairCmp compare compare) := ∅
+  counts : TreeMap Acc Nat := ∅
+  deals : TreeMap DealId Deal (pairCmp compare compare) := ∅
+  /-- One ballot for a person in a deal, the appeal included. -/
+  ballots : TreeMap (DealId × Acc) Side (pairCmp (pairCmp compare compare) compare) := ∅
+  deriving Inhabited
+
+inductive Act
+  | openPool (pool maxDeal maxOpen : Nat)
+  | setPlace (pool place : Nat) (actor : Option Acc)
+  | openDeal (number : Nat) (terms : Terms)
+  | accept (deal : DealId)
+  | offer (deal : DealId) (share deposit : Nat)
+  | ballot (deal : DealId) (appeal : Bool) (seat place : Nat) (choice : Side) (pay : Nat)
+  | appeal (deal : DealId) (bond : Nat)
+  | close (deal : DealId) (split : List (Acc × Nat))
+  deriving Repr
+
+/-- The payments an action makes; they follow from the action alone. -/
+def Act.payments (signer : Acc) : Act → List (Acc × Acc × Nat)
+  | .openDeal _ t => [(t.payer, court, t.amount + t.deposit)]
+  | .offer _ _ deposit => [(signer, court, deposit)]
+  | .ballot _ _ _ _ _ pay => [(court, signer, pay)]
+  | .appeal _ bond => [(signer, court, bond)]
+  | .close _ split => split.map fun (a, x) => (court, a, x)
+  | _ => []
+
+/-- What L1 gives the ledger: the randomness of a period, and the hash that
+    draws from it. -/
+structure Chance where
+  draw : Nat → Option Nat
+  pick : Nat → DealId → Bool → Nat → Nat
+
+/-- The period whose randomness draws a round: L1 records it after the round's
+    own period. -/
+def Round.drawPeriod (r : Round) : Nat := r.start / period + 2
+/-- The seats open in turn `now`: one set, and another for each day. -/
+def Round.seats (r : Round) (appeal : Bool) (now : Nat) : Nat :=
+  size appeal * (1 + (now - r.drawPeriod * period) / day)
+/-- The place drawn for a seat. -/
+def Round.drawn (c : Chance) (deal : DealId) (appeal : Bool) (r : Round) (seat : Nat) : Option Nat :=
+  if r.places = 0 then none
+  else (c.draw r.drawPeriod).map fun x => c.pick x deal appeal seat % r.places
+
+def Round.vote (r : Round) (appeal : Bool) (now : Nat) (s : Side) : Round :=
+  let r := match s with
+    | .payer => { r with forPayer := r.forPayer + 1 }
+    | .payee => { r with forPayee := r.forPayee + 1 }
+  if r.decided = none ∧ size appeal < 2 * r.votes s then { r with decided := some (now, s) } else r
+
+def Terms.valid (t : Terms) : Prop :=
+  t.agent ≠ t.payee ∧ t.payer ≠ t.payee ∧ t.payer ≠ court ∧ t.agent ≠ court ∧ t.payee ≠ court ∧
+    0 < t.amount ∧ t.fallback ≤ t.amount ∧ 0 < t.minPay ∧ 3 * t.minPay ≤ t.amount
+instance (t : Terms) : Decidable t.valid := by unfold Terms.valid; infer_instance
+
+/-- A place whose juror may sit in a round that started in turn `start`. -/
+def Place.sits (m : Place) (start : Nat) : Bool :=
+  m.since + standing ≤ start && m.left.all (start < ·)
+/-- A place that nobody can still sit from. -/
+def Place.free (m : Place) (now : Nat) : Bool := m.left.any (· + limit + day ≤ now)
+
+/-- **The state after `signer` does this in turn `now`**, or `none`. -/
+def apply (c : Chance) (now : Nat) (signer : Acc) (s : St) : Act → Option St
+  | .openPool n maxDeal maxOpen => do
+    guard (s.pools[n]? = none)
+    return { s with pools := s.pools.insert n { keeper := signer, maxDeal, maxOpen } }
+  | .setPlace n i (some a) => do
+    let p ← s.pools[n]?
+    guard (signer = p.keeper ∧ (i = p.places ∨ (s.places[(n, i)]?).any (·.free now)))
+    return { s with
+      pools := s.pools.insert n { p with places := max p.places (i + 1) }
+      places := s.places.insert (n, i) ⟨a, now, none⟩ }
+  | .setPlace n i none => do
+    let p ← s.pools[n]?
+    let m ← s.places[(n, i)]?
+    guard ((signer = p.keeper ∨ signer = m.actor) ∧ m.left = none)
+    return { s with places := s.places.insert (n, i) { m with left := some now } }
+  | .openDeal n t => do
+    guard (signer = t.payer ∧ t.valid ∧ n = s.counts.getD t.payer 0 ∧ now < t.last)
+    return { s with
+      counts := s.counts.insert t.payer (n + 1)
+      deals := s.deals.insert (t.payer, n) { terms := t } }
+  | .accept n => do
+    let d ← s.deals[n]?
+    let p ← s.pools[d.terms.pool]?
+    guard (signer = d.terms.payee ∧ !d.accepted ∧ now < d.terms.last ∧
+      d.terms.amount ≤ p.maxDeal ∧ p.opened + d.terms.amount ≤ p.maxOpen)
+    return { s with
+      deals := s.deals.insert n { d with accepted := true }
+      pools := s.pools.insert d.terms.pool { p with opened := p.opened + d.terms.amount } }
+  | .offer n share deposit => do
+    let d ← s.deals[n]?
+    let side ← d.sideOf signer
+    let p ← s.pools[d.terms.pool]?
+    guard (d.accepted ∧ d.result now = none ∧ d.offer side = none ∧ share ≤ d.terms.amount ∧
+      deposit = (if side = .payee then d.terms.deposit else 0))
+    let d := match side with
+      | .payer => { d with byPayer := some share }
+      | .payee => { d with byPayee := some share }
+    let d := if d.offer side.other = none then { d with offered := now }
+      else if d.meets then d else { d with first := some { start := now, places := p.places } }
+    return { s with deals := s.deals.insert n d }
+  | .ballot n appeal seat place choice pay => do
+    let d ← s.deals[n]?
+    let r ← d.round appeal
+    let m ← s.places[(d.terms.pool, place)]?
+    guard (d.result now = none ∧ (appeal = true ∨ d.appeal = none) ∧ pay = d.pay ∧
+      r.drawPeriod * period ≤ now ∧ seat < r.seats appeal now ∧ r.cast < size appeal ∧
+      r.drawn c n appeal seat = some place ∧ m.actor = signer ∧ m.sits r.start ∧
+      d.sideOf signer = none ∧ signer ≠ d.terms.payer ∧ signer ≠ court ∧
+      s.ballots[(n, signer)]? = none)
+    let r := r.vote appeal now choice
+    let d := if appeal then { d with appeal := d.appeal.map fun (_, a) => (r, a) }
+      else { d with first := some r }
+    return { s with
+      deals := s.deals.insert n d
+      ballots := s.ballots.insert (n, signer) choice }
+  | .appeal n bond => do
+    let d ← s.deals[n]?
+    let side ← d.sideOf signer
+    let r ← d.first
+    let (_, w) ← r.decided
+    let p ← s.pools[d.terms.pool]?
+    guard (side = w.other ∧ d.appeal = none ∧ d.result now = none ∧ bond = d.bond)
+    let d := { d with appeal := some ({ start := now, places := p.places }, signer) }
+    return { s with deals := s.deals.insert n d }
+  | .close n split => do
+    let d ← s.deals[n]?
+    let res ← d.result now <|> do
+      guard (d.first = none)
+      return d.giveUp (← d.sideOf signer)
+    guard (split = d.split res)
+    let s := { s with deals := s.deals.erase n }
+    if d.accepted then
+      let p ← s.pools[d.terms.pool]?
+      return { s with
+        pools := s.pools.insert d.terms.pool { p with opened := p.opened - d.terms.amount } }
+    else return s
+
+/-- The ledger with balances. -/
+structure World where
+  st : St := {}
+  bal : TreeMap Acc Nat := ∅
+def World.get (w : World) (a : Acc) : Nat := w.bal.getD a 0
+def World.step (c : Chance) (now : Nat) (signer : Acc) (w : World) (a : Act) : Option World := do
+  let st ← apply c now signer w.st a
+  let bal ← (a.payments signer).foldlM (init := w.bal) fun b (src, dst, x) => do
+    guard (x ≤ b.getD src 0)
+    let b := b.insert src (b.getD src 0 - x)
+    return b.insert dst (b.getD dst 0 + x)
+  return ⟨st, bal⟩
+end LegalKernel.Deals
+```
