@@ -38,11 +38,17 @@ use knomosis_l1::inbox::{
 };
 use knomosis_l1::poster::Poster;
 use knomosis_l1::promises::Store;
-use live::{number, start_of, wait_for, ETHER, L1};
+use live::{hex, number, start_of, wait_for, ETHER, L1};
+use serde_json::json;
 use sha3::{Digest, Keccak256};
 
 /// The account that holds the pool.
 const RESERVE: u64 = 3;
+
+/// What L1 draws for the period of the test.  Its turns fall to all three
+/// seats early on, two of them in one round to both nodes.  One draw in some
+/// 700 has no such turns.
+const DRAW: u64 = 3;
 
 /// How much BOLD somebody gives the pool.
 const BOLD: u128 = 10_000_000_000_000_000;
@@ -236,9 +242,12 @@ fn every_slot_does_what_it_may() {
         l1.announce(owners[i], &nodes[i].peers.to_string());
         l1.follow(dirs[i].path(), Some(Poster::new(seat)));
     }
+    // The nodes would draw in the second half of the period before.
     let first_turn = 2 * PERIOD_TURNS;
-    l1.mine_to((first_turn - PERIOD_TURNS / 2) * TURN_BLOCKS);
-    wait_for("nobody drew", || inbox.draw(2).unwrap() != [0; 32]);
+    l1.mine_to((first_turn - PERIOD_TURNS) * TURN_BLOCKS);
+    l1.tell("anvil_setNextBlockPrevRandao", &json!([hex(&word(DRAW))]));
+    l1.send(DEPLOYER, "KnomosisInbox", &call_data("draw()", &[]), 0);
+    assert_eq!(inbox.draw(2).unwrap(), word(DRAW));
 
     // Everybody has a key, and two of them have budget.
     for user in [&seller, &buyer, &poor] {
