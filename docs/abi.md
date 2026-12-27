@@ -309,6 +309,17 @@ Action.sellBudget           := 32 -- turn action budget back into L2 ETH
 -- one constructor, `Action.swap`; on the wire each is a kind of its own.
 SwapAction.order            := 33
 SwapAction.settle           := 34
+-- 35 to 42 act on a pool of jurors or a deal (Genesis Plan §8.13).  Lean
+-- holds them in one constructor, `Action.deal`; on the wire each is a kind
+-- of its own.
+DealAction.openPool         := 35
+DealAction.setPlace         := 36
+DealAction.openDeal         := 37
+DealAction.accept           := 38
+DealAction.offer            := 39
+DealAction.ballot           := 40
+DealAction.appeal           := 41
+DealAction.close            := 42
 ```
 
 Each Action is encoded as `<constructor uint> :: <fields>`.  For
@@ -380,12 +391,39 @@ settle round fromResource account out       →  CBE-uint(34) ++ CBE-uint(round)
                                                CBE-uint(fromResource) ++
                                                CBE-uint(account) ++ CBE-amount(out)
 
+openPool pool maxDeal maxOpen       →  CBE-uint(35) ++ CBE-uint(pool) ++
+                                       CBE-amount(maxDeal) ++ CBE-amount(maxOpen)
+setPlace pool place juror           →  CBE-uint(36) ++ CBE-uint(pool) ++
+                                       CBE-uint(place) ++ CBE-uint(juror; 0 for nobody)
+openDeal number terms               →  CBE-uint(37) ++ CBE-uint(number) ++ terms
+accept deal pool                    →  CBE-uint(38) ++ deal ++ CBE-uint(pool)
+offer deal pool share file resource deposit  →
+  CBE-uint(39) ++ deal ++ CBE-uint(pool) ++ CBE-amount(share) ++
+  CBE-bstr(file) ++ CBE-uint(resource) ++ CBE-amount(deposit)
+ballot deal pool onAppeal seat place period random choice resource pay  →
+  CBE-uint(40) ++ deal ++ CBE-uint(pool) ++ CBE-uint(onAppeal: 0 or 1) ++
+  CBE-uint(seat) ++ CBE-uint(place) ++ CBE-uint(period) ++ CBE-uint(random) ++
+  CBE-uint(choice: 0 payer, 1 payee) ++ CBE-uint(resource) ++ CBE-amount(pay)
+appeal deal pool resource bond      →  CBE-uint(41) ++ deal ++ CBE-uint(pool) ++
+                                       CBE-uint(resource) ++ CBE-amount(bond)
+close deal pool resource payee appellant toPayer toPayee toAppellant  →
+  CBE-uint(42) ++ deal ++ CBE-uint(pool) ++ CBE-uint(resource) ++
+  CBE-uint(payee) ++ CBE-uint(appellant) ++ CBE-amount(toPayer) ++
+  CBE-amount(toPayee) ++ CBE-amount(toAppellant)
+
+deal    →  CBE-uint(payer) ++ CBE-uint(number)
+terms   →  CBE-bstr(text) ++ CBE-uint(resource) ++ CBE-uint(payer) ++
+             CBE-uint(agent) ++ CBE-uint(payee) ++ CBE-uint(pool) ++
+             CBE-amount(amount) ++ CBE-amount(fallback) ++ CBE-uint(last) ++
+             CBE-amount(minPay)
+
 choice  →  0 approve, 1 reject, 2 abstain
 effect  →  CBE-uint(0) ++ CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++
              rule(charterRule) ++ rule(payoutRule)
         |  CBE-uint(1) ++ CBE-uint(registrar) ++ CBE-uint(steward)
         |  CBE-uint(2) ++ CBE-uint(resource) ++ CBE-uint(recipient) ++
              CBE-amount(amount)
+        |  CBE-uint(3) ++ terms
 ```
 
 A charter hash is exactly 32 bytes and an exit address 20; anything else
@@ -411,6 +449,23 @@ Anybody may sign a `settle`.  The bytes after the tag are also the form a
 swap action takes in a blob slot.  In its fault-proof leaf the numbers are
 big-endian and have no heads: `round(8) resource(8) amount(32) minOut(32)`
 and `round(8) resource(8) account(8) out(32)`.
+
+A deal is named by its payer's account and that account's number for it.
+`text` and `file` are hashes of 32 bytes, and nothing on the ledger reads
+what they are of.  `fallback` is the payee's part if nobody decides, `last`
+the turn from which the deal ends without a case, and `minPay` the least that a
+juror gets for a ballot.  An `openDeal` holds the amount and the dearest
+first jury in the court, whose account is 2.  A deal that a room pays for is
+opened by enacting a proposal with effect 3, and its payer is the room's
+treasury.  Every amount a deal action moves is one of its fields, and has to
+be exactly what the rules give: the state only says whether the action
+applies.  The bytes after the tag are also the form a deal action takes in a
+blob slot and in its fault-proof leaf, where `DealSteps.sol` reads them.
+
+A `ballot` names what L1 drew for the period that its jury is drawn by:
+`random` is the lowest 8 bytes of `KnomosisInbox.drawOf(period)`.  An entry
+of L1's list whose ballot names another number, a period without a draw or
+one 32 or more periods before the entry's own holds no action.
 
 The `Action.withdraw` `recipientL1` field is encoded as a
 **lossless 20-byte CBE bytestring** (the big-endian byte form of
@@ -484,6 +539,15 @@ Event.budgetSold                 := 32 -- budget turned back into L2 ETH
 -- 33 and 34 record the swap actions (one Lean constructor, `swap`).
 swapOrdered                      := 33
 swapSettled                      := 34
+-- 35 to 42 record the deal actions (one Lean constructor, `deal`).
+poolOpened                       := 35
+placeSet                         := 36
+dealOpened                       := 37
+dealAccepted                     := 38
+offerFiled                       := 39
+ballotCast                       := 40
+dealAppealed                     := 41
+dealClosed                       := 42
 ```
 
 Field layouts (mirrored from `LegalKernel/Events/Types.lean`; amounts
@@ -504,6 +568,7 @@ ride a CBE amount head, every other field a CBE uint head):
 | 31  | `posterPaid`                 | `poster, units`                                                              |
 | 32  | `budgetSold`                 | `seller, units, amount`                                                      |
 | 33, 34 | the swap events           | `signer`, then the fields of the action with the same tag (§5.1)             |
+| 35 to 42 | the deal events         | `signer`, then the fields of the action with the same tag (§5.1)             |
 
 `depositWithFeeCredited` (16) is emitted in addition to the
 `balanceChanged` (0) events of a fee-split deposit.  `poolAmount` is what
@@ -702,21 +767,31 @@ defines.
 | 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
 | 26 | `OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,` *rules* |
 | 27 | `SetRole(uint64 room,uint64 actor,bool member` |
-| 28 | `ProposeCharter(`, `ProposeOfficers(` or `ProposePayout(`, then `uint64 room,uint64 proposal,` *effect* |
+| 28 | `ProposeCharter(`, `ProposeOfficers(`, `ProposePayout(` or `ProposeDeal(`, then `uint64 room,uint64 proposal,` *effect* |
 | 29 | `CastVote(uint64 room,uint64 proposal,string choice` (`approve`, `reject` or `abstain`) |
 | 30 | `CancelProposal(uint64 room,uint64 proposal` |
-| 31 | `EnactCharter(`, `EnactOfficers(` or `EnactPayout(`, then as for 28 |
+| 31 | `EnactCharter(`, `EnactOfficers(`, `EnactPayout(` or `EnactDeal(`, then as for 28 |
 | 32 | `SellBudget(uint64 units` |
 | 33 | `SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut` |
 | 34 | `SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut` |
+| 35 | `OpenPool(uint64 pool,uint256 largestDeal,uint256 mostOpen` |
+| 36 | `SetPlace(uint64 pool,uint64 place,uint64 juror` |
+| 37 | `OpenDeal(uint64 deal,` *terms* |
+| 38 | `AcceptDeal(uint64 payer,uint64 deal,uint64 pool` |
+| 39 | `OfferSplit(uint64 payer,uint64 deal,uint64 pool,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit` |
+| 40 | `CastBallot(uint64 payer,uint64 deal,uint64 pool,bool onAppeal,uint64 seat,uint64 place,uint64 period,uint64 random,string choice,uint64 resource,uint256 pay` (`payer` or `payee`) |
+| 41 | `AppealRuling(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint256 bond` |
+| 42 | `CloseDeal(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant` |
 
 *rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64
 charterGrace` and the same six
 with `payout` for `charter`.  *effect* is `bytes charterHash,address
 exitAddress,` *rules* for a charter, `uint64 registrar,uint64 steward` for
-officers, and `uint64 resource,uint64 recipient,uint256 amount` for a
-payout.
+officers, `uint64 resource,uint64 recipient,uint256 amount` for a
+payout, and *terms* for a deal.  *terms* is `bytes agreement,uint64
+resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,uint256
+amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay`.
 
 The last three members are the signer's limits:
 
@@ -898,7 +973,7 @@ the client must drain.
 |---|---|---|
 | `0` submit | CBE `SignedAction` | the sequence number of the action's entry, in decimal; it is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
-| `2` follow | a turn (u64), a slot and a lease (u32 each), the posting's number of slots (u32), its poster's account, base fee and blob base fee (u64 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
+| `2` follow | a turn (u64), a slot and a lease (u32 each), the posting's number of slots (u32), its poster's account, base fee and blob base fee (u64 each), then what L1 drew: how many draws (u32, at most 32), and each period with its number (u64 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
 | `3` posting | a turn (u64), the first slot its holder posts in (u32) and how many slots from there to leave out (u32) | what the holder's blobs hold behind those: 4 field elements of 32 bytes for each slot, in hex, to the end of the last action |
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
@@ -908,12 +983,12 @@ the client must drain.
 | `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
 | `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.3) that has L1 pay it, in hex |
 | `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.3), in hex |
-| `16` owed | an account (u64, 0 for none), how many payments to leave out (u64), the account's owner (20 bytes), then deposits, each a turn (u64), its slot there (u64), and the action, a length (u32) and its bytes in the short form | the root of the last settled state in hex, then a line for each of the next 32 payments of the exit (§13.4), or none if there are no more; those for deposits come last: `balance`, `budget`, `order` or `deposit`, the resource, the amount, and the bridge's whole call in hex, with spaces between |
+| `16` owed | an account (u64, 0 for none), how many payments to leave out (u64), the account's owner (20 bytes), then deposits, each a turn (u64), its slot there (u64), and the action, a length (u32) and its bytes in the short form | the root of the last settled state in hex, then a line for each of the next 32 payments of the exit (§13.4), or none if there are no more; those for deposits come last: `balance`, `budget`, `order`, `deal` or `deposit`, the resource, the amount, and the bridge's whole call in hex, with spaces between |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
 asked for are still being worked out.  A refused submission's text is
-`NonceSpent`, `InsufficientBudget`, `PastLimits` (§10.2.2) or `NotAdmissible`, or, with
+`NonceSpent`, `InsufficientBudget`, `PastLimits` (§10.2.2), `FalseDraw` (§5.1) or `NotAdmissible`, or, with
 status `3`, `NoTurnOpen`, `TurnFull` or `RelayOnly`.  A request frame longer
 than 512 KiB ends the process with exit 1.
 
@@ -950,6 +1025,11 @@ Turns are followed in order.  The answer names the turn the process wants
 next, and a turn past that one does nothing, so a client starts with any
 turn and goes where the answers send it.  After a restart the process wants
 the turn of its last entry again.
+
+The draws are those that a ballot of the turn may name: of the turn's period
+and the 31 before it, where L1 made one, each with its lowest 8 bytes.  A
+ballot that names another number does nothing, whichever part of the list it is
+in, and one that is submitted is refused.
 
 **Settling.**  `settle` says that L1 has finalised what it has of every turn
 before this one.  The process then keeps its entries of those turns for good:
@@ -1680,6 +1760,12 @@ The indexer's state is the `kv` table under these reserved key prefixes:
 | `s/`   | 6 bytes   | the swap pool, under `s/pool`          | the kernel's cell value |
 | `w/`   | 10 bytes  | a swap round with unpaid orders        | the kernel's cell value |
 | `o/`   | 26 bytes  | an unpaid order, `(account, round, resource)` | the kernel's cell value |
+| `j/`   | 10 bytes  | a pool of jurors                       | the kernel's cell value |
+| `l/`   | 18 bytes  | a place of a pool, `(pool, place)`     | the kernel's cell value |
+| `t/`   | 10 bytes  | how many deals an account has opened   | the kernel's cell value |
+| `d/`   | 18 bytes  | an open deal, `(payer, number)`        | the kernel's cell value |
+| `v/`   | 26 bytes  | a juror's ballot, `(payer, number, juror)` | the kernel's cell value |
+| `m/`   | 26 bytes  | an open deal of an account, `(account, payer, number)` | empty |
 | `e/`   | 10 bytes  | the events of the entry `seq`          | each event behind its 4-byte BE length |
 | `c/`   | varies    | indexer control cells                  | UTF-8 or fixed-width  |
 
@@ -1783,6 +1869,12 @@ the bytes the kernel holds (`getCellValue`), which
 pool, the rounds and the orders, with the turn read off the sequence
 number and the reserve's balances off the balance view.
 `swap_records.json` checks the cells.
+
+**Deals (`j/`, `l/`, `t/`, `d/`, `v/` and `m/`):** tags 35 to 42 replay
+`DealAction.apply` over the pools, the places and the deals, with the turn read
+off the sequence number, and so does the event of an enacted proposal that
+opens a deal.  `deal_records.json` checks the cells.  `m/` lists a deal for its
+payer, whoever acts for the payer, and its payee, until the deal is closed.
 
 The balance dispatch is **idempotent under `BalanceChanged`
 priority**: if a single batch contains both a typed event (e.g.
@@ -2129,6 +2221,10 @@ make the calls, and the money goes to its owner.
   * `exitOrder(uint64 round, uint64 from, uint64 account, address owner,
     Opening[] openings)` — what the round pays an unsettled swap order that
     gave the resource `from`.
+  * `exitDeal(uint64 payer, uint64 number, uint8 party, uint64 account, address
+    owner, Opening[] openings)` — what the payer (0), the payee (1) or whoever
+    appealed (2) gets of an open deal: by its result, if that was final when
+    the settled turns ended, and else as if nobody had decided.
   * `exitDeposit(uint256 turn, uint256 first, Deposit d, address owner,
     Opening[] openings)` — a deposit that the state does not credit, all of
     what came in for it but the inbox's fee.  `d` is what the inbox recorded:
@@ -2141,7 +2237,7 @@ make the calls, and the money goes to its owner.
 An `Opening` is `(bytes value, SmtMultiVerifier.Proof proof)`, one cell of the
 state tree (§15.2).  The first is the cell that says what is owed:
 `(0, resourceId, account)`, `(13, account, 0)`, `(21, round << 64 | from,
-account)` or, for a deposit, the empty `(4, d.id, 0)`.  An order's second is its
+account)`, `(25, payer << 64 | number, 0)` or, for a deposit, the empty `(4, d.id, 0)`.  An order's second is its
 round's cell, `(20, round, 0)`.  Then comes whose the account is:
 
   * Below 2^63 it is `owner`'s if `KnomosisInbox.accountOf(owner)` says so, and
@@ -2149,7 +2245,7 @@ round's cell, `(20, round, 0)`.  Then comes whose the account is:
   * From 2^63 on it is a room's.  `owner` says nothing, the last opening is the
     room's cell, `(15, room, 0)`, and its money goes to the address in its charter.
 
-Each cell pays once (`exitPaid`), and `ExitPaid(bytes32 cell, address to, uint64
+Each cell pays once, and a deal's each party once (`exitPaid`), and `ExitPaid(bytes32 cell, address to, uint64
 resourceId, uint256 amount)`, the first three indexed, says so.  Lean's model is
 `Runtime.ExitBook`, and `exit_claim.json` holds the contract to it.
 `knomosis-l1 --exit` prints the calls for an owner
@@ -2180,7 +2276,7 @@ resourceId, uint256 amount)`, the first three indexed, says so.  Lean's model is
     (`docs/planning/refutation_protocol_design.md`).
   * `solidity/src/lib/*.sol` — the cross-cutting libraries:
     `ActionSignature`, `Admission`, `BlobDomain`, `CBEDecode`, `CBEEncode`, `CellOpening`,
-    `ClaimClock`, `ElementOpening`, `KzgSetup`, `L1Root`, `LedgerAction`,
+    `ClaimClock`, `DealSteps`, `ElementOpening`, `KzgSetup`, `L1Root`, `LedgerAction`,
     `PolicyTableDecode`, `RoomFields`, `RoomSteps`, `Secp256k1`, `SignInput`,
     `SlotPrice`, `SlotReader`, `SmtMultiVerifier`, `StepPlan`, `StepWrites`,
     `SwapSteps`.
@@ -2224,8 +2320,10 @@ the name says otherwise.
 | `NOTICE_BLOCKS` | 7,200 | the notice before L1 closes, 1 day |
 | `RELEASE_BLOCKS` | 7,200 | how long after a close a bond stays locked, 1 day |
 | `PAID_BLOCKS` | 600 | a claim that is complete so soon after its period closed is paid, 2 hours |
-| `RING_PERIODS` | 128 | periods whose records L1 keeps |
-| `SEGMENT_SLOTS` | 8 | slots one refutation runs |
+| `OPEN_PERIODS` | 128 | a period this far past the oldest unsettled one records nothing |
+| `DRAW_PERIODS` | 32 | the draws a ballot may name: of its own period and the 31 before |
+| `RING_PERIODS` | 160 | periods whose records L1 keeps, the sum of those two |
+| `SEGMENT_SLOTS` | 4 | slots one refutation runs |
 | `TURN_SLOTS` | 3,272 | slots of a turn |
 
 `KnomosisInbox` has those of its queue, its deposits and its relayed
@@ -2370,9 +2468,10 @@ the calldata of a claim, which the stored hash commits to:
   * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the four slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is a state root with its last byte moved to the front (`L1Root.sol`): that byte is 0, 1 or 2, so the word fits a field element of a blob.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`, except one of the two bulk kinds.  Whatever does not open reverts, so it is never a verdict.
   * `advance(uint256 turn, uint256 segment, bytes32 pre, uint256 to, Witness w)` — runs the first `to` slots, from `w.from` on, and keeps the root they reach; `reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots) view returns (bool found, bytes32 root)` reads it.  A `Witness` whose `from` is not 0 goes on from there.
 
-`KnomosisStepVMRoot`:
+`KnomosisStepVMRoot`, which was deployed with the address of `KnomosisStepLaws`,
+the laws of rooms, swap rounds and deals (`laws()`):
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) pure returns (bytes32 postStateRoot)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..34`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room or swap action its turn.
+  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) view returns (bytes32 postStateRoot, bool applies)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..42`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room or swap action its turn.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
     largest frontier any adjudicable action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
@@ -2402,6 +2501,9 @@ the calldata of a claim, which the stored hash commits to:
   queued action, and a signed one writes its signer's.  Cell kinds 7 to 12 and
   14 are permanent holes.  The swap cells are the pool `(19, 0, 0)`, a round
   `(20, round, 0)` and an order `(21, round · 2^64 + resource, account)`.
+  Those of deals are a pool `(22, pool, 0)`, a place `(23, pool · 2^64 + place,
+  0)`, how many deals an account has opened `(24, account, 0)`, a deal `(25,
+  payer · 2^64 + number, 0)` and a ballot `(26, payer · 2^64 + number, juror)`.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index
