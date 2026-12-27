@@ -47,7 +47,7 @@ const WITNESS: &str = "(uint256,bytes,(bytes,bytes)[],((uint8,uint256,uint256,by
 
 /// For how many periods the contract keeps a settled root
 /// (`ClaimClock.RING_PERIODS`).
-pub const RING_PERIODS: u64 = 128;
+pub const RING_PERIODS: u64 = 160;
 
 /// The first topic of the log of a claim.
 static CLAIMED: LazyLock<Word> =

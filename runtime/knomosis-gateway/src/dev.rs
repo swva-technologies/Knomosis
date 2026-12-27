@@ -220,8 +220,7 @@ fn spawn_mock_host(stop: &Arc<AtomicBool>) -> Result<(SocketAddr, JoinHandle<()>
 /// The demo log: the events of each entry, from seq 1.  The first is one
 /// transfer's two balance changes.  Account 4 belongs to the address of
 /// private key 1, is a member of room 1 and has proposed a payout there.
-/// Account 1 has ordered a swap.  Account 2 keeps jury pool 1, where account 4
-/// has a place, and has opened a deal with account 4.
+/// Account 1 has ordered a swap.  [`demo_deals`] come last.
 fn demo_log() -> Vec<Vec<Event>> {
     let balance = |actor, resource, old, new| Event::BalanceChanged {
         resource,
@@ -236,7 +235,6 @@ fn demo_log() -> Vec<Vec<Event>> {
             action,
         }]
     };
-    let deal = |action| vec![Event::Deal { signer: 2, action }];
     let rule = VoteRule {
         quorum_bps: 5000,
         threshold_bps: 5000,
@@ -245,7 +243,7 @@ fn demo_log() -> Vec<Vec<Event>> {
         delay: 5,
         grace: 20,
     };
-    vec![
+    let mut log = vec![
         vec![balance(1, 0, 1000, 900), balance(2, 0, 0, 100)],
         vec![Event::NonceAdvanced {
             actor: 1,
@@ -306,32 +304,41 @@ fn demo_log() -> Vec<Vec<Event>> {
                 },
             },
         ],
-        deal(DealAction::OpenPool {
+    ];
+    log.extend(demo_deals());
+    log
+}
+
+/// Account 2 opens jury pool 1, gives account 4 a place, and opens a deal with
+/// it.
+fn demo_deals() -> impl Iterator<Item = Vec<Event>> {
+    let terms = Terms {
+        agreement: [3; 32],
+        resource: 0,
+        payer: 2,
+        agent: 2,
+        payee: 4,
+        pool: 1,
+        amount: 60,
+        fallback: 60,
+        last: 480,
+        min_pay: 1,
+    };
+    [
+        DealAction::OpenPool {
             pool: 1,
             max_deal: 1000,
             max_open: 10_000,
-        }),
-        deal(DealAction::SetPlace {
+        },
+        DealAction::SetPlace {
             pool: 1,
             place: 0,
             juror: 4,
-        }),
-        deal(DealAction::Open {
-            number: 0,
-            terms: Terms {
-                agreement: [3; 32],
-                resource: 0,
-                payer: 2,
-                agent: 2,
-                payee: 4,
-                pool: 1,
-                amount: 60,
-                fallback: 60,
-                last: 480,
-                min_pay: 1,
-            },
-        }),
+        },
+        DealAction::Open { number: 0, terms },
     ]
+    .into_iter()
+    .map(|action| vec![Event::Deal { signer: 2, action }])
 }
 
 /// The entry behind the demo log: account 3 pays account 1.

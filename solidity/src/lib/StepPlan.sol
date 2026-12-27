@@ -97,14 +97,13 @@ library StepPlan {
             poster: action.poster,
             pay: action.pay
         });
-        bool lawApplies = true;
-        plan.fits = true;
-        if (kind >= 26 && kind != 32) {
-            (plan.fits, lawApplies, plan.records) = laws.run(action, logIndex, opened);
-        }
-        plan.fits = plan.fits && _writesFit(kind, fields, opened)
+        plan.fits = _writesFit(kind, fields, opened)
             && _creditsFit(plan.budget, recipient, units, opened)
             && _creditsFit(plan.budget, action.poster, action.pay, opened);
+        bool lawApplies = true;
+        if (kind >= 26 && kind != 32) {
+            (plan.fits, lawApplies, plan.records) = laws.run(action, logIndex, opened, plan.fits);
+        }
         if (!plan.fits) return plan;
         for (uint256 i = 0; i < 4; ++i) plan.balances[i] = _balancePreAt(cells, opened, i);
         if (StepWrites.isDealAction(kind)) {

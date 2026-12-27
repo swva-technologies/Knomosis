@@ -209,7 +209,7 @@ inductive Effect (R : Refuter Root) (c : ClaimChain Root) (t : Transaction Root)
     ClaimChain Root → Prop where
   /-- More slots in a turn that is still open. -/
   | record (turn n : Nat) (h : c.block < turnCloses turn)
-      (h_ring : turn / periodTurns < c.marker + ringPeriods) :
+      (h_ring : turn / periodTurns < c.marker + openPeriods) :
       Effect R c t { c with slots := fun t => if t = turn then c.slots t + n else c.slots t }
   /-- Fresh blobs for a period. -/
   | postAgain (period : Nat) :
@@ -355,8 +355,8 @@ structure Inv (c : ClaimChain Root) : Prop where
   over : ∀ k ∈ c.claims, periodCloses k.period ≤ c.block ∧ c.hasBatch k.period = true
   /-- Bonds are numbered in order. -/
   fresh : ∀ b ∈ c.bonds, b < c.nextBond
-  /-- Batches lie within a ring of the marker. -/
-  ring : ∀ turn, c.slots turn ≠ 0 → turn / periodTurns < c.marker + ringPeriods
+  /-- Batches lie within reach of the marker. -/
+  ring : ∀ turn, c.slots turn ≠ 0 → turn / periodTurns < c.marker + openPeriods
   /-- A living rival has a claim that differs. -/
   rivals : ∀ k ∈ c.claims, ∀ r ∈ k.rivals, r < c.nextBond ∧ (r ∈ c.bonds → c.marker ≤ k.period →
     ∃ k' ∈ c.claims, k'.bond = r ∧ k'.period = k.period ∧ k'.since.isSome = true ∧
@@ -484,9 +484,9 @@ theorem Inv.wait {c : ClaimChain Root} (h : c.Inv) {b : Nat} (h_b : c.block ≤ 
   rivals := h.rivals
 
 omit [DecidableEq Root] in
-/-- A claimed period lies within a ring of the marker. -/
+/-- A claimed period lies within reach of the marker. -/
 theorem Inv.near {c : ClaimChain Root} (h : c.Inv) {p : Nat} (h_p : c.hasBatch p = true) :
-    p < c.marker + ringPeriods := by
+    p < c.marker + openPeriods := by
   obtain ⟨t, h_t, h_s⟩ := List.any_eq_true.mp h_p
   have h_t := List.mem_range.mp h_t
   have := h.ring _ (by simpa using h_s)
@@ -549,7 +549,7 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
         have h_near := h.near h_batch
         have h_near' := h.near (h.over x hx).2
         have h_eq : k'.period = k.period := by
-          simp only [ringPeriods] at *
+          simp only [ringPeriods, openPeriods, Bridge.drawPeriods] at *
           have : c.marker ≤ x.period := hm
           omega
         have := h_old k' (by rw [← h_b, ← h_eq]; exact h.claimOf h₁)
@@ -891,7 +891,7 @@ private theorem safe_effect {R : Refuter Root} {L : Ledger Root} {c c' f : Claim
     have h_near := h_inv.near h_batch
     have h_near' := h_inv.near (h_inv.over x hx).2
     have h_eq : x.period = k.period := by
-      simp only [ringPeriods] at *
+      simp only [ringPeriods, openPeriods, Bridge.drawPeriods] at *
       omega
     have := h_old x (by rw [← h₁, ← h_eq]; exact h_inv.claimOf hx)
     rw [this] at h_since; cases h_since

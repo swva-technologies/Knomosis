@@ -135,11 +135,6 @@ A juror's ballot says what L1 drew for its case (`Deals.DealAction.ballot`).
 Whether that is so is asked where L1's list is read, because the ledger does
 not hold the draws: an entry with a false one holds no action. -/
 
-/-- The oldest draw a ballot may name, in periods before its own.  No case is
-    open for as long (`Runtime.ballot_draw_recent`), and L1 keeps the draws
-    for as long after the last dispute about a turn. -/
-def drawPeriods : Nat := 32
-
 /-- The draw an action names: its period, and what was drawn. -/
 def namedDraw? : Action → Option (Nat × UInt64)
   | .deal (.ballot _ _ _ _ _ period random _ _ _) => some (period.toNat, random)

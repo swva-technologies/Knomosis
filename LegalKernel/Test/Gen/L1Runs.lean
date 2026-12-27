@@ -190,7 +190,7 @@ def World.call (w : World) (c : L1Call) : Option World := do
       | more => w.chain.step w.judge c.block (.record turn more posted)
     | none => do
       guard (w.inbox.draws.length < inbox.draws.length ∧ w.chain.block ≤ c.block ∧
-        periodAt c.block + 1 < w.chain.marker + ringPeriods)
+        periodAt c.block + 1 < w.chain.marker + openPeriods)
       pure { w.chain with block := c.block }
   pure { w with inbox, chain }
 

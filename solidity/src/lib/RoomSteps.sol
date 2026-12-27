@@ -192,17 +192,19 @@ library RoomSteps {
         bytes memory proposal = cells[PROPOSAL];
         bytes calldata effect = fields[RoomFields.EFFECT_AT:];
         uint256 tally = effect.length;
-        if (proposal.length != tally + TALLY_LEN) return false;
-        if (_num(proposal, tally + OUTCOME) != 0 || !_startsWith(proposal, effect)
-            || !_passes(proposal, tally) || !_enactable(proposal, tally, turn)) return false;
         applies = true;
-        uint64 tag = _num(proposal, 0);
+        uint64 tag = _field(effect, 0);
         if (tag == RoomFields.DEAL) {
-            // The room pays, and the deal has the proposal's number.
+            // The room pays, and the deal has the proposal's number.  This
+            // does not look at the vote, as `nextDeals` does not.
             bytes calldata terms = fields[RoomFields.TERMS_AT:];
             applies = DealSteps.payer(terms) == RoomFields.treasuryOf(_field(fields, 0))
                 && DealSteps.open(cells, terms, turn);
-        } else if (tag != RoomFields.PAYOUT) {
+        }
+        if (proposal.length != tally + TALLY_LEN) return false;
+        if (_num(proposal, tally + OUTCOME) != 0 || !_startsWith(proposal, effect)
+            || !_passes(proposal, tally) || !_enactable(proposal, tally, turn)) return false;
+        if (tag == RoomFields.CHARTER || tag == RoomFields.OFFICERS) {
             if (cells[ROOM].length == 0) return false;
             if (tag == RoomFields.OFFICERS) {
                 // The registrar and the steward lead the room.

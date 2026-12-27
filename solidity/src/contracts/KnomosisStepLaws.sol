@@ -25,22 +25,26 @@ contract KnomosisStepLaws {
     /// @param  action   the action, of kind 26 to 31 or 33 to 42.
     /// @param  position the step's position in the log.
     /// @param  opened   the cells the step opens, with their values before it.
+    /// @param  budgetsFit whether the budgets that the step credits fit.
     /// @return fits     whether the ledger can hold every amount the action
-    ///         names; where it cannot, nothing else here is set.
+    ///         names as well; where it cannot, nothing else here is set.
     /// @return applies  whether the law applies.
     /// @return cells    the room, swap and deal cells after the step, in the order of
     ///         their kinds; empty where one is absent or not opened.
     function run(
         LedgerAction calldata action,
         uint256 position,
-        StepWrites.OpenedCell[] calldata opened
+        StepWrites.OpenedCell[] calldata opened,
+        bool budgetsFit
     ) external pure returns (bool fits, bool applies, bytes[12] memory cells) {
+        fits = budgetsFit;
         if (!StepWrites.isSwapAction(action.kind)) {
             // Bytes that encode no such action are refused, whatever fits.
             RoomFields.actionWords(action.kind, action.fields);
-            if (!_fits(action.kind, action.fields)) return (false, false, cells);
+            fits = fits && _fits(action.kind, action.fields);
         }
-        fits = true;
+        // A cell that holds no record is refused only where it is read.
+        if (!fits) return (false, false, cells);
         for (uint256 i = 0; i < opened.length; i++) {
             uint8 kind = opened[i].cellKind;
             if (kind < StepWrites.CELL_ROOM) continue;

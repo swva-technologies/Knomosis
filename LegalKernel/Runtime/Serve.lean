@@ -272,7 +272,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
           blobBaseFee := beToNat frame 37 8 }
       let count := beToNat frame 45 4
       let first := 49 + 16 * count
-      if frame.size < first ∨ drawPeriods < count ∨ Governance.slotsPerTurn < stop then none
+      if frame.size < first ∨ Bridge.drawPeriods < count ∨ Governance.slotsPerTurn < stop then none
       else (readList frame (arg 0) stop (stop + 1) 0 first).map fun list =>
         let draws := readDraws frame 49 count
         let list := (priced fees.rates (beToNat frame 17 4) list).map fun e =>
