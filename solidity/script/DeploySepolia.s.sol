@@ -14,6 +14,7 @@ import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
 import {KnomosisSequencerBond} from "src/contracts/KnomosisSequencerBond.sol";
+import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
@@ -145,10 +146,10 @@ contract DeploySepolia is Script {
         address deployer = msg.sender;
         vm.startBroadcast();
         uint64 nonce = vm.getNonce(deployer);
-        KnomosisInbox inboxAt = KnomosisInbox(vm.computeCreateAddress(deployer, nonce + 4));
-        ISequencerSeats seatsAt = ISequencerSeats(vm.computeCreateAddress(deployer, nonce + 5));
+        KnomosisInbox inboxAt = KnomosisInbox(vm.computeCreateAddress(deployer, nonce + 5));
+        ISequencerSeats seatsAt = ISequencerSeats(vm.computeCreateAddress(deployer, nonce + 6));
         IKnomosisClaimChain chainAt =
-            IKnomosisClaimChain(vm.computeCreateAddress(deployer, nonce + 7));
+            IKnomosisClaimChain(vm.computeCreateAddress(deployer, nonce + 8));
 
         d.bridge = new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
@@ -165,7 +166,7 @@ contract DeploySepolia is Script {
                 erc20Limits: new KnomosisBridge.Limit[](0)
             })
         );
-        d.stepVM = new KnomosisStepVMRoot();
+        d.stepVM = new KnomosisStepVMRoot(new KnomosisStepLaws());
         d.admission = new KnomosisAdmission(cfg.policyTableHash, d.bridge.deploymentId());
         d.actionSource = new BlobActionSource();
         d.inbox = new KnomosisInbox(chainAt, seatsAt, address(d.bridge));

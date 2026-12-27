@@ -116,7 +116,7 @@ ROWS: list[tuple[str, str]] = [
     ("claim_join", "`KnomosisClaimChain.join` (after the first lap)"),
     ("claim_settle", "`KnomosisClaimChain.settle` (one claim, no rival)"),
     # The most that a false claim costs whoever refutes it.
-    ("refute_orders", "`KnomosisClaimChain.refute` (the dearest segment, in a ground state)"),
+    ("refute_dearest", "`KnomosisClaimChain.refute` (the dearest segment, in a ground state)"),
     (
         "advance_deepestOrder",
         "`KnomosisRefuter.advance` (one swap order, each cell 256 levels deep)",

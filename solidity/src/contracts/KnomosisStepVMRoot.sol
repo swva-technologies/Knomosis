@@ -84,22 +84,18 @@ contract KnomosisStepVMRoot {
     ///         submitted pre-state root.
     error PreRootMismatch(bytes32 expected, bytes32 got);
 
-    /// @notice Create the contract with the laws of rooms, swap rounds and
-    ///         deals.
-    constructor() {
-        // The assertion is about the creation itself.
-        // forge-lint: disable-next-line(assert-state-change)
-        assert(new KnomosisStepLaws() == laws());
-    }
-
-    /// @notice The laws of rooms, swap rounds and deals: the first contract that this
-    ///         one created, hence at the address of its nonce 1.
-    /// @dev    Computed, because an immutable would make the deployed bytes
+    /// @notice The laws of rooms, swap rounds and deals, which nothing after
+    ///         the constructor changes.
+    /// @dev    In storage, because an immutable would make the deployed bytes
     ///         differ between deployments, and proofs are about fixed bytes.
-    function laws() public view returns (KnomosisStepLaws) {
-        return KnomosisStepLaws(
-            address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", address(this), hex"01")))))
-        );
+    ///         A contract that created the laws itself would not fit in a
+    ///         block: each byte of code costs 1,530 gas since Glamsterdam.
+    // forge-lint: disable-next-line(could-be-immutable)
+    KnomosisStepLaws public laws;
+
+    /// @param laws_ the contract with those laws.
+    constructor(KnomosisStepLaws laws_) {
+        laws = laws_;
     }
 
     /* ---------------------------------------------------------- */
@@ -223,7 +219,7 @@ contract KnomosisStepVMRoot {
         // 3. One merged walk producing both roots.  Every sibling is the
         //    root of a subtree holding no opened cell, so the writes
         //    cannot move it and both sides share the proof.
-        StepPlan.Plan memory plan = StepPlan.planStep(laws(), action, position, cells, opened);
+        StepPlan.Plan memory plan = StepPlan.planStep(laws, action, position, cells, opened);
         applies = plan.applies;
         bytes32 preRoot;
         (preRoot, postStateRoot) = SmtMultiVerifier.roots(

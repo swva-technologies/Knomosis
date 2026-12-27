@@ -6,6 +6,7 @@ pragma solidity 0.8.36;
 
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
+import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {ClaimClock} from "src/lib/ClaimClock.sol";
@@ -24,7 +25,7 @@ contract RefutedSegmentsTest is CrossCheckFramework, SegmentCases {
     uint256 private moved;
 
     function setUp() public {
-        step = new KnomosisStepVMRoot();
+        step = new KnomosisStepVMRoot(new KnomosisStepLaws());
         source = new CalldataActionSource();
     }
 

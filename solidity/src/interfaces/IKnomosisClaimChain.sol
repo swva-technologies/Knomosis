@@ -18,7 +18,7 @@ interface IKnomosisClaimChain {
     function paused(uint256 turn) external view returns (bool);
 
     /// @notice The state root after a settled period.  Once there is one it
-    ///         stays, until 128 later periods have settled and this reverts.
+    ///         stays, until 160 later periods have settled and this reverts.
     function confirmedStateRoot(uint256 period) external view returns (bytes32);
 
     /// @notice The state root after the last settled period, or the one the

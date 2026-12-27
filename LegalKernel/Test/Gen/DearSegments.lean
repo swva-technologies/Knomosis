@@ -445,7 +445,7 @@ def tests : List TestCase :=
     , body := do
         let hex (line : String) : Json := .str (line.splitOn "|")[1]!
         writeHashDependentFixture "dear_segments.json" <|
-          (Json.obj [ ("orders", hex (segmentLine "order" (List.replicate segmentSlots (.signed order)) 64)),
+          (Json.obj [ ("dearest", hex (segmentLine "close" (List.replicate segmentSlots (.signed (dealAction 4))) 64)),
             ("deepestOrder", hex deepestLine) ]).encode ++ "\n"
     }
   ]

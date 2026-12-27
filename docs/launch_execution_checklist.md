@@ -53,7 +53,7 @@ them.
       git-ignored — never commit it.
 - [ ] **Keys custodied** (§4.3). No contract has a role to give: the deployer has no
       say after the deployment.
-- [ ] **Deployer EOA funded** for ≈182M gas (runbook §1).
+- [ ] **Deployer EOA funded** for ≈214M gas (runbook §1).
 - [ ] **RPC + Etherscan** set (`SEPOLIA_RPC_URL`, `ETHERSCAN_API_KEY`).
 
 ## 1. Deploy (one command)

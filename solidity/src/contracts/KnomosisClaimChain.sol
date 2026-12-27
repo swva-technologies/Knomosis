@@ -421,7 +421,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
 
     /// @notice Take the pay for claims under the caller's bond, a day after
     ///         their periods have settled.  Whoever was wrong has burned by
-    ///         then.  A period's record lasts until the one 128 after it is
+    ///         then.  A period's record lasts until the one 160 after it is
     ///         claimed, and `release` ends the claims too.
     function collect(Claim[] calldata ks) external whileOpen {
         uint256 total = 0;

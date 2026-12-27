@@ -10,6 +10,7 @@ import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
+import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
 import {StepVMRootProbeHarness} from "test/utils/StepVMRootProbeHarness.sol";
@@ -702,7 +703,7 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
     string internal multiDuplicateBase;
 
     function setUp() public {
-        vmRoot = new KnomosisStepVMRoot();
+        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws());
         raw = readFixture(STEP_VM_FIXTURE);
         _requireKeccakLinked(raw, ".isKeccak256Linked");
         multiDistinctBase = findMultiProbeBase(raw, "transfer");
@@ -1028,9 +1029,9 @@ contract BenchmarkGasV1_3RefutationTest is BenchmarkGasV1_3Base, RefutationMeter
         return abi.decode(vm.parseJsonBytes(json, name), (SegmentCase));
     }
 
-    function test_gas_refute_orders() public {
-        (, bytes memory data) = _refute(_case(".orders"), SNAP_GROUP, "refute_orders");
-        vm.snapshotValue(SNAP_GROUP, "refute_orders.calldata_gas", _calldataGas(data));
+    function test_gas_refute_dearest() public {
+        (, bytes memory data) = _refute(_case(".dearest"), SNAP_GROUP, "refute_dearest");
+        vm.snapshotValue(SNAP_GROUP, "refute_dearest.calldata_gas", _calldataGas(data));
     }
 
     function test_gas_advance_deepestOrder() public {

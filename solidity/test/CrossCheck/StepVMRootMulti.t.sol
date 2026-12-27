@@ -3,6 +3,7 @@ pragma solidity 0.8.36;
 
 import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
+import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
@@ -56,7 +57,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     bytes private ourKey;
 
     function setUp() public {
-        vmRoot = new KnomosisStepVMRoot();
+        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws());
         Vm.Wallet memory w = vm.createWallet(OUR_SECRET);
         ourKey = abi.encodePacked(w.publicKeyY % 2 == 0 ? bytes1(0x02) : bytes1(0x03), w.publicKeyX);
     }

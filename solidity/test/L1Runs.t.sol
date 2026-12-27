@@ -9,6 +9,7 @@ import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
+import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
@@ -78,7 +79,7 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee {
         KnomosisAdmission admission =
             new KnomosisAdmission(this.hashOfTable(d.policyTable), d.deploymentId);
         CalldataActionSource source = new CalldataActionSource();
-        KnomosisStepVMRoot step = new KnomosisStepVMRoot();
+        KnomosisStepVMRoot step = new KnomosisStepVMRoot(new KnomosisStepLaws());
         address to = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 2);
         real = new KnomosisInbox(IKnomosisClaimChain(to), seats, BRIDGE);
         inbox = real;
