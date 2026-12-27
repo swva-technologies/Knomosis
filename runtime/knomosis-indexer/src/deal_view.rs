@@ -262,10 +262,7 @@ fn close(tx: &mut dyn StorageTransaction, deal: DealId, pool: PoolId) -> Result<
     } = get_deal(tx, deal)?;
     if accepted {
         let mut p = get_pool(tx, pool)?;
-        p.opened = p
-            .opened
-            .checked_sub(terms.amount)
-            .ok_or(DealError::Range)?;
+        p.opened = p.opened.checked_sub(terms.amount).ok_or(DealError::Range)?;
         put_pool(tx, pool, &p)?;
     }
     for account in [terms.payer, terms.agent, terms.payee] {
@@ -303,11 +300,7 @@ fn get_deal(tx: &dyn StorageTransaction, deal: DealId) -> Result<Deal, DealError
     Ok(decode_deal(&cell)?)
 }
 
-fn put_deal(
-    tx: &mut dyn StorageTransaction,
-    deal: DealId,
-    record: &Deal,
-) -> Result<(), DealError> {
+fn put_deal(tx: &mut dyn StorageTransaction, deal: DealId, record: &Deal) -> Result<(), DealError> {
     Ok(tx.put(&deal_key(deal), &encode_deal(record))?)
 }
 
@@ -336,9 +329,8 @@ mod tests {
     fn an_event_about_a_missing_record_is_refused() {
         let storage = SqliteStorage::open_in_memory().unwrap();
         let mut tx = storage.transaction().unwrap();
-        let mut apply = |signer, action| {
-            apply_deal_event(&mut *tx, 1, &Event::Deal { signer, action })
-        };
+        let mut apply =
+            |signer, action| apply_deal_event(&mut *tx, 1, &Event::Deal { signer, action });
         let place = DealAction::SetPlace {
             pool: 9,
             place: 0,
@@ -373,7 +365,7 @@ mod tests {
         let mut tx = storage.transaction().unwrap();
         super::close(&mut *tx, (4, 3), 9).unwrap();
         tx.commit().unwrap();
-        assert!(storage.scan(b"m/").unwrap().is_empty());
+        assert_eq!(storage.scan(b"m/").unwrap(), []);
         assert_eq!(parse_party_key(&party_key(1, (2, 3))), Some((2, 3)));
         assert_eq!(parse_party_key(b"m/short"), None);
     }

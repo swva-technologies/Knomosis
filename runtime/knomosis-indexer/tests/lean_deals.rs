@@ -15,11 +15,9 @@
 use std::collections::HashMap;
 
 use knomosis_indexer::deal::{Deal, DealAction, Payout};
-use knomosis_indexer::deal_view::{
-    ballot_key, deal_count_key, deal_key, jury_pool_key, place_key,
-};
+use knomosis_indexer::deal_view::{ballot_key, deal_count_key, deal_key, jury_pool_key, place_key};
 use knomosis_indexer::decoder::{decode_deal, decode_event};
-use knomosis_indexer::event::Event;
+use knomosis_indexer::event::{ActorId, Event};
 use knomosis_indexer::indexer::Indexer;
 use knomosis_indexer::room_view::turn_of;
 use knomosis_storage::sqlite::SqliteStorage;
@@ -61,8 +59,14 @@ fn key(kernel: &[u8]) -> Vec<u8> {
 }
 
 /// What the action names of the deal it is about is what our rules say.
-fn follows_the_rules(storage: &SqliteStorage, now: u64, action: &DealAction) -> bool {
-    let held = |deal| -> Deal { decode_deal(&storage.get(&deal_key(deal)).unwrap().unwrap()).unwrap() };
+fn follows_the_rules(
+    storage: &SqliteStorage,
+    now: u64,
+    signer: ActorId,
+    action: &DealAction,
+) -> bool {
+    let held =
+        |deal| -> Deal { decode_deal(&storage.get(&deal_key(deal)).unwrap().unwrap()).unwrap() };
     match *action {
         DealAction::Ballot {
             deal,
@@ -93,16 +97,17 @@ fn follows_the_rules(storage: &SqliteStorage, now: u64, action: &DealAction) -> 
         } => {
             let d = held(deal);
             assert_eq!(appellant, d.appellant());
-            let Some(outcome) = d.outcome(now) else {
-                // A side gave up.
-                return false;
-            };
+            let gave_up = || d.side_of(signer).and_then(|side| d.give_up(side));
+            let outcome = d.outcome(now).or_else(gave_up).unwrap();
             let Payout {
                 to_payer: x,
                 to_payee: y,
                 to_appellant: z,
             } = d.payout(&outcome);
-            assert_eq!([to_payer, to_payee, to_appellant], [x, y, z].map(Into::into));
+            assert_eq!(
+                [to_payer, to_payee, to_appellant],
+                [x, y, z].map(Into::into)
+            );
         }
         _ => return false,
     }
@@ -129,8 +134,13 @@ fn replayed_events_leave_the_kernels_records() {
             .map(|event| decode_event(&bytes(event)).unwrap())
             .collect();
         for event in &events {
-            if let Event::Deal { action, .. } = event {
-                checked += u32::from(follows_the_rules(&storage, turn_of(step.seq), action));
+            if let Event::Deal { signer, action } = event {
+                checked += u32::from(follows_the_rules(
+                    &storage,
+                    turn_of(step.seq),
+                    *signer,
+                    action,
+                ));
             }
         }
         indexer.apply_batch(step.seq, &events).unwrap();

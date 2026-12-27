@@ -17,6 +17,7 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use knomosis_indexer::deal::{DealAction, DealId, Side, Terms};
 use knomosis_indexer::decoder::{decode_event, DecodeError};
 use knomosis_indexer::event::Event;
 use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
@@ -290,6 +291,25 @@ fn render_event(event: &Event) -> Rendered {
                 payload,
             }
         }
+        Event::Deal { signer, ref action } => {
+            let mut payload = deal_action(action);
+            payload["signer"] = signer.to_string().into();
+            Rendered {
+                name: match action {
+                    DealAction::OpenPool { .. } => "poolOpened",
+                    DealAction::SetPlace { .. } => "placeSet",
+                    DealAction::Open { .. } => "dealOpened",
+                    DealAction::Accept { .. } => "dealAccepted",
+                    DealAction::Offer { .. } => "offerFiled",
+                    DealAction::Ballot { .. } => "ballotCast",
+                    DealAction::Appeal { .. } => "dealAppealed",
+                    DealAction::Close { .. } => "dealClosed",
+                },
+                actor: Some(signer.to_string()),
+                resource: action.resource().map(|r| r.to_string()),
+                payload,
+            }
+        }
         Event::Room {
             signer,
             room,
@@ -353,6 +373,130 @@ pub(crate) fn effect(effect: &Effect) -> Value {
             "recipient": recipient.to_string(),
             "amount": amount.to_string(),
         }),
+        Effect::Deal(of) => json!({ "kind": "deal", "terms": terms(of) }),
+    }
+}
+
+pub(crate) fn terms(terms: &Terms) -> Value {
+    json!({
+        "agreement": hex(&terms.agreement),
+        "resource": terms.resource.to_string(),
+        "payer": terms.payer.to_string(),
+        "agent": terms.agent.to_string(),
+        "payee": terms.payee.to_string(),
+        "pool": terms.pool.to_string(),
+        "amount": terms.amount.to_string(),
+        "fallbackShare": terms.fallback.to_string(),
+        "contestBefore": terms.last.to_string(),
+        "minJurorPay": terms.min_pay.to_string(),
+    })
+}
+
+/// A side's name, as a ballot signs it.
+pub(crate) const fn side(side: Side) -> &'static str {
+    match side {
+        Side::Payer => "payer",
+        Side::Payee => "payee",
+    }
+}
+
+/// A deal action's own payload fields, named as its signed form names them.
+fn deal_action(action: &DealAction) -> Value {
+    let about = |deal: DealId, pool: u64, mut fields: Value| {
+        fields["payer"] = deal.0.to_string().into();
+        fields["deal"] = deal.1.to_string().into();
+        fields["pool"] = pool.to_string().into();
+        fields
+    };
+    match *action {
+        DealAction::OpenPool {
+            pool,
+            max_deal,
+            max_open,
+        } => json!({
+            "pool": pool.to_string(),
+            "largestDeal": max_deal.to_string(),
+            "mostOpen": max_open.to_string(),
+        }),
+        DealAction::SetPlace { pool, place, juror } => json!({
+            "pool": pool.to_string(),
+            "place": place.to_string(),
+            "juror": juror.to_string(),
+        }),
+        DealAction::Open {
+            number,
+            terms: ref of,
+        } => json!({ "deal": number.to_string(), "terms": terms(of) }),
+        DealAction::Accept { deal, pool } => about(deal, pool, json!({})),
+        DealAction::Offer {
+            deal,
+            pool,
+            share,
+            ref file,
+            resource,
+            deposit,
+        } => {
+            let fields = json!({
+                "payeeShare": share.to_string(),
+                "file": hex(file),
+                "resource": resource.to_string(),
+                "deposit": deposit.to_string(),
+            });
+            about(deal, pool, fields)
+        }
+        DealAction::Ballot {
+            deal,
+            pool,
+            on_appeal,
+            seat,
+            place,
+            period,
+            random,
+            choice,
+            resource,
+            pay,
+        } => {
+            let fields = json!({
+                "onAppeal": on_appeal,
+                "seat": seat.to_string(),
+                "place": place.to_string(),
+                "period": period.to_string(),
+                "random": random.to_string(),
+                "choice": side(choice),
+                "resource": resource.to_string(),
+                "pay": pay.to_string(),
+            });
+            about(deal, pool, fields)
+        }
+        DealAction::Appeal {
+            deal,
+            pool,
+            resource,
+            bond,
+        } => {
+            let fields = json!({ "resource": resource.to_string(), "bond": bond.to_string() });
+            about(deal, pool, fields)
+        }
+        DealAction::Close {
+            deal,
+            pool,
+            resource,
+            payee,
+            appellant,
+            to_payer,
+            to_payee,
+            to_appellant,
+        } => {
+            let fields = json!({
+                "resource": resource.to_string(),
+                "payee": payee.to_string(),
+                "appellant": appellant.to_string(),
+                "toPayer": to_payer.to_string(),
+                "toPayee": to_payee.to_string(),
+                "toAppellant": to_appellant.to_string(),
+            });
+            about(deal, pool, fields)
+        }
     }
 }
 
@@ -423,6 +567,7 @@ fn room_action(action: &RoomAction) -> Value {
 mod tests {
     use super::{render_entry, DecodeError, EventJson};
     use knomosis_amount::Amount;
+    use knomosis_indexer::deal::{DealAction, Side, Terms};
     use knomosis_indexer::decoder::encode_event;
     use knomosis_indexer::event::Event;
     use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
@@ -643,6 +788,53 @@ mod tests {
                 Some("1"),
                 json!({"signer":"1","round":"6","fromResource":"0","account":"2","amountOut":"8"}),
             ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","pool":"4","largestDeal":"100","mostOpen":"900"}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","pool":"4","place":"2","juror":"8"}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","deal":"3","terms":{
+                    "agreement":format!("0x{}", "09".repeat(32)),"resource":"1","payer":"7",
+                    "agent":"7","payee":"5","pool":"4","amount":"60","fallbackShare":"20",
+                    "contestBefore":"99","minJurorPay":"2"}}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","payer":"6","deal":"3","pool":"4"}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","payer":"6","deal":"3","pool":"4","payeeShare":"30",
+                    "file":format!("0x{}", "08".repeat(32)),"resource":"1","deposit":"6"}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","payer":"6","deal":"3","pool":"4","onAppeal":true,"seat":"5",
+                    "place":"2","period":"11","random":"12","choice":"payee","resource":"1",
+                    "pay":"2"}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","payer":"6","deal":"3","pool":"4","resource":"1","bond":"14"}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","payer":"6","deal":"3","pool":"4","resource":"1","payee":"5",
+                    "appellant":"6","toPayer":"31","toPayee":"41","toAppellant":"8"}),
+            ),
         ]
     }
 
@@ -745,7 +937,80 @@ mod tests {
                 },
             },
         ])
+        .chain(sample_deal_events())
         .collect()
+    }
+
+    /// One event of each deal kind.
+    fn sample_deal_events() -> impl Iterator<Item = Event> {
+        let (deal, pool, resource) = ((6, 3), 4, 1);
+        let n = Amount::from_u64;
+        [
+            DealAction::OpenPool {
+                pool,
+                max_deal: 100,
+                max_open: 900,
+            },
+            DealAction::SetPlace {
+                pool,
+                place: 2,
+                juror: 8,
+            },
+            DealAction::Open {
+                number: 3,
+                terms: Terms {
+                    agreement: [9; 32],
+                    resource,
+                    payer: 7,
+                    agent: 7,
+                    payee: 5,
+                    pool,
+                    amount: 60,
+                    fallback: 20,
+                    last: 99,
+                    min_pay: 2,
+                },
+            },
+            DealAction::Accept { deal, pool },
+            DealAction::Offer {
+                deal,
+                pool,
+                share: n(30),
+                file: [8; 32],
+                resource,
+                deposit: n(6),
+            },
+            DealAction::Ballot {
+                deal,
+                pool,
+                on_appeal: true,
+                seat: 5,
+                place: 2,
+                period: 11,
+                random: 12,
+                choice: Side::Payee,
+                resource,
+                pay: n(2),
+            },
+            DealAction::Appeal {
+                deal,
+                pool,
+                resource,
+                bond: n(14),
+            },
+            DealAction::Close {
+                deal,
+                pool,
+                resource,
+                payee: 5,
+                appellant: 6,
+                to_payer: n(31),
+                to_payee: n(41),
+                to_appellant: n(8),
+            },
+        ]
+        .into_iter()
+        .map(|action| Event::Deal { signer: 7, action })
     }
 
     /// One event of each room kind.

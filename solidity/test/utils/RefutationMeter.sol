@@ -125,12 +125,12 @@ abstract contract RefutationMeter is ClaimTestBase, SegmentCases {
         bytes memory pre = _open(k, place - 60);
         bytes memory post = _open(k, place);
         vm.expectRevert(KnomosisClaimChain.NothingShown.selector);
-        chain.refute(k, _seg(c.turn, c.segment), pre, post, witness);
+        chain.refute(k, _seg(c.turn % 60, c.segment), pre, post, witness);
 
         k = _claimOf(c, uint256(c.post) ^ 1);
         pre = _open(k, place - 60);
         post = _open(k, place);
-        data = abi.encodeCall(chain.refute, (k, _seg(c.turn, c.segment), pre, post, witness));
+        data = abi.encodeCall(chain.refute, (k, _seg(c.turn % 60, c.segment), pre, post, witness));
         gas = _run(address(chain), data, 2 * POINT_GAS, group, name);
     }
 

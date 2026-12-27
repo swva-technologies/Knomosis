@@ -25,7 +25,7 @@
 //!     to the address of private key 1.
 //!
 //! [`start`] binds the mocks, **rewrites** the config's `host_addr` /
-//! `events_addr` / `indexer_db` / `accounts` to point at them, and
+//! `events_addr` / `indexer_db` / `l1_inbox` to point at them, and
 //! returns a [`DevProfile`] handle the gateway holds for its lifetime; the
 //! handle's `Drop` stops every mock server and removes the temp directory.
 
@@ -39,6 +39,7 @@ use knomosis_amount::Amount;
 use knomosis_host::kernel::mock::MockKernel;
 use knomosis_host::listener::tcp::TcpListener as HostTcpListener;
 use knomosis_host::server::{Server as HostServer, ServerConfigBuilder};
+use knomosis_indexer::deal::{DealAction, Terms};
 use knomosis_indexer::event::Event;
 use knomosis_indexer::indexer::Indexer;
 use knomosis_indexer::room::{Charter, Effect, RoomAction, VoteRule};
@@ -155,8 +156,8 @@ pub fn start(mut config: Config) -> Result<(Config, DevProfile), DevError> {
     config.events_addr = Some(events.addr());
 
     // 4) The mock L1 node.
-    let l1 = MockL1::start(&[(DEMO_ADDRESS, 4)])?;
-    config.accounts = Some(l1.accounts().clone());
+    let l1 = MockL1::start(&[(DEMO_ADDRESS, 4)], &[])?;
+    config.l1_inbox = Some(l1.reader().clone());
 
     tracing::warn!(
         host = %host_addr,
@@ -219,7 +220,8 @@ fn spawn_mock_host(stop: &Arc<AtomicBool>) -> Result<(SocketAddr, JoinHandle<()>
 /// The demo log: the events of each entry, from seq 1.  The first is one
 /// transfer's two balance changes.  Account 4 belongs to the address of
 /// private key 1, is a member of room 1 and has proposed a payout there.
-/// Account 1 has ordered a swap.
+/// Account 1 has ordered a swap.  Account 2 keeps jury pool 1, where account 4
+/// has a place, and has opened a deal with account 4.
 fn demo_log() -> Vec<Vec<Event>> {
     let balance = |actor, resource, old, new| Event::BalanceChanged {
         resource,
@@ -234,6 +236,7 @@ fn demo_log() -> Vec<Vec<Event>> {
             action,
         }]
     };
+    let deal = |action| vec![Event::Deal { signer: 2, action }];
     let rule = VoteRule {
         quorum_bps: 5000,
         threshold_bps: 5000,
@@ -303,6 +306,31 @@ fn demo_log() -> Vec<Vec<Event>> {
                 },
             },
         ],
+        deal(DealAction::OpenPool {
+            pool: 1,
+            max_deal: 1000,
+            max_open: 10_000,
+        }),
+        deal(DealAction::SetPlace {
+            pool: 1,
+            place: 0,
+            juror: 4,
+        }),
+        deal(DealAction::Open {
+            number: 0,
+            terms: Terms {
+                agreement: [3; 32],
+                resource: 0,
+                payer: 2,
+                agent: 2,
+                payee: 4,
+                pool: 1,
+                amount: 60,
+                fallback: 60,
+                last: 480,
+                min_pay: 1,
+            },
+        }),
     ]
 }
 
@@ -321,6 +349,7 @@ fn demo_live_entry() -> Vec<Event> {
 #[cfg(test)]
 mod tests {
     use knomosis_indexer::balance::balance_key;
+    use knomosis_indexer::deal_view::deal_key;
     use knomosis_indexer::room_view::{proposal_key, room_key};
     use knomosis_indexer::swap_view::order_key;
     use knomosis_storage::sqlite::SqliteStorage;
@@ -345,12 +374,13 @@ mod tests {
             &room_key(1)[..],
             &proposal_key(1, 0)[..],
             &order_key(1, 0, 1)[..],
+            &deal_key((2, 0))[..],
         ] {
             assert!(db.get(key).expect("read").is_some(), "{key:?} indexed");
         }
-        let accounts = config.accounts.expect("mock L1 wired");
-        assert_eq!(accounts.of(&DEMO_ADDRESS).expect("it answers"), Some(4));
-        assert_eq!(accounts.of(&[0xaa; 20]).expect("it answers"), None);
+        let reader = config.l1_inbox.expect("mock L1 wired");
+        assert_eq!(reader.of(&DEMO_ADDRESS).expect("it answers"), Some(4));
+        assert_eq!(reader.of(&[0xaa; 20]).expect("it answers"), None);
         drop(profile); // stops the mock servers + removes the temp dir
     }
 }

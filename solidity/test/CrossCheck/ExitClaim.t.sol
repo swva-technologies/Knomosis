@@ -97,7 +97,7 @@ contract ExitClaimCrossCheck is CrossCheckFramework, BoldTestSupport {
     function _enrich(KnomosisBridge bridge) private {
         vm.deal(address(bridge), RICH);
         _mintApprove(bridge, address(bridge), RICH);
-        for (uint64 resource = 0; resource < 3; ++resource) {
+        for (uint64 resource = 0; resource < 2; ++resource) {
             vm.record();
             bridge.lockedOf(resource);
             (bytes32[] memory reads,) = vm.accesses(address(bridge));

@@ -199,7 +199,9 @@ impl JuryRound {
         let places = u128::from(self.places);
         hash.finalize()
             .iter()
-            .try_fold(0, |n: u128, b| (n * 256 + u128::from(*b)).checked_rem(places))
+            .try_fold(0, |n: u128, b| {
+                (n * 256 + u128::from(*b)).checked_rem(places)
+            })
             .and_then(|n| n.try_into().ok())
     }
 
@@ -331,14 +333,18 @@ impl Deal {
     pub fn outcome(&self, now: u64) -> Option<Outcome> {
         let after = |turn: u64, wait: u64| turn.saturating_add(wait) <= now;
         let settled = |share| Outcome { share, loser: None };
-        let fallback = if self.accepted { self.terms.fallback } else { 0 };
+        let fallback = if self.accepted {
+            self.terms.fallback
+        } else {
+            0
+        };
         let Some(first) = self.first else {
             return match (self.by_payer, self.by_payee) {
                 (None, None) => (self.terms.last <= now).then_some(settled(fallback)),
                 (Some(x), None) | (None, Some(x)) => {
                     after(self.offered, ANSWER_TURNS).then_some(settled(x))
                 }
-                (Some(b), Some(a)) => Some(settled((a + b) / 2)),
+                (Some(b), Some(a)) => Some(settled(u128::midpoint(a, b))),
             };
         };
         let Some((turn, winner)) = first.decided else {
@@ -351,6 +357,20 @@ impl Deal {
                 None => after(second.start, JURY_TURNS).then_some(self.rule(winner)),
             },
         }
+    }
+
+    /// How the deal ends if a side gives it up now, which it can as long as no
+    /// jury sits: the payer takes the payee's offer, or pays everything; the
+    /// payee takes the payer's, or nothing.
+    #[must_use]
+    pub fn give_up(&self, side: Side) -> Option<Outcome> {
+        let share = match side {
+            Side::Payer if !self.accepted => 0,
+            Side::Payer => self.by_payee.unwrap_or(self.terms.amount),
+            Side::Payee => self.by_payer.unwrap_or_default(),
+        };
+        let loser = None;
+        self.first.is_none().then_some(Outcome { share, loser })
     }
 
     /// Who gets what is left of the bond.

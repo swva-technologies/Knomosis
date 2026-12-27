@@ -448,17 +448,18 @@ pub fn read_address(text: &str) -> Option<Address> {
         .ok()
 }
 
-/// Which account L1's inbox has given an address.  Nothing on L2 says it: the
-/// owner can have any key sign for the account.
+/// What a wallet has to ask L1's inbox.  Nothing on L2 says which account an
+/// address has: the owner can have any key sign for it.  Nor does it say what
+/// L1 drew, which a juror's ballot names.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Accounts {
+pub struct InboxReader {
     /// The node to ask.
     pub rpc: Rpc,
     /// The inbox.
     pub inbox: Address,
 }
 
-impl Accounts {
+impl InboxReader {
     /// The account of `owner`, or `None` while it has none.
     ///
     /// # Errors
@@ -470,6 +471,22 @@ impl Accounts {
         let account = number(&account).ok_or(L1Error::Answer("an account"))?;
         Ok(Some(account).filter(|account| *account != 0))
     }
+
+    /// What L1 drew for a period, its lowest 8 bytes, or `None` while nobody
+    /// has recorded it.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn draw(&self, period: u64) -> Result<Option<u64>, L1Error> {
+        let draw = view(&self.rpc, &self.inbox, "drawOf(uint256)", &[word(period)])?;
+        Ok((draw != [0; 32]).then(|| lowest(&draw)))
+    }
+}
+
+/// The number that a draw stands for in a ballot.
+fn lowest(draw: &Word) -> u64 {
+    draw[24..].iter().fold(0, |n, b| n << 8 | u64::from(*b))
 }
 
 impl Inbox {
@@ -624,11 +641,11 @@ impl Inbox {
     ///
     /// The node does not answer.
     pub fn account(&self, owner: &Address) -> Result<u64, L1Error> {
-        let accounts = Accounts {
+        let reader = InboxReader {
             rpc: self.rpc.clone(),
             inbox: self.address,
         };
-        Ok(accounts.of(owner)?.unwrap_or(0))
+        Ok(reader.of(owner)?.unwrap_or(0))
     }
 
     /// What a posting by `poster` would cost at the fees of a block, counted

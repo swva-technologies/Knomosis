@@ -14,7 +14,7 @@
 //! sign for it, a stranger's public one included.
 
 use knomosis_indexer::account::{address_of, nonce_key, public_key_key};
-use knomosis_l1::inbox::Accounts;
+use knomosis_l1::inbox::InboxReader;
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::{json, Value};
 
@@ -36,7 +36,7 @@ pub fn actor_account(index: &Index, actor: u64) -> RouteOutcome {
 #[must_use]
 pub fn address_account(
     index: &Index,
-    accounts: Option<&Accounts>,
+    l1_inbox: Option<&InboxReader>,
     address: &[u8; 20],
 ) -> RouteOutcome {
     let unavailable = |detail: String| {
@@ -44,10 +44,10 @@ pub fn address_account(
             .with_detail(detail)
             .into_outcome()
     };
-    let Some(accounts) = accounts else {
+    let Some(l1_inbox) = l1_inbox else {
         return unavailable("the gateway was started without --l1-rpc and --inbox".to_owned());
     };
-    match accounts.of(address) {
+    match l1_inbox.of(address) {
         Ok(Some(actor)) => actor_account(index, actor),
         Ok(None) => absent(format!("{} has no account", hex(address))),
         Err(e) => {
@@ -94,8 +94,8 @@ mod tests {
             "nextNonce": "12",
             "seq": "42", "finalSeq": "42", "confirming": false,
         });
-        let l1 = MockL1::start(&[([7; 20], 4)]).unwrap();
-        let ask = |address| address_account(&reads, Some(l1.accounts()), &address);
+        let l1 = MockL1::start(&[([7; 20], 4)], &[]).unwrap();
+        let ask = |address| address_account(&reads, Some(l1.reader()), &address);
         assert_eq!(body(&ask([7; 20])), account);
         assert_eq!(body(&actor_account(&reads, 4)), account);
         assert_eq!(
@@ -107,7 +107,7 @@ mod tests {
         assert!(o.body.contains("0808 has no account"));
         // Without L1 there is no answer.
         assert_eq!(address_account(&reads, None, &[7; 20]).status, 503);
-        let gone = l1.accounts().clone();
+        let gone = l1.reader().clone();
         drop(l1);
         assert_eq!(address_account(&reads, Some(&gone), &[7; 20]).status, 503);
     }

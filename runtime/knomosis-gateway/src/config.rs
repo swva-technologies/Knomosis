@@ -13,7 +13,7 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
-use knomosis_l1::inbox::{read_address, Accounts};
+use knomosis_l1::inbox::{read_address, InboxReader};
 use knomosis_l1::rpc::Rpc;
 
 /// Default HTTP listen address — loopback-safe per §9.2 (the gateway
@@ -429,7 +429,7 @@ pub struct Config {
     pub events_addr: Option<SocketAddr>,
     /// Where L1 says which account an address has (`--l1-rpc`, `--inbox`).
     /// `None` (the default) answers `/v1/addresses/{address}` with `503`.
-    pub accounts: Option<Accounts>,
+    pub l1_inbox: Option<InboxReader>,
     /// Path to the bearer-token file (`--auth-token-file`), one service
     /// token per line.  `None` (the default) configures **no** tokens,
     /// which is **fail-closed**: every non-exempt request is then denied
@@ -535,7 +535,7 @@ impl Config {
                 reason: "requires --indexer-db, which the live entries are shown over".to_string(),
             });
         }
-        let accounts = resolve_accounts(raw.l1_rpc, raw.inbox)?;
+        let l1_inbox = resolve_l1_inbox(raw.l1_rpc, raw.inbox)?;
         let auth_token_file = raw
             .auth_token_file
             .or_else(|| std::env::var(AUTH_TOKEN_FILE_ENV).ok())
@@ -576,7 +576,7 @@ impl Config {
             deployment_id,
             host_addr,
             events_addr,
-            accounts,
+            l1_inbox,
             auth_token_file,
             rate_limit_rps,
             host_pool_size,
@@ -607,7 +607,7 @@ impl Config {
             deployment_id: String::new(),
             host_addr: None,
             events_addr: None,
-            accounts: None,
+            l1_inbox: None,
             auth_token_file: None,
             rate_limit_rps: 0,
             host_pool_size: 8,
@@ -1048,10 +1048,10 @@ fn parse_optional_socket_addr_flag(
 }
 
 /// Resolve `--l1-rpc` and `--inbox`, which go together: CLI value > env var.
-fn resolve_accounts(
+fn resolve_l1_inbox(
     l1_rpc: Option<String>,
     inbox: Option<String>,
-) -> Result<Option<Accounts>, ConfigError> {
+) -> Result<Option<InboxReader>, ConfigError> {
     let invalid = |flag: &str, value: &str, reason: &str| ConfigError::InvalidValue {
         flag: flag.to_string(),
         value: value.to_string(),
@@ -1063,7 +1063,7 @@ fn resolve_accounts(
         (None, None) => Ok(None),
         (Some(url), None) => Err(invalid("--l1-rpc", &url, "requires --inbox")),
         (None, Some(inbox)) => Err(invalid("--inbox", &inbox, "requires --l1-rpc")),
-        (Some(url), Some(address)) => Ok(Some(Accounts {
+        (Some(url), Some(address)) => Ok(Some(InboxReader {
             rpc: Rpc::new(&url).map_err(|e| invalid("--l1-rpc", &url, &e.to_string()))?,
             inbox: read_address(&address)
                 .ok_or_else(|| invalid("--inbox", &address, "not an address"))?,
@@ -1414,13 +1414,13 @@ mod tests {
     fn accounts_need_a_node_and_the_inbox() {
         std::env::remove_var(super::L1_RPC_ENV);
         std::env::remove_var(super::INBOX_ENV);
-        let parse = |args: &[&str]| Config::parse(&argv(args)).map(|config| config.accounts);
+        let parse = |args: &[&str]| Config::parse(&argv(args)).map(|config| config.l1_inbox);
         let (node, inbox) = ("http://127.0.0.1:8545", "ab".repeat(20));
         assert_eq!(parse(&[]).unwrap(), None);
-        let accounts = parse(&["--l1-rpc", node, "--inbox", &inbox])
+        let reader = parse(&["--l1-rpc", node, "--inbox", &inbox])
             .unwrap()
             .unwrap();
-        assert_eq!(accounts.inbox, [0xab; 20]);
+        assert_eq!(reader.inbox, [0xab; 20]);
         for bad in [
             &["--l1-rpc", node][..],
             &["--inbox", &inbox],

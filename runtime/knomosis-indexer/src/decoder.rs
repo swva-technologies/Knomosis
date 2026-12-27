@@ -35,9 +35,7 @@
 
 use knomosis_amount::AMOUNT_BYTES;
 
-use crate::deal::{
-    Deal, DealAction, DealId, JuryPool, JuryRound, Place, Side, Terms, SIZE_LIMIT,
-};
+use crate::deal::{Deal, DealAction, DealId, JuryPool, JuryRound, Place, Side, Terms, SIZE_LIMIT};
 use crate::event::{Amount, EthAddress, Event};
 use crate::room::{Charter, Choice, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
 use crate::swap::{Pool, Round, RoundRecord, SwapAction};
@@ -709,6 +707,15 @@ pub fn decode_count(bytes: &[u8]) -> Result<u64, DecodeError> {
     decode_all(bytes, |c| c.read_uint())
 }
 
+/// Decode the kernel's bytes for a ballot: the side a juror picked.
+///
+/// # Errors
+///
+/// The bytes are not one side.
+pub fn decode_side(bytes: &[u8]) -> Result<Side, DecodeError> {
+    decode_all(bytes, |cursor| cursor.read_side())
+}
+
 /// Decode the kernel's bytes for a deal.
 ///
 /// # Errors
@@ -1230,7 +1237,9 @@ pub fn encode_deal(deal: &Deal) -> Vec<u8> {
         write_amount(&mut out, offer.map_or(0, |x| x + 1).into());
     }
     write_uint(&mut out, deal.offered);
-    write_option(&mut out, deal.first, |out, round| write_jury_round(out, &round));
+    write_option(&mut out, deal.first, |out, round| {
+        write_jury_round(out, &round);
+    });
     write_option(&mut out, deal.appeal, |out, (round, appellant)| {
         write_jury_round(out, &round);
         write_uint(out, appellant);

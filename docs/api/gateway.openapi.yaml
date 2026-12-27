@@ -417,6 +417,137 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /actors/{actorId}/deals:
+    get:
+      tags: [state]
+      operationId: listDeals
+      summary: List an account's open deals.
+      description: |
+        Every open deal in which the account is the payer, its agent or the payee.
+        `nextDeal` is the number that the account's own next deal takes.
+      parameters:
+        - $ref: '#/components/parameters/ActorId'
+      responses:
+        '200':
+          description: The deals; an empty list where there are none.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DealList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /deals/{payer}/{deal}:
+    get:
+      tags: [state]
+      operationId: getDeal
+      summary: Get an open deal and what closing it pays.
+      description: |
+        The payer's money is held until the deal is closed. Each side may file one
+        split, and pays `deposit` with it. If the splits are apart, a jury picks one
+        of the two. Anybody may send the close once `closing` is there, and it has the
+        exact amounts to sign. Until a jury sits, a side may also give the deal up.
+        A closed deal is a `404`: `dealClosed` says what it paid.
+      parameters:
+        - $ref: '#/components/parameters/Payer'
+        - $ref: '#/components/parameters/DealNumber'
+      responses:
+        '200':
+          description: The deal.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deal' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /deals/{payer}/{deal}/jury:
+    get:
+      tags: [state]
+      operationId: getJury
+      summary: Get who is drawn to decide a deal.
+      description: |
+        The open seats of the jury that decides now, with the place and the account
+        drawn for each. The gateway asks L1 for the draw, so a `503` means that L1 does
+        not answer. A `404` means that no jury sits. More seats open every day until
+        the jury has decided.
+      parameters:
+        - $ref: '#/components/parameters/Payer'
+        - $ref: '#/components/parameters/DealNumber'
+      responses:
+        '200':
+          description: The jury.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Jury' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /juries/{pool}:
+    get:
+      tags: [state]
+      operationId: getJuryPool
+      summary: Get a pool of jurors.
+      description: |
+        The account that keeps the pool, how many places it has, and its limits.
+      parameters:
+        - $ref: '#/components/parameters/JuryPoolId'
+      responses:
+        '200':
+          description: The pool.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JuryPool' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /juries/{pool}/places/{place}:
+    get:
+      tags: [state]
+      operationId: getJuryPlace
+      summary: Get a place in a pool of jurors.
+      description: |
+        The last account that had the place. It sits in cases that begin 6,720 turns
+        (28 days) after it joined, and until it leaves.
+      parameters:
+        - $ref: '#/components/parameters/JuryPoolId'
+        - $ref: '#/components/parameters/JuryPlace'
+      responses:
+        '200':
+          description: The place.
+          headers:
+            X-Knomosis-Seq: { $ref: '#/components/headers/KnomosisSeq' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JuryPlace' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /withdrawals/{withdrawal}:
     get:
       tags: [state]
@@ -672,6 +803,30 @@ components:
       in: path
       required: true
       description: The number of a proposal in its room.
+      schema: { $ref: '#/components/schemas/BigInt' }
+    Payer:
+      name: payer
+      in: path
+      required: true
+      description: The account that pays, or a room's treasury.
+      schema: { $ref: '#/components/schemas/BigInt' }
+    DealNumber:
+      name: deal
+      in: path
+      required: true
+      description: The payer's number for the deal.
+      schema: { $ref: '#/components/schemas/BigInt' }
+    JuryPoolId:
+      name: pool
+      in: path
+      required: true
+      description: The number of a jury pool.
+      schema: { $ref: '#/components/schemas/BigInt' }
+    JuryPlace:
+      name: place
+      in: path
+      required: true
+      description: The number of a place in its pool.
       schema: { $ref: '#/components/schemas/BigInt' }
     WithdrawalId:
       name: withdrawal
@@ -1061,6 +1216,12 @@ components:
             resource: { $ref: '#/components/schemas/Resource' }
             recipient: { $ref: '#/components/schemas/ActorId' }
             amount: { $ref: '#/components/schemas/BigInt' }
+        - type: object
+          description: The room's treasury opens this deal.
+          required: [kind, terms]
+          properties:
+            kind: { const: deal }
+            terms: { $ref: '#/components/schemas/DealTerms' }
     Proposal:
       type: object
       required: [room, proposal, effect, rule, opened, turn, electorate,
@@ -1087,6 +1248,231 @@ components:
         reject: { $ref: '#/components/schemas/BigInt' }
         abstain: { $ref: '#/components/schemas/BigInt' }
         outcome: { type: string, enum: [pending, enacted, cancelled] }
+        seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
+
+    Side:
+      type: string
+      enum: [payer, payee]
+    DealTerms:
+      type: object
+      description: What the two sides of a deal agree on.
+      required: [agreement, resource, payer, agent, payee, pool, amount, fallbackShare,
+                 contestBefore, minJurorPay]
+      properties:
+        agreement: { type: string, pattern: '^0x[0-9a-f]{64}$' }
+        resource: { $ref: '#/components/schemas/Resource' }
+        payer:
+          description: The account that pays, or a room's treasury.
+          $ref: '#/components/schemas/ActorId'
+        agent:
+          description: The account that acts for the payer.
+          $ref: '#/components/schemas/ActorId'
+        payee: { $ref: '#/components/schemas/ActorId' }
+        pool:
+          description: The pool whose jurors decide a dispute.
+          $ref: '#/components/schemas/BigInt'
+        amount: { $ref: '#/components/schemas/BigInt' }
+        fallbackShare:
+          description: What the payee gets if nobody decides.
+          $ref: '#/components/schemas/BigInt'
+        contestBefore:
+          description: The turn from which that applies to an accepted deal without an offer.
+          $ref: '#/components/schemas/BigInt'
+        minJurorPay:
+          description: The least that a juror is paid.
+          $ref: '#/components/schemas/BigInt'
+    JuryRound:
+      type: object
+      description: A jury at work. An appeal also names the `appellant`.
+      required: [start, places, forPayer, forPayee, decided]
+      properties:
+        start:
+          description: The turn the case was complete in.
+          $ref: '#/components/schemas/BigInt'
+        places:
+          description: How many places the pool had then.
+          $ref: '#/components/schemas/BigInt'
+        forPayer: { $ref: '#/components/schemas/BigInt' }
+        forPayee: { $ref: '#/components/schemas/BigInt' }
+        decided:
+          description: When one side had a majority, and which.
+          oneOf:
+            - type: object
+              required: [turn, winner]
+              properties:
+                turn: { $ref: '#/components/schemas/BigInt' }
+                winner: { $ref: '#/components/schemas/Side' }
+            - type: 'null'
+        appellant:
+          description: Who appealed. Only an appeal's jury has it.
+          $ref: '#/components/schemas/ActorId'
+    DealClosing:
+      type: object
+      description: How a deal ends, and what its close pays.
+      required: [payeeShare, loser, toPayer, toPayee, toAppellant, appellant]
+      properties:
+        payeeShare:
+          description: The payee's part of the amount.
+          $ref: '#/components/schemas/BigInt'
+        loser:
+          description: The side whose split a jury rejected.
+          oneOf: [{ $ref: '#/components/schemas/Side' }, { type: 'null' }]
+        toPayer: { $ref: '#/components/schemas/BigInt' }
+        toPayee: { $ref: '#/components/schemas/BigInt' }
+        toAppellant: { $ref: '#/components/schemas/BigInt' }
+        appellant:
+          description: Who gets `toAppellant`; the payee where nobody appealed.
+          $ref: '#/components/schemas/ActorId'
+    OpenDeal:
+      type: object
+      description: A deal that is not closed.
+      required: [payer, deal, terms, accepted, payerOffer, payeeOffer, offered, jury,
+                 appeal, deposit, jurorPay, bond, closing, payerGivesUp, payeeGivesUp]
+      properties:
+        payer: { $ref: '#/components/schemas/ActorId' }
+        deal: { $ref: '#/components/schemas/BigInt' }
+        terms: { $ref: '#/components/schemas/DealTerms' }
+        accepted: { type: boolean }
+        payerOffer:
+          description: The payee's part that the payer offers.
+          oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
+        payeeOffer:
+          description: The part that the payee asks for.
+          oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
+        offered:
+          description: The turn of the first offer. Without a second, it applies 720 turns (3 days) later.
+          oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
+        jury:
+          description: The first jury.
+          oneOf: [{ $ref: '#/components/schemas/JuryRound' }, { type: 'null' }]
+        appeal:
+          description: The appeal's jury.
+          oneOf: [{ $ref: '#/components/schemas/JuryRound' }, { type: 'null' }]
+        deposit:
+          description: What a side pays with its offer; the payer pays it with the deal.
+          $ref: '#/components/schemas/BigInt'
+        jurorPay:
+          description: What each vote pays its juror.
+          $ref: '#/components/schemas/BigInt'
+        bond:
+          description: What an appeal costs. What its jury does not take comes back.
+          $ref: '#/components/schemas/BigInt'
+        closing:
+          description: What closing the deal now pays, if its result is final.
+          oneOf: [{ $ref: '#/components/schemas/DealClosing' }, { type: 'null' }]
+        payerGivesUp:
+          description: What closing it pays if the payer's agent does that now.
+          oneOf: [{ $ref: '#/components/schemas/DealClosing' }, { type: 'null' }]
+        payeeGivesUp:
+          description: What closing it pays if the payee does that now.
+          oneOf: [{ $ref: '#/components/schemas/DealClosing' }, { type: 'null' }]
+    Deal:
+      allOf:
+        - $ref: '#/components/schemas/OpenDeal'
+        - type: object
+          required: [turn, seq, finalSeq, confirming]
+          properties:
+            turn:
+              description: The open turn.
+              $ref: '#/components/schemas/BigInt'
+            seq: { $ref: '#/components/schemas/Cursor' }
+            finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+            confirming: { $ref: '#/components/schemas/Confirming' }
+    DealList:
+      type: object
+      required: [actorId, nextDeal, turn, deals, seq, finalSeq, confirming]
+      properties:
+        actorId: { $ref: '#/components/schemas/ActorId' }
+        nextDeal:
+          description: The number of the account's own next deal.
+          $ref: '#/components/schemas/BigInt'
+        turn:
+          description: The open turn.
+          $ref: '#/components/schemas/BigInt'
+        deals:
+          type: array
+          items: { $ref: '#/components/schemas/OpenDeal' }
+        seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
+    Seat:
+      type: object
+      description: One seat of a jury. An account drawn twice votes once.
+      required: [seat, place, juror, vote]
+      properties:
+        seat: { $ref: '#/components/schemas/BigInt' }
+        place: { $ref: '#/components/schemas/BigInt' }
+        juror:
+          description: The account drawn, or null if whoever has the place may not sit.
+          oneOf: [{ $ref: '#/components/schemas/ActorId' }, { type: 'null' }]
+        vote:
+          description: Whose split the juror picked in this deal, if it voted.
+          oneOf: [{ $ref: '#/components/schemas/Side' }, { type: 'null' }]
+    Jury:
+      type: object
+      required: [payer, deal, pool, turn, onAppeal, period, random, resource, pay,
+                 seats, seq, finalSeq, confirming]
+      properties:
+        payer: { $ref: '#/components/schemas/ActorId' }
+        deal: { $ref: '#/components/schemas/BigInt' }
+        pool: { $ref: '#/components/schemas/BigInt' }
+        turn:
+          description: The open turn.
+          $ref: '#/components/schemas/BigInt'
+        onAppeal: { type: boolean }
+        period:
+          description: The period whose draw fills the seats, from turn `60 period`.
+          $ref: '#/components/schemas/BigInt'
+        random:
+          description: What L1 drew for it, which a ballot names.
+          oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
+        resource: { $ref: '#/components/schemas/Resource' }
+        pay:
+          description: What a vote pays.
+          $ref: '#/components/schemas/BigInt'
+        seats:
+          type: array
+          items: { $ref: '#/components/schemas/Seat' }
+        seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
+    JuryPool:
+      type: object
+      required: [pool, keeper, places, largestDeal, mostOpen, open, seq, finalSeq,
+                 confirming]
+      properties:
+        pool: { $ref: '#/components/schemas/BigInt' }
+        keeper:
+          description: The account that fills the places.
+          $ref: '#/components/schemas/ActorId'
+        places: { $ref: '#/components/schemas/BigInt' }
+        largestDeal:
+          description: The largest deal it takes.
+          $ref: '#/components/schemas/BigInt'
+        mostOpen:
+          description: The most that its open deals may hold together.
+          $ref: '#/components/schemas/BigInt'
+        open:
+          description: What they hold now.
+          $ref: '#/components/schemas/BigInt'
+        seq: { $ref: '#/components/schemas/Cursor' }
+        finalSeq: { $ref: '#/components/schemas/FinalSeq' }
+        confirming: { $ref: '#/components/schemas/Confirming' }
+    JuryPlace:
+      type: object
+      required: [pool, place, juror, since, left, seq, finalSeq, confirming]
+      properties:
+        pool: { $ref: '#/components/schemas/BigInt' }
+        place: { $ref: '#/components/schemas/BigInt' }
+        juror: { $ref: '#/components/schemas/ActorId' }
+        since:
+          description: The turn it joined in.
+          $ref: '#/components/schemas/BigInt'
+        left:
+          description: The turn it left in.
+          oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
         seq: { $ref: '#/components/schemas/Cursor' }
         finalSeq: { $ref: '#/components/schemas/FinalSeq' }
         confirming: { $ref: '#/components/schemas/Confirming' }
@@ -1197,7 +1583,7 @@ components:
             receiver `balanceChanged`).
         type:
           type: string
-          description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..30; the retired tags are never emitted).
+          description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..42; the retired tags are never emitted).
           examples: ["balanceChanged"]
         actor:
           type: [string, "null"]

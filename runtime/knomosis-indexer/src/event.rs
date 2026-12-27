@@ -358,9 +358,9 @@ impl Event {
             Self::PosterPaid { poster, .. } => Some(*poster),
             Self::BudgetSold { seller, .. } => Some(*seller),
             Self::ReserveSeeded { reserve_actor, .. } => Some(*reserve_actor),
-            Self::Room { signer, .. }
-            | Self::Swap { signer, .. }
-            | Self::Deal { signer, .. } => Some(*signer),
+            Self::Room { signer, .. } | Self::Swap { signer, .. } | Self::Deal { signer, .. } => {
+                Some(*signer)
+            }
             Self::TimeRecorded { .. } => None,
         }
     }

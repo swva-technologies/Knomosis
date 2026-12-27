@@ -17,6 +17,7 @@
 pub mod accounts;
 pub mod balances;
 pub mod budget;
+pub mod deals;
 pub mod pools;
 pub mod rooms;
 pub mod swaps;
