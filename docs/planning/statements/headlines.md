@@ -74,7 +74,7 @@ status: approved
 ```
 
 ## LegalKernel.Authority.localPolicy_meta_action_independent
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Authority.ExtendedState) (x1 : LegalKernel.ActorId)
   (x2 : LegalKernel.Authority.Action),
@@ -83,12 +83,12 @@ status: approved
       LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
             localPolicies := x4, budgets := x0.budgets, governance := x0.governance,
-            swaps := x0.swaps }
+            swaps := x0.swaps, deals := x0.deals }
           x1 x2 ↔
         LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
             localPolicies := x5, budgets := x0.budgets, governance := x0.governance,
-            swaps := x0.swaps }
+            swaps := x0.swaps, deals := x0.deals }
           x1 x2
 ```
 
@@ -372,7 +372,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.queued_ignores_nonce
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Authority.ExtendedState) (x2 : Nat)
   (x3 : LegalKernel.Authority.Action) (x4 : LegalKernel.ActorId)
@@ -380,19 +380,19 @@ status: approved
   LegalKernel.Runtime.runtimeStep x0
       { base := x1.base, nonces := x5, registry := x1.registry, bridge := x1.bridge,
         localPolicies := x1.localPolicies, budgets := x1.budgets, governance := x1.governance,
-        swaps := x1.swaps }
+        swaps := x1.swaps, deals := x1.deals }
       x2 { action := x3, signer := x4, origin := LegalKernel.Authority.Origin.queued } =
     Except.map
       (fun x6 =>
         { base := x6.base, nonces := x5, registry := x6.registry, bridge := x6.bridge,
           localPolicies := x6.localPolicies, budgets := x6.budgets, governance := x6.governance,
-          swaps := x6.swaps })
+          swaps := x6.swaps, deals := x6.deals })
       (LegalKernel.Runtime.runtimeStep x0 x1 x2
         { action := x3, signer := x4, origin := LegalKernel.Authority.Origin.queued })
 ```
 
 ## LegalKernel.Runtime.queued_needs_no_budget
-status: approved
+status: proposed
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.Action) (x5 : LegalKernel.ActorId),
@@ -410,7 +410,7 @@ status: approved
               LegalKernel.Runtime.runtimeStep x0
                   { base := x1.base, nonces := x1.nonces, registry := x1.registry,
                     bridge := x1.bridge, localPolicies := x1.localPolicies, budgets := x7,
-                    governance := x1.governance, swaps := x1.swaps }
+                    governance := x1.governance, swaps := x1.swaps, deals := x1.deals }
                   x3 { action := x4, signer := x5, origin := LegalKernel.Authority.Origin.queued } =
                 Except.ok x10
 ```
@@ -492,6 +492,34 @@ status: approved
               LegalKernel.Bridge.totalDeposited x10 x8 =
                 LegalKernel.Bridge.totalWithdrawn x10 x8 +
                   LegalKernel.Bridge.bridgeEscrowBalance x10 x8
+```
+
+## LegalKernel.Bridge.Lane.batch_slots_disjoint
+status: approved
+```lean
+∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry),
+  List.Pairwise (fun x2 x3 => x3.turn = x2.turn → x3.first + x3.slots ≤ x2.first) (x0.schedule x1) ∧
+    ∀ (x2 : Nat),
+      LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ≤ x0.capacity ∧
+        ∀ (x3 : Nat),
+          x3 < LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ↔
+            ∃ x4, x4 ∈ x0.schedule x1 ∧ x4.turn = x2 ∧ x4.first ≤ x3 ∧ x3 < x4.first + x4.slots
+```
+
+## LegalKernel.Bridge.Lane.forced_included
+status: approved
+```lean
+∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry)
+  (x2 : LegalKernel.Bridge.InboxEntry),
+  List.Pairwise (fun x3 x4 => x3.block ≤ x4.block) (x1 ++ [x2]) →
+    x2.slots ≤ x0.largest →
+      have x5 := x0.place (x0.schedule x1) x2;
+      x2.block + LegalKernel.Bridge.delayBlocks ≤ x5.turn * LegalKernel.Bridge.turnBlocks ∧
+        x5.turn ≤
+            x2.due +
+              LegalKernel.Bridge.backlog x2.due (x0.schedule x1) / (x0.capacity - x0.largest + 1) ∧
+          (x0.accepts (x0.schedule x1) x2 →
+            ∀ (x7 : List LegalKernel.Bridge.InboxEntry), x5 ∈ x0.schedule (x1 ++ x2 :: x7))
 ```
 
 ## LegalKernel.FaultProof.smtRoot_perm
@@ -1021,34 +1049,6 @@ status: approved
                     Except.ok x17
 ```
 
-## LegalKernel.Bridge.Lane.batch_slots_disjoint
-status: approved
-```lean
-∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry),
-  List.Pairwise (fun x2 x3 => x3.turn = x2.turn → x3.first + x3.slots ≤ x2.first) (x0.schedule x1) ∧
-    ∀ (x2 : Nat),
-      LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ≤ x0.capacity ∧
-        ∀ (x3 : Nat),
-          x3 < LegalKernel.Bridge.usedIn x2 (x0.schedule x1) ↔
-            ∃ x4, x4 ∈ x0.schedule x1 ∧ x4.turn = x2 ∧ x4.first ≤ x3 ∧ x3 < x4.first + x4.slots
-```
-
-## LegalKernel.Bridge.Lane.forced_included
-status: approved
-```lean
-∀ (x0 : LegalKernel.Bridge.Lane) (x1 : List LegalKernel.Bridge.InboxEntry)
-  (x2 : LegalKernel.Bridge.InboxEntry),
-  List.Pairwise (fun x3 x4 => x3.block ≤ x4.block) (x1 ++ [x2]) →
-    x2.slots ≤ x0.largest →
-      have x5 := x0.place (x0.schedule x1) x2;
-      x2.block + LegalKernel.Bridge.delayBlocks ≤ x5.turn * LegalKernel.Bridge.turnBlocks ∧
-        x5.turn ≤
-            x2.due +
-              LegalKernel.Bridge.backlog x2.due (x0.schedule x1) / (x0.capacity - x0.largest + 1) ∧
-          (x0.accepts (x0.schedule x1) x2 →
-            ∀ (x7 : List LegalKernel.Bridge.InboxEntry), x5 ∈ x0.schedule (x1 ++ x2 :: x7))
-```
-
 ## LegalKernel.Bridge.Inbox.queued_acts_only_as_caller
 status: approved
 ```lean
@@ -1417,6 +1417,151 @@ status: approved
                 (LegalKernel.Authority.reserveOf x5.base 1 - x5.swaps.owes 1)
 ```
 
+## LegalKernel.Deals.Deal.ruling_is_an_offer
+status: proposed
+```lean
+∀ {x0 : LegalKernel.Deals.Deal} {x1 : Nat},
+  x0.Good x1 →
+    ∀ {x3 : LegalKernel.Governance.Turn} {x4 : LegalKernel.Deals.Deal.Result}
+      {x5 : LegalKernel.Deals.Side},
+      x0.result x3 = Option.some x4 →
+        x4.loser = Option.some x5 → x0.offer x5.other = Option.some x4.share
+```
+
+## LegalKernel.Deals.Deal.result_final
+status: proposed
+```lean
+∀ {x0 : LegalKernel.Deals.Deal} {x1 x2 : LegalKernel.Governance.Turn}
+  {x3 : LegalKernel.Deals.Deal.Result},
+  x0.result x1 = Option.some x3 → x1 ≤ x2 → x0.result x2 = Option.some x3
+```
+
+## LegalKernel.Deals.Deal.loser_pays
+status: proposed
+```lean
+∀ {x0 : LegalKernel.Deals.Deal} {x1 : LegalKernel.Deals.Deal.Result},
+  (x1.loser = Option.some LegalKernel.Deals.Side.payee →
+      (x0.split x1).fst = x0.terms.amount - x1.share + x0.terms.deposit) ∧
+    (x1.loser = Option.some LegalKernel.Deals.Side.payer →
+      x0.byPayee.isSome = Bool.true → (x0.split x1).snd.fst = x1.share + x0.terms.deposit)
+```
+
+## LegalKernel.Runtime.court_holds_what_it_owes
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
+  LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
+    ∀ (x2 : LegalKernel.Runtime.ReplayPoint) (x3 : List (Nat × LegalKernel.Authority.LedgerAction)),
+      x2.state.deals = LegalKernel.Deals.DealState.empty →
+        (LegalKernel.Runtime.runtimeFold x0 x2 x3).idx ≤ 2 ^ 64 →
+          ∀ (x6 : LegalKernel.ResourceId),
+            (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals.owed x6 ≤
+              LegalKernel.getBalance (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.base x6
+                LegalKernel.Bridge.courtActor
+```
+
+## LegalKernel.Runtime.deal_always_closes
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
+  LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
+    ∀ (x2 : LegalKernel.Runtime.ReplayPoint) (x3 : List (Nat × LegalKernel.Authority.LedgerAction)),
+      x2.state.deals = LegalKernel.Deals.DealState.empty →
+        (LegalKernel.Runtime.runtimeFold x0 x2 x3).idx ≤ 2 ^ 64 →
+          ∀ {x6 : LegalKernel.Deals.DealId} {x7 : LegalKernel.Deals.Deal},
+            (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals.deal? x6 = Option.some x7 →
+              ∀ {x9 : LegalKernel.Governance.Turn},
+                (LegalKernel.Runtime.runtimeFold x0 x2 x3).idx /
+                      LegalKernel.Governance.slotsPerTurn ≤
+                    UInt64.toNat x9 →
+                  x7.terms.last.toNat + 18 * LegalKernel.Deals.dayTurns ≤ UInt64.toNat x9 →
+                    ∀ (x12 : LegalKernel.ActorId),
+                      ∃ x13 x14 x15 x16,
+                        (LegalKernel.Authority.nextDeals x9
+                                (LegalKernel.Authority.Action.deal
+                                  (LegalKernel.Deals.DealAction.close x6 x7.terms.pool
+                                    x7.terms.resource x7.terms.payee x13 x14 x15 x16))
+                                x12 (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals).isSome =
+                            Bool.true ∧
+                          x14 + x15 + x16 ≤
+                            LegalKernel.getBalance
+                              (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.base
+                              x7.terms.resource LegalKernel.Bridge.courtActor
+```
+
+## LegalKernel.Runtime.close_pays_what_is_held
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
+  LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
+    ∀ (x2 : LegalKernel.Runtime.ReplayPoint) (x3 : List (Nat × LegalKernel.Authority.LedgerAction)),
+      x2.state.deals = LegalKernel.Deals.DealState.empty →
+        (LegalKernel.Runtime.runtimeFold x0 x2 x3).idx ≤ 2 ^ 64 →
+          ∀ {x6 : LegalKernel.Deals.DealId} {x7 : LegalKernel.Deals.Deal},
+            (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals.deal? x6 = Option.some x7 →
+              ∀ {x9 : LegalKernel.Governance.Turn} {x10 : LegalKernel.ActorId}
+                {x11 : LegalKernel.Deals.PoolId} {x12 : LegalKernel.ResourceId}
+                {x13 x14 : LegalKernel.ActorId} {x15 x16 x17 : LegalKernel.Amount},
+                (LegalKernel.Authority.nextDeals x9
+                        (LegalKernel.Authority.Action.deal
+                          (LegalKernel.Deals.DealAction.close x6 x11 x12 x13 x14 x15 x16 x17))
+                        x10 (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals).isSome =
+                    Bool.true →
+                  x12 = x7.terms.resource ∧ x15 + x16 + x17 = x7.held
+```
+
+## LegalKernel.Runtime.juror_is_drawn
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
+  (x4 : LegalKernel.Authority.LedgerAction) {x5 : LegalKernel.Deals.DealId}
+  {x6 : LegalKernel.Deals.PoolId} {x7 : Bool} {x8 x9 x10 x11 : UInt64}
+  {x12 : LegalKernel.Deals.Side} {x13 : LegalKernel.ResourceId} {x14 : LegalKernel.Amount},
+  x4.action =
+      LegalKernel.Authority.Action.deal
+        (LegalKernel.Deals.DealAction.ballot x5 x6 x7 x8 x9 x10 x11 x12 x13 x14) →
+    LegalKernel.Runtime.runtimeStep x0 x1 x3 x4 = Except.ok x2 →
+      ∃ x17 x18 x19,
+        x1.deals.deal? x5 = Option.some x17 ∧
+          x17.round x7 = Option.some x18 ∧
+            x1.deals.place? x17.terms.pool x9 = Option.some x19 ∧
+              x19.actor = x4.signer ∧
+                UInt64.toNat x19.since + LegalKernel.Deals.standingTurns ≤ UInt64.toNat x18.start ∧
+                  LegalKernel.Deals.pick x11 x5 x7 x8 % x18.places.toNat = x9.toNat ∧
+                    UInt64.toNat x18.start / LegalKernel.Deals.drawTurns + 1 < x10.toNat ∧
+                      x4.signer ≠ x17.terms.payer ∧
+                        x4.signer ≠ x17.terms.agent ∧
+                          x4.signer ≠ x17.terms.payee ∧
+                            x1.deals.ballot? x5 x4.signer = Option.none ∧
+                              x2.deals.ballot? x5 x4.signer = Option.some x12
+```
+
+## LegalKernel.Runtime.juror_votes_once
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
+  (List.filterMap LegalKernel.Runtime.dealBallot
+      (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).Nodup
+```
+
+## LegalKernel.Runtime.tally_is_ballots
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
+  LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
+    ∀ (x2 : LegalKernel.Runtime.ReplayPoint) (x3 : List (Nat × LegalKernel.Authority.LedgerAction)),
+      x2.state.deals = LegalKernel.Deals.DealState.empty →
+        x2.state.governance = LegalKernel.Governance.GovernanceState.empty →
+          (LegalKernel.Runtime.runtimeFold x0 x2 x3).idx ≤ 2 ^ 64 →
+            ∀ {x7 : LegalKernel.Deals.DealId} {x8 : LegalKernel.Deals.Deal},
+              (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals.deal? x7 = Option.some x8 →
+                ((x8.first.elim 0 fun x10 => x10.cast) + x8.appeal.elim 0 fun x10 => x10.fst.cast) =
+                  (List.filter (fun x10 => Decidable.decide (x10.fst = x7))
+                      (List.filterMap LegalKernel.Runtime.dealBallot
+                        (LegalKernel.Runtime.runtimeFoldLogged x0 x2 x3))).length
+```
+
 ## LegalKernel.FaultProof.incrementalRoot_eq_commitExtendedState
 status: approved
 ```lean
@@ -1572,64 +1717,66 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.ExitClaim.exit_claim_sound
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
     ∀ (x2 : LegalKernel.Bridge.AddressBook) (x3 : List LegalKernel.Runtime.L1Deposit)
-      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Runtime.ExitClaim)
-      (x6 : List LegalKernel.Runtime.ExitClaim.Opening),
+      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Governance.Turn)
+      (x6 : LegalKernel.Runtime.ExitClaim) (x7 : List LegalKernel.Runtime.ExitClaim.Opening),
       LegalKernel.FaultProof.StateCellsWellFormed x4 →
         LegalKernel.FaultProof.ExtendedState.CanonicalBounds x4 →
           x3.length ≤ 2 ^ 64 →
             LegalKernel.Bridge.CollisionFreeOn
-                (LegalKernel.Runtime.ExitClaim.preimages x0 x3 x4 x5 x6)
+                (LegalKernel.Runtime.ExitClaim.preimages x0 x3 x4 x6 x7)
                 (LegalKernel.FaultProof.cutHash x0) →
-              ∀ (x11 : LegalKernel.Runtime.Payment),
+              ∀ (x12 : LegalKernel.Runtime.Payment),
                 LegalKernel.Runtime.ExitClaim.shown x0 x2 x3
-                      (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5 x6 =
-                    Option.some x11 →
-                  LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5 = Option.some x11
+                      (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5 x6 x7 =
+                    Option.some x12 →
+                  LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5 x6 = Option.some x12
 ```
 
 ## LegalKernel.Runtime.ExitClaim.exit_claim_complete
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
     ∀ (x2 : LegalKernel.Bridge.AddressBook) (x3 : List LegalKernel.Runtime.L1Deposit)
-      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Runtime.ExitClaim),
+      (x4 : LegalKernel.Authority.ExtendedState) (x5 : LegalKernel.Governance.Turn)
+      (x6 : LegalKernel.Runtime.ExitClaim),
       LegalKernel.FaultProof.StateCellsWellFormed x4 →
         LegalKernel.FaultProof.ExtendedState.CanonicalBounds x4 →
           x3.length ≤ 2 ^ 64 →
             LegalKernel.Bridge.CollisionFreeOn
                 (List.map LegalKernel.FaultProof.cellKeyPreimage
-                  (LegalKernel.Runtime.ExitClaim.keyCells x3 x4 x5))
+                  (LegalKernel.Runtime.ExitClaim.keyCells x3 x4 x6))
                 x0 →
               LegalKernel.Runtime.ExitClaim.shown x0 x2 x3
-                  (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5
-                  (LegalKernel.Runtime.ExitClaim.openings x0 x3 x4 x5) =
-                LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5
+                  (LegalKernel.FaultProof.commitExtendedStateWith x0 x4) x5 x6
+                  (LegalKernel.Runtime.ExitClaim.openings x0 x3 x4 x6) =
+                LegalKernel.Runtime.ExitClaim.payment x2 x3 x4 x5 x6
 ```
 
 ## LegalKernel.Runtime.ExitBook.exit_paid_once
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : ByteArray → ByteArray} (x1 : LegalKernel.Bridge.AddressBook)
   (x2 : List LegalKernel.Runtime.L1Deposit) (x3 : LegalKernel.Authority.ExtendedState)
-  (x4 : LegalKernel.FaultProof.StateCommit) (x5 : List LegalKernel.Runtime.ExitBook.Call),
-  (∀ (x6 : LegalKernel.Runtime.ExitBook.Call),
-      x6 ∈ x5 → LegalKernel.Runtime.ExitBook.Call.OfLedger x0 x1 x2 x3 x4 x6) →
-    have x7 := LegalKernel.Runtime.ExitBook.run x0 x1 x2 { } x5;
-    (List.map (fun x8 => x8.wd.wdId) x7.withdrawals.paid).Nodup ∧
-      (List.map (fun x8 => x8.fst) x7.paid).Nodup ∧
-        (∀ (x8 : LegalKernel.FaultProof.Payout),
-            x8 ∈ x7.withdrawals.paid →
-              x3.bridge.pending[x8.wd.wdId]? = Option.some x8.wd ∧
-                x8.to = x7.withdrawals.ownerOf x8.wd) ∧
-          ∀ (x8 : LegalKernel.Runtime.ExitClaim × LegalKernel.Runtime.Payment),
-            x8 ∈ x7.paid →
-              LegalKernel.Runtime.ExitClaim.payment x1 x2 x3 x8.fst = Option.some x8.snd
+  (x4 : LegalKernel.FaultProof.StateCommit) (x5 : LegalKernel.Governance.Turn)
+  (x6 : List LegalKernel.Runtime.ExitBook.Call),
+  (∀ (x7 : LegalKernel.Runtime.ExitBook.Call),
+      x7 ∈ x6 → LegalKernel.Runtime.ExitBook.Call.OfLedger x0 x1 x2 x3 x4 x5 x7) →
+    have x8 := LegalKernel.Runtime.ExitBook.run x0 x1 x2 { } x6;
+    (List.map (fun x9 => x9.wd.wdId) x8.withdrawals.paid).Nodup ∧
+      (List.map (fun x9 => x9.fst) x8.paid).Nodup ∧
+        (∀ (x9 : LegalKernel.FaultProof.Payout),
+            x9 ∈ x8.withdrawals.paid →
+              x3.bridge.pending[x9.wd.wdId]? = Option.some x9.wd ∧
+                x9.to = x8.withdrawals.ownerOf x9.wd) ∧
+          ∀ (x9 : LegalKernel.Runtime.ExitClaim × LegalKernel.Runtime.Payment),
+            x9 ∈ x8.paid →
+              LegalKernel.Runtime.ExitClaim.payment x1 x2 x3 x5 x9.fst = Option.some x9.snd
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.settled_root_true
@@ -1789,7 +1936,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.exit_covered
-status: approved
+status: proposed
 ```lean
 ∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Runtime.RuntimeConfig}
   {x2 : LegalKernel.Authority.PolicyTable} {x3 : List LegalKernel.ResourceId}
@@ -1799,24 +1946,28 @@ status: approved
     LegalKernel.Runtime.BridgeAccepts x3 x5 →
       LegalKernel.Bridge.PoolGuardedPolicy x1.policy →
         LegalKernel.Runtime.ReserveGuardedPolicy x1.policy →
-          LegalKernel.Authority.weiPerBudgetUnit * x4.budgets.total ≤
-              LegalKernel.getBalance x4.base 0 LegalKernel.Bridge.gasPoolActor →
-            x4.swaps = LegalKernel.Swaps.SwapState.empty →
-              List.Pairwise (fun x13 x14 => x13.fst < x14.fst) x6 →
-                (∀ (x14 : Nat × LegalKernel.Runtime.ListEntry),
-                    x14 ∈ x6 → x14.snd.terms.pay ≤ x14.snd.terms.charge) →
-                  ∀ (x15 : LegalKernel.Bridge.AddressBook)
-                    (x16 : LegalKernel.FaultProof.StateCommit)
-                    (x17 : List LegalKernel.Runtime.ExitBook.Call),
-                    (∀ (x18 : LegalKernel.Runtime.ExitBook.Call),
-                        x18 ∈ x17 →
-                          LegalKernel.Runtime.ExitBook.Call.OfLedger x0 x15 x5
-                            (LegalKernel.Runtime.runList x1 x5 x4 x6) x16 x18) →
-                      have x19 := LegalKernel.Runtime.ExitBook.run x0 x15 x5 { } x17;
-                      ∀ (x20 : LegalKernel.ResourceId),
-                        x20 ∈ x3 →
-                          x19.withdrawals.paidOut x20 + x19.paidOut x20 ≤
-                            LegalKernel.Runtime.depositedOnL1 x5 x20
+          LegalKernel.Runtime.CourtGuardedPolicy x1.policy →
+            LegalKernel.Authority.weiPerBudgetUnit * x4.budgets.total ≤
+                LegalKernel.getBalance x4.base 0 LegalKernel.Bridge.gasPoolActor →
+              x4.swaps = LegalKernel.Swaps.SwapState.empty →
+                x4.deals = LegalKernel.Deals.DealState.empty →
+                  List.Pairwise (fun x15 x16 => x15.fst < x16.fst) x6 →
+                    (∀ (x16 : Nat × LegalKernel.Runtime.ListEntry), x16 ∈ x6 → x16.fst < 2 ^ 64) →
+                      (∀ (x17 : Nat × LegalKernel.Runtime.ListEntry),
+                          x17 ∈ x6 → x17.snd.terms.pay ≤ x17.snd.terms.charge) →
+                        ∀ (x18 : LegalKernel.Bridge.AddressBook)
+                          (x19 : LegalKernel.FaultProof.StateCommit)
+                          (x20 : LegalKernel.Governance.Turn)
+                          (x21 : List LegalKernel.Runtime.ExitBook.Call),
+                          (∀ (x22 : LegalKernel.Runtime.ExitBook.Call),
+                              x22 ∈ x21 →
+                                LegalKernel.Runtime.ExitBook.Call.OfLedger x0 x18 x5
+                                  (LegalKernel.Runtime.runList x1 x5 x4 x6) x19 x20 x22) →
+                            have x23 := LegalKernel.Runtime.ExitBook.run x0 x18 x5 { } x21;
+                            ∀ (x24 : LegalKernel.ResourceId),
+                              x24 ∈ x3 →
+                                x23.withdrawals.paidOut x24 + x23.paidOut x24 ≤
+                                  LegalKernel.Runtime.depositedOnL1 x5 x24
 ```
 
 ## LegalKernel.FaultProof.ClaimChain.Setting.refuter_decides

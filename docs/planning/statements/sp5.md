@@ -24,7 +24,7 @@ random actions.
 last action being no later than turn `now`.  `c` is what L1 gives: the
 randomness of each period, and the hash that draws from it.
 
-## The statements
+## The statements on the model
 
 ### `deal_always_closes`
 status: approved · unit: JL.2 · on the model: proved
@@ -133,6 +133,225 @@ def TallyIsBallots : Prop :=
     d.first.elim 0 (·.cast) + d.appeal.elim 0 (·.1.cast)
       = (s.ballots.toList.filter (·.1.1 = n)).length
 ```
+
+## The statements over runs
+
+What JL.2 and JL.3 prove about the runtime.  `runtimeFold cfg p log` is the
+state after `log` was submitted from `p`, and `runtimeFoldLogged` what was
+accepted of it.  `CourtGuardedPolicy` says that nobody signs for
+the court, and that no action but a deal's takes money from it; the binary's policy has it
+(`binaryTable_courtGuarded`).  A run starts without deals and stays below
+position 2^64.
+
+### `deal_always_closes`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+
+Adds that the court has the money that the closing pays.
+
+```lean
+theorem deal_always_closes (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.deals = .empty)
+    (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
+    (hd : (runtimeFold cfg p log).state.deals.deal? n = some d) {now : Turn}
+    (h_now : (runtimeFold cfg p log).idx / slotsPerTurn ≤ now.toNat)
+    (h_late : d.terms.last.toNat + 18 * dayTurns ≤ now.toNat) (anyone : ActorId) :
+    ∃ appellant toPayer toPayee toAppellant,
+      (nextDeals now (.deal (.close n d.terms.pool d.terms.resource d.terms.payee appellant
+        toPayer toPayee toAppellant)) anyone (runtimeFold cfg p log).state.deals).isSome ∧
+      toPayer + toPayee + toAppellant ≤
+        getBalance (runtimeFold cfg p log).state.base d.terms.resource courtActor
+```
+
+### `close_pays_what_is_held`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+
+Also names the resource.
+
+```lean
+theorem close_pays_what_is_held (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.deals = .empty)
+    (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
+    (hd : (runtimeFold cfg p log).state.deals.deal? n = some d) {now : Turn} {signer : ActorId}
+    {pool : PoolId} {resource : ResourceId} {payee appellant : ActorId}
+    {toPayer toPayee toAppellant : Amount}
+    (h_close : (nextDeals now (.deal (.close n pool resource payee appellant toPayer toPayee
+      toAppellant)) signer (runtimeFold cfg p log).state.deals).isSome) :
+    resource = d.terms.resource ∧ toPayer + toPayee + toAppellant = d.held
+```
+
+### `ruling_is_an_offer`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
+
+Unchanged.  `deals_kept` proves `Deal.Good` of every deal of a run.
+
+```lean
+theorem ruling_is_an_offer {d : Deal} {now : Nat} (h : d.Good now) {t : Turn} {res : Result}
+    {l : Side} (hr : d.result t = some res) (hl : res.loser = some l) :
+    d.offer l.other = some res.share
+```
+
+### `loser_pays`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
+
+Unchanged.
+
+```lean
+theorem loser_pays {d : Deal} {res : Result} :
+    (res.loser = some .payee →
+      (d.split res).1 = d.terms.amount - res.share + d.terms.deposit) ∧
+    (res.loser = some .payer → d.byPayee.isSome →
+      (d.split res).2.1 = res.share + d.terms.deposit)
+```
+
+### `result_final`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Deals/Book.lean`
+
+Unchanged.
+
+```lean
+theorem result_final {d : Deal} {now later : Turn} {res : Result}
+    (hr : d.result now = some res) (h_le : now ≤ later) : d.result later = some res
+```
+
+### `juror_is_drawn`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+
+The ballot names L1's randomness.  `ballot_names_l1_draw` (`Runtime/ActionList.lean`) proves that a ballot the ledger runs names the number that L1 drew for that period, in the period before it.
+
+```lean
+theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
+    (st : LedgerAction) {n : DealId} {pool : PoolId} {ap : Bool} {seat place period random : UInt64}
+    {choice : Side} {resource : ResourceId} {pay : Amount}
+    (h_act : st.action = .deal (.ballot n pool ap seat place period random choice resource pay))
+    (hok : runtimeStep cfg es idx st = .ok es') :
+    ∃ d r m, es.deals.deal? n = some d ∧ d.round ap = some r ∧
+      es.deals.place? d.terms.pool place = some m ∧ m.actor = st.signer ∧
+      m.since.toNat + standingTurns ≤ r.start.toNat ∧
+      pick random n ap seat % r.places.toNat = place.toNat ∧
+      r.start.toNat / drawTurns + 1 < period.toNat ∧
+      st.signer ≠ d.terms.payer ∧ st.signer ≠ d.terms.agent ∧ st.signer ≠ d.terms.payee ∧
+      es.deals.ballot? n st.signer = none ∧ es'.deals.ballot? n st.signer = some choice
+```
+
+### `juror_votes_once`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+
+Replaces `ballot_stays`: no ballot of the same juror in the same deal is logged twice, the appeal included.
+
+```lean
+theorem juror_votes_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)) :
+    ((runtimeFoldLogged cfg p log).filterMap dealBallot).Nodup
+```
+
+### `court_holds_what_it_owes`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+
+Now proved, for every resource.  The court can have more than it owes, because anybody can send it money, so this is `≤` and not `=`.
+
+```lean
+theorem court_holds_what_it_owes (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.deals = .empty)
+    (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64) (r : ResourceId) :
+    (runtimeFold cfg p log).state.deals.owed r ≤
+      getBalance (runtimeFold cfg p log).state.base r courtActor
+```
+
+### `tally_is_ballots`
+status: proposed · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+
+Now proved.  The count is of the ballots that the run logged.
+
+```lean
+theorem tally_is_ballots (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.deals = .empty)
+    (h_rooms : p.state.governance = .empty) (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64)
+    {n : DealId} {d : Deal} (hd : (runtimeFold cfg p log).state.deals.deal? n = some d) :
+    d.first.elim 0 (·.cast) + d.appeal.elim 0 (·.1.cast) =
+      ((runtimeFoldLogged cfg p log).filterMap dealBallot |>.filter (·.1 = n)).length
+```
+
+## The exit, now with deals
+
+A closed chain pays an open deal's parties by its result, if that was final
+when the settled turns ended, and else as if nobody had decided
+(`Deal.lastResult`).  Whether a result was final depends on the turn, so four
+statements of SP4 get one more argument.
+
+### `exit_claim_sound`
+status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
+
+Adds `now`, the first turn after the last settled one.
+
+```lean
+theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
+    (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim)
+    (openings : List Opening) (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_ids : record.length ≤ 2 ^ 64)
+    (h_cf : CollisionFreeOn (c.preimages H record es openings) (cutHash H)) (p : Payment)
+    (h : c.shown H book record (commitExtendedStateWith H es) now openings = some p) :
+    c.payment book record es now = some p
+```
+
+### `exit_claim_complete`
+status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
+
+The same.
+
+```lean
+theorem exit_claim_complete {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
+    (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim)
+    (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_ids : record.length ≤ 2 ^ 64)
+    (h_cf : CollisionFreeOn ((c.keyCells record es).map cellKeyPreimage) H) :
+    c.shown H book record (commitExtendedStateWith H es) now (c.openings H record es) =
+      c.payment book record es now
+```
+
+### `exit_paid_once`
+status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/Exit.lean`
+
+The same.
+
+```lean
+theorem exit_paid_once {H : ByteArray → ByteArray} (book : AddressBook) (record : List L1Deposit)
+    (es : ExtendedState) (root : StateCommit) (now : Turn) (calls : List Call)
+    (h : ∀ c ∈ calls, c.OfLedger H book record es root now) :
+    let b := run H book record {} calls
+    (b.withdrawals.paid.map (·.wd.wdId)).Nodup ∧ (b.paid.map (·.1)).Nodup ∧
+      (∀ p ∈ b.withdrawals.paid,
+        es.bridge.pending[p.wd.wdId]? = some p.wd ∧ p.to = b.withdrawals.ownerOf p.wd) ∧
+      ∀ p ∈ b.paid, p.1.payment book record es now = some p.2
+```
+
+### `exit_covered`
+status: proposed · unit: JL.3 · proved: `LegalKernel/Runtime/ExitCover.lean`
+
+The same, and three new conditions: nobody but a deal takes money from the court (`h_court`; the binary's policy guarantees it), the ledger starts without deals (`h_deals`), and positions are below 2^64 (`h_fits`; a deployment would need 64 billion years to pass it).
+
+```lean
+theorem exit_covered {H : ByteArray → ByteArray} {cfg : RuntimeConfig} {T : PolicyTable}
+    {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
+    {list : List (Nat × ListEntry)}
+    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_record : BridgeAccepts bridged record)
+    (h_pool : PoolGuardedPolicy cfg.policy) (h_reserve : ReserveGuardedPolicy cfg.policy)
+    (h_court : CourtGuardedPolicy cfg.policy)
+    (h_budgets : weiPerBudgetUnit * genesis.budgets.total ≤ getBalance genesis.base 0 gasPoolActor)
+    (h_swaps : genesis.swaps = .empty) (h_deals : genesis.deals = .empty)
+    (h_order : list.Pairwise (·.1 < ·.1)) (h_fits : ∀ e ∈ list, e.1 < 2 ^ 64)
+    (h_pay : ∀ e ∈ list, e.2.terms.pay ≤ e.2.terms.charge)
+    (book : AddressBook) (root : StateCommit) (now : Turn) (calls : List ExitBook.Call)
+    (h_calls : ∀ c ∈ calls, c.OfLedger H book record (runList cfg record genesis list) root now) :
+    let b := ExitBook.run H book record {} calls
+    ∀ r ∈ bridged, b.withdrawals.paidOut r + b.paidOut r ≤ depositedOnL1 record r
+```
+
+## Statements that name more fields
+
+`treasury_outflow_requires_enactment` keeps its text; what it counts
+(`payoutFrom`) now includes the money that a room puts into a deal.
+`localPolicy_meta_action_independent`, `queued_ignores_nonce` and
+`queued_needs_no_budget` list the parts of a state, and so also name `deals`.
 
 ## Definitions they use
 
