@@ -167,10 +167,11 @@ impl Chain {
                 let blocks = block("fromBlock")..=block("toBlock").min(START + self.head);
                 let asked = |log: &&Log| {
                     let topics: Vec<Value> = log.topics.iter().map(|t| hex(t).into()).collect();
-                    let any = |place: usize| filter["topics"][place].as_array().unwrap();
-                    blocks.contains(&(START + log.block))
-                        && any(0).contains(&topics[0])
-                        && any(1).contains(&topics[1])
+                    let any = |place: usize| {
+                        let asked = filter["topics"][place].as_array();
+                        asked.is_none_or(|any| any.contains(&topics[place]))
+                    };
+                    blocks.contains(&(START + log.block)) && any(0) && any(1)
                 };
                 let shown = |log: &Log| {
                     let topics: Vec<String> = log.topics.iter().map(|t| hex(t)).collect();

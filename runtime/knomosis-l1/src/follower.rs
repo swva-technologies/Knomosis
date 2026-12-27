@@ -28,8 +28,8 @@ use knomosis_kernel_process::wire::{
 use crate::blobs::Blobs;
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
-    follow_request, Address, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, TURN_BLOCKS,
-    TURN_SLOTS,
+    follow_request, Address, Draws, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS,
+    TURN_BLOCKS, TURN_SLOTS,
 };
 use crate::poster::Poster;
 use crate::promises::{Kept, Store};
@@ -124,6 +124,8 @@ struct Holder {
 /// What L1 has of a turn, without what is in the blobs.
 #[derive(Debug, Eq, PartialEq)]
 struct Seen {
+    /// The draws that an entry may name.
+    draws: Vec<(u64, u64)>,
     entries: Vec<Entry>,
     /// The relayed batches, each with the block it is in.
     relays: Vec<(u64, Relay)>,
@@ -135,8 +137,9 @@ struct Seen {
 }
 
 impl Source {
-    /// What L1 has of a turn that is open or over at the block `head`.
-    fn seen(&self, turn: u64, head: u64) -> Result<Seen, L1Error> {
+    /// What L1 has of a turn that is open or over at the block `head`, when
+    /// the ballots in it may name these draws.
+    fn seen(&self, turn: u64, head: u64, draws: Vec<(u64, u64)>) -> Result<Seen, L1Error> {
         let posting = self.inbox.posting(turn, head)?;
         let closed = turn * TURN_BLOCKS + CLOSING_BLOCKS <= head;
         let holder = if closed || posting.is_some() {
@@ -154,6 +157,7 @@ impl Source {
             }
         };
         Ok(Seen {
+            draws,
             entries: self.inbox.entries(turn)?,
             relays: self.inbox.relays(turn)?,
             posting,
@@ -190,7 +194,14 @@ impl Source {
         let posted = seen.posting.as_ref().map(|(_, posting)| posting.fees);
         let fees = posted.or(seen.holder.map(|holder| holder.fees));
         let fees = fees.unwrap_or_default();
-        let mut request = follow_request(turn, lease, fees, seen.entries.clone(), relays)?;
+        let mut request = follow_request(
+            turn,
+            lease,
+            fees,
+            seen.draws.clone(),
+            seen.entries.clone(),
+            relays,
+        )?;
         if let Some((block, posting)) = &seen.posting {
             if posting.first != request.stop {
                 return Err(L1Error::Answer("every entry before a posting"));
@@ -248,6 +259,7 @@ fn session(
         told: BTreeMap::new(),
         open: BTreeMap::new(),
         relayed: BTreeMap::new(),
+        draws: Draws::default(),
     };
     loop {
         // What is read after this is no older than what is final here.
@@ -363,6 +375,7 @@ struct Session<'a> {
     /// What the blobs of the relayed batches hold, by turn, hash and number
     /// of slots.
     relayed: BTreeMap<(u64, Word, u32), Vec<u8>>,
+    draws: Draws,
 }
 
 impl Session<'_> {
@@ -373,7 +386,9 @@ impl Session<'_> {
         let newest = head / TURN_BLOCKS;
         let mut turn = self.log.settled;
         while turn <= newest {
-            let seen = self.source.seen(turn, head)?;
+            let inbox = &self.source.inbox;
+            let draws = self.draws.of_turn(inbox, turn, settled * TURN_BLOCKS)?;
+            let seen = self.source.seen(turn, head, draws)?;
             self.keep(turn, &seen)?;
             let ours = self.open.get(&turn).is_some_and(|open| open.ours);
             if turn == newest {
@@ -460,7 +475,8 @@ impl Session<'_> {
         if !self.open.get(&turn).is_some_and(same) {
             let relays = seen.relays.iter().map(|(_, r)| (r.clone(), Vec::new()));
             let (entries, relays) = (seen.entries.clone(), relays.collect());
-            let first = follow_request(turn, 0, PostingFees::default(), entries, relays)?.stop;
+            let nothing = PostingFees::default();
+            let first = follow_request(turn, 0, nothing, Vec::new(), entries, relays)?.stop;
             let kept = promises.turn(turn, opening, first);
             let kept = kept.map_err(FollowError::Store)?;
             if ours {

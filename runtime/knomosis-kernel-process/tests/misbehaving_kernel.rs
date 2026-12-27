@@ -149,6 +149,7 @@ fn an_action_after_a_followed_turn_is_counted_from_there() {
         stop: 0,
         lease: 60,
         fees: PostingFees::default(),
+        draws: Vec::new(),
         entries: Vec::new(),
         relayed: Vec::new(),
         posted: None,
