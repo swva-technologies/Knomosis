@@ -500,6 +500,7 @@ server-to-server topology (§7.1) is preferred.
 | `GET /v1/actors/{id}/budget` | the actor's prepaid action budget |
 | `GET /v1/pools/{pool}?resource={0\|1}` | gas-pool ledger (0=ETH, 1=BOLD) |
 | `POST /v1/actions` | submit a client-signed `SignedAction` (octet-stream or json+base64) → §5 verdict; `Idempotency-Key` dedups |
+| `POST /v1/actions/check` | whether an action would run now: each condition of the ledger in English, before anybody signs |
 | `GET /v1/events?since&limit&type` | the final events, page by page |
 | `GET /v1/events/stream?since&type` | every event at once as Server-Sent Events, with `final` and `back` marks (`Last-Event-ID` resumes) |
 

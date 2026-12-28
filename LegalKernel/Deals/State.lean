@@ -21,7 +21,7 @@ from the deal's record (`Deal.held`, in `Deals/Action.lean`), so no amount
 is stored twice.
 
 * `pools`: who fills each pool's places, and its limits;
-* `places`: the juror of each place;
+* `places`: the juror of each place, who is the only one it ever has;
 * `counts`: how many deals each account has opened;
 * `deals`: the open deals;
 * `ballots`: who voted what in each deal.  They outlive it.
@@ -56,32 +56,32 @@ def Side.other : Side → Side
 structure JuryPool where
   /-- The account that fills the places. -/
   keeper : ActorId
-  /-- How many places there are. -/
+  /-- How many places it ever had. -/
   places : UInt64
+  /-- What its deals are paid in. -/
+  resource : ResourceId
   /-- The largest deal it takes. -/
   maxDeal : Amount
-  /-- The most that its open deals may hold together. -/
-  maxOpen : Amount
-  /-- What its accepted deals hold that are not closed. -/
-  opened : Amount
   deriving Repr, DecidableEq
 
-/-- A place in a pool, with the last juror who had it. -/
+/-- A place in a pool.  It is one juror's for good: whoever comes later gets
+    another. -/
 structure Place where
   /-- The juror. -/
   actor : ActorId
   /-- The turn it joined in. -/
   since : Turn
-  /-- The turn it left in. -/
+  /-- The turn it left in.  It has no case from there on. -/
   left : Option Turn
+  /-- The turn the keeper removed it in.  It has no deal from there on, and
+      keeps those that were open. -/
+  removed : Option Turn
   deriving Repr, DecidableEq
 
 /-- A jury at work: the first, or the one of an appeal. -/
 structure JuryRound where
   /-- The turn the case or the appeal was complete in. -/
   start : Turn
-  /-- How many places the pool had then. -/
-  places : UInt64
   /-- Votes for the payer's offer. -/
   forPayer : UInt64
   /-- Votes for the payee's offer. -/
@@ -94,6 +94,10 @@ structure JuryRound where
 structure Deal where
   /-- What the sides agreed on. -/
   terms : DealTerms
+  /-- The turn it was opened in. -/
+  opened : Turn
+  /-- How many places the pool had then. -/
+  places : UInt64
   /-- The payee has accepted. -/
   accepted : Bool
   /-- What the payer offers. -/

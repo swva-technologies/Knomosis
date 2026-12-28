@@ -29,6 +29,10 @@ use std::time::Duration;
 /// action of at most 2 KB.
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 
+/// The longest action that somebody can ask about, which is the longest there
+/// is.
+pub const MAX_ACTION_BYTES: usize = 2048;
+
 /// How long the host lets a stream be silent.  With nothing to say it sends
 /// the last final mark again.
 pub const HEARTBEAT: Duration = Duration::from_secs(5);
@@ -46,7 +50,7 @@ pub enum Scope {
 }
 
 /// The one message of a client.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Opening {
     /// Send me the events.
     Subscribe(Subscribe),
@@ -56,49 +60,64 @@ pub enum Opening {
         /// The withdrawal's number.
         id: u64,
     },
+    /// Would this action run now?  The host answers with a [`Frame::Outlook`]
+    /// and closes the connection.
+    Outlook {
+        /// The CBE bytes of the `SignedAction`, whose signature may be 65
+        /// zero bytes.
+        action: Vec<u8>,
+    },
 }
 
 impl Opening {
-    /// Its bytes: a scope or 2, and the number, big-endian.
+    /// Its bytes: a scope, 2 or 3, and the number, big-endian.  Behind a 3 the
+    /// number is the length of the action, which follows.
     #[must_use]
-    pub fn bytes(self) -> [u8; 9] {
-        let (kind, number) = match self {
-            Self::Subscribe(Subscribe { scope, from }) => (scope as u8, from),
-            Self::Withdrawal { id } => (2, id),
+    pub fn bytes(&self) -> Vec<u8> {
+        let (kind, number, rest) = match self {
+            Self::Subscribe(Subscribe { scope, from }) => (*scope as u8, *from, &[][..]),
+            Self::Withdrawal { id } => (2, *id, &[][..]),
+            Self::Outlook { action } => (3, action.len() as u64, &action[..]),
         };
-        let mut out = [0; 9];
-        out[0] = kind;
-        out[1..].copy_from_slice(&number.to_be_bytes());
-        out
+        [&[kind][..], &number.to_be_bytes(), rest].concat()
     }
 
     /// Read a client's message.
     ///
     /// # Errors
     ///
-    /// The client is gone, or its first byte is none of the three.
+    /// The client is gone, its first byte is none of the four, or its action is
+    /// longer than any.
     pub fn read(from: &mut impl Read) -> Result<Self, StreamError> {
         let mut kind = [0; 1];
         from.read_exact(&mut kind)?;
+        let [kind] = kind;
+        if 3 < kind {
+            return Err(StreamError::Protocol("unknown opening"));
+        }
         let mut number = [0; 8];
-        let opening = match kind {
-            [0] => |from| {
-                Self::Subscribe(Subscribe {
-                    scope: Scope::Live,
-                    from,
-                })
-            },
-            [1] => |from| {
-                Self::Subscribe(Subscribe {
-                    scope: Scope::Final,
-                    from,
-                })
-            },
-            [2] => |id| Self::Withdrawal { id },
-            _ => return Err(StreamError::Protocol("unknown opening")),
-        };
         from.read_exact(&mut number)?;
-        Ok(opening(u64::from_be_bytes(number)))
+        let number = u64::from_be_bytes(number);
+        let subscribe = |scope| {
+            Self::Subscribe(Subscribe {
+                scope,
+                from: number,
+            })
+        };
+        Ok(match kind {
+            0 => subscribe(Scope::Live),
+            1 => subscribe(Scope::Final),
+            2 => Self::Withdrawal { id: number },
+            _ => {
+                let length = usize::try_from(number)
+                    .ok()
+                    .filter(|length| *length <= MAX_ACTION_BYTES)
+                    .ok_or(StreamError::Protocol("no action is that long"))?;
+                let mut action = vec![0; length];
+                from.read_exact(&mut action)?;
+                Self::Outlook { action }
+            }
+        })
     }
 }
 
@@ -147,6 +166,11 @@ pub enum Frame {
         id: u64,
         /// The call that has L1 pay it; empty while no settled period has it.
         call: Vec<u8>,
+    },
+    /// The answer about an action.
+    Outlook {
+        /// The conditions of the action as JSON; empty if the bytes are none.
+        answer: String,
     },
 }
 
@@ -202,6 +226,7 @@ impl Frame {
             Self::Back { seq } => (2, seq, Vec::new()),
             Self::Turn { turn, charge } => (3, turn, charge.to_be_bytes().to_vec()),
             Self::Withdrawal { id, call } => (4, id, call.clone()),
+            Self::Outlook { answer } => (5, &0, answer.clone().into_bytes()),
         };
         let length = 9 + rest.len();
         if length > MAX_FRAME_BYTES {
@@ -256,6 +281,10 @@ impl Frame {
                 id: seq,
                 call: call.to_vec(),
             }),
+            (5, answer) => Ok(Self::Outlook {
+                answer: String::from_utf8(answer.to_vec())
+                    .map_err(|_| StreamError::Protocol("not a text"))?,
+            }),
             _ => Err(StreamError::Protocol("unknown kind")),
         }
     }
@@ -272,10 +301,10 @@ impl EventStream {
     ///
     /// The host cannot be reached.
     pub fn connect(host: SocketAddr, subscribe: Subscribe) -> std::io::Result<Self> {
-        Self::open(host, Opening::Subscribe(subscribe))
+        Self::open(host, &Opening::Subscribe(subscribe))
     }
 
-    fn open(host: SocketAddr, opening: Opening) -> std::io::Result<Self> {
+    fn open(host: SocketAddr, opening: &Opening) -> std::io::Result<Self> {
         let mut stream = TcpStream::connect_timeout(&host, SILENCE)?;
         stream.set_read_timeout(Some(SILENCE))?;
         stream.set_write_timeout(Some(SILENCE))?;
@@ -301,7 +330,7 @@ impl EventStream {
 ///
 /// The host cannot be reached, or does not know.
 pub fn withdrawal_call(host: SocketAddr, id: u64) -> Result<Option<Vec<u8>>, StreamError> {
-    match EventStream::open(host, Opening::Withdrawal { id })?.next_frame()? {
+    match EventStream::open(host, &Opening::Withdrawal { id })?.next_frame()? {
         Frame::Withdrawal { id: of, call } if of == id => {
             Ok(Some(call).filter(|call| !call.is_empty()))
         }
@@ -309,9 +338,23 @@ pub fn withdrawal_call(host: SocketAddr, id: u64) -> Result<Option<Vec<u8>>, Str
     }
 }
 
+/// Ask the host's event listener whether an action would run now: its conditions
+/// as JSON (`docs/abi.md` §8.2), or `None` if the bytes are no action.
+///
+/// # Errors
+///
+/// The host cannot be reached, or does not know.
+pub fn outlook(host: SocketAddr, action: &[u8]) -> Result<Option<String>, StreamError> {
+    let action = action.to_vec();
+    match EventStream::open(host, &Opening::Outlook { action })?.next_frame()? {
+        Frame::Outlook { answer } => Ok(Some(answer).filter(|answer| !answer.is_empty())),
+        _ => Err(StreamError::Protocol("another answer")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Frame, Opening, Scope, StreamError, Subscribe, MAX_FRAME_BYTES};
+    use super::{Frame, Opening, Scope, StreamError, Subscribe, MAX_ACTION_BYTES, MAX_FRAME_BYTES};
 
     /// Every message reads back, and its bytes are those of `docs/abi.md`
     /// §11.
@@ -327,6 +370,10 @@ mod tests {
             assert_eq!(opening.bytes(), [byte, 0, 0, 0, 0, 0, 0, 1, 2]);
             assert_eq!(Opening::read(&mut &opening.bytes()[..]).unwrap(), opening);
         }
+        let action = vec![9, 8];
+        let opening = Opening::Outlook { action };
+        assert_eq!(opening.bytes(), [3, 0, 0, 0, 0, 0, 0, 0, 2, 9, 8]);
+        assert_eq!(Opening::read(&mut &opening.bytes()[..]).unwrap(), opening);
         for (frame, bytes) in [
             (
                 Frame::Entry {
@@ -358,6 +405,12 @@ mod tests {
                 },
                 &[0, 0, 0, 11, 4, 0, 0, 0, 0, 0, 0, 0, 7, 5, 6],
             ),
+            (
+                Frame::Outlook {
+                    answer: "{}".to_owned(),
+                },
+                &[0, 0, 0, 11, 5, 0, 0, 0, 0, 0, 0, 0, 0, b'{', b'}'],
+            ),
         ] {
             let mut written = Vec::new();
             frame.write(&mut written).unwrap();
@@ -369,10 +422,15 @@ mod tests {
     /// Everything else is refused, a long frame before it is read or sent.
     #[test]
     fn other_bytes_are_refused() {
-        assert!(matches!(
-            Opening::read(&mut &[3; 9][..]),
-            Err(StreamError::Protocol(_))
-        ));
+        let long = Opening::Outlook {
+            action: vec![0; MAX_ACTION_BYTES + 1],
+        };
+        for opening in [&[4; 9][..], &long.bytes()] {
+            assert!(matches!(
+                Opening::read(&mut &*opening),
+                Err(StreamError::Protocol(_))
+            ));
+        }
         let too_long = u32::try_from(MAX_FRAME_BYTES + 1).unwrap().to_be_bytes();
         for frame in [
             &too_long[..],
@@ -380,6 +438,7 @@ mod tests {
             &[0, 0, 0, 9, 3, 0, 0, 0, 0, 0, 0, 0, 7],
             &[0, 0, 0, 10, 1, 0, 0, 0, 0, 0, 0, 0, 7, 0],
             &[0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 1],
+            &[0, 0, 0, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0xff],
         ] {
             assert!(matches!(
                 Frame::read(&mut &frame[..]),

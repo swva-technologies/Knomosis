@@ -51,7 +51,9 @@ library DealSteps {
     uint256 private constant DAY_TURNS = 240;
     uint256 private constant DRAW_TURNS = 60;
     uint256 private constant ANSWER_TURNS = 3 * DAY_TURNS;
-    uint256 private constant JURY_TURNS = 7 * DAY_TURNS;
+    uint256 private constant FIRST_SET_TURNS = 7 * DAY_TURNS;
+    uint256 private constant SPARE_TURNS = DAY_TURNS / 2;
+    uint256 private constant JURY_TURNS = 10 * DAY_TURNS;
     uint256 private constant STANDING_TURNS = 28 * DAY_TURNS;
 
     /// @notice The bytes of a deal's terms.
@@ -69,9 +71,8 @@ library DealSteps {
 
     /// @dev Where the terms start in the fields of `openDeal`.
     uint256 private constant OPEN_TERMS_AT = 9;
-    /// @dev Where the pool stands in the fields of kinds 38 to 42, after the
-    ///      deal's payer and number.
-    uint256 private constant POOL_AT = 18;
+    /// @dev The jurors of an appeal.
+    uint256 private constant APPEAL_SIZE = 15;
 
     /// @notice A side of a deal, or neither.
     enum Side {
@@ -91,7 +92,6 @@ library DealSteps {
     struct Round {
         bool begun;
         uint64 start;
-        uint64 places;
         uint64 forPayer;
         uint64 forPayee;
         // When one side had enough votes, and which it was.
@@ -111,6 +111,9 @@ library DealSteps {
         uint256 fallbackShare;
         uint64 last;
         uint256 minPay;
+        // The turn it was opened in, and the places that its pool had then.
+        uint64 opened;
+        uint64 places;
         bool accepted;
         uint256 byPayer;
         uint256 byPayee;
@@ -124,17 +127,20 @@ library DealSteps {
     struct Pool {
         uint64 keeper;
         uint64 places;
+        uint64 resource;
         uint256 maxDeal;
-        uint256 maxOpen;
-        uint256 opened;
     }
 
     /// @dev Mirrors `Deals.Place`.
     struct Place {
         uint64 actor;
         uint64 since;
-        bool gone;
+        // Whether the juror left, and when.
+        bool hasLeft;
         uint64 left;
+        // Whether the keeper removed the juror, and when.
+        bool isRemoved;
+        uint64 removed;
     }
 
     /// @dev Mirrors `Deals.Deal.Result`.
@@ -178,16 +184,16 @@ library DealSteps {
         if (kind == 35) return _openPool(cells, fields, signer);
         if (kind == 36) return _setPlace(cells, o, fields, signer, turn);
         if (kind == 37) return _openDeal(cells, o, fields, signer, turn);
-        // The rest name a deal and its pool.
-        if (cells[DEAL].length == 0 || _num(fields, POOL_AT) != o.deal.pool) return false;
+        // The rest name a deal.
+        if (cells[DEAL].length == 0) return false;
+        if (kind == 38) return _accept(cells, o.deal, signer, turn);
+        if (kind == 39) return _offer(cells, o.deal, fields, signer, turn);
         if (kind == 40) return _ballot(cells, o, fields, signer, turn);
-        if (kind == 42) return _close(cells, o, fields, signer, turn);
-        if (cells[POOL].length == 0) return false;
-        if (kind == 38) return _accept(cells, o, signer, turn);
-        if (kind == 39) return _offer(cells, o, fields, signer, turn);
-        return _appeal(cells, o, fields, signer, turn);
+        if (kind == 41) return _appeal(cells, o.deal, fields, signer, turn);
+        return _close(cells, o.deal, fields, signer, turn);
     }
 
+    /// @dev `openPool`: pool at 0, resource at 9, the largest deal at 18.
     function _openPool(bytes[12] memory cells, bytes calldata fields, uint64 signer)
         private
         pure
@@ -195,8 +201,7 @@ library DealSteps {
     {
         if (cells[POOL].length != 0) return false;
         cells[POOL] = _poolValue(Pool({
-            keeper: signer, places: 0, maxDeal: _amount(fields, 9), maxOpen: _amount(fields, 42),
-            opened: 0
+            keeper: signer, places: 0, resource: _num(fields, 9), maxDeal: _amount(fields, 18)
         }));
         return true;
     }
@@ -211,23 +216,27 @@ library DealSteps {
     ) private pure returns (bool) {
         if (cells[POOL].length == 0) return false;
         Place memory place = o.place;
-        bool taken = cells[PLACE].length != 0;
         uint64 juror = _num(fields, 18);
         if (juror == 0) {
-            if (!taken || place.gone || (signer != o.pool.keeper && signer != place.actor)) {
+            if (cells[PLACE].length == 0) return false;
+            if (signer == place.actor && !place.hasLeft) {
+                (place.hasLeft, place.left) = (true, turn);
+            } else if (signer == o.pool.keeper && !place.isRemoved) {
+                (place.isRemoved, place.removed) = (true, turn);
+            } else {
                 return false;
             }
-            (place.gone, place.left) = (true, turn);
         } else {
             uint64 number = _num(fields, 9);
-            // The juror before has to be past any case it could still sit in.
-            bool free = taken && place.gone
-                && uint256(place.left) + JURY_TURNS + DAY_TURNS <= turn;
-            if (signer != o.pool.keeper || number == type(uint64).max
-                || (number != o.pool.places && !free)) return false;
-            if (number >= o.pool.places) o.pool.places = number + 1;
+            // A place is one juror's for good.
+            if (signer != o.pool.keeper || number != o.pool.places || number == type(uint64).max) {
+                return false;
+            }
+            o.pool.places = number + 1;
             cells[POOL] = _poolValue(o.pool);
-            place = Place(juror, turn, false, 0);
+            place = Place({
+                actor: juror, since: turn, hasLeft: false, left: 0, isRemoved: false, removed: 0
+            });
         }
         cells[PLACE] = _placeValue(place);
         return true;
@@ -243,75 +252,76 @@ library DealSteps {
     ) private pure returns (bool) {
         uint64 number = _num(fields, 0);
         if (signer != payer(fields[OPEN_TERMS_AT:]) || number != o.count
-            || number == type(uint64).max || !open(cells, fields[OPEN_TERMS_AT:], turn)) return false;
+            || number == type(uint64).max || !open(cells, o.pool, fields[OPEN_TERMS_AT:], turn)) {
+            return false;
+        }
         cells[COUNT] = CBEEncode.uintValue(number + 1);
         return true;
     }
 
-    /// @notice Open a deal with these terms, unless it is open already.
-    ///         Mirrors `Deals.DealState.openDeal`.
+    /// @notice Open a deal with these terms, unless it is open already or its
+    ///         pool does not take it.  Mirrors `Deals.DealState.openDeal`.
     /// @param  cells the deal cells.
+    /// @param  pool the pool that the terms name, read from its cell.
     /// @param  terms the terms' encoding.
     /// @param  turn the step's turn.
-    /// @return whether the terms are valid and the deal's name is free.
-    function open(bytes[12] memory cells, bytes calldata terms, uint64 turn)
+    /// @return whether the terms are valid, the pool takes them and the deal's
+    ///         name is free.
+    function open(bytes[12] memory cells, Pool memory pool, bytes calldata terms, uint64 turn)
         internal
         pure
         returns (bool)
     {
+        if (cells[POOL].length == 0) return false;
         Deal memory d;
         _readTerms(d, terms);
         if (cells[DEAL].length != 0 || d.agent == d.payee || d.payer == d.payee
             || d.payer == StepWrites.COURT_ACTOR || d.agent == StepWrites.COURT_ACTOR
             || d.payee == StepWrites.COURT_ACTOR || d.amount == 0 || d.fallbackShare > d.amount
-            || d.minPay == 0 || 3 * d.minPay > d.amount || turn >= d.last) return false;
+            || d.minPay == 0 || 3 * d.minPay > d.amount || turn >= d.last
+            || d.resource != pool.resource || d.amount > pool.maxDeal) return false;
+        (d.opened, d.places) = (turn, pool.places);
         cells[DEAL] = _dealValue(d, terms);
         return true;
     }
 
-    function _accept(bytes[12] memory cells, Opened memory o, uint64 signer, uint64 turn)
+    function _accept(bytes[12] memory cells, Deal memory d, uint64 signer, uint64 turn)
         private
         pure
         returns (bool)
     {
-        Deal memory d = o.deal;
-        uint256 total = o.pool.opened + d.amount;
-        if (signer != d.payee || d.accepted || turn >= d.last || d.amount > o.pool.maxDeal
-            || total > o.pool.maxOpen) return false;
+        if (signer != d.payee || d.accepted || turn >= d.last) return false;
         d.accepted = true;
-        o.pool.opened = total;
         cells[DEAL] = _dealValue(d, cells[DEAL]);
-        cells[POOL] = _poolValue(o.pool);
         return true;
     }
 
-    /// @dev `offer`: the payee's share at 27, the hash of a file, the resource
-    ///      at 101, the deposit at 110.  The second offer begins the case,
+    /// @dev `offer`: the payee's share at 18, the hash of a file, the resource
+    ///      at 92, the deposit at 101.  The second offer begins the case,
     ///      unless the two meet.
     function _offer(
         bytes[12] memory cells,
-        Opened memory o,
+        Deal memory d,
         bytes calldata fields,
         uint64 signer,
         uint64 turn
     ) private pure returns (bool) {
-        Deal memory d = o.deal;
         Side side = _sideOf(d, signer);
-        uint256 share = _amount(fields, 27);
+        uint256 share = _amount(fields, 18);
         bool byPayee = side == Side.Payee;
         if (side == Side.None || !d.accepted || _result(d, turn).done
             || (byPayee ? d.byPayee : d.byPayer) != 0 || share > d.amount
-            || _num(fields, 101) != d.resource
-            || _amount(fields, 110) != (byPayee ? deposit(d.amount, d.minPay) : 0)) return false;
+            || _num(fields, 92) != d.resource
+            || _amount(fields, 101) != (byPayee ? deposit(d.amount, d.minPay) : 0)) return false;
         if (byPayee) d.byPayee = share + 1;
         else d.byPayer = share + 1;
         if ((byPayee ? d.byPayer : d.byPayee) == 0) d.offered = turn;
-        else if (_gap(d) > 3 * d.minPay) _begin(d.first, turn, o.pool.places);
+        else if (_gap(d) > 3 * d.minPay) _begin(d.first, turn);
         cells[DEAL] = _dealValue(d, cells[DEAL]);
         return true;
     }
 
-    /// @dev `ballot`: whether it is on the appeal at 27, seat at 36, place at
+    /// @dev `ballot`: the pool at 18, whether it is on the appeal at 27, seat at 36, place at
     ///      45, period at 54, what L1 drew at 63, the choice at 72, the
     ///      resource at 81, the pay at 90.  `KnomosisRefuter` has checked the
     ///      draw.
@@ -326,16 +336,16 @@ library DealSteps {
         bool onAppeal = _num(fields, 27) == 1;
         Round memory r = onAppeal ? d.appeal : d.first;
         if (!r.begun || (!onAppeal && d.appeal.begun) || cells[PLACE].length == 0
-            || cells[BALLOT].length != 0 || _result(d, turn).done
-            || _num(fields, 81) != d.resource || _amount(fields, 90) != _pay(d)
-            || o.place.actor != signer || !_sits(o.place, r.start)
+            || cells[BALLOT].length != 0 || _num(fields, 18) != d.pool || _result(d, turn).done
+            || _num(fields, 81) != d.resource || _amount(fields, 90) != _jurorPay(d, onAppeal)
+            || o.place.actor != signer || !_sits(o.place, d.opened, r.start)
             || _sideOf(d, signer) != Side.None || signer == d.payer) return false;
-        uint256 size = onAppeal ? 7 : 3;
+        uint256 size = onAppeal ? APPEAL_SIZE : 3;
         uint256 period = uint256(r.start) / DRAW_TURNS + 2;
         uint256 drawn = period * DRAW_TURNS;
-        if (_num(fields, 54) != period || drawn > turn || r.places == 0
-            || _num(fields, 36) >= size * (1 + (turn - drawn) / DAY_TURNS) || _cast(r) >= size
-            || _pick(fields) % r.places != _num(fields, 45)) return false;
+        if (_num(fields, 54) != period || drawn > turn || d.places == 0
+            || _num(fields, 36) >= _seats(onAppeal, turn - drawn) || _cast(r) >= size
+            || _pick(fields) % d.places != _num(fields, 45)) return false;
 
         bool forPayee = _num(fields, 72) == 1;
         uint64 votes;
@@ -351,36 +361,34 @@ library DealSteps {
         return true;
     }
 
-    /// @dev `appeal`: the resource at 27, the bond at 36.
+    /// @dev `appeal`: the resource at 18, the bond at 27.
     function _appeal(
         bytes[12] memory cells,
-        Opened memory o,
+        Deal memory d,
         bytes calldata fields,
         uint64 signer,
         uint64 turn
     ) private pure returns (bool) {
-        Deal memory d = o.deal;
         Side side = _sideOf(d, signer);
         if (side == Side.None || !d.first.begun || side != _other(d.first.decided)
-            || d.appeal.begun || _result(d, turn).done || _num(fields, 27) != d.resource
-            || _amount(fields, 36) != 7 * _pay(d)) return false;
-        _begin(d.appeal, turn, o.pool.places);
+            || d.appeal.begun || _result(d, turn).done || _num(fields, 18) != d.resource
+            || _amount(fields, 27) != _bond(d)) return false;
+        _begin(d.appeal, turn);
         d.appealedBy = signer;
         cells[DEAL] = _dealValue(d, cells[DEAL]);
         return true;
     }
 
-    /// @dev `close`: the resource at 27, the payee at 36, the appellant at 45,
-    ///      and what each gets at 54, 87 and 120.  A side may end a deal that
+    /// @dev `close`: the resource at 18, the payee at 27, the appellant at 36,
+    ///      and what each gets at 45, 78 and 111.  A side may end a deal that
     ///      no jury has by giving it up.
     function _close(
         bytes[12] memory cells,
-        Opened memory o,
+        Deal memory d,
         bytes calldata fields,
         uint64 signer,
         uint64 turn
     ) private pure returns (bool) {
-        Deal memory d = o.deal;
         Result memory res = _result(d, turn);
         if (!res.done) {
             Side side = _sideOf(d, signer);
@@ -388,15 +396,10 @@ library DealSteps {
             if (side == Side.Payee) res.share = _less(d.byPayer, 1);
             else if (d.accepted) res.share = d.byPayee == 0 ? d.amount : d.byPayee - 1;
         }
-        if (_num(fields, 27) != d.resource || _num(fields, 36) != d.payee
-            || _num(fields, 45) != _account(d, Party.Appellant)) return false;
+        if (_num(fields, 18) != d.resource || _num(fields, 27) != d.payee
+            || _num(fields, 36) != _account(d, Party.Appellant)) return false;
         for (uint256 i = 0; i < 3; i++) {
-            if (_amount(fields, 54 + 33 * i) != _part(d, res, Party(i))) return false;
-        }
-        if (d.accepted) {
-            if (cells[POOL].length == 0) return false;
-            o.pool.opened = _less(o.pool.opened, d.amount);
-            cells[POOL] = _poolValue(o.pool);
+            if (_amount(fields, 45 + 33 * i) != _part(d, res, Party(i))) return false;
         }
         cells[DEAL] = "";
         return true;
@@ -416,14 +419,21 @@ library DealSteps {
 
     /// @notice Refuse a deal cell's value that is not an encoding.
     /// @param  opened the cells a step opens.
-    function requireCells(StepWrites.OpenedCell[] calldata opened) internal pure {
-        _read(opened);
+    /// @return the pool among them.
+    function readPool(StepWrites.OpenedCell[] calldata opened) internal pure returns (Pool memory) {
+        return _read(opened).pool;
     }
 
     /// @notice Who pays by these terms.
     /// @param  terms the terms' encoding.
     function payer(bytes calldata terms) internal pure returns (uint64) {
         return _num(terms, TERMS_PAYER);
+    }
+
+    /// @notice The pool that these terms name.
+    /// @param  terms the terms' encoding.
+    function poolOf(bytes calldata terms) internal pure returns (uint64) {
+        return _num(terms, TERMS_POOL);
     }
 
     /// @notice What the payer of these terms pays into the court.
@@ -447,10 +457,10 @@ library DealSteps {
             && _amount(terms, TERMS_MIN_PAY) < SIZE_LIMIT;
     }
 
-    /// @notice Whether a pool can hold these limits.
+    /// @notice Whether a pool can hold its largest deal.
     /// @param  fields the fields of `openPool`.
-    function limitsFit(bytes calldata fields) internal pure returns (bool) {
-        return _amount(fields, 9) < SIZE_LIMIT && _amount(fields, 42) < SIZE_LIMIT;
+    function limitFits(bytes calldata fields) internal pure returns (bool) {
+        return _amount(fields, 18) < SIZE_LIMIT;
     }
 
     /// @notice What a party gets from an open deal if no turn comes after
@@ -502,7 +512,9 @@ library DealSteps {
             } else if (d.appeal.decided == Side.None) {
                 res.done = d.appeal.start + JURY_TURNS <= turn;
             } else {
-                res.done = true;
+                // The other jurors may still vote for a day, and are paid.
+                res.done = d.appeal.decidedAt + DAY_TURNS <= turn || _cast(d.appeal) >= APPEAL_SIZE
+                    || d.appeal.start + JURY_TURNS <= turn;
                 winner = d.appeal.decided;
             }
             res.share = _less(winner == Side.Payer ? d.byPayer : d.byPayee, 1);
@@ -521,7 +533,7 @@ library DealSteps {
     function _part(Deal memory d, Result memory res, Party party) private pure returns (uint256) {
         uint256 pay = _pay(d);
         if (party == Party.Appellant) {
-            return d.appeal.begun ? _less(7 * pay, pay * _cast(d.appeal)) : 0;
+            return d.appeal.begun ? _less(_bond(d), _jurorPay(d, true) * _cast(d.appeal)) : 0;
         }
         // The side that lost pays the first jury, and where nobody lost each
         // pays half.
@@ -544,9 +556,20 @@ library DealSteps {
         return _less(_less(d.byPayee, 1), _less(d.byPayer, 1));
     }
 
-    /// @dev A juror's pay: a thirtieth of the gap, so three get a tenth.
+    /// @dev What a juror of the first jury gets: a thirtieth of the gap, so
+    ///      three get a tenth.
     function _pay(Deal memory d) private pure returns (uint256) {
         return _max(d.minPay, _gap(d) / 30);
+    }
+
+    /// @dev What an appeal costs at most.
+    function _bond(Deal memory d) private pure returns (uint256) {
+        return 7 * _pay(d);
+    }
+
+    /// @dev What a juror gets.  Those of an appeal share its bond.
+    function _jurorPay(Deal memory d, bool onAppeal) private pure returns (uint256) {
+        return onAppeal ? _bond(d) / APPEAL_SIZE : _pay(d);
     }
 
     /// @dev The side an account acts for.
@@ -566,10 +589,10 @@ library DealSteps {
     /* ---------------------------------------------------------- */
 
     /// @dev Begin a round.  Mirrors `JuryRound.begin`.
-    function _begin(Round memory r, uint64 turn, uint64 places) private pure {
+    function _begin(Round memory r, uint64 turn) private pure {
         // A round's record may hold votes already: no reached state has one, but Lean
         // begins anew from any.
-        (r.begun, r.start, r.places) = (true, turn, places);
+        (r.begun, r.start) = (true, turn);
         (r.forPayer, r.forPayee, r.decided) = (0, 0, Side.None);
     }
 
@@ -578,10 +601,21 @@ library DealSteps {
         return uint256(r.forPayer) + r.forPayee;
     }
 
+    /// @dev The seats open `since` turns after the draw: one for each juror,
+    ///      and from the seventh day on a few more each half day.
+    function _seats(bool onAppeal, uint256 since) private pure returns (uint256) {
+        uint256 opened = _less(since + SPARE_TURNS, FIRST_SET_TURNS) / SPARE_TURNS;
+        // Whole half days count.
+        // forge-lint: disable-next-line(divide-before-multiply)
+        return onAppeal ? APPEAL_SIZE + 3 * opened : 3 + opened;
+    }
+
     /// @dev Whether the juror of a place may sit in a round that began in turn
-    ///      `start`.
-    function _sits(Place memory place, uint64 start) private pure returns (bool) {
-        return place.since + STANDING_TURNS <= start && (!place.gone || start < place.left);
+    ///      `start`, of a deal opened in turn `opened`.  Mirrors `Place.sits`.
+    function _sits(Place memory place, uint64 opened, uint64 start) private pure returns (bool) {
+        return place.since + STANDING_TURNS <= opened
+            && (!place.isRemoved || opened <= place.removed)
+            && (!place.hasLeft || start < place.left);
     }
 
     /// @dev The number that is drawn for a ballot's seat: a hash of what L1
@@ -642,15 +676,16 @@ library DealSteps {
                 Pool memory p = o.pool;
                 (p.keeper, offset) = CBEDecode.readUint(value, 0);
                 (p.places, offset) = CBEDecode.readUint(value, offset);
+                (p.resource, offset) = CBEDecode.readUint(value, offset);
                 (p.maxDeal, offset) = _bounded(value, offset, SIZE_LIMIT - 1);
-                (p.maxOpen, offset) = _bounded(value, offset, SIZE_LIMIT - 1);
-                (p.opened, offset) = _bounded(value, offset, SIZE_LIMIT - 1);
             } else if (kind == StepWrites.CELL_DEAL + 1) {
                 Place memory p = o.place;
                 (p.actor, offset) = CBEDecode.readUint(value, 0);
                 (p.since, offset) = CBEDecode.readUint(value, offset);
-                (p.gone, offset) = _present(value, offset);
-                if (p.gone) (p.left, offset) = CBEDecode.readUint(value, offset);
+                (p.hasLeft, offset) = _present(value, offset);
+                if (p.hasLeft) (p.left, offset) = CBEDecode.readUint(value, offset);
+                (p.isRemoved, offset) = _present(value, offset);
+                if (p.isRemoved) (p.removed, offset) = CBEDecode.readUint(value, offset);
             } else if (kind == StepWrites.CELL_DEAL + 2) {
                 (o.count, offset) = CBEDecode.readUint(value, 0);
             } else {
@@ -698,6 +733,8 @@ library DealSteps {
 
     function _readDeal(Deal memory d, bytes calldata value) private pure {
         uint256 offset = _readTerms(d, value);
+        (d.opened, offset) = CBEDecode.readUint(value, offset);
+        (d.places, offset) = CBEDecode.readUint(value, offset);
         uint64 accepted;
         (accepted, offset) = CBEDecode.readUint(value, offset);
         if (accepted > 1) revert DealFieldOutOfRange(accepted);
@@ -720,7 +757,6 @@ library DealSteps {
         (r.begun, offset) = _present(value, offset);
         if (!r.begun) return offset;
         (r.start, offset) = CBEDecode.readUint(value, offset);
-        (r.places, offset) = CBEDecode.readUint(value, offset);
         (r.forPayer, offset) = CBEDecode.readUint(value, offset);
         (r.forPayee, offset) = CBEDecode.readUint(value, offset);
         bool isDecided;
@@ -735,21 +771,26 @@ library DealSteps {
     function _poolValue(Pool memory p) private pure returns (bytes memory) {
         return bytes.concat(
             CBEEncode.uintValue(p.keeper), CBEEncode.uintValue(p.places),
-            CBEEncode.amountValue(p.maxDeal), CBEEncode.amountValue(p.maxOpen),
-            CBEEncode.amountValue(p.opened));
+            CBEEncode.uintValue(p.resource), CBEEncode.amountValue(p.maxDeal));
     }
 
     function _placeValue(Place memory p) private pure returns (bytes memory) {
-        bytes memory value = bytes.concat(
-            CBEEncode.uintValue(p.actor), CBEEncode.uintValue(p.since), _option(p.gone));
-        return p.gone ? bytes.concat(value, CBEEncode.uintValue(p.left)) : value;
+        return bytes.concat(
+            CBEEncode.uintValue(p.actor), CBEEncode.uintValue(p.since),
+            _markValue(p.hasLeft, p.left), _markValue(p.isRemoved, p.removed));
+    }
+
+    /// @dev A turn, or none.
+    function _markValue(bool present, uint64 turn) private pure returns (bytes memory) {
+        return present ? bytes.concat(_option(true), CBEEncode.uintValue(turn)) : _option(false);
     }
 
     /// @dev A deal's cell.  Its terms are the first bytes of `from`: they
     ///      never change.
     function _dealValue(Deal memory d, bytes memory from) private pure returns (bytes memory) {
         bytes memory value = bytes.concat(
-            _terms(from), CBEEncode.uintValue(d.accepted ? 1 : 0),
+            _terms(from), CBEEncode.uintValue(d.opened), CBEEncode.uintValue(d.places),
+            CBEEncode.uintValue(d.accepted ? 1 : 0),
             CBEEncode.amountValue(d.byPayer), CBEEncode.amountValue(d.byPayee),
             CBEEncode.uintValue(d.offered), _roundValue(d.first), _roundValue(d.appeal));
         return d.appeal.begun ? bytes.concat(value, CBEEncode.uintValue(d.appealedBy)) : value;
@@ -767,7 +808,7 @@ library DealSteps {
         if (!r.begun) return _option(false);
         bool isDecided = r.decided != Side.None;
         bytes memory value = bytes.concat(
-            _option(true), CBEEncode.uintValue(r.start), CBEEncode.uintValue(r.places),
+            _option(true), CBEEncode.uintValue(r.start),
             CBEEncode.uintValue(r.forPayer), CBEEncode.uintValue(r.forPayee), _option(isDecided));
         return isDecided
             ? bytes.concat(

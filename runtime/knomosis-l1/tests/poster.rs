@@ -11,6 +11,7 @@
 
 mod common;
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use common::{Chain, ADDRESS};
@@ -18,7 +19,7 @@ use knomosis_action::key::signer;
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::wire::SLOT_BYTES;
-use knomosis_l1::inbox::{call_data, promise_message, word, PERIOD_TURNS, TURN_BLOCKS};
+use knomosis_l1::inbox::{call_data, promise_message, word, DRAW_BLOCK, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::transaction::{Fees, Transaction};
 
@@ -123,28 +124,52 @@ fn the_signed_form() {
     );
 }
 
-/// Nobody drew in the first half of a period, so the poster does, and again
-/// every half an hour until it lands.
+/// A turn after the block that draws the poster shows its header, and again
+/// every hour until it lands.
 #[test]
 fn a_poster_draws_for_the_next_period() {
     let chain = Arc::new(Mutex::new(Chain::default()));
     let dir = tempfile::tempdir().unwrap();
     let inbox = common::serve(&chain, dir.path()).inbox;
     let mut poster = Poster::new(seat());
-    let half = PERIOD_TURNS * TURN_BLOCKS / 2;
+    let period = PERIOD_TURNS * TURN_BLOCKS;
+    let [first, second] = [1, 2].map(|next| poster.draws_at(next));
+    // The seats do not all draw at once, and nobody before L1 has settled on
+    // the block.
+    let at = |key: u8| {
+        let key = ActionKey::from_private_bytes(&[key; 32]).unwrap();
+        Poster::new(key).draws_at(1)
+    };
+    let all: BTreeSet<_> = (1..100).map(at).collect();
+    let turns = (1..17).map(|turn| DRAW_BLOCK + turn * TURN_BLOCKS);
+    assert_eq!(all, turns.collect());
+    let doublings = |late: u64| u32::try_from(late / 300).unwrap();
     let mut sent_at = |head: u64| {
+        chain.lock().unwrap().head = head;
         poster.tend(&inbox, None, head).unwrap();
         std::mem::take(&mut chain.lock().unwrap().sent)
     };
-    assert!(sent_at(half - 1).is_empty());
-    let draw = |nonce, doublings| expected(nonce, call_data("draw()", &[]), &[], doublings);
-    assert_eq!(sent_at(half), [draw(0, 0)]);
-    assert!(sent_at(half + 149).is_empty());
-    assert_eq!(sent_at(half + 150), [draw(0, 1)]);
-    assert_eq!(sent_at(2 * half - 1), [draw(0, 5)]);
+    assert!(sent_at(first - 1).is_empty());
+    let header = include_str!("../../../solidity/test/CrossCheck/fixtures/l1_header.txt");
+    let mut header = hex::decode(&header.trim()[2..]).unwrap();
+    let length = u64::try_from(header.len()).unwrap();
+    header.resize(header.len().next_multiple_of(32), 0);
+    let mut call = call_data("draw(bytes)", &[word(32), word(length)]);
+    call.extend(header);
+    let draw = |nonce, doublings| expected(nonce, call.clone(), &[], doublings);
+    assert_eq!(sent_at(first), [draw(0, 0)]);
+    assert!(sent_at(first + 299).is_empty());
+    assert_eq!(sent_at(first + 300), [draw(0, 1)]);
+    assert_eq!(
+        sent_at(period - 1),
+        [draw(0, doublings(period - 1 - first))]
+    );
     // The same call is due again in the next period.
     chain.lock().unwrap().nonce = 1;
-    assert_eq!(sent_at(3 * half), [draw(1, 0)]);
+    assert_eq!(
+        sent_at(2 * period - 1),
+        [draw(1, doublings(period - 1 - second))]
+    );
     chain.lock().unwrap().drawn = true;
-    assert!(sent_at(5 * half).is_empty());
+    assert!(sent_at(3 * period - 1).is_empty());
 }

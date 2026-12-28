@@ -38,7 +38,7 @@
 
 - [ ] `lake build` of the touched modules, no `warning:` lines
 - [ ] `lake test`
-- [ ] Audit binaries (`count_sorries`, `tcb_audit`, `stub_audit`, `naming_audit`, `deferral_audit`, `mock_import_audit`, `api_stability_audit`, `lex_lint`, `lex_codegen --check`, `lex_codegen --canonical --check`)
+- [ ] Audit binaries (`count_sorries`, `tcb_audit`, `stub_audit`, `naming_audit`, `deferral_audit`, `mock_import_audit`, `api_stability_audit`)
 - [ ] `python3 scripts/check_audit_register.py`
 - [ ] Rust / Solidity gates, if those stacks were touched
 - [ ] Patch version bumped in lockstep (`lakefile.lean`, `LegalKernel.lean`, `runtime/Cargo.toml`, README)

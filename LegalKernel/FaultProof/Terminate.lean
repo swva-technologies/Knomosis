@@ -1236,7 +1236,7 @@ private theorem verifierCells_keyBounded (st : LedgerAction) (n : Nat)
   intro t ht
   refine CellTag.keyBounded_of_bridge (fun d he => wide ?_) (fun w he => wide ?_) <;> subst he
   · have hr (a) := not_mem_roomAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun nofun
-    have hr' (a) := not_mem_roomAction_readCells (t := .bridgeConsumed d) st.signer a rfl
+    have hr' (a) := not_mem_roomAction_readCells (t := .bridgeConsumed d) st.signer a rfl nofun
     have hs (a) := not_mem_swapAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
     have hs' (a) := not_mem_swapAction_readCells (t := .bridgeConsumed d) a nofun
     have hd (a) := not_mem_dealAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
@@ -1245,7 +1245,7 @@ private theorem verifierCells_keyBounded (st : LedgerAction) (n : Nat)
       Action.readCells, Action.fieldsBounded, List.mem_append, List.mem_cons, List.not_mem_nil,
       reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq]
   · have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun nofun
-    have hr' (a) := not_mem_roomAction_readCells (t := .bridgePending w) st.signer a rfl
+    have hr' (a) := not_mem_roomAction_readCells (t := .bridgePending w) st.signer a rfl nofun
     have hs (a) := not_mem_swapAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
     have hs' (a) := not_mem_swapAction_readCells (t := .bridgePending w) a nofun
     have hd (a) := not_mem_dealAction_writeCells (t := .bridgePending w) st.signer a rfl nofun

@@ -252,17 +252,6 @@ def optionSomeRT : TestCase := {
     | .error _ => throw <| IO.userError "decode failed"
 }
 
-/-- Term-level API: `option_roundtrip` parameterised signature. -/
-def optionRoundtripAPI : TestCase := {
-  name := "option_roundtrip API stability"
-  body := do
-    let _proof : ∀ {α : Type} [Encodable α], ElemRoundtrip α →
-        ∀ (v : Option α) (rest : Stream),
-        Encodable.decode (T := Option α) (Encodable.encode v ++ rest) = .ok (v, rest) :=
-      @option_roundtrip
-    pure ()
-}
-
 /-- All tests. -/
 def tests : List TestCase :=
   [boolFalseRT, boolTrueRT, natRT_42, natRT_large, boundedNatRT,
@@ -270,7 +259,7 @@ def tests : List TestCase :=
    listBoolRT, optionNoneRT, optionSomeRT,
    natRoundtripAPI, byteArrayRoundtripAPI, boolInjectiveAPI,
    uInt16RoundtripAPI, uInt32RoundtripAPI,
-   listRoundtripAPI, optionRoundtripAPI]
+   listRoundtripAPI]
 
 end EncodableTests
 end LegalKernel.Test.Encoding

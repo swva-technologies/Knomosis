@@ -142,7 +142,7 @@ theorem order_answer {number paid least X Y : Nat} {source : LegalKernel.Resourc
     rw [h2, toNat_word (by omega)]; omega
   · exact swap_ends (ok := False) hf' t' (fun i hi => Nat.lt_trans (hval i hi) (by decide)) (refused hr q r a dr hc hb)
   · exact swap_ends (ok := True) hf' t' (written_short hval (by rw [record_length]; decide)
-      (by simp [Encodable.encode, amount_length])) (taken hr q r a q' dr o hb _ rfl)
+      ((amount_length _).trans_lt (by decide))) (taken hr q r a q' dr o hb _ rfl)
 
 set_option maxRecDepth 8000 in
 /-- **A settlement, from the call to the answer.** -/

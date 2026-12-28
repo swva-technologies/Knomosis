@@ -83,8 +83,7 @@ library RoomSteps {
         if (kind == 28) return _propose(cells, fields, turn);
         if (kind == 29) return _castVote(cells, fields, turn);
         if (kind == 30) return _cancel(cells, signer);
-        DealSteps.requireCells(opened);
-        return _enact(cells, fields, turn);
+        return _enact(cells, DealSteps.readPool(opened), fields, turn);
     }
 
     /* ---------------------------------------------------------- */
@@ -184,11 +183,12 @@ library RoomSteps {
 
     /// @dev The balances of a payout and of a deal are planned with the other kinds'
     ///      (`StepPlan`): they move by the law of a transfer.
-    function _enact(bytes[12] memory cells, bytes calldata fields, uint64 turn)
-        private
-        pure
-        returns (bool applies)
-    {
+    function _enact(
+        bytes[12] memory cells,
+        DealSteps.Pool memory pool,
+        bytes calldata fields,
+        uint64 turn
+    ) private pure returns (bool applies) {
         bytes memory proposal = cells[PROPOSAL];
         bytes calldata effect = fields[RoomFields.EFFECT_AT:];
         uint256 tally = effect.length;
@@ -199,7 +199,7 @@ library RoomSteps {
             // does not look at the vote, as `nextDeals` does not.
             bytes calldata terms = fields[RoomFields.TERMS_AT:];
             applies = DealSteps.payer(terms) == RoomFields.treasuryOf(_field(fields, 0))
-                && DealSteps.open(cells, terms, turn);
+                && DealSteps.open(cells, pool, terms, turn);
         }
         if (proposal.length != tally + TALLY_LEN) return false;
         if (_num(proposal, tally + OUTCOME) != 0 || !_startsWith(proposal, effect)

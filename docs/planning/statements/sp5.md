@@ -8,7 +8,7 @@
 
 # Statement packet SP5: deals and juries
 
-Remediation plan §4.3 and §12.5; design note `docs/planning/jury_design.md`.
+Remediation plan §4.3 and §12.4; design note `docs/planning/jury_design.md`.
 
 ## Review record
 
@@ -16,6 +16,12 @@ Remediation plan §4.3 and §12.5; design note `docs/planning/jury_design.md`.
 - **2026-12-27.**  The owner approved the nine statements over runs of the
   runtime, the four of the exit, and the three headlines that now name the
   field `deals`.
+- **2026-12-28.**  The owner chose the jury fixes on cards: the jury fixed when
+  a deal is opened, the draw from a fixed block, fifteen jurors on appeal and
+  24 days.  The owner approved the two new headlines and the three
+  changed ones below.  The
+  statements on the model, and the model, stay as they were approved: they
+  record the laws before these fixes.
 
 The first nine speak of the model at the end of this packet, which has no
 signatures, action prices, assets or encodings.  JL.2 restates them over runs
@@ -147,9 +153,9 @@ the court, and that no action but a deal's takes money from it; the binary's pol
 position 2^64.
 
 ### `deal_always_closes`
-status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
 
-Adds that the court has the money that the closing pays.
+Adds that the court has the money that the closing pays.  24 days, not 18: a jury has ten days to decide, not seven, so that the jurors drawn first have a whole week alone.
 
 ```lean
 theorem deal_always_closes (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
@@ -157,27 +163,27 @@ theorem deal_always_closes (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cf
     (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
     (hd : (runtimeFold cfg p log).state.deals.deal? n = some d) {now : Turn}
     (h_now : (runtimeFold cfg p log).idx / slotsPerTurn ≤ now.toNat)
-    (h_late : d.terms.last.toNat + 18 * dayTurns ≤ now.toNat) (anyone : ActorId) :
+    (h_late : d.terms.last.toNat + 24 * dayTurns ≤ now.toNat) (anyone : ActorId) :
     ∃ appellant toPayer toPayee toAppellant,
-      (nextDeals now (.deal (.close n d.terms.pool d.terms.resource d.terms.payee appellant
+      (nextDeals now (.deal (.close n d.terms.resource d.terms.payee appellant
         toPayer toPayee toAppellant)) anyone (runtimeFold cfg p log).state.deals).isSome ∧
       toPayer + toPayee + toAppellant ≤
         getBalance (runtimeFold cfg p log).state.base d.terms.resource courtActor
 ```
 
 ### `close_pays_what_is_held`
-status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
 
-Also names the resource.
+Also names the resource.  A closing no longer names the pool, which it does not touch.
 
 ```lean
 theorem close_pays_what_is_held (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
     (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.deals = .empty)
     (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
     (hd : (runtimeFold cfg p log).state.deals.deal? n = some d) {now : Turn} {signer : ActorId}
-    {pool : PoolId} {resource : ResourceId} {payee appellant : ActorId}
+    {resource : ResourceId} {payee appellant : ActorId}
     {toPayer toPayee toAppellant : Amount}
-    (h_close : (nextDeals now (.deal (.close n pool resource payee appellant toPayer toPayee
+    (h_close : (nextDeals now (.deal (.close n resource payee appellant toPayer toPayee
       toAppellant)) signer (runtimeFold cfg p log).state.deals).isSome) :
     resource = d.terms.resource ∧ toPayer + toPayee + toAppellant = d.held
 ```
@@ -217,9 +223,9 @@ theorem result_final {d : Deal} {now later : Turn} {res : Result}
 ```
 
 ### `juror_is_drawn`
-status: approved · unit: JL.2 · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
 
-The ballot names L1's randomness.  `ballot_names_l1_draw` (`Runtime/ActionList.lean`) proves that a ballot the ledger runs names the number that L1 drew for that period, in the period before it.
+The juror joined 28 days before the deal was opened, not before its jury was called, and the draw is among the places that the pool had when the deal was opened.  The ballot names L1's randomness: `ballot_names_l1_draw` (`Runtime/ActionList.lean`) proves that it is the number of the block that draws for that period.
 
 ```lean
 theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat)
@@ -229,11 +235,45 @@ theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ d r m, es.deals.deal? n = some d ∧ d.round ap = some r ∧
       es.deals.place? d.terms.pool place = some m ∧ m.actor = st.signer ∧
-      m.since.toNat + standingTurns ≤ r.start.toNat ∧
-      pick random n ap seat % r.places.toNat = place.toNat ∧
+      m.since.toNat + standingTurns ≤ d.opened.toNat ∧
+      pick random n ap seat % d.places.toNat = place.toNat ∧
       r.start.toNat / drawTurns + 1 < period.toNat ∧
       st.signer ≠ d.terms.payer ∧ st.signer ≠ d.terms.agent ∧ st.signer ≠ d.terms.payee ∧
       es.deals.ballot? n st.signer = none ∧ es'.deals.ballot? n st.signer = some choice
+```
+
+### `jury_fixed_at_opening`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
+
+New.  Whatever a pool's keeper does after a deal is open, nobody who could not judge it becomes able to, and nobody who could stops, except by their own action.
+
+```lean
+theorem jury_fixed_at_opening (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (before later : List (Nat × LedgerAction))
+    (h_empty : p.state.deals = .empty) {q : ReplayPoint} (h_q : q = runtimeFold cfg p before)
+    (h_fits : (runtimeFold cfg q later).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
+    (hd : q.state.deals.deal? n = some d) (place : UInt64) (start : Turn) :
+    (∀ m', (runtimeFold cfg q later).state.deals.place? d.terms.pool place = some m' →
+      m'.sits d.opened start = true →
+        ∃ m, q.state.deals.place? d.terms.pool place = some m ∧ m.actor = m'.actor ∧
+          m.sits d.opened start = true) ∧
+    ∀ m, q.state.deals.place? d.terms.pool place = some m → m.sits d.opened start = true →
+      ∃ m', (runtimeFold cfg q later).state.deals.place? d.terms.pool place = some m' ∧
+        m'.actor = m.actor ∧ (m'.sits d.opened start = true ∨
+          ∃ st ∈ runtimeFoldLogged cfg q later, st.signer = m.actor ∧
+            st.action = .deal (.setPlace d.terms.pool place 0))
+```
+
+### `draw_from_fixed_block`
+status: approved · proved: `LegalKernel/Runtime/ActionList.lean`
+
+New.  The number that draws a period's jurors and sequencers is the randomness of one fixed block of the period before, block 300 of its 1,800.  Any caller can show that block to the contract, and none can choose another.
+
+```lean
+theorem draw_from_fixed_block (R : InboxRules) (calls : List L1Call) {period random : Nat}
+    (h : (period, random) ∈ (ofCalls R calls).draws) :
+    ∃ before, period = before + 1 ∧ random = R.random (drawBlock before) ∧
+      ∃ c ∈ calls, drawBlock before < c.block ∧ c.block < turnOpens (period * periodTurns)
 ```
 
 ### `juror_votes_once`

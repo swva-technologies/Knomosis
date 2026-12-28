@@ -55,6 +55,7 @@ pub mod check;
 pub mod claims;
 #[cfg(unix)]
 pub mod exit;
+mod header;
 pub mod inbox;
 pub mod rpc;
 pub mod transaction;

@@ -42,39 +42,37 @@ theorem Round.zero_fieldsBounded : Round.fieldsBounded .zero := by decide
 def Pool.fieldsBounded (p : Pool) : Prop :=
   Round.fieldsBounded p.round ∧ p.owedX < 256 ^ 32 ∧ p.owedY < 256 ^ 32
 
+open scoped Codec
+
 /-! ## Codecs -/
 
-instance instEncodableRound : Encodable Round where
-  encode r := encodeAmount r.x ++ (encodeAmount r.y ++ (encodeAmount r.tx ++ encodeAmount r.ty))
-  decode s := do
-    let (x, s) ← decodeSmallAmount s
-    let (y, s) ← decodeSmallAmount s
-    let (tx, s) ← decodeSmallAmount s
-    let (ty, s) ← decodeSmallAmount s
-    .ok ({ x, y, tx, ty }, s)
+/-- The four amounts of a round. -/
+def Codec.round : Codec Round :=
+  .record (smallAmount ⊹ smallAmount ⊹ smallAmount ⊹ smallAmount)
+    (fun r => (r.x, r.y, r.tx, r.ty)) (fun (x, y, tx, ty) => { x, y, tx, ty })
+    Round.fieldsBounded (fun _ => rfl) (fun _ => rfl) fun _ => Iff.rfl
 
-instance instEncodablePool : Encodable Pool where
-  encode p := Encodable.encode p.number ++ (Encodable.encode p.round ++
-    (encodeAmount p.owedX ++ encodeAmount p.owedY))
-  decode s := do
-    let (number, s) ← Encodable.decode s
-    let (round, s) ← Encodable.decode s
-    let (owedX, s) ← decodeAmount s
-    let (owedY, s) ← decodeAmount s
-    .ok ({ number, round, owedX, owedY }, s)
+/-- The pool. -/
+def Codec.pool : Codec Pool :=
+  .record (word ⊹ round ⊹ amount ⊹ amount)
+    (fun p => (p.number, p.round, p.owedX, p.owedY))
+    (fun (number, round, owedX, owedY) => { number, round, owedX, owedY })
+    Pool.fieldsBounded (fun _ => rfl) (fun _ => rfl) fun _ => ⟨fun h => ⟨⟨⟩, h⟩, (·.2)⟩
 
-instance instEncodableRoundRecord : Encodable RoundRecord where
-  encode r := Encodable.encode r.round ++ Encodable.encode r.orders
-  decode s := do
-    let (round, s) ← Encodable.decode s
-    let (orders, s) ← Encodable.decode s
-    .ok ({ round, orders }, s)
+/-- A round's record. -/
+def Codec.roundRecord : Codec RoundRecord :=
+  .record (round ⊹ word) (fun r => (r.round, r.orders)) (fun (round, orders) => { round, orders })
+    (Round.fieldsBounded ·.round) (fun _ => rfl) (fun _ => rfl) fun _ => ⟨fun h => ⟨h, ⟨⟩⟩, (·.1)⟩
 
-instance instEncodableOrder : Encodable Order where
-  encode o := encodeAmount o.amount
-  decode s := do
-    let (amount, s) ← decodeSmallAmount s
-    .ok ({ amount }, s)
+/-- An order. -/
+def Codec.order : Codec Order :=
+  .record smallAmount (·.amount) (⟨·⟩) (·.amount < sizeLimit) (fun _ => rfl) (fun _ => rfl) fun _ => Iff.rfl
+
+
+instance instEncodableRound : Encodable Round := Codec.round.toEncodable
+instance instEncodablePool : Encodable Pool := Codec.pool.toEncodable
+instance instEncodableRoundRecord : Encodable RoundRecord := Codec.roundRecord.toEncodable
+instance instEncodableOrder : Encodable Order := Codec.order.toEncodable
 
 /-- The pool as a list of at most one entry, then the two maps. -/
 instance instEncodableSwapState : Encodable SwapState where
@@ -88,37 +86,6 @@ instance instEncodableSwapState : Encodable SwapState where
       .ok ({ pool := pool.head?, rounds := .ofList rounds _, orders := .ofList orders _ }, s)
     else .error (.invalidLength "there is one pool")
 
-/-! ## Round trips -/
-
-/-- A round reads back. -/
-theorem round_roundtrip (r : Round) (rest : Stream) (h : Round.fieldsBounded r) :
-    Encodable.decode (Encodable.encode r ++ rest) = .ok (r, rest) := by
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableRound, smallAmount_roundtrip _ _ h1, smallAmount_roundtrip _ _ h2,
-    smallAmount_roundtrip _ _ h3, smallAmount_roundtrip _ _ h4, bind, Except.bind]
-
-/-- The pool reads back. -/
-theorem pool_roundtrip (p : Pool) (rest : Stream) (h : Pool.fieldsBounded p) :
-    Encodable.decode (Encodable.encode p ++ rest) = .ok (p, rest) := by
-  obtain ⟨h1, h2, h3⟩ := h
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodablePool, uInt64_roundtrip, round_roundtrip _ _ h1, amount_roundtrip _ _ h2,
-    amount_roundtrip _ _ h3, bind, Except.bind]
-
-/-- A round's record reads back. -/
-theorem roundRecord_roundtrip (r : RoundRecord) (rest : Stream)
-    (h : Round.fieldsBounded r.round) :
-    Encodable.decode (Encodable.encode r ++ rest) = .ok (r, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableRoundRecord, uInt64_roundtrip, round_roundtrip _ _ h, bind, Except.bind]
-
-/-- An order reads back. -/
-theorem order_roundtrip (o : Order) (rest : Stream) (h : o.amount < sizeLimit) :
-    Encodable.decode (Encodable.encode o ++ rest) = .ok (o, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableOrder, smallAmount_roundtrip _ _ h, bind, Except.bind]
-
 /-! ## Swap actions
 
 The kind is written by the two action codecs, as for a room action. -/
@@ -131,52 +98,23 @@ def SwapAction.fieldsBounded : SwapAction → Prop
 instance (a : SwapAction) : Decidable (SwapAction.fieldsBounded a) := by
   cases a <;> unfold SwapAction.fieldsBounded <;> infer_instance
 
-/-- A swap action's fields, in order. -/
-def SwapAction.encodeFields : SwapAction → Stream
-  | .order number fromResource amount minOut =>
-    Encodable.encode number ++ (Encodable.encode fromResource ++
-      (encodeAmount amount ++ encodeAmount minOut))
-  | .settle number fromResource account out =>
-    Encodable.encode number ++ (Encodable.encode fromResource ++
-      (Encodable.encode account ++ encodeAmount out))
-
-/-- Read the fields of an order. -/
-def SwapAction.decodeOrder (s : Stream) : Except DecodeError (SwapAction × Stream) := do
-  let (number, s) ← Encodable.decode s
-  let (fromResource, s) ← Encodable.decode s
-  let (amount, s) ← decodeAmount s
-  let (minOut, s) ← decodeAmount s
-  return (.order number fromResource amount minOut, s)
-
-/-- Read the fields of a settlement. -/
-def SwapAction.decodeSettle (s : Stream) : Except DecodeError (SwapAction × Stream) := do
-  let (number, s) ← Encodable.decode s
-  let (fromResource, s) ← Encodable.decode s
-  let (account, s) ← Encodable.decode s
-  let (out, s) ← decodeAmount s
-  return (.settle number fromResource account out, s)
-
-/-- An order's fields read back. -/
-theorem order_fields_roundtrip (number : RoundId) (r : ResourceId) (q m : Amount)
-    (rest : Stream) (hq : q < 256 ^ 32) (hm : m < 256 ^ 32) :
-    SwapAction.decodeOrder (SwapAction.encodeFields (.order number r q m) ++ rest) =
-      .ok (.order number r q m, rest) := by
-  simp [SwapAction.decodeOrder, SwapAction.encodeFields, uInt64_roundtrip,
-    amount_roundtrip _ _ hq, amount_roundtrip _ _ hm, bind, Except.bind, pure, Except.pure]
-
-/-- A settlement's fields read back. -/
-theorem settle_fields_roundtrip (number : RoundId) (r : ResourceId) (a : ActorId) (out : Amount)
-    (rest : Stream) (h : out < 256 ^ 32) :
-    SwapAction.decodeSettle (SwapAction.encodeFields (.settle number r a out) ++ rest) =
-      .ok (.settle number r a out, rest) := by
-  simp [SwapAction.decodeSettle, SwapAction.encodeFields, uInt64_roundtrip,
-    amount_roundtrip _ _ h, bind, Except.bind, pure, Except.pure]
-
-/-- An order takes 84 bytes. -/
-theorem swapAction_length_le (a : SwapAction) : (SwapAction.encodeFields a).length ≤ 84 := by
-  have id (n : UInt64) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ _
-  have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
-  cases a <;> simp [SwapAction.encodeFields, id, amount]
+/-- The two swap actions. -/
+def Codec.swapAction : Variants SwapAction where
+  kind := SwapAction.tag
+  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
+  Fits := SwapAction.fieldsBounded
+  variant
+    | 33 => some ⟨_, word ⊹ word ⊹ amount ⊹ amount,
+        fun | .order n r q m => some (n, r, q, m) | _ => none,
+        fun (n, r, q, m) => .order n r q m, fun _ h => h.2.2⟩
+    | 34 => some ⟨_, word ⊹ word ⊹ word ⊹ amount,
+        fun | .settle n r x o => some (n, r, x, o) | _ => none,
+        fun (n, r, x, o) => .settle n r x o, fun _ h => h.2.2.2⟩
+    | _ => none
+  maxLength := 84
+  covers
+    | .order .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
+    | .settle .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
 
 end Encoding
 end LegalKernel

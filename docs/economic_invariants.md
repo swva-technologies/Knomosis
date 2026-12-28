@@ -422,55 +422,25 @@ delta-filtered).  Indexers subscribe to either or both depending
 on whether they want kernel-level deltas or deployment-level
 reward semantics.
 
-## Workstream-LX: classification-tier extensions
+## Classification matrix
 
-The Lex workstream (LX-M1, work unit LX.2) introduces three further
-non-TCB classification typeclasses and one structure mirroring
-`MonotonicLawSet`.  These are *strictly additive* — neither
-modifies any kernel-TCB module nor any Phase-2 / Phase-4-prelude
-theorem statement.
-
-| Definition                       | Mirror of                        | Purpose                                                        |
-|----------------------------------|----------------------------------|----------------------------------------------------------------|
-| `LocalTo (S : List ResourceId) (t : Transition)` | `IsConservative` / `IsMonotonic` | Per-law locality: applying `t` mutates only resources in `S`. |
-| `FreezePreserving (S : List ResourceId) (t : Transition)` | `LocalTo` | Per-law freeze-preservation: `t` preserves `s.balances[r]?` for every `r ∈ S`. |
-| `FreezePreservingLawSet (S : List ResourceId)` | `MonotonicLawSet`        | Type-level firewall against laws that mutate frozen resources. |
-| `RegistryPreserving (a : Action)` | (Action-indexed; no Transition mirror) | Action-level surface for "this `Action` does not mutate the `KeyRegistry`". |
-
-The headline corollary `freeze_preservation_via_law_set` is the
-typeclass-driven analogue of `total_supply_globally_nondecreasing_
-via_law_set`: a deployment that supplies a `FreezePreservingLawSet
-S` gets, for free, that the per-resource balance map at every
-reachable state agrees with the genesis state on every `r ∈ S`.
-
-Per-existing-law `LocalTo [r]` instances ship for all 8
-balance-mutating laws (transfer, mint, burn, reward,
-distributeOthers, proportionalDilute, deposit, withdraw); the
-universal-in-`S` `freezeResource_localTo` /
-`freezeResource_freezePreserving` instances ship for the
-freeze-resource law.  15 `RegistryPreserving` instances ship for
-every non-mutating `Action` constructor; the deliberately-absent
-one for `replaceKey` serves as the negative witness.
-
-### Classification matrix (post-LX-M2)
-
-The 17 kernel-built-in laws populate the classification tiers as
+The kernel-built-in laws populate the classification tiers as
 follows:
 
-| Law                  | `IsConservative` | `IsMonotonic` | `LocalTo [r]` | `RegistryPreserving` |
-|----------------------|------------------|---------------|---------------|----------------------|
-| `transfer`           | yes              | yes           | yes           | yes                  |
-| `mint`               | no (witnessed)   | yes           | yes           | yes                  |
-| `burn`               | no (witnessed)   | no (witnessed)| yes           | yes                  |
-| `freezeResource`     | yes              | yes           | universal     | yes                  |
-| `reward`             | no               | yes           | yes           | yes                  |
-| `distributeOthers`   | no               | yes           | yes           | yes                  |
-| `proportionalDilute` | no               | yes           | yes           | yes                  |
-| `deposit`            | no               | yes           | yes           | yes                  |
-| `withdraw`           | no (witnessed)   | no (witnessed)| yes           | yes                  |
-| `replaceKey`         | yes              | yes           | universal     | NO (Action mutates registry) |
-| `declareLocalPolicy` | yes              | yes           | universal     | yes                  |
-| `revokeLocalPolicy`  | yes              | yes           | universal     | yes                  |
+| Law                  | `IsConservative` | `IsMonotonic` |
+|----------------------|------------------|---------------|
+| `transfer`           | yes              | yes           |
+| `mint`               | no (witnessed)   | yes           |
+| `burn`               | no (witnessed)   | no (witnessed)|
+| `freezeResource`     | yes              | yes           |
+| `reward`             | no               | yes           |
+| `distributeOthers`   | no               | yes           |
+| `proportionalDilute` | no               | yes           |
+| `deposit`            | no               | yes           |
+| `withdraw`           | no (witnessed)   | no (witnessed)|
+| `replaceKey`         | yes              | yes           |
+| `declareLocalPolicy` | yes              | yes           |
+| `revokeLocalPolicy`  | yes              | yes           |
 
 "Witnessed" means the codebase ships an explicit *negative* witness
 (`mint_not_conservative`, `burn_not_conservative`,
@@ -495,16 +465,13 @@ why.
 - Genesis Plan §12 Phase-6 — base implementation (WUs 6.1 – 6.12).
 - Genesis Plan §12 Phase-6 incentive-integration amendment —
   WUs 6.13 – 6.23.
-- `docs/dev_history/lex_implementation_plan.md` §LX.2 / §LX.3 — the LocalTo /
-  FreezePreserving / RegistryPreserving classification typeclasses
-  and per-law instances (the section above).
 - `docs/dev_history/actor_scoped_policies_plan.md` LP.9 — the LP-action
   classification (`declareLocalPolicy` / `revokeLocalPolicy` are
   both `IsConservative` and `IsMonotonic`).
 - `CLAUDE.md` "Type-level design properties" — the selected-headline
   catalogue spanning every Phase-2, Phase-3, Phase-4-prelude, Phase-6
   base, Phase-6 amendment, Audit-3 hardening, Ethereum Workstream
-  A – G, LP, LX, GP, fault-proof (H), SMT cell-proof (SC), and step-VM
+  A – G, LP, GP, fault-proof (H), SMT cell-proof (SC), and step-VM
   coherence (SVC) theorem tier.
 - `docs/decidability_discipline.md` — `decPre` discipline for
   `mint`, `burn`, `freezeResource`, the three positive-incentive

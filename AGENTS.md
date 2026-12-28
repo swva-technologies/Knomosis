@@ -28,13 +28,12 @@ rather than trust in operators.  The kernel is the discipline; the
 contribution is the proved chain from a published state root to a
 dispute's verdict.  Around it: an Ethereum L2 (Solidity
 bridge, an inbox for actions, bonded claims about state roots and a
-refuter that deletes a false one in one transaction), a Rust host runtime
-(host with its event stream, L1 follower, indexer, gateway) and the Lex law
-language.
+refuter that deletes a false one in one transaction), and a Rust host runtime
+(host with its event stream, L1 follower, indexer, gateway).
 
 The active work is `docs/planning/remediation_plan.md`: post-audit
 remediation through a Sepolia testnet (M4) to a production-ready,
-secure L2 (M5), with publication only after M5.  Phase 7, Lex v2/v3,
+secure L2 (M5), with publication only after M5.  Phase 7,
 parameterised laws and G2.1c are frozen until M4.  What a user trusts
 today is stated in `docs/TRUST_MODEL.md`; every open audit finding and
 claim debt is in `docs/audits/register.yaml`.
@@ -66,9 +65,6 @@ lake exe vacuity_gate               # every @[headline] has a non-vacuity witnes
 lake exe consumer_report --check    # no new unconsumed theorem (shrink-only ratchet)
 lake exe headline_table --check     # the headline tables below match the tags (TR.4)
 lake exe statement_check            # headline statements match docs/planning/statements/ (QG.10)
-lake exe lex_lint                   # Lex registry + sidecar gate
-lake exe lex_codegen --check        # Lex codegen consistency (+ --canonical --check)
-lake exe lex_diff <before> <after>  # Lex semantic diff;  lake exe lex_format <file>
 python3 scripts/regenerate_codemaps.py   # codemaps/ (CI fails on drift)
 python3 scripts/check_audit_register.py  # audit register + the generated AR roadmap row
                                          # (--write-roadmap regenerates the row)
@@ -128,7 +124,7 @@ it requires recomputing the four `LEAN_TOOLCHAIN_SHA256_*` constants in
 ## Module build verification (mandatory)
 
 Before committing any `.lean` file, build the specific module
-(`lake build LegalKernel.<Path>` or `lake build Lex.<Path>`), then run
+(`lake build LegalKernel.<Path>`), then run
 `lake test` and the gates above.  What the less obvious gates guard:
 
 * **Axiom footprint** (`LegalKernel/Test/AxiomFootprint.lean`) is a
@@ -152,17 +148,15 @@ Before committing any `.lean` file, build the specific module
 knomosis/
 ├── lakefile.lean, lean-toolchain, tcb_allowlist.txt
 ├── Main.lean / Replay.lean / Tests.lean   -- CLI, replay binary, test driver
-├── LegalKernel.lean, Lex.lean, Deployments.lean   -- umbrella modules
+├── LegalKernel.lean                       -- umbrella module
 ├── LegalKernel/
 │   ├── Kernel.lean, RBMapLemmas.lean      -- the TCB (Std core only)
 │   ├── Conservation.lean, Laws/           -- economic invariants; one law per file
-│   ├── Authority/, Encoding/, DSL/, Events/, Runtime/,
+│   ├── Authority/, Encoding/, Events/, Runtime/,
 │   │   LocalPolicy/, Bridge/, FaultProof/ -- see each module's /-! -/ docstring
 │   ├── Meta/                              -- @[headline]/@[api]/@[witness_for] attributes,
 │   │                                         headline tagging and witnesses
 │   └── Test/                              -- one suite per module
-├── Lex/                                   -- the Lex language (IndexRegistry.txt is append-only)
-├── Deployments/Examples/                  -- UsdClearing
 ├── Tools/, tools/                         -- audit binaries; ratchet baseline / allowlists
 ├── codemaps/                              -- generated navigation maps (CI gate)
 ├── solidity/                              -- L1 contracts (solidity/README.md)
@@ -385,6 +379,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | SQ | Every deposit runs, whoever has the turn | `Runtime.L1Inbox.deposit_runs` | `Runtime/ActionList.lean` |
 | DA | Every relayed batch runs, whoever has the turn | `Runtime.L1Inbox.relayed_included` | `Runtime/ActionList.lean` |
 | SQ | Only a turn's holder posts in it, once and in time | `Runtime.L1Inbox.posted_by_holder` | `Runtime/ActionList.lean` |
+| JL | Nobody chooses the random number | `Runtime.L1Inbox.draw_from_fixed_block` | `Runtime/ActionList.lean` |
 | SQ | A poster gets no more than was charged | `Runtime.L1Inbox.poster_pay_le_charges` | `Runtime/PosterPay.lean` |
 | SQ | A poster gets its cost and a tenth, no more | `Runtime.L1Inbox.poster_pay_le_cost_plus_margin` | `Runtime/PosterPay.lean` |
 | SQ | Nobody pays more than they signed for | `Runtime.charge_le_signed_max` | `Runtime/SignedLimits.lean` |
@@ -405,14 +400,16 @@ The Genesis Plan promises a small set of type-level guarantees
 | JL | A final result stays | `Deals.Deal.result_final` | `Deals/Book.lean` |
 | JL | The loser pays the jury | `Deals.Deal.loser_pays` | `Deals/Book.lean` |
 | JL | The court holds the money of every open deal | `Runtime.court_holds_what_it_owes` | `Runtime/DealReachable.lean` |
-| JL | Anyone can close a deal 18 days after its last turn | `Runtime.deal_always_closes` | `Runtime/DealReachable.lean` |
+| JL | Anyone can close a deal 24 days after its last turn | `Runtime.deal_always_closes` | `Runtime/DealReachable.lean` |
 | JL | A deal pays exactly what is held for it | `Runtime.close_pays_what_is_held` | `Runtime/DealReachable.lean` |
+| JL | Who may judge a deal is fixed when it is opened | `Runtime.jury_fixed_at_opening` | `Runtime/DealReachable.lean` |
 | JL | Only a drawn juror votes, and never in its own case | `Runtime.juror_is_drawn` | `Runtime/DealReachable.lean` |
 | JL | A juror votes once in a deal | `Runtime.juror_votes_once` | `Runtime/DealReachable.lean` |
 | JL | A jury's count is the ballots cast | `Runtime.tally_is_ballots` | `Runtime/DealReachable.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
 | RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
 | RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
+| LI | The answer before signing is what then happens | `Runtime.question_right` | `Runtime/Question.lean` |
 | BF | L1 pays only withdrawals of the ledger | `FaultProof.withdrawal_claim_sound` | `FaultProof/WithdrawalClaim.lean` |
 | BF | Every pending withdrawal can be paid | `FaultProof.withdrawal_claim_complete` | `FaultProof/WithdrawalClaim.lean` |
 | WD | Each withdrawal is paid once, to its owner | `FaultProof.PayoutBook.withdrawal_paid_once` | `FaultProof/WithdrawalSale.lean` |
@@ -438,14 +435,14 @@ TCB-tier property triggers the two-reviewer gate; any other needs one.
 | Code | Area | Status |
 |------|------|--------|
 | 0–6 | Genesis Plan phases: foundations, runtime, disputes | Complete |
-| E, LP, LX | Ethereum integration A–G; actor-scoped policies; Lex M1–M3 | Complete (Lean side) |
+| E, LP | Ethereum integration A–G; actor-scoped policies | Complete (Lean side) |
 | H, SC, SVC | One-step verifier over an SMT multiproof, which the L1 refuter runs | Complete; proved sound and complete; the two-party game is deleted (DG.1c) |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
 | SB, AX | L2 AMM, which clears in swap rounds (SR); L1-AMM excision (the L2 pool is the one venue; `Action` 8–12, 17, 18, 21–25 and `Event` 5–7, 13–15, 18, 19, 21–23 are permanent holes) | Complete |
-| JL | Deals whose money the ledger holds, and drawn juries that decide them (`docs/planning/jury_design.md`) | Complete |
+| JL | Deals whose money the ledger holds, and drawn juries that decide them (`docs/planning/jury_design.md`) | Complete here; Licio's duty day and points rule (JL.6b) open |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
-| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 107 closed, 5 superseded, 7 accepted, 7 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
+| AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 104 closed, 13 superseded, 5 accepted, 4 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
 | — | Post-audit remediation (`docs/planning/remediation_plan.md`) | Phase 0 complete; Phase 1 in progress; M1 to M5 ahead |
 | 7 | Genesis Plan phase 7: advanced capabilities | Frozen until M4 |
 
@@ -475,15 +472,15 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.68`) is the single build identifier,
+`lakefile.lean`, currently `0.14.72`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
 | Surface | Tests | Canonical query |
 |---------|-------|-----------------|
-| Lean | ~1 750 in 144 suites | `lake test` |
-| Rust | ~2 130 across 15 crates | `cd runtime && cargo test --workspace` |
-| Solidity | ~440 in 53 forge suites | `cd solidity && forge test` |
+| Lean | ~1 380 in 133 suites | `lake test` |
+| Rust | ~1 210 across 15 crates | `cd runtime && cargo test --workspace` |
+| Solidity | ~470 in 59 forge suites | `cd solidity && forge test` |
 
 A bare `lake test` runs on the FALLBACK hash, where hash-dependent assertions
 report `SKIPPED`; `./scripts/verify_keccak_crossstack.sh` runs them under

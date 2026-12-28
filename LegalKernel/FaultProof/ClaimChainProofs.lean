@@ -261,7 +261,7 @@ theorem act_effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
   case record turn n blob =>
     obtain ⟨⟨_, _, _, h₁, h₂, _⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
-    exact .record turn n h₁ (Nat.lt_of_succ_lt h₂)
+    exact .record turn n h₁ (h₂)
   case postAgain p =>
     obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
     cases h

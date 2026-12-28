@@ -62,7 +62,7 @@ theorem hasEffect_enter (hk : k < 256) (hQ : Q (.returned ⟨yes (k = 28 ∨ k =
     rwa [flag, yes_iff (show k = 31 ↔ k = 28 ∨ k = 31 by omega)]
 
 /-- Where a room action's effect begins, and a deal's terms. -/
-theorem effect_at {a : RoomAction} {e : Effect} (he : effectOf a = some e) (hx : xs = Encoding.RoomAction.encodeFields a) :
+theorem effect_at {a : RoomAction} {e : Effect} (he : effectOf a = some e) (hx : xs = Encoding.Codec.roomAction.encodeFields a) :
     Tagged xs 18 0 8 (effectTag e) ∧ ∀ t, e = .deal t → xs.drop 27 = Encodable.encode t := by
   have go {r n : UInt64} (h : xs = Encodable.encode r ++ (Encodable.encode n ++ Encodable.encode e)) :
       Tagged xs 18 0 8 (effectTag e) ∧ ∀ t, e = .deal t → xs.drop 27 = Encodable.encode t := by
@@ -125,7 +125,7 @@ theorem fits_else (hk : k < 256) (h35 : k ≠ 35) (h37 : k ≠ 37) (h : BytesIn 
 gather_of 32 312 gather312
 
 /-- **`_fits`** on a deal action. -/
-theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = DealAction.encodeFields a) (ha : InWords (.deal a))
+theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = Codec.dealAction.encodeFields a) (ha : InWords (.deal a))
     (hQ : Q (.returned ⟨yes (Holdable (.deal a)) :: s, m⟩)) :
     Enter prog ctx 209 ⟨a.tag.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have at9 {q : St} : Ends prog ctx t_07e1_c9 q Q ↔ Enter prog ctx 9 q Q := (code 9).symm
@@ -173,7 +173,7 @@ theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = DealAction.
     exact fits_else (by simp [DealAction.tag]) (by simp [DealAction.tag]) (by simp [DealAction.tag]) h hQ (fun h => absurd h (by simp [DealAction.tag]))
 
 /-- **`_fits`** on a room action. -/
-theorem fits_room {a : RoomAction} (h : BytesIn ctx d xs) (hx : xs = Encoding.RoomAction.encodeFields a) (ha : Encoding.RoomAction.fieldsBounded a)
+theorem fits_room {a : RoomAction} (h : BytesIn ctx d xs) (hx : xs = Encoding.Codec.roomAction.encodeFields a) (ha : Encoding.RoomAction.fieldsBounded a)
     (hQ : Q (.returned ⟨yes True :: s, m⟩)) :
     Enter prog ctx 209 ⟨a.tag.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have hk : a.tag < 32 := by cases a <;> simp [RoomAction.tag]

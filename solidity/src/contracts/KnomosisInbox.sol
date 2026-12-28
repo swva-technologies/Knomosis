@@ -9,6 +9,7 @@ import {IKnomosisDepositInbox} from "../interfaces/IKnomosisDepositInbox.sol";
 import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
 import {ISequencerSeats} from "../interfaces/ISequencerSeats.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
+import {L1Header} from "../lib/L1Header.sol";
 import {SlotReader} from "../lib/SlotReader.sol";
 
 /// @title KnomosisInbox
@@ -33,8 +34,8 @@ import {SlotReader} from "../lib/SlotReader.sol";
 ///         round the ring it is from.  The record itself is in an event,
 ///         and whoever needs it shows it.
 ///
-///         The ring holds 160 periods.  A place is written again only for a
-///         period 160 later, and by then the old one has settled: nothing is
+///         The ring holds 176 periods.  A place is written again only for a
+///         period 176 later, and by then the old one has settled: nothing is
 ///         recorded for a period that far past the marker.  So a view either
 ///         answers for the period it is asked about or reverts.
 ///
@@ -302,7 +303,6 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         _postings[_place(turn)] = _hash(posting) | (_lap(number) << SLOT_BITS) | slots_;
         _mark(period);
         emit Posted(turn, posting);
-        _draw();
     }
 
     // --------------------------------------------- Queue, deposits, relays
@@ -426,12 +426,23 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         return _accountOf[owner];
     }
 
-    /// @notice Record L1's randomness for the next period, if nobody has.
-    function draw() external {
-        if (_now() / ClaimClock.PERIOD_BLOCKS + 1 >= CHAIN.marker() + ClaimClock.OPEN_PERIODS) {
-            revert NothingToDraw();
-        }
-        if (!_draw()) revert NothingToDraw();
+    /// @notice Record the randomness of the next period: that of the 300th
+    ///         block of this one.  Anybody may show that block, once it is
+    ///         there, and whoever does has no say in the number.  Nor has an L1
+    ///         proposer, except that whoever makes the blocks just before it
+    ///         can leave them out.
+    /// @param  header the block's header, in RLP.
+    function draw(bytes calldata header) external {
+        uint256 period = _now() / ClaimClock.PERIOD_BLOCKS;
+        if (period + 1 >= CHAIN.marker() + ClaimClock.OPEN_PERIODS) revert NothingToDraw();
+        Period memory next = _period(period + 1);
+        if (next.draw != 0) revert NothingToDraw();
+        // The low bits are as random as the rest, and 0 means no draw.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint168 random = uint168(L1Header.prevRandao(START + ClaimClock.drawBlock(period), header));
+        next.draw = random == 0 ? 1 : random;
+        _keep(next);
+        emit Drawn(next.number, next.draw);
     }
 
     /// @notice Post a period's blobs again, in this transaction and others of
@@ -630,11 +641,11 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
                 (turn, first) = (turn + 1, 0);
             }
         }
-        // The second is the ring: this period's place, or that of the one after
-        // it, for which this call may draw, may still hold what has to settle.
+        // The second is the ring: the period's place may still hold what has
+        // to settle.
         if (
             turn > _now() / ClaimClock.TURN_BLOCKS + HORIZON_TURNS
-                || turn / ClaimClock.PERIOD_TURNS + 1 >= CHAIN.marker() + ClaimClock.OPEN_PERIODS
+                || turn / ClaimClock.PERIOD_TURNS >= CHAIN.marker() + ClaimClock.OPEN_PERIODS
         ) revert NoPlace();
         // At most 60 turns, so the powers stay below 2^191.
         fee = slots_ * (lane == Lane.Relayed ? RELAY_SLOT_GAS : SLOT_GAS) * baseFee
@@ -668,7 +679,6 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         _taken[_place(turn)] = taken;
         _entries[_entryPlace(lane, turn, first)] = hash;
         _mark(_period(turn / ClaimClock.PERIOD_TURNS));
-        _draw();
     }
 
     /// @dev Where the entry is kept that begins at a slot of its range.
@@ -848,19 +858,5 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
 
     function _keep(Period memory period) private {
         _periods[period.number % ClaimClock.RING_PERIODS] = period;
-    }
-
-    /// @dev Draw for the next period.  An L1 proposer who does not like the
-    ///      number can only keep this transaction out of its block.
-    function _draw() private returns (bool) {
-        Period memory next = _period(_now() / ClaimClock.PERIOD_BLOCKS + 1);
-        if (next.draw != 0) return false;
-        // The low bits are as random as the rest, and 0 means no draw.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        uint168 random = uint168(block.prevrandao);
-        next.draw = random == 0 ? 1 : random;
-        _keep(next);
-        emit Drawn(next.number, next.draw);
-        return true;
     }
 }

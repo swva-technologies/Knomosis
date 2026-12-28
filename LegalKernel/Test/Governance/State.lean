@@ -119,12 +119,13 @@ def tests : List TestCase :=
   , { name := "API: one encoding names one record"
     , body := do
         let _room : ∀ a b : Room, Room.fieldsBounded a → Room.fieldsBounded b →
-            Encodable.encode a = Encodable.encode b → a = b := room_encode_injective
+            Encodable.encode a = Encodable.encode b → a = b :=
+          fun _ _ => Codec.room.injective
         let _proposal : ∀ a b : Proposal, Effect.fieldsBounded a.effect →
             Effect.fieldsBounded b.effect → Encodable.encode a = Encodable.encode b → a = b :=
-          proposal_encode_injective
+          fun _ _ => Codec.proposal.injective
         let _choice : ∀ a b : Choice, Encodable.encode a = Encodable.encode b → a = b :=
-          choice_encode_injective
+          fun _ _ => Codec.vote.injective ⟨⟩ ⟨⟩
         pure ()
     }
   ]

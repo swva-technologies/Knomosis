@@ -18,11 +18,10 @@ signatures into the production admissibility path, defeating the
 EUF-CMA guarantee in any deployment compiled from that source.
 
 The tool walks every `.lean` file in the production source roots
-(`LegalKernel/`, `Lex/`, `Tools/`, `Deployments/`, plus the
-top-level driver files at the repository root), skipping the
-`Test/` and `test/` subdirectories.  Each line beginning with
-`import LegalKernel.Test.`, `import Lex.Test.`, or `import Test.`
-is reported as a violation.
+(`LegalKernel/`, `Tools/`, plus the top-level driver files at the
+repository root), skipping the `Test/` and `test/` subdirectories.
+Each line beginning with `import LegalKernel.Test.` or `import Test.` is
+reported as a violation.
 
 Exit semantics:
 
@@ -52,23 +51,18 @@ namespace LegalKernel.Tools.MockImport
     LegalKernel.Test.*` lines are by design. -/
 def searchRoots : List String :=
   [ "LegalKernel"
-  , "Lex"
   , "Tools"
-  , "Deployments"
   , "Main.lean"
   , "Replay.lean"
   , "NamingAudit.lean"
   , "DeferralAudit.lean"
   , "LegalKernel.lean"
-  , "Lex.lean"
-  , "Deployments.lean"
   ]
 
 /-- Test-module import prefixes.  An `import` line whose target
     starts with any of these is a "test module import". -/
 def testImportPrefixes : List String :=
   [ "LegalKernel.Test."
-  , "Lex.Test."
   , "Tools.Test."
   ]
 

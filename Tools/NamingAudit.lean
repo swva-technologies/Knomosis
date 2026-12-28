@@ -61,7 +61,7 @@ open LegalKernel.Tools (readFileSafe)
 namespace LegalKernel.Tools.NamingAudit
 
 /-- Search roots for the naming audit. -/
-def searchRoots : List String := ["LegalKernel", "Lex", "Tools"]
+def searchRoots : List String := ["LegalKernel", "Tools"]
 
 /-- Allowlist file path. -/
 def namingAllowlistPath : String := "tools/naming_allowlist.txt"
@@ -74,8 +74,7 @@ def namingAllowlistPath : String := "tools/naming_allowlist.txt"
     was added (provenance/process), never WHAT something is or
     proves (content).  We deliberately exclude tokens like
     `pending`, `deferred`, `old`, `new` because they have
-    legitimate content uses (a dispute's `pendingMidpoint`, a
-    Lex `DeferredEntry`, a nonce's "old value" role).  The
+    legitimate content uses (a dispute's `pendingMidpoint`, a nonce's "old value" role).  The
     allowlist mechanism handles any remaining false positives. -/
 def forbiddenTokens : List String :=
   -- Status-marker packagers ("missing-theorems"-style file names

@@ -142,7 +142,7 @@ def _lean_sources() -> str:
 
 def known_owners(root: pathlib.Path = ROOT) -> set[str]:
     """Unit ids an open entry may name: the plan's unit rows, and the
-    items of the deferred-work index (`| LX.30 — ...`)."""
+    items of the deferred-work index (`| XY.1 — ...`)."""
     owners: set[str] = set()
     plan = root / "docs" / "planning" / "remediation_plan.md"
     if plan.exists():

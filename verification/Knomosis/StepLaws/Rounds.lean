@@ -42,7 +42,8 @@ theorem number_length (n : UInt64) : (Encodable.encode n).length = 9 := by
 
 /-- A round's length. -/
 theorem round_length (r : Round) : (Encodable.encode r).length = 132 := by
-  simp [Encodable.encode, amount_length]
+  change (encodeAmount r.x ++ (encodeAmount r.y ++ (encodeAmount r.tx ++ encodeAmount r.ty))).length = 132
+  simp only [List.length_append, amount_length]
 
 /-- An amount of a round, by its bytes. -/
 theorem small_iff {n : Nat} : Small xs o n ↔ n < sizeLimit ∧ Has xs o (encodeAmount n) :=

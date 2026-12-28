@@ -12,6 +12,7 @@ import {IActionSource} from "../interfaces/IActionSource.sol";
 import {ISequencerSeats} from "../interfaces/ISequencerSeats.sol";
 import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
 import {ClaimClock} from "../lib/ClaimClock.sol";
+import {L1Header} from "../lib/L1Header.sol";
 import {Refund} from "../lib/Refund.sol";
 import {SlotReader} from "../lib/SlotReader.sol";
 import {KnomosisInbox} from "./KnomosisInbox.sol";
@@ -97,9 +98,6 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
     bytes32 private constant PROMISE_TYPEHASH = keccak256(
         "Promise(uint256 turn,bytes32 opening,uint32 first,uint32 slots,bytes32 content)"
     );
-
-    /// @dev Where L1 keeps the hashes of its last 8,191 blocks (EIP-2935).
-    address private constant BLOCK_HASHES = 0x0000F90827F1C53a10cb7A02335B175320002935;
 
     KnomosisInbox public immutable INBOX;
     IActionSource public immutable SOURCE;
@@ -192,7 +190,8 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         if (block.number < START + ClaimClock.turnCloses(p.turn)) {
             revert NotClosed();
         }
-        if (_blockHash(START + ClaimClock.turnOpens(p.turn)) != p.opening) revert WrongBlock();
+        bytes32 opened = L1Header.blockHash(START + ClaimClock.turnOpens(p.turn));
+        if (opened == 0 || opened != p.opening) revert WrongBlock();
         address signer = ECDSA.recover(promiseHash(p), signature);
         (bool found, uint256 place) = _drawn(p.turn, INBOX.drawOf(p.turn / ClaimClock.PERIOD_TURNS));
         if (!found || seats[place].owner != signer || seats[place].slashed) revert NotHolder();
@@ -273,12 +272,5 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         if (!b.posted || uint256(p.first) + p.slots > b.end) return false;
         bytes32[] memory elements = SOURCE.slots(b.content, p.first - b.first, p.slots, opening);
         return keccak256(abi.encodePacked(elements)) == p.content;
-    }
-
-    /// @dev The hash of one of the last 8,191 blocks.
-    function _blockHash(uint256 number) private view returns (bytes32) {
-        (bool ok, bytes memory out) = BLOCK_HASHES.staticcall(abi.encode(number));
-        if (!ok || out.length != 32) revert WrongBlock();
-        return abi.decode(out, (bytes32));
     }
 }

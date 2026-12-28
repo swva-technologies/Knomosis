@@ -60,6 +60,7 @@ def RoomAction.readCells (signer : ActorId) : Governance.RoomAction → List Cel
   | .propose room _ _ => [.role room signer, .room room]
   | .castVote room _ _ => [.role room signer]
   | .cancelProposal room _ => [.room room]
+  | .enact _ _ (.deal t) => [.juryPool t.pool]
   | .openRoom .. | .setRole .. | .enact .. => []
 
 /-- The cells a swap action writes: both sides of its payment lead. -/
@@ -80,8 +81,7 @@ def DealAction.dealCells (signer : ActorId) : Deals.DealAction → List CellTag
   | .openPool pool _ _ => [.juryPool pool]
   | .setPlace pool place _ => [.juryPool pool, .juryPlace pool place]
   | .openDeal n t => [.dealCount signer, .deal (t.payer, n)]
-  | .accept d pool | .close d pool _ _ _ _ _ _ => [.deal d, .juryPool pool]
-  | .offer d _ _ _ _ _ | .appeal d _ _ _ => [.deal d]
+  | .accept d | .offer d _ _ _ _ | .appeal d _ _ | .close d _ _ _ _ _ _ => [.deal d]
   | .ballot d _ _ _ _ _ _ _ _ _ => [.deal d, .ballot d signer]
 
 /-- The balances a payment to several moves: the payer's, then each
@@ -96,7 +96,7 @@ def DealAction.writeCells (signer : ActorId) (a : Deals.DealAction) : List CellT
 
 /-- The cell a deal action reads and does not write. -/
 def DealAction.readCells : Deals.DealAction → List CellTag
-  | .offer _ pool _ _ _ _ | .appeal _ pool _ _ => [.juryPool pool]
+  | .openDeal _ t => [.juryPool t.pool]
   | .ballot _ pool _ _ place _ _ _ _ _ => [.juryPlace pool place]
   | _ => []
 

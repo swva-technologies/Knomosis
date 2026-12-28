@@ -126,13 +126,13 @@ theorem laws_reply {env : Env} {cs : Nat → Raw × Bytes} {n : Nat} {tag : Nat 
   cases h : st.action with
   | room a =>
     have hkind : kindOf st.action = a.tag := by rw [h]; cases a <;> rfl
-    have hfields : fieldsOf st.action = Encoding.RoomAction.encodeFields a := by rw [h]; rfl
+    have hfields : fieldsOf st.action = Encoding.Codec.roomAction.encodeFields a := by rw [h]; rfl
     rw [hkind, hfields] at Q
     refine StepLaws.room_answers h Q hv hn hpos (by rwa [h] at hw) O hsize
       (balance_amount (.inl ⟨a, h⟩)) fun room k x e p hp => effects room k x (h.trans (congrArg _ e)) p hp
   | deal a =>
     have hkind : kindOf st.action = a.tag := by rw [h]; cases a <;> rfl
-    have hfields : fieldsOf st.action = DealAction.encodeFields a := by rw [h]; rfl
+    have hfields : fieldsOf st.action = Codec.dealAction.encodeFields a := by rw [h]; rfl
     rw [hkind, hfields] at Q
     exact StepLaws.deal_answers h Q hv hn hpos (h ▸ inWords_of_bounded hw) O hsize
       (balance_amount (.inr ⟨a, h⟩)) (D a h)

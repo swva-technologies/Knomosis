@@ -140,10 +140,10 @@ library StepPlan {
         } else if (kind == 42) {
             receivers = 3;
             for (uint256 i = 0; i < 3; ++i) {
-                (credits[i + 1],) = CBEDecode.readAmount(fields, 54 + 33 * i);
+                (credits[i + 1],) = CBEDecode.readAmount(fields, 45 + 33 * i);
             }
         } else {
-            (credits[1],) = CBEDecode.readAmount(fields, kind == 39 ? 110 : kind == 40 ? 90 : 36);
+            (credits[1],) = CBEDecode.readAmount(fields, kind == 39 ? 101 : kind == 40 ? 90 : 27);
         }
 
         uint256 rest = balances[0];

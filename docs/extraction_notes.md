@@ -453,7 +453,7 @@ same Lean → LLVM pipeline as the base kernel:
     implementations.  CI runs both `lake test` and
     `forge test` on every PR.
 
-## 10. Workstream-LP and Lex notes
+## 10. Workstream-LP notes
 
 **Workstream LP (actor-scoped policies)** lands the
 `LocalPolicy` data layer (`Authority/LocalPolicy.lean`,
@@ -466,20 +466,6 @@ declarations are pure data; the only IO concern is that the
 Pre-LP snapshots cannot be decoded by the post-LP build (per
 the strict-decoder design); operators upgrade by re-snapshotting
 under the new build.  No new `opaque` declarations.
-
-**Workstream LX (Lex law-declaration language)** is *macro
-infrastructure*.  The `lexlaw` and `deployment` macros run at
-elaboration time, emitting standard Lean `def`s that compile
-through the same pipeline as hand-written declarations.  The
-audit binaries (`lex_lint`, `lex_codegen`, `lex_diff`,
-`lex_format`) are standalone CLI executables built by Lake —
-entry points at `Lex/Bin/{Lint,Codegen,Diff,Format}.lean`,
-logic in `Lex/Tools/` (see `lakefile.lean`); they do not
-contribute to the runtime binary's behaviour.  None of the Lex
-tooling is `opaque`-bearing or introduces new axioms.  The
-`Lex/Inputs/*.json` codegen-input sidecars are the cross-pass
-medium between the macro and the codegen binary; they are
-checked into the repository for deterministic CI behaviour.
 
 ## 11. References
 

@@ -40,7 +40,6 @@ import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Laws.AmountBound
 import LegalKernel.Laws.BulkBound
-import Lex.DSL.Law
 
 open Std
 open scoped Std.TreeMap
@@ -95,55 +94,6 @@ def proportionalDilute
         -- re-proving the dust bound.
         setBalance s' r kv.1 (getBalance s' r kv.1 + totalReward * kv.2 / S))
       s
-
-/-! ## LX-M2 (LX.29) Lex re-expression of `proportionalDilute`
-
-INVARIANT (AR.15 / i-9): the `lex_impl` below mirrors
-`proportionalDilute` byte-for-byte, INCLUDING the load-bearing `kv.2`
-pre-foldl snapshot read (see the INVARIANT comment on the production
-foldl above).  Do NOT swap `kv.2` for a live `getBalance s' r kv.1`
-read in the mirror either: it would silently diverge from the kernel
-law and break the dust-bound theorem the mirror inherits.  (The guard
-lives here, not inside the `lexlaw` block, so it does not leak into the
-codegen-input sidecar's captured `pre_expr` / `impl_expr` spans.) -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_proportionalDilute where
-  lex_id              legalkernel.proportionalDilute
-  lex_version         "1.0.0"
-  lex_action_index    7
-  lex_intent          "Proportionally dilute `excluded` by minting `totalReward * v_k / sumOthers` (Nat floor; dust discarded) to each non-excluded actor `k`.  The strongest analogue of 'burning excluded's balance share' available without removing tokens.  Classified `IsMonotonic`."
-  lex_signed_by       deployer
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId) (excluded : ActorId) (totalReward : Amount)
-  lex_pre             := fun s => totalReward > 0 ∧ sumOthers s r excluded > 0 ∧
-                                  LegalKernel.Laws.BulkBounded s r excluded ∧
-                                  LegalKernel.Laws.AmountBoundedAll s r
-                                    (LegalKernel.Laws.bulkRecipients s r excluded)
-                                    (fun kv => totalReward * kv.2 /
-                                               LegalKernel.sumOthers s r excluded)
-  lex_impl            :=
-    fun s =>
-      let S  := sumOthers s r excluded
-      (LegalKernel.Laws.bulkRecipients s r excluded).foldl
-        (fun s' kv =>
-          setBalance s' r kv.1 (getBalance s' r kv.1 + totalReward * kv.2 / S))
-        s
-  -- Per plan §19.4 LX.29: `proportionalDilute` claims
-  -- `monotonic` (every actor's balance can only increase or stay
-  -- the same — Nat floor never decreases), `local`,
-  -- `freeze_preserving`, `nonce_advances`, `registry_preserving`.
-  -- NOT `conservative` (additive — distributes new tokens, with
-  -- floor-division dust discarded per the
-  -- `proportionalDilute_distributed_le_totalReward` dust bound).
-  lex_satisfies       := [monotonic, «local», freeze_preserving,
-                          nonce_advances, registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.29 byte-equivalence regression for `proportionalDilute`. -/
-example (r : ResourceId) (excluded : ActorId) (totalReward : Amount) :
-    legalkernel_proportionalDilute_transition r excluded totalReward =
-    proportionalDilute r excluded totalReward := rfl
 
 /-- Sanity decidability witness for `proportionalDilute`'s precondition. -/
 example (r : ResourceId) (excluded : ActorId) (totalReward : Amount) (s : State) :
@@ -556,46 +506,6 @@ theorem proportionalDilute_not_conservative
   -- totalReward ≤ sum = 0 ⟹ totalReward = 0, contradicting hpos.
   rw [h_sum_zero] at h_sum_ge
   exact absurd (Nat.le_zero.mp h_sum_ge) (Nat.pos_iff_ne_zero.mp hpos)
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `proportionalDilute r …` is `LocalTo [r]`. -/
-instance proportionalDilute_localTo
-    (r : ResourceId) (excluded : ActorId) (totalReward : Amount) :
-    LocalTo [r] (proportionalDilute r excluded totalReward) where
-  local_to := by
-    intro r' a s hr_not_in _
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact proportionalDilute_does_not_touch_other_resources r r' excluded
-            totalReward a s hne
-
-/-- `proportionalDilute r …` preserves freeze for any resource set
-    `S` not containing `r`. -/
-theorem proportionalDilute_freezePreserving
-    (r : ResourceId) (excluded : ActorId) (totalReward : Amount)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (proportionalDilute r excluded totalReward) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [proportionalDilute_other_resource_untouched r r' excluded totalReward s
-          (Ne.symm hne)]
-    exact h_init
-
-/-- Vacuous-case `FreezePreserving []` instance for
-    `proportionalDilute`. -/
-instance proportionalDilute_freezePreserving_empty
-    (r : ResourceId) (excluded : ActorId) (totalReward : Amount) :
-    FreezePreserving [] (proportionalDilute r excluded totalReward) :=
-  proportionalDilute_freezePreserving r excluded totalReward [] (by simp)
 
 end Laws
 end LegalKernel

@@ -1169,6 +1169,20 @@ status: approved
         (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).postings).Nodup
 ```
 
+## LegalKernel.Runtime.L1Inbox.draw_from_fixed_block
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call) {x2 x3 : Nat},
+  (x2, x3) ∈ (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).draws →
+    ∃ x5,
+      x2 = x5 + 1 ∧
+        x3 = x0.random (LegalKernel.Runtime.L1Inbox.drawBlock x5) ∧
+          ∃ x6,
+            x6 ∈ x1 ∧
+              LegalKernel.Runtime.L1Inbox.drawBlock x5 < x6.block ∧
+                x6.block < LegalKernel.Bridge.turnOpens (x2 * LegalKernel.Bridge.periodTurns)
+```
+
 ## LegalKernel.Runtime.L1Inbox.poster_pay_le_charges
 status: approved
 ```lean
@@ -1474,13 +1488,13 @@ status: approved
                 (LegalKernel.Runtime.runtimeFold x0 x2 x3).idx /
                       LegalKernel.Governance.slotsPerTurn ≤
                     UInt64.toNat x9 →
-                  x7.terms.last.toNat + 18 * LegalKernel.Deals.dayTurns ≤ UInt64.toNat x9 →
+                  x7.terms.last.toNat + 24 * LegalKernel.Deals.dayTurns ≤ UInt64.toNat x9 →
                     ∀ (x12 : LegalKernel.ActorId),
                       ∃ x13 x14 x15 x16,
                         (LegalKernel.Authority.nextDeals x9
                                 (LegalKernel.Authority.Action.deal
-                                  (LegalKernel.Deals.DealAction.close x6 x7.terms.pool
-                                    x7.terms.resource x7.terms.payee x13 x14 x15 x16))
+                                  (LegalKernel.Deals.DealAction.close x6 x7.terms.resource
+                                    x7.terms.payee x13 x14 x15 x16))
                                 x12 (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals).isSome =
                             Bool.true ∧
                           x14 + x15 + x16 ≤
@@ -1500,14 +1514,54 @@ status: approved
           ∀ {x6 : LegalKernel.Deals.DealId} {x7 : LegalKernel.Deals.Deal},
             (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals.deal? x6 = Option.some x7 →
               ∀ {x9 : LegalKernel.Governance.Turn} {x10 : LegalKernel.ActorId}
-                {x11 : LegalKernel.Deals.PoolId} {x12 : LegalKernel.ResourceId}
-                {x13 x14 : LegalKernel.ActorId} {x15 x16 x17 : LegalKernel.Amount},
+                {x11 : LegalKernel.ResourceId} {x12 x13 : LegalKernel.ActorId}
+                {x14 x15 x16 : LegalKernel.Amount},
                 (LegalKernel.Authority.nextDeals x9
                         (LegalKernel.Authority.Action.deal
-                          (LegalKernel.Deals.DealAction.close x6 x11 x12 x13 x14 x15 x16 x17))
+                          (LegalKernel.Deals.DealAction.close x6 x11 x12 x13 x14 x15 x16))
                         x10 (LegalKernel.Runtime.runtimeFold x0 x2 x3).state.deals).isSome =
                     Bool.true →
-                  x12 = x7.terms.resource ∧ x15 + x16 + x17 = x7.held
+                  x11 = x7.terms.resource ∧ x14 + x15 + x16 = x7.held
+```
+
+## LegalKernel.Runtime.jury_fixed_at_opening
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
+  LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
+    ∀ (x2 : LegalKernel.Runtime.ReplayPoint)
+      (x3 x4 : List (Nat × LegalKernel.Authority.LedgerAction)),
+      x2.state.deals = LegalKernel.Deals.DealState.empty →
+        ∀ {x6 : LegalKernel.Runtime.ReplayPoint},
+          x6 = LegalKernel.Runtime.runtimeFold x0 x2 x3 →
+            (LegalKernel.Runtime.runtimeFold x0 x6 x4).idx ≤ 2 ^ 64 →
+              ∀ {x9 : LegalKernel.Deals.DealId} {x10 : LegalKernel.Deals.Deal},
+                x6.state.deals.deal? x9 = Option.some x10 →
+                  ∀ (x12 : UInt64) (x13 : LegalKernel.Governance.Turn),
+                    (∀ (x14 : LegalKernel.Deals.Place),
+                        (LegalKernel.Runtime.runtimeFold x0 x6 x4).state.deals.place? x10.terms.pool
+                              x12 =
+                            Option.some x14 →
+                          x14.sits x10.opened x13 = Bool.true →
+                            ∃ x17,
+                              x6.state.deals.place? x10.terms.pool x12 = Option.some x17 ∧
+                                x17.actor = x14.actor ∧ x17.sits x10.opened x13 = Bool.true) ∧
+                      ∀ (x14 : LegalKernel.Deals.Place),
+                        x6.state.deals.place? x10.terms.pool x12 = Option.some x14 →
+                          x14.sits x10.opened x13 = Bool.true →
+                            ∃ x17,
+                              (LegalKernel.Runtime.runtimeFold x0 x6 x4).state.deals.place?
+                                    x10.terms.pool x12 =
+                                  Option.some x17 ∧
+                                x17.actor = x14.actor ∧
+                                  (x17.sits x10.opened x13 = Bool.true ∨
+                                    ∃ x18,
+                                      x18 ∈ LegalKernel.Runtime.runtimeFoldLogged x0 x6 x4 ∧
+                                        x18.signer = x14.actor ∧
+                                          x18.action =
+                                            LegalKernel.Authority.Action.deal
+                                              (LegalKernel.Deals.DealAction.setPlace x10.terms.pool
+                                                x12 0))
 ```
 
 ## LegalKernel.Runtime.juror_is_drawn
@@ -1526,8 +1580,8 @@ status: approved
           x17.round x7 = Option.some x18 ∧
             x1.deals.place? x17.terms.pool x9 = Option.some x19 ∧
               x19.actor = x4.signer ∧
-                UInt64.toNat x19.since + LegalKernel.Deals.standingTurns ≤ UInt64.toNat x18.start ∧
-                  LegalKernel.Deals.pick x11 x5 x7 x8 % x18.places.toNat = x9.toNat ∧
+                UInt64.toNat x19.since + LegalKernel.Deals.standingTurns ≤ UInt64.toNat x17.opened ∧
+                  LegalKernel.Deals.pick x11 x5 x7 x8 % x17.places.toNat = x9.toNat ∧
                     UInt64.toNat x18.start / LegalKernel.Deals.drawTurns + 1 < x10.toNat ∧
                       x4.signer ≠ x17.terms.payer ∧
                         x4.signer ≠ x17.terms.agent ∧
@@ -1636,6 +1690,21 @@ status: approved
                               (LegalKernel.Runtime.runList x2 x6 x7 x8)) then
                       LegalKernel.FaultProof.Verdict.upheld
                     else LegalKernel.FaultProof.Verdict.refuted
+```
+
+## LegalKernel.Runtime.question_right
+status: approved
+```lean
+∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
+  (x1 : LegalKernel.Runtime.RuntimeState) (x2 : Nat → Option UInt64)
+  (x3 : LegalKernel.Authority.SignedAction),
+  x3.limits.relayOnly = Bool.false →
+    ((LegalKernel.Runtime.trueDraw x2 (x1.placeOf ↑x3 / LegalKernel.Governance.slotsPerTurn)
+            x3.action =
+          Bool.true ∧
+        ∃ x5, LegalKernel.Runtime.processPureWith x0 x1.deploymentId x1 x3 = Except.ok x5) ↔
+      (x1.outlook x2 x3).runs = Bool.true ∧
+        LegalKernel.Checks.SignatureGood (x1.config x0) x1.state ↑x3)
 ```
 
 ## LegalKernel.FaultProof.withdrawal_claim_sound

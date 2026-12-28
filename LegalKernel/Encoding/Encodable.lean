@@ -664,37 +664,6 @@ instance instEncodableOption {α : Type} [Encodable α] : Encodable (Option α) 
     | .ok (other, _) => .error (.invalidConstructorIndex other)
     | .error e => .error e
 
-/-- `Option α` round-trip with suffix, parameterised on the per-
-    element round-trip hypothesis. -/
-theorem option_roundtrip {α : Type} [Encodable α]
-    (h : ElemRoundtrip α) (v : Option α) (rest : Stream) :
-    Encodable.decode (T := Option α) (Encodable.encode v ++ rest) = .ok (v, rest) := by
-  cases v with
-  | none =>
-    show (match cborHeadDecode (cborHeadEncode cbeTagArray 0 ++ rest) cbeTagArray with
-      | .ok (0, rest) => Except.ok ((none : Option α), rest)
-      | .ok (1, rest) =>
-        match Encodable.decode (T := α) rest with
-        | .ok (v, rest') => Except.ok (some v, rest')
-        | .error e => Except.error e
-      | .ok (other, _) => Except.error (DecodeError.invalidConstructorIndex other)
-      | .error e => Except.error e) = .ok (none, rest)
-    simp only [cborHeadRoundtrip_append cbeTagArray 0 rest (by decide)]
-  | some v =>
-    show (match cborHeadDecode
-            (cborHeadEncode cbeTagArray 1 ++ Encodable.encode v ++ rest) cbeTagArray with
-      | .ok (0, rest) => Except.ok ((none : Option α), rest)
-      | .ok (1, rest) =>
-        match Encodable.decode (T := α) rest with
-        | .ok (v, rest') => Except.ok (some v, rest')
-        | .error e => Except.error e
-      | .ok (other, _) => Except.error (DecodeError.invalidConstructorIndex other)
-      | .error e => Except.error e) = .ok (some v, rest)
-    rw [show cborHeadEncode cbeTagArray 1 ++ Encodable.encode v ++ rest =
-            cborHeadEncode cbeTagArray 1 ++ (Encodable.encode v ++ rest)
-            from by simp [List.append_assoc]]
-    simp only [cborHeadRoundtrip_append cbeTagArray 1 _ (by decide), h v rest]
-
 /-! ### `UInt8` / `UInt16` / `UInt32` / `UInt64`
 
 Each goes through the underlying `Nat` encoder.  Round-trip is
@@ -874,9 +843,8 @@ The layer ships:
     injectivity for the four `UIntN` carriers.
   * **EI.1.g** — Project-wrapper re-exports: `ActorId`, `Amount`,
     `Nonce`, `ResourceId`, `PublicKey`, `DepositId`, `WithdrawalId`.
-  * **EI.1.h** — `list_encode_injective` / `option_encode_injective`:
-    parameterised injectivity for the composite carriers, derived
-    from `list_roundtrip` / `option_roundtrip` via the
+  * **EI.1.h** — `list_encode_injective`: parameterised injectivity
+    for the composite carrier, derived from `list_roundtrip` via the
     "decode both sides" technique.
   * **EI.1.i** — `HasInjective` typeclass: ergonomic wrapper for
     unconditional atomic-carrier injectivity; per-sub-state proofs
@@ -1005,13 +973,11 @@ theorem uInt64_encode_injective :
   intro v₁ v₂ h
   exact Encodable.Encodable_via_decode_inj_append uInt64_roundtrip h
 
-/-! ### EI.1.h — `List α` / `Option α` injectivity (parameterised)
+/-! ### EI.1.h — `List α` injectivity (parameterised)
 
-Both lemmas are parameterised on a per-element round-trip
-hypothesis (`ElemRoundtrip α`).  The `list_encode_injective`
-form additionally requires the canonical-encoding length bound
-on each input list (so the CBE head's pair-count fits in 8 bytes);
-`option_encode_injective` is unconditional. -/
+Parameterised on a per-element round-trip hypothesis
+(`ElemRoundtrip α`), with the canonical-encoding length bound on each
+input list (so the CBE head's pair-count fits in 8 bytes). -/
 
 /-- `List α` encode injectivity, parameterised on per-element
     round-trip and conditional on the canonical-encoding length
@@ -1034,27 +1000,6 @@ theorem list_encode_injective {α : Type} [Encodable α]
   rw [h] at r₁
   have heq : (Except.ok (xs₁, ([] : Stream)) : Except DecodeError (List α × Stream))
            = Except.ok (xs₂, []) := r₁.symm.trans r₂
-  exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
-
-/-- `Option α` encode injectivity, parameterised on per-element
-    round-trip.  Unconditional in the `Option` count (the CBE head
-    payload is 0 or 1, trivially `< 2^64`).
-
-    EI.1.h — `docs/dev_history/encoder_injectivity_plan.md` §4.1. -/
-theorem option_encode_injective {α : Type} [Encodable α]
-    (hαRound : ElemRoundtrip α)
-    {o₁ o₂ : Option α}
-    (h : Encodable.encode (T := Option α) o₁ = Encodable.encode (T := Option α) o₂) :
-    o₁ = o₂ := by
-  have r₁ : Encodable.decode (T := Option α) (Encodable.encode o₁) = .ok (o₁, []) := by
-    have := option_roundtrip hαRound o₁ []
-    simpa using this
-  have r₂ : Encodable.decode (T := Option α) (Encodable.encode o₂) = .ok (o₂, []) := by
-    have := option_roundtrip hαRound o₂ []
-    simpa using this
-  rw [h] at r₁
-  have heq : (Except.ok (o₁, ([] : Stream)) : Except DecodeError (Option α × Stream))
-           = Except.ok (o₂, []) := r₁.symm.trans r₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
 
 /-! ### EI.1.i — `Encodable.HasInjective` ergonomic class

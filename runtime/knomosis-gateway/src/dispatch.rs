@@ -26,7 +26,7 @@ use crate::state::AppState;
 /// The request payload a dispatched route may consume: the body bytes and
 /// their declared `Content-Type`.  Empty for body-less methods (every
 /// read; `EMPTY` is the shared no-body value).  Only `POST /v1/actions`
-/// reads it (G2.2).
+/// and `POST /v1/actions/check` read it (G2.2).
 #[derive(Clone, Copy)]
 pub struct RequestPayload<'a> {
     /// The request `Content-Type` header value, if present.
@@ -65,6 +65,7 @@ pub fn dispatch(route: &Route, state: &AppState, payload: &RequestPayload) -> Ro
         Route::Info => crate::system::info_view(state),
         Route::Limits => crate::system::limits_view(state),
         Route::SubmitAction => crate::submit::handler::handle(state, payload),
+        Route::CheckAction => crate::submit::handler::check(state.config.events_addr, payload),
         Route::ActorBalances { actor } => with_index(state, |index| {
             crate::reads::balances::actor_balances(index, *actor)
         }),

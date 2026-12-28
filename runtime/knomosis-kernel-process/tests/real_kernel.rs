@@ -128,6 +128,45 @@ fn a_turn_is_followed() {
     assert_eq!((batch.chosen, batch.elements), (vec![], vec![]));
 }
 
+/// The kernel says what it asks of an unsigned transfer, and what is no action.
+#[test]
+fn an_action_is_asked_about() {
+    let Some(binary) = binary() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let kernel = kernel(&binary, &dir.path().join("log"));
+    let head = |kind, n: u64| [&[kind][..], &n.to_le_bytes()].concat();
+    // 3 of resource 0 from account 9 to account 10, by 9, its action 0, for
+    // no charge until turn 9, not relayed.
+    let transfer = [
+        [0, 0, 9, 10].map(|n| head(0, n)).concat(),
+        [&[6, 3][..], &[0; 31]].concat(),
+        [9, 0, 0, 9, 0].map(|n| head(0, n)).concat(),
+        head(2, 65),
+        vec![0; 65],
+    ]
+    .concat();
+    // While it could not be placed there is no answer.
+    assert!(kernel.outlook(&transfer).is_err());
+    let open = FollowRequest {
+        turn: 0,
+        stop: 0,
+        lease: 60,
+        fees: PostingFees::default(),
+        draws: Vec::new(),
+        entries: Vec::new(),
+        relayed: Vec::new(),
+        posted: None,
+    };
+    assert_eq!(kernel.follow(&open.payload()).unwrap().status, Status::Ok);
+    let answer = kernel.outlook(&transfer).unwrap().unwrap();
+    assert!(
+        answer.starts_with(r#"{"runs":false,"turn":"0","#),
+        "{answer}"
+    );
+    assert!(answer.contains(r#"{"label":"what it has","value":"0"}"#));
+    assert_eq!(kernel.outlook(b"junk").unwrap(), None);
+}
+
 /// Two writers never share a log; when the first is gone the second may
 /// have it.
 #[test]

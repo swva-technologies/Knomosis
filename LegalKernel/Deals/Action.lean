@@ -18,11 +18,14 @@ Genesis Plan §8.13; design `docs/planning/jury_design.md` §4 to §6.
 
 The payer's money waits in the court.  If the sides disagree, each files
 one split, and three jurors drawn by L1's randomness pick one of the two.
-The side they reject pays them, and may appeal once, to seven others.  A
-deal ends at most eighteen days after its last turn, whatever anybody
-does.
+The side they reject pays them, and may appeal once, to fifteen others.  A
+deal ends at most 24 days after its last turn, whatever anybody does.
 
-An action names the deal's pool and resource and every amount it moves, so
+Who may ever judge a deal is fixed when it is opened: the jurors who were in
+the pool 28 days before, and whom its keeper had not removed.  Whatever the
+keeper does afterwards is for later deals.
+
+An action names the deal's resource and every amount it moves, so
 the cells a step touches follow from the action alone.  A
 ballot also names the randomness that drew its juror.  That it is the one
 L1 recorded is checked where an entry of L1's list becomes an action, not
@@ -48,41 +51,50 @@ def drawTurns : Nat := 60
 /-- Turns to answer the other side's offer. -/
 def answerTurns : Nat := 3 * dayTurns
 
+/-- Turns that the jurors drawn first have to themselves. -/
+def firstSetTurns : Nat := 7 * dayTurns
+
+/-- Turns after which more seats open, once those are over. -/
+def spareTurns : Nat := dayTurns / 2
+
 /-- Turns that a jury has to decide. -/
-def juryTurns : Nat := 7 * dayTurns
+def juryTurns : Nat := 10 * dayTurns
 
 /-- Turns between joining a pool and the first case. -/
 def standingTurns : Nat := 28 * dayTurns
 
-/-- Three jurors, and seven on appeal. -/
-def jurySize (appeal : Bool) : Nat := if appeal then 7 else 3
+/-- Three jurors, and fifteen on appeal. -/
+def jurySize (appeal : Bool) : Nat := if appeal then 15 else 3
+
+/-- The seats that open at a time for jurors who did not come. -/
+def spareSeats (appeal : Bool) : Nat := if appeal then 3 else 1
 
 /-! ## The actions -/
 
 /-- What an account may do about deals. -/
 inductive DealAction
   /-- Open a pool of jurors, which the signer keeps. -/
-  | openPool (pool : PoolId) (maxDeal maxOpen : Amount)
-  /-- Give a place to `juror`; with `0`, whom no user is, mark the juror who
-      has it as gone. -/
+  | openPool (pool : PoolId) (resource : ResourceId) (maxDeal : Amount)
+  /-- Give the next place to `juror`.  With `0`, whom no user is, its juror
+      leaves the place, or the keeper removes it. -/
   | setPlace (pool : PoolId) (place : UInt64) (juror : ActorId)
   /-- Open the signer's deal `number`, and pay the amount and its deposit
       into the court. -/
   | openDeal (number : UInt64) (terms : DealTerms)
   /-- The payee accepts. -/
-  | accept (deal : DealId) (pool : PoolId)
+  | accept (deal : DealId)
   /-- A side files its split: the payee's part, and the hash of its file. -/
-  | offer (deal : DealId) (pool : PoolId) (share : Amount) (file : ByteArray)
-      (resource : ResourceId) (deposit : Amount)
+  | offer (deal : DealId) (share : Amount) (file : ByteArray) (resource : ResourceId)
+      (deposit : Amount)
   /-- The juror drawn for `seat` votes, and is paid.  `random` is what L1
       drew for `period`. -/
   | ballot (deal : DealId) (pool : PoolId) (onAppeal : Bool)
       (seat place period random : UInt64) (choice : Side) (resource : ResourceId) (pay : Amount)
-  /-- The side that lost asks seven others. -/
-  | appeal (deal : DealId) (pool : PoolId) (resource : ResourceId) (bond : Amount)
+  /-- The side that lost asks fifteen others. -/
+  | appeal (deal : DealId) (resource : ResourceId) (bond : Amount)
   /-- End the deal, and pay both sides, and the appellant what its jury left
       of the bond. -/
-  | close (deal : DealId) (pool : PoolId) (resource : ResourceId) (payee appellant : ActorId)
+  | close (deal : DealId) (resource : ResourceId) (payee appellant : ActorId)
       (toPayer toPayee toAppellant : Amount)
   deriving Repr, DecidableEq
 
@@ -103,10 +115,10 @@ def DealAction.payment? (signer : ActorId) :
     DealAction → Option (ResourceId × ActorId × Laws.Credits)
   | .openPool .. | .setPlace .. | .accept .. => none
   | .openDeal _ t => some (t.resource, signer, [(courtActor, t.amount + t.deposit)])
-  | .offer _ _ _ _ resource deposit => some (resource, signer, [(courtActor, deposit)])
+  | .offer _ _ _ resource deposit => some (resource, signer, [(courtActor, deposit)])
   | .ballot _ _ _ _ _ _ _ _ resource pay => some (resource, courtActor, [(signer, pay)])
-  | .appeal _ _ resource bond => some (resource, signer, [(courtActor, bond)])
-  | .close deal _ resource payee appellant toPayer toPayee toAppellant =>
+  | .appeal _ resource bond => some (resource, signer, [(courtActor, bond)])
+  | .close deal resource payee appellant toPayer toPayee toAppellant =>
     some (resource, courtActor, [(deal.1, toPayer), (payee, toPayee), (appellant, toAppellant)])
 
 /-! ## Rounds -/
@@ -120,15 +132,17 @@ def JuryRound.votes (r : JuryRound) : Side → Nat
   | .payee => r.forPayee.toNat
 
 /-- A new round. -/
-def JuryRound.begin (now : Turn) (places : UInt64) : JuryRound := ⟨now, places, 0, 0, none⟩
+def JuryRound.begin (now : Turn) : JuryRound := ⟨now, 0, 0, none⟩
 
 /-- The period whose randomness draws a round.  L1 records it after the
     round's own period. -/
 def JuryRound.drawPeriod (r : JuryRound) : Nat := r.start.toNat / drawTurns + 2
 
-/-- The seats open in turn `now`: one set, and another for each day. -/
+/-- The seats open in turn `now`: one for each juror, and from the seventh
+    day after the draw a few more each half day. -/
 def JuryRound.seats (r : JuryRound) (appeal : Bool) (now : Turn) : Nat :=
-  jurySize appeal * (1 + (now.toNat - r.drawPeriod * drawTurns) / dayTurns)
+  jurySize appeal + spareSeats appeal *
+    ((now.toNat + spareTurns - (r.drawPeriod * drawTurns + firstSetTurns)) / spareTurns)
 
 /-- The number that is drawn for a seat: a hash, read as a big-endian
     integer. -/
@@ -156,13 +170,10 @@ def DealTerms.valid (t : DealTerms) : Prop :=
 /-- `DealTerms.valid` is decidable. -/
 instance (t : DealTerms) : Decidable t.valid := by unfold DealTerms.valid; infer_instance
 
-/-- The juror of the place may sit in a round that began in turn `start`. -/
-def Place.sits (p : Place) (start : Turn) : Bool :=
-  p.since.toNat + standingTurns ≤ start.toNat && p.left.all (start < ·)
-
-/-- Nobody can still sit from the place. -/
-def Place.free (p : Place) (now : Turn) : Bool :=
-  p.left.any (·.toNat + juryTurns + dayTurns ≤ now.toNat)
+/-- The juror of the place may sit in a round that began in turn `start`, of a
+    deal opened in turn `opened`. -/
+def Place.sits (p : Place) (opened start : Turn) : Bool :=
+  p.since.toNat + standingTurns ≤ opened.toNat && p.removed.all (opened ≤ ·) && p.left.all (start < ·)
 
 /-! ## A deal and its end -/
 
@@ -180,7 +191,8 @@ def round (d : Deal) (appeal : Bool) : Option JuryRound :=
 /-- How far the offers are apart. -/
 def gap (d : Deal) : Amount := d.byPayee.getD 0 - d.byPayer.getD 0
 
-/-- A juror's pay: a thirtieth of the gap, so three get a tenth. -/
+/-- What a juror of the first jury gets: a thirtieth of the gap, so three get a
+    tenth. -/
 def pay (d : Deal) : Amount := max d.terms.minPay (d.gap / 30)
 
 /-- The offers meet, or are no further apart than a jury costs. -/
@@ -188,6 +200,10 @@ def meets (d : Deal) : Bool := d.gap ≤ 3 * d.terms.minPay
 
 /-- What an appeal costs at most. -/
 def bond (d : Deal) : Amount := 7 * d.pay
+
+/-- What a juror gets.  Those of an appeal share its bond. -/
+def jurorPay (d : Deal) (appeal : Bool) : Amount :=
+  if appeal then d.bond / jurySize true else d.pay
 
 /-- How a deal ends. -/
 structure Result where
@@ -221,7 +237,10 @@ def result (d : Deal) (now : Turn) : Option Result :=
       | none => if t.toNat + dayTurns ≤ now.toNat then some (d.rule w) else none
       | some (r₂, _) =>
         match r₂.decided with
-        | some (_, w₂) => some (d.rule w₂)
+        | some (t₂, w₂) =>
+          -- The other jurors may still vote for a day, and are paid.
+          if t₂.toNat + dayTurns ≤ now.toNat ∨ jurySize true ≤ r₂.cast ∨
+              r₂.start.toNat + juryTurns ≤ now.toNat then some (d.rule w₂) else none
         | none => if r₂.start.toNat + juryTurns ≤ now.toNat then some (d.rule w) else none
 
 /-- What a side gives up when it ends the deal itself: the payer takes the
@@ -246,7 +265,7 @@ def owes (d : Deal) (res : Result) (s : Side) : Amount :=
 def payeeDeposit (d : Deal) : Amount := if d.byPayee.isSome then d.terms.deposit else 0
 
 /-- What the appeal's jury has left of the bond. -/
-def bondLeft (d : Deal) : Amount := d.appeal.elim 0 fun (r, _) => d.bond - d.pay * r.cast
+def bondLeft (d : Deal) : Amount := d.appeal.elim 0 fun (r, _) => d.bond - d.jurorPay true * r.cast
 
 /-- The payer's part, the payee's, and what is left of the bond. -/
 def split (d : Deal) (res : Result) : Amount × Amount × Amount :=
@@ -288,13 +307,13 @@ def sideOf (d : Deal) (a : ActorId) : Option Side :=
 
 /-- The deal after a side's offer.  The second offer begins the case, unless
     the two meet. -/
-def afterOffer (d : Deal) (side : Side) (now : Turn) (places : UInt64) (share : Amount) : Deal :=
+def afterOffer (d : Deal) (side : Side) (now : Turn) (share : Amount) : Deal :=
   let d := match side with
     | .payer => { d with byPayer := some share }
     | .payee => { d with byPayee := some share }
   if d.offer side.other = none then { d with offered := now }
   else if d.meets then d
-  else { d with first := some (.begin now places) }
+  else { d with first := some (.begin now) }
 
 /-- The deal after a ballot. -/
 def afterBallot (d : Deal) (appeal : Bool) (r : JuryRound) : Deal :=
@@ -307,84 +326,77 @@ end Deal
 /-- A deal with these terms, opened as `number`. -/
 def DealState.openDeal (s : DealState) (now : Turn) (number : UInt64) (t : DealTerms) :
     Option DealState := do
-  guard (t.valid ∧ now < t.last ∧ s.deal? (t.payer, number) = none)
-  return { s with deals := s.deals.insert (t.payer, number) ⟨t, false, none, none, 0, none, none⟩ }
+  let p ← s.pool? t.pool
+  guard (t.valid ∧ now < t.last ∧ s.deal? (t.payer, number) = none ∧ t.resource = p.resource ∧
+    t.amount ≤ p.maxDeal)
+  return { s with
+    deals := s.deals.insert (t.payer, number) ⟨t, now, p.places, false, none, none, 0, none, none⟩ }
 
 /-- **The deals after `signer` does this in turn `now`**, or `none` where the
     action does not apply. -/
 def DealAction.apply (now : Turn) (signer : ActorId) (s : DealState) :
     DealAction → Option DealState
-  | .openPool pool maxDeal maxOpen => do
+  | .openPool pool resource maxDeal => do
     guard (s.pool? pool = none)
-    return { s with pools := s.pools.insert pool ⟨signer, 0, maxDeal, maxOpen, 0⟩ }
+    return { s with pools := s.pools.insert pool ⟨signer, 0, resource, maxDeal⟩ }
   | .setPlace pool place juror => do
     let p ← s.pool? pool
     if juror = 0 then
       let m ← s.place? pool place
-      guard ((signer = p.keeper ∨ signer = m.actor) ∧ m.left = none)
-      return { s with places := s.places.insert (pool, place) { m with left := some now } }
+      if signer = m.actor ∧ m.left = none then
+        return { s with places := s.places.insert (pool, place) { m with left := some now } }
+      else
+        guard (signer = p.keeper ∧ m.removed = none)
+        return { s with places := s.places.insert (pool, place) { m with removed := some now } }
     else
-      guard (signer = p.keeper ∧ place.toNat + 1 < 2 ^ 64 ∧
-        (place = p.places ∨ (s.place? pool place).any (·.free now)))
+      guard (signer = p.keeper ∧ place = p.places ∧ place.toNat + 1 < 2 ^ 64)
       return { s with
-        pools := s.pools.insert pool { p with places := max p.places (place + 1) }
-        places := s.places.insert (pool, place) ⟨juror, now, none⟩ }
+        pools := s.pools.insert pool { p with places := place + 1 }
+        places := s.places.insert (pool, place) ⟨juror, now, none, none⟩ }
   | .openDeal number t => do
     guard (signer = t.payer ∧ number = (s.count? signer).getD 0 ∧ number.toNat + 1 < 2 ^ 64)
     let s ← s.openDeal now number t
     return { s with counts := s.counts.insert signer (number + 1) }
-  | .accept deal pool => do
+  | .accept deal => do
     let d ← s.deal? deal
-    let p ← s.pool? pool
-    guard (pool = d.terms.pool ∧ signer = d.terms.payee ∧ d.accepted = false ∧ now < d.terms.last ∧
-      d.terms.amount ≤ p.maxDeal ∧ p.opened + d.terms.amount ≤ p.maxOpen)
-    return { s with
-      deals := s.deals.insert deal { d with accepted := true }
-      pools := s.pools.insert pool { p with opened := p.opened + d.terms.amount } }
-  | .offer deal pool share _ resource deposit => do
+    guard (signer = d.terms.payee ∧ d.accepted = false ∧ now < d.terms.last)
+    return { s with deals := s.deals.insert deal { d with accepted := true } }
+  | .offer deal share _ resource deposit => do
     let d ← s.deal? deal
     let side ← d.sideOf signer
-    let p ← s.pool? pool
-    guard (pool = d.terms.pool ∧ d.accepted ∧ d.result now = none ∧ d.offer side = none ∧ share ≤ d.terms.amount ∧
+    guard (d.accepted ∧ d.result now = none ∧ d.offer side = none ∧ share ≤ d.terms.amount ∧
       resource = d.terms.resource ∧
       deposit = (if side = .payee then d.terms.deposit else 0))
-    return { s with deals := s.deals.insert deal (d.afterOffer side now p.places share) }
+    return { s with deals := s.deals.insert deal (d.afterOffer side now share) }
   | .ballot deal pool onAppeal seat place period random choice resource pay => do
     let d ← s.deal? deal
     let r ← d.round onAppeal
     let m ← s.place? pool place
     guard (pool = d.terms.pool ∧ d.result now = none ∧ (onAppeal ∨ d.appeal = none) ∧
-      resource = d.terms.resource ∧ pay = d.pay ∧
+      resource = d.terms.resource ∧ pay = d.jurorPay onAppeal ∧
       period.toNat = r.drawPeriod ∧ r.drawPeriod * drawTurns ≤ now.toNat ∧
       seat.toNat < r.seats onAppeal now ∧ r.cast < jurySize onAppeal ∧
-      r.places ≠ 0 ∧ pick random deal onAppeal seat % r.places.toNat = place.toNat ∧
-      m.actor = signer ∧ m.sits r.start ∧ d.sideOf signer = none ∧ signer ≠ d.terms.payer ∧
-      s.ballot? deal signer = none)
+      d.places ≠ 0 ∧ pick random deal onAppeal seat % d.places.toNat = place.toNat ∧
+      m.actor = signer ∧ m.sits d.opened r.start ∧ d.sideOf signer = none ∧
+      signer ≠ d.terms.payer ∧ s.ballot? deal signer = none)
     return { s with
       deals := s.deals.insert deal (d.afterBallot onAppeal (r.vote onAppeal now choice))
       ballots := s.ballots.insert (deal, signer) choice }
-  | .appeal deal pool resource bond => do
+  | .appeal deal resource bond => do
     let d ← s.deal? deal
     let side ← d.sideOf signer
     let r ← d.first
     let (_, winner) ← r.decided
-    let p ← s.pool? pool
-    guard (pool = d.terms.pool ∧ side = winner.other ∧ d.appeal = none ∧ d.result now = none ∧
+    guard (side = winner.other ∧ d.appeal = none ∧ d.result now = none ∧
       resource = d.terms.resource ∧ bond = d.bond)
-    return { s with
-      deals := s.deals.insert deal { d with appeal := some (.begin now p.places, signer) } }
-  | .close deal pool resource payee appellant toPayer toPayee toAppellant => do
+    return { s with deals := s.deals.insert deal { d with appeal := some (.begin now, signer) } }
+  | .close deal resource payee appellant toPayer toPayee toAppellant => do
     let d ← s.deal? deal
     let res ← (d.result now).or
       (if d.first = none then (d.sideOf signer).map d.giveUp else none)
-    guard (pool = d.terms.pool ∧ resource = d.terms.resource ∧ payee = d.terms.payee ∧
+    guard (resource = d.terms.resource ∧ payee = d.terms.payee ∧
       appellant = d.appellant ∧ (toPayer, toPayee, toAppellant) = d.split res)
-    let s := { s with deals := s.deals.erase deal }
-    if d.accepted then
-      let p ← s.pool? pool
-      return { s with
-        pools := s.pools.insert pool { p with opened := p.opened - d.terms.amount } }
-    else return s
+    return { s with deals := s.deals.erase deal }
 
 end Deals
 end LegalKernel

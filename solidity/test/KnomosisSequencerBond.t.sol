@@ -11,21 +11,17 @@ import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {KnomosisSequencerBond} from "src/contracts/KnomosisSequencerBond.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
+import {L1Blocks} from "./utils/L1Blocks.sol";
 import {OpenChain} from "./utils/OpenChain.sol";
 import {RefundAssert} from "./utils/RefundAssert.sol";
 
 /// @title KnomosisSequencerBondTest
 /// @notice Seats, the turns they are drawn for, and what a broken promise
 ///         costs, beside the inbox that asks who may post.
-contract KnomosisSequencerBondTest is RefundAssert {
+contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
     uint256 internal constant BOND = 4 ether;
     uint256 internal constant PERIOD = 1800;
     uint256 internal constant TURN = 120;
-
-    /// The code L1 has at `BLOCK_HASHES` (EIP-2935).
-    bytes internal constant HISTORY =
-        hex"3373fffffffffffffffffffffffffffffffffffffffe14604657602036036042575f35600143038111604257611fff81430311604257611fff9006545f5260205ff35b5f5ffd5b5f35611fff60014303065500";
-    address internal constant BLOCK_HASHES = 0x0000F90827F1C53a10cb7A02335B175320002935;
 
     KnomosisInbox internal inbox;
     KnomosisSequencerBond internal bond;
@@ -54,7 +50,6 @@ contract KnomosisSequencerBondTest is RefundAssert {
         inbox = new KnomosisInbox(new OpenChain(), ISequencerSeats(to), address(0));
         bond = new KnomosisSequencerBond(inbox, new CalldataActionSource());
         assertEq(address(bond), to);
-        vm.etch(BLOCK_HASHES, HISTORY);
     }
 
     // --------------------------------------------------------------- Helpers
@@ -71,15 +66,14 @@ contract KnomosisSequencerBondTest is RefundAssert {
     /// Alice has the one seat, and period 2 is drawn.
     function _aliceAlone() internal {
         _enter(alice, 0);
-        _goto(PERIOD);
-        inbox.draw();
+        _goto(PERIOD + 301);
+        _drawNow(inbox, 5);
         assertEq(bond.holder(TURN, inbox.drawOf(2)), alice);
     }
 
     /// L1 has this hash for the block that opened the turn.
     function _opened(bytes32 hash) internal {
-        uint256 number = start + TURN * 30;
-        vm.store(BLOCK_HASHES, bytes32(number % 8191), hash);
+        _l1Has(start + TURN * 30, hash);
     }
 
     /// Sixteen slots, each filled with its number and one.
@@ -192,8 +186,8 @@ contract KnomosisSequencerBondTest is RefundAssert {
     }
 
     function test_without_seats_the_queue_still_runs() public {
-        _goto(PERIOD);
-        inbox.draw();
+        _goto(PERIOD + 301);
+        _drawNow(inbox, 5);
         assertEq(bond.holder(TURN, inbox.drawOf(2)), address(0));
         _goto(TURN * 30 - 70);
         vm.fee(0);

@@ -39,7 +39,6 @@ intermediate state), not from `s` (the original).
 import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Laws.AmountBound
-import Lex.DSL.Law
 import LegalKernel.Meta.Attributes
 
 namespace LegalKernel
@@ -90,65 +89,6 @@ def transfer (r : ResourceId)
     -- balance; reading from `s` would over-credit by `amount`.
     let toBal   := getBalance s1 r receiver
     setBalance s1 r receiver (toBal + amount)
-
-/-! ## LX-M2 (LX.22) Lex re-expression of `transfer`
-
-The hand-written `transfer` above is the canonical kernel-level
-law.  The `lexlaw` declaration below produces a definitionally-
-equivalent `def legalkernel_transfer_transition` (verified by the
-regression `example` underneath), serving as the LX-M2 codegen-
-input source of truth for the JSON sidecar at
-`Lex/Inputs/legalkernel_transfer.json`.
-
-Both forms coexist in this file: the hand-written form remains
-the canonical kernel-level implementation that downstream
-theorems (`transfer_conserves`, `transfer_isConservative`, etc.)
-reference; the Lex form is the same `Transition` value, packaged
-for the codegen pipeline.  This co-location was unblocked by the
-LX-M2 audit-2 split of `DSL/Law.lean` into a parser-keyword-free
-function module (`DSL/Law`) and a separate macro-syntax module
-(`DSL/LawSyntax`), so importing `DSL/LexLaw` no longer activates
-`pre`/`impl` keywords that conflict with the structure-field
-syntax of the hand-written `def transfer ... where pre := ...`. -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_transfer where
-  lex_id              legalkernel.transfer
-  lex_version         "1.0.0"
-  lex_action_index    0
-  lex_intent          "Move `amount` units of resource `r` from `sender` to `receiver`.  The post-debit re-read of the receiver's balance is what makes self-transfers conserve total supply (Genesis Plan §4.11)."
-  lex_signed_by       sender
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId)
-                      (sender receiver : ActorId)
-                      (amount : Amount)
-  lex_pre             :=
-    fun s => getBalance s r sender ≥ amount ∧ amount > 0 ∧
-             LegalKernel.Laws.AmountBounded
-               (setBalance s r sender (getBalance s r sender - amount))
-               r receiver amount
-  lex_impl            :=
-    fun s =>
-      let fromBal := getBalance s r sender
-      let s1      := setBalance s r sender (fromBal - amount)
-      let toBal   := getBalance s1 r receiver
-      setBalance s1 r receiver (toBal + amount)
-  -- The `local` claim uses French-quoted form `«local»` because
-  -- bare `local` is a Lean reserved keyword; the macro extracts
-  -- the identifier name "local" from the quoted form, which the
-  -- synthesizer's `parsePropertyName` correctly maps to
-  -- `PropertyKind.localTo`.
-  lex_satisfies       := [conservative, monotonic, «local»,
-                          freeze_preserving, nonce_advances,
-                          registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.22 byte-equivalence regression: the Lex re-expression
-    of `transfer` is definitionally equal to the hand-written
-    `Laws.transfer`.  Closes by `rfl`. -/
-example (r : ResourceId) (sender receiver : ActorId) (amount : Amount) :
-    legalkernel_transfer_transition r sender receiver amount =
-    transfer r sender receiver amount := rfl
 
 /-- Sanity restatement of the precondition: `transfer.pre s` is exactly
     "sender holds at least `amount`, and `amount > 0`".  Also serves
@@ -318,63 +258,12 @@ instance transfer_isConservative
     automatically monotonic (via `monotonic_of_conservative`); this
     explicit instance ships for stable identifier resolution and clearer
     error messages at use sites. -/
-instance transfer_isMonotonic
+@[api] instance transfer_isMonotonic
     (r : ResourceId) (sender receiver : ActorId) (amount : Amount) :
     IsMonotonic (transfer r sender receiver amount) where
   monotone := fun r' s hpre =>
     Nat.le_of_eq
       ((transfer_isConservative r sender receiver amount).conserves r' s hpre).symm
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `transfer r …` is `LocalTo [r]`: every resource not in `[r]`
-    (i.e. every `r' ≠ r`) sees no balance change for any actor.
-    Direct consequence of `transfer_does_not_touch_other_resources`
-    (§4.11.2). -/
-instance transfer_localTo
-    (r : ResourceId) (sender receiver : ActorId) (amount : Amount) :
-    LocalTo [r] (transfer r sender receiver amount) where
-  local_to := by
-    intro r' a s hr_not_in _
-    -- `r' ∉ [r]` is `r' ≠ r` after unfolding singleton-list membership.
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact transfer_does_not_touch_other_resources r r' sender receiver amount a s hne
-
-/-- `transfer r …` preserves freeze for any resource set `S` not
-    containing `r`.  Stated as a theorem (rather than an instance)
-    because `S` is a parameter that the typeclass-resolution
-    machinery cannot infer; deployments instantiating
-    `FreezePreservingLawSet` for a specific `S` invoke this theorem
-    explicitly. -/
-theorem transfer_freezePreserving
-    (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (transfer r sender receiver amount) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [transfer_other_resource_untouched r r' sender receiver amount s
-          (Ne.symm hne)]
-    exact h_init
-
-/-- `transfer r …` preserves freeze for the empty resource set as
-    an automatically-resolvable typeclass instance.  Vacuous case
-    of `transfer_freezePreserving` (no resources to preserve), so
-    the typeclass machinery can derive it without any hypothesis.
-    Useful for deployments that build `FreezePreservingLawSet []`
-    via `inferInstance`. -/
-instance transfer_freezePreserving_empty
-    (r : ResourceId) (sender receiver : ActorId) (amount : Amount) :
-    FreezePreserving [] (transfer r sender receiver amount) :=
-  transfer_freezePreserving r sender receiver amount [] (by simp)
 
 end Laws
 end LegalKernel

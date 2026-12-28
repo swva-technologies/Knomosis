@@ -34,7 +34,7 @@ open LegalKernel.Test.Deals.Laws
     have 5,000 units each. -/
 def genesis : ExtendedState :=
   { ExtendedState.empty with
-    registry := ([5, 6, 7, 8, 9, 42] ++ (List.range 30).map (100 + ·)).foldl
+    registry := ([5, 6, 7, 8, 9, 42] ++ (List.range 31).map (100 + ·)).foldl
       (fun keys a => keys.register (.ofNat a) ⟨#[1]⟩) KeyRegistry.empty
     base := [7, 8, treasuryOf 2].foldl (setBalance · 1 · 5000) genesisState }
 
@@ -49,19 +49,17 @@ private def rule : VoteRule :=
 /-- Every action of the run, in the order of its turns. -/
 def actions : List (Turn × ActorId × Action) :=
   let deals (steps : List Step) := steps.map fun (now, signer, a) => (now, signer, Action.deal a)
-  let second := { terms with pool := 3, amount := 100, fallback := 40, last := 6720 }
-  deals (poolSteps ++ [(10, 105, .setPlace 1 5 0), (1930, 5, .setPlace 1 5 105)]) ++
+  let second := { terms with amount := 100, fallback := 40, last := 6730 }
+  deals poolSteps ++
   [ (6600, 5, .room (.openRoom 2 42 43 textHash ⟨9, by decide⟩ rule rule)),
     (6600, 42, .room (.setRole 2 6 true)),
-    (6601, 6, .room (.propose 2 0 (.deal roomTerms))),
-    (6601, 6, .room (.castVote 2 0 .approve)),
-    (6602, 9, .room (.enact 2 0 (.deal roomTerms))) ] ++
-  deals ((6603, 9, .accept (treasuryOf 2, 0) 1) :: appealed.take 1 ++
-    [(6700, 7, .openDeal 1 second)] ++ appealed.drop 1 ++
-    [ (6844, 9, .close (7, 1) 3 1 8 8 130 0 0),
-      ballot 6960 true 0 .payer, ballot 6960 true 1 .payee, ballot 6960 true 2 .payer,
-      ballot 6960 true 3 .payer, ballot 6961 true 4 .payer,
-      (6961, 9, closing 2400 1080 80 7) ])
+    (6719, 6, .room (.propose 2 0 (.deal roomTerms))),
+    (6719, 6, .room (.castVote 2 0 .approve)),
+    (6720, 9, .room (.enact 2 0 (.deal roomTerms))) ] ++
+  deals ((6720, 9, .accept (treasuryOf 2, 0)) :: appealed.take 1 ++
+    [(6720, 7, .openDeal 1 second)] ++ appealed.drop 1 ++
+    [(6844, 5, .setPlace 1 (drawn random true 0) 0), (6844, 9, .close (7, 1) 1 8 8 130 0 0)] ++
+    appealVotes 0 7 .payee ++ appealVotes 7 8 .payer ++ [(6960, 9, closing 2400 1080 10 7)])
 
 /-- The run: each action at the next position of its turn. -/
 def positioned : List (Nat × ActorId × Action) :=
@@ -91,22 +89,24 @@ def run : TestCase := {
   body := do
     let (entries, after) ← played
     let has (a : ActorId) := getBalance after.base 1 a
-    assertEq [3900, 5780, 1700, 3300] [has 7, has 8, has (treasuryOf 2), has courtActor] "balances"
+    assertEq [3830, 5780, 1700, 3300] [has 7, has 8, has (treasuryOf 2), has courtActor] "balances"
     assertEq [3300, 0] [after.deals.owed 1, after.deals.owed 0] "what the open deals hold"
     assertEq (some (roomTerms, true))
       ((after.deals.deal? (treasuryOf 2, 0)).map fun d => (d.terms, d.accepted)) "the room's deal"
-    assertEq (some ⟨105, 1930, none⟩) (after.deals.place? 1 5) "a juror who came back"
+    let removed := drawn random true 0
+    assertEq (some ⟨100 + removed, 0, none, some 6844⟩) (after.deals.place? 1 removed)
+      "a juror who was removed, and voted"
     assertEq (some 2) (after.deals.count? 7) "account 7's deals"
-    -- Each of the eight jurors has its 40 units.
+    -- Each of the first three jurors has its 40 units, and the others 18.
     let ballots := entries.filterMap fun (_, st, _) => dealBallot st
-    assertEq (List.replicate 8 40) (ballots.map fun (_, juror) => has juror) "the jurors"
+    assertEq (List.replicate 3 40 ++ List.replicate 15 18) (ballots.map fun (_, juror) => has juror) "the jurors"
     -- At every state the court covers the deals, and a count is the ballots so far.
     for (_, _, es) in entries do
       assertThat (es.deals.owed 1 ≤ getBalance es.base 1 courtActor) "the court is short"
     let before := entries.map (·.2.2)
     let casts := before.filterMap fun es => (es.deals.deal? (7, 0)).map fun d =>
       d.first.elim 0 (·.cast) + d.appeal.elim 0 (·.1.cast)
-    assertEq (some 8) casts.max? "the count before the deal closes"
+    assertEq (some 18) casts.max? "the count before the deal closes"
 }
 
 /-- The runtime refuses what is late, early, twice or another's. -/
@@ -131,7 +131,7 @@ def refusals : TestCase := {
           (.deal (.ballot id pool onAppeal seat place period random choice resource (pay + 1)))
       | _ => pure ()
     refused "a closing of a deal that is gone" after (8000 * slotsPerTurn) 9
-      (.deal (closing 2400 1080 80 7))
+      (.deal (closing 2400 1080 10 7))
 }
 
 /-- Nothing but a deal takes from the court, and nobody signs for it. -/
@@ -169,9 +169,9 @@ def apiPins : TestCase := {
         (runtimeFold cfg p log).idx ≤ 2 ^ 64 → ∀ {n : DealId} {d : Deal},
         (runtimeFold cfg p log).state.deals.deal? n = some d → ∀ {now : Turn},
         (runtimeFold cfg p log).idx / slotsPerTurn ≤ now.toNat →
-        d.terms.last.toNat + 18 * dayTurns ≤ now.toNat → ∀ anyone : ActorId,
+        d.terms.last.toNat + 24 * dayTurns ≤ now.toNat → ∀ anyone : ActorId,
         ∃ appellant toPayer toPayee toAppellant,
-          (nextDeals now (.deal (.close n d.terms.pool d.terms.resource d.terms.payee appellant
+          (nextDeals now (.deal (.close n d.terms.resource d.terms.payee appellant
             toPayer toPayee toAppellant)) anyone (runtimeFold cfg p log).state.deals).isSome ∧
           toPayer + toPayee + toAppellant ≤
             getBalance (runtimeFold cfg p log).state.base d.terms.resource courtActor :=
@@ -180,12 +180,26 @@ def apiPins : TestCase := {
         ∀ (p : ReplayPoint) (log : List (Nat × LedgerAction)), p.state.deals = .empty →
         (runtimeFold cfg p log).idx ≤ 2 ^ 64 → ∀ {n : DealId} {d : Deal},
         (runtimeFold cfg p log).state.deals.deal? n = some d →
-        ∀ {now : Turn} {signer : ActorId} {pool : PoolId} {resource : ResourceId}
+        ∀ {now : Turn} {signer : ActorId} {resource : ResourceId}
           {payee appellant : ActorId} {toPayer toPayee toAppellant : Amount},
-        (nextDeals now (.deal (.close n pool resource payee appellant toPayer toPayee
+        (nextDeals now (.deal (.close n resource payee appellant toPayer toPayee
           toAppellant)) signer (runtimeFold cfg p log).state.deals).isSome →
         resource = d.terms.resource ∧ toPayer + toPayee + toAppellant = d.held :=
       @close_pays_what_is_held
+    let _ : ∀ (cfg : RuntimeConfig), CourtGuardedPolicy cfg.policy →
+        ∀ (p : ReplayPoint) (before later : List (Nat × LedgerAction)), p.state.deals = .empty →
+        ∀ {q : ReplayPoint}, q = runtimeFold cfg p before →
+        (runtimeFold cfg q later).idx ≤ 2 ^ 64 → ∀ {n : DealId} {d : Deal},
+        q.state.deals.deal? n = some d → ∀ (place : UInt64) (start : Turn),
+        (∀ m', (runtimeFold cfg q later).state.deals.place? d.terms.pool place = some m' →
+          m'.sits d.opened start = true →
+            ∃ m, q.state.deals.place? d.terms.pool place = some m ∧ m.actor = m'.actor ∧
+              m.sits d.opened start = true) ∧
+        ∀ m, q.state.deals.place? d.terms.pool place = some m → m.sits d.opened start = true →
+          ∃ m', (runtimeFold cfg q later).state.deals.place? d.terms.pool place = some m' ∧
+            m'.actor = m.actor ∧ (m'.sits d.opened start = true ∨
+              ∃ st ∈ runtimeFoldLogged cfg q later, st.signer = m.actor ∧
+                st.action = .deal (.setPlace d.terms.pool place 0)) := @jury_fixed_at_opening
     let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction)
         {n : DealId} {pool : PoolId} {ap : Bool} {seat place period random : UInt64}
         {choice : Side} {resource : ResourceId} {pay : Amount},
@@ -193,8 +207,8 @@ def apiPins : TestCase := {
         runtimeStep cfg es idx st = .ok es' →
         ∃ d r m, es.deals.deal? n = some d ∧ d.round ap = some r ∧
           es.deals.place? d.terms.pool place = some m ∧ m.actor = st.signer ∧
-          m.since.toNat + standingTurns ≤ r.start.toNat ∧
-          pick random n ap seat % r.places.toNat = place.toNat ∧
+          m.since.toNat + standingTurns ≤ d.opened.toNat ∧
+          pick random n ap seat % d.places.toNat = place.toNat ∧
           r.start.toNat / drawTurns + 1 < period.toNat ∧
           st.signer ≠ d.terms.payer ∧ st.signer ≠ d.terms.agent ∧ st.signer ≠ d.terms.payee ∧
           es.deals.ballot? n st.signer = none ∧ es'.deals.ballot? n st.signer = some choice :=

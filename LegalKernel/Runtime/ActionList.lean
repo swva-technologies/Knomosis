@@ -64,7 +64,8 @@ inductive L1Msg where
   | relay (slots : List Stream) (latest : Nat)
   /-- Post the slots of a turn. -/
   | post (turn : Nat) (slots : List Stream)
-  /-- Record the randomness of the next period. -/
+  /-- Record the randomness of the next period, by showing the header of the
+      block that has it. -/
   | draw
   /-- Change the list of seats. -/
   | seat (change : SeatCall)
@@ -75,8 +76,6 @@ structure L1Call where
   caller : EthAddress
   /-- The block, counted from the opening of turn 0. -/
   block : Nat
-  /-- L1's randomness in that block. -/
-  random : Nat
   /-- The base fee of that block, in wei. -/
   baseFee : Nat
   /-- Its blob base fee, in wei. -/
@@ -115,6 +114,8 @@ structure InboxRules where
   bridge : EthAddress
   /-- The hash that draws: of the randomness, the turn and the try. -/
   pick : Nat → Nat → Nat → Nat
+  /-- L1's randomness in each of its blocks, which the block's header shows. -/
+  random : Nat → Nat
   /-- The turns that take no posting, because the ledger's oldest open
       period is too old. -/
   paused : Nat → Bool
@@ -215,10 +216,16 @@ def takesPosting (R : InboxRules) (s : L1Inbox) (c : L1Call) (turn : Nat)
 instance (R : InboxRules) (s : L1Inbox) (c : L1Call) (turn : Nat) (slots : List Stream) :
     Decidable (s.takesPosting R c turn slots) := by unfold takesPosting; infer_instance
 
-/-- Record the randomness of the period after the call's, if nobody has. -/
-def drawn (s : L1Inbox) (c : L1Call) : L1Inbox :=
-  if (s.draws.lookup (periodAt c.block + 1)).isSome then s
-  else { s with draws := (periodAt c.block + 1, c.random) :: s.draws }
+/-- The block of a period whose randomness draws for the next one: an hour
+    after the last turn before the period closed. -/
+def drawBlock (period : Nat) : Nat := turnOpens (period * periodTurns) + 300
+
+/-- Record the randomness of the period after the call's, once its block is
+    there, if nobody has. -/
+def drawn (R : InboxRules) (s : L1Inbox) (c : L1Call) : L1Inbox :=
+  if drawBlock (periodAt c.block) < c.block ∧ s.draws.lookup (periodAt c.block + 1) = none then
+    { s with draws := (periodAt c.block + 1, R.random (drawBlock (periodAt c.block))) :: s.draws }
+  else s
 
 /-- The call to the queue that an address makes. -/
 def queueCall (c : L1Call) (action : Action) (latest : Nat) : InboxCall :=
@@ -232,7 +239,7 @@ def step (R : InboxRules) (s : L1Inbox) (c : L1Call) : L1Inbox :=
   match c.msg with
   | .queue action latest =>
     if queueLane.accepts s.queue.places (queueCall c action latest).entry then
-      { s with queue := s.queue.record queueLane (queueCall c action latest) }.drawn c
+      { s with queue := s.queue.record queueLane (queueCall c action latest) }
     else s
   | .deposit owner resource userAmount poolAmount seedAmount =>
     if c.caller = R.bridge ∧ depositLane.accepts s.depositPlaces (depositEntry c) then
@@ -240,17 +247,17 @@ def step (R : InboxRules) (s : L1Inbox) (c : L1Call) : L1Inbox :=
       { s with
         queue := { s.queue with book }
         deposits := ⟨depositLane.place s.depositPlaces (depositEntry c),
-          ⟨account, resource, userAmount, poolAmount, seedAmount⟩⟩ :: s.deposits }.drawn c
+          ⟨account, resource, userAmount, poolAmount, seedAmount⟩⟩ :: s.deposits }
     else s
   | .relay slots latest =>
     if s.takesRelay R c slots latest then
-      { s with relays := s.relayOf c slots latest :: s.relays }.drawn c
+      { s with relays := s.relayOf c slots latest :: s.relays }
     else s
   | .post turn slots =>
     if s.takesPosting R c turn slots then
-      { s with postings := s.postingOf c turn slots :: s.postings }.drawn c
+      { s with postings := s.postingOf c turn slots :: s.postings }
     else s
-  | .draw => s.drawn c
+  | .draw => s.drawn R c
   | .seat change => { s with seats := changeSeats s.seats c.caller (periodAt c.block) change }
 
 /-- The inbox after `calls`, the oldest first. -/
@@ -308,10 +315,10 @@ theorem ofCalls_induction {R : InboxRules} {P : L1Inbox → Prop} (h_empty : P {
   | cons c calls ih => exact ih _ (h_step s c h_empty)
 
 /-- A draw touches nothing but the draws. -/
-theorem drawn_fields (s : L1Inbox) (c : L1Call) :
-    (s.drawn c).queue = s.queue ∧ (s.drawn c).deposits = s.deposits ∧
-      (s.drawn c).relays = s.relays ∧ (s.drawn c).postings = s.postings ∧
-      (s.drawn c).seats = s.seats := by
+theorem drawn_fields (R : InboxRules) (s : L1Inbox) (c : L1Call) :
+    (s.drawn R c).queue = s.queue ∧ (s.drawn R c).deposits = s.deposits ∧
+      (s.drawn R c).relays = s.relays ∧ (s.drawn R c).postings = s.postings ∧
+      (s.drawn R c).seats = s.seats := by
   unfold drawn; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- The deposits' lane after a call. -/
@@ -321,17 +328,17 @@ theorem depositPlaces_step (R : InboxRules) (s : L1Inbox) (c : L1Call) :
   unfold step
   split
   · split
-    · exact .inl (by simp only [depositPlaces, drawn_fields])
+    · exact .inl (by simp only [depositPlaces])
     · exact .inl rfl
   · split
     · next h =>
       refine .inr ?_
-      simp only [depositPlaces, drawn_fields, List.map_cons] at h ⊢
+      simp only [depositPlaces, List.map_cons] at h ⊢
       rw [Lane.record, ite_eq_left h.2]
     · exact .inl rfl
   iterate 2
     · split
-      · exact .inl (by simp only [depositPlaces, drawn_fields])
+      · exact .inl (by simp only [depositPlaces])
       · exact .inl rfl
   · exact .inl (by simp only [depositPlaces, drawn_fields])
   · exact .inl rfl
@@ -347,14 +354,14 @@ theorem queuePlaces_step (R : InboxRules) (s : L1Inbox) (c : L1Call) :
     split
     · next h =>
       refine .inr ⟨action, latest, h_msg, ?_⟩
-      simp only [drawn_fields, Inbox.record, ite_eq_left h, Lane.record]; rfl
+      simp only [Inbox.record, ite_eq_left h, Lane.record]; rfl
     · exact .inl rfl
   · split
-    · exact .inl (by simp only [drawn_fields]; rfl)
+    · exact .inl rfl
     · exact .inl rfl
   iterate 2
     · split
-      · exact .inl (by simp only [drawn_fields])
+      · exact .inl rfl
       · exact .inl rfl
   · exact .inl (by simp only [drawn_fields])
   · exact .inl rfl
@@ -368,14 +375,14 @@ theorem relays_step (R : InboxRules) (s : L1Inbox) (c : L1Call) :
   split
   iterate 2
     · split
-      · exact .inl (by simp only [drawn_fields])
+      · exact .inl rfl
       · exact .inl rfl
   · next slots latest h_msg =>
     split
-    · next h => exact .inr ⟨slots, latest, h_msg, h, by simp only [drawn_fields]⟩
+    · next h => exact .inr ⟨slots, latest, h_msg, h, rfl⟩
     · exact .inl rfl
   · split
-    · exact .inl (by simp only [drawn_fields])
+    · exact .inl rfl
     · exact .inl rfl
   · exact .inl (by simp only [drawn_fields])
   · exact .inl rfl
@@ -416,16 +423,11 @@ private theorem late_place (lane : Lane) (placed : List Placement) (e : InboxEnt
 private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn : Nat}
     (h : turnCloses turn ≤ c.block) : SameTurn turn s (step R s c) := by
   have same : SameTurn turn s s := ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, rfl, fun _ => rfl, rfl⟩
-  have draws (t : L1Inbox) (h : SameTurn turn s t) : SameTurn turn s (t.drawn c) := by
-    unfold drawn; split
-    · exact h
-    · exact ⟨h.queued, h.actions, h.deposited, h.ids, h.relayed, h.batches, h.posted⟩
   unfold step
   split
   · next action latest _ =>
     split
     · next h_takes =>
-      refine draws _ ?_
       have h_late := late_place queueLane s.queue.places (queueCall c action latest).entry h
       have h_queue : (s.queue.record queueLane (queueCall c action latest)).queue =
           ⟨queueLane.place s.queue.places (queueCall c action latest).entry,
@@ -442,8 +444,7 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
         · simpa using fun h => absurd h h_late
     · exact same
   · split
-    · refine draws _ ?_
-      have h_late := late_place depositLane s.depositPlaces (depositEntry c) h
+    · have h_late := late_place depositLane s.depositPlaces (depositEntry c) h
       refine ⟨rfl, fun _ => rfl, ?_, fun slot => ?_, rfl, fun _ => rfl, rfl⟩
       · show (if _ then _ else 0) + _ = _
         rw [ite_eq_right h_late, Nat.zero_add]; rfl
@@ -452,8 +453,7 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
     · exact same
   · next slots latest _ =>
     split
-    · refine draws _ ?_
-      have h_late : (s.relayOf c slots latest).place.turn ≠ turn :=
+    · have h_late : (s.relayOf c slots latest).place.turn ≠ turn :=
         late_place relayLane s.relayPlaces (relayEntry c slots latest) h
       refine ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, ?_, fun slot => ?_, rfl⟩
       · show (if _ then _ else 0) + _ = _
@@ -464,7 +464,7 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
   · next t slots _ =>
     split
     · next h_takes =>
-      refine draws _ ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, rfl, fun _ => rfl, ?_⟩
+      refine ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, rfl, fun _ => rfl, ?_⟩
       have h_other : t ≠ turn := fun h_eq => by
         have := h_takes.2.1
         rw [h_eq] at this
@@ -472,7 +472,7 @@ private theorem sameTurn_step (R : InboxRules) (s : L1Inbox) (c : L1Call) {turn 
       simp only [postedIn]
       rw [List.find?_cons_of_neg (by simp [postingOf, h_other])]
     · exact same
-  · exact draws _ same
+  · unfold drawn; split <;> exact ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, rfl, fun _ => rfl, rfl⟩
   · exact ⟨rfl, fun _ => rfl, rfl, fun _ => rfl, rfl, fun _ => rfl, rfl⟩
 
 /-- **Once a turn has closed, nothing changes its list.**  What the turn
@@ -524,20 +524,20 @@ theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
   | cons c calls ih =>
     intro s t ⟨h_queue, h_deposits, h_relays⟩
     rw [List.filter_cons]
-    obtain ⟨caller, block, random, baseFee, blobBaseFee, msg⟩ := c
+    obtain ⟨caller, block, baseFee, blobBaseFee, msg⟩ := c
     cases msg with
     | queue action latest =>
       refine ih _ _ ?_
       simp only [step, h_queue]
       split
-      · simp only [drawn_fields, h_deposits, h_relays, and_self]
+      · simp only [h_deposits, h_relays, and_self]
       · exact ⟨h_queue, h_deposits, h_relays⟩
     | deposit owner resource userAmount poolAmount seedAmount =>
       refine ih _ _ ?_
       have h_places : s.depositPlaces = t.depositPlaces := by simp only [depositPlaces, h_deposits]
       simp only [step, h_queue, h_places, h_deposits]
       split
-      · simp only [drawn_fields, h_relays, and_self]
+      · simp only [h_relays, and_self]
       · exact ⟨h_queue, h_deposits, h_relays⟩
     | relay slots latest =>
       refine ih _ _ ?_
@@ -547,13 +547,13 @@ theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
       have h_places : s.relayPlaces = t.relayPlaces := by simp only [relayPlaces, h_relays]
       simp only [step, takesRelay, h_batch, h_places]
       split
-      · simp only [drawn_fields, h_queue, h_deposits, h_relays, and_self]
+      · simp only [h_queue, h_deposits, h_relays, and_self]
       · exact ⟨h_queue, h_deposits, h_relays⟩
     | post turn slots =>
       refine ih _ _ ?_
       simp only [step]
       split
-      · simp only [drawn_fields, h_queue, h_deposits, h_relays, and_self]
+      · simp only [h_queue, h_deposits, h_relays, and_self]
       · exact ⟨h_queue, h_deposits, h_relays⟩
     | draw => exact ih _ _ (by simp only [step, drawn_fields, h_queue, h_deposits, h_relays, and_self])
     | seat change => exact ih _ _ ⟨h_queue, h_deposits, h_relays⟩
@@ -842,12 +842,11 @@ theorem posted_by_holder (R : InboxRules) (calls : List L1Call) :
     split
     iterate 3
       · split
-        · simp only [drawn_fields]; exact ⟨h_old, h_once⟩
+        · exact ⟨h_old, h_once⟩
         · exact ⟨h_old, h_once⟩
     · next turn slots h_msg =>
       split
       · next h_takes =>
-        simp only [drawn_fields]
         obtain ⟨h_opens, h_closes, _, h_holder, h_new, _⟩ := h_takes
         refine ⟨fun p hp => ?_, ?_⟩
         · rcases List.mem_cons.mp hp with rfl | hp
@@ -892,40 +891,48 @@ def runsIn (s : L1Inbox) (turn : Nat) : List (Nat × ListEntry) :=
 def actionList (s : L1Inbox) (turns : Nat) : List (Nat × ListEntry) :=
   (List.range turns).flatMap s.runsIn
 
-/-- **A draw is recorded in the period before its own.** -/
-theorem draws_by_call (R : InboxRules) (calls : List L1Call) :
-    ∀ d ∈ (ofCalls R calls).draws, ∃ c ∈ calls, periodAt c.block + 1 = d.1 ∧ c.random = d.2 := by
+/-- **Nobody chooses a draw.**  What draws for a period is the randomness of
+    one block of the period before, whoever shows that block, and whatever
+    else is called when.  It is there an hour after the last turn before had
+    closed, and recorded before the period begins. -/
+@[headline "JL" "Nobody chooses the random number"]
+theorem draw_from_fixed_block (R : InboxRules) (calls : List L1Call) {period random : Nat}
+    (h : (period, random) ∈ (ofCalls R calls).draws) :
+    ∃ before, period = before + 1 ∧ random = R.random (drawBlock before) ∧
+      ∃ c ∈ calls, drawBlock before < c.block ∧ c.block < turnOpens (period * periodTurns) := by
   suffices ∀ (calls : List L1Call) (s : L1Inbox), ∀ d ∈ (calls.foldl (step R) s).draws,
-      d ∈ s.draws ∨ ∃ c ∈ calls, periodAt c.block + 1 = d.1 ∧ c.random = d.2 from
-    fun d hd => (this calls {} d hd).resolve_left nofun
+      d ∈ s.draws ∨ ∃ c ∈ calls, d = (periodAt c.block + 1, R.random (drawBlock (periodAt c.block))) ∧
+        drawBlock (periodAt c.block) < c.block from by
+    obtain ⟨c, h_c, h_eq, h_block⟩ := (this calls {} _ h).resolve_left nofun
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj h_eq
+    refine ⟨_, rfl, rfl, c, h_c, h_block, ?_⟩
+    unfold periodAt turnOpens periodTurns turnBlocks
+    omega
   intro calls
   induction calls with
   | nil => exact fun _ _ h => .inl h
   | cons c calls ih =>
     intro s d hd
-    have h_drawn {t : L1Inbox} (h : d ∈ (t.drawn c).draws) (h_t : t.draws = s.draws) :
-        d ∈ s.draws ∨ ∃ c' ∈ c :: calls, periodAt c'.block + 1 = d.1 ∧ c'.random = d.2 := by
-      unfold drawn at h
-      split at h
-      · exact .inl (h_t ▸ h)
-      · rcases List.mem_cons.mp h with rfl | h
-        · exact .inr ⟨c, List.mem_cons_self, rfl, rfl⟩
-        · exact .inl (h_t ▸ h)
     rcases ih _ d hd with h | ⟨c', h_c, h⟩
     · unfold step at h
-      split at h <;> (try split at h) <;> first
-        | exact h_drawn h rfl
-        | exact .inl h
+      split at h <;> (try split at h) <;> try exact .inl h
+      unfold drawn at h
+      split at h
+      · next h_new =>
+        rcases List.mem_cons.mp h with rfl | h
+        · exact .inr ⟨c, List.mem_cons_self, rfl, h_new.1⟩
+        · exact .inl h
+      · exact .inl h
     · exact .inr ⟨c', List.mem_cons_of_mem _ h_c, h⟩
 
-/-- **A ballot the ledger runs names the randomness L1 drew**, and L1 drew it
-    in the period before the one the ballot names. -/
+/-- **A ballot the ledger runs names the randomness of the block** that draws
+    for the period the ballot names. -/
 @[api] theorem ballot_names_l1_draw (R : InboxRules) (calls : List L1Call) (turns : Nat)
     {position : Nat} {e : ListEntry} (h : (position, e) ∈ (ofCalls R calls).actionList turns)
     {record : List L1Deposit} {es : ExtendedState} {st : LedgerAction}
     (h_st : e.action? record es = some st) {period : Nat} {random : UInt64}
     (h_named : namedDraw? st.action = some (period, random)) :
-    ∃ c ∈ calls, periodAt c.block + 1 = period ∧ UInt64.ofNat c.random = random := by
+    ∃ before, period = before + 1 ∧ random = UInt64.ofNat (R.random (drawBlock before)) := by
   obtain ⟨turn, _, h⟩ := List.mem_flatMap.mp h
   obtain ⟨_, _, h⟩ := List.mem_map.mp h
   obtain ⟨_, rfl⟩ := Prod.mk.inj h
@@ -934,8 +941,9 @@ theorem draws_by_call (R : InboxRules) (calls : List L1Call) :
     Option.map_eq_some_iff] at h_true
   obtain ⟨_, x, h_x, rfl⟩ := h_true
   obtain ⟨before, after, h_draws, _⟩ := List.lookup_eq_some_iff.mp h_x
-  obtain ⟨c, h_c, h_period, h_random⟩ := draws_by_call R calls (period, x) (by simp [h_draws])
-  exact ⟨c, h_c, h_period, congrArg UInt64.ofNat h_random⟩
+  obtain ⟨before', h_period, h_random, _⟩ :=
+    draw_from_fixed_block R calls (period := period) (random := x) (by simp [h_draws])
+  exact ⟨before', h_period, congrArg UInt64.ofNat h_random⟩
 
 /-- Every entry of the queue acts for an account the inbox gave out. -/
 private theorem queue_given (R : InboxRules) (calls : List L1Call)

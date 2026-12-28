@@ -8,7 +8,7 @@
 -/
 
 /-
-LegalKernel.Test.Tools.AuditBinaries — self-tests for the non-Lex audit
+LegalKernel.Test.Tools.AuditBinaries — self-tests for the audit
 binaries (`count_sorries`, `naming_audit`, `stub_audit`,
 `deferral_audit`).
 

@@ -22,7 +22,6 @@ definition.
 
 import LegalKernel.Kernel
 import LegalKernel.Conservation
-import Lex.DSL.PreGrammar
 
 namespace LegalKernel
 namespace Laws
@@ -40,8 +39,8 @@ def maxRecipientsPerBulkAction : Nat := 256
     this list, so the order has to be a function of
     `(state, action)` rather than of anything a caller supplies.
 
-    **Four consumers, one definition.**  Both bulk laws' `apply_impl`
-    (and their `lexlaw` mirrors), the fault proof's
+    **Four consumers, one definition.**  Both bulk laws' `apply_impl`,
+    the fault proof's
     `FaultProof.Action.stateWriteCells`, and `Events.affectedActors`
     all *call* this rather than re-deriving it.  Each of the other
     three used to spell its own filter, so the cells a bulk step
@@ -89,36 +88,9 @@ def bulkRecipients (s : State) (r : ResourceId) (excluded : ActorId) :
     List (ActorId × Amount) :=
   (s.balances[r]?.getD ∅).toList.filter (fun kv => kv.1 != excluded && kv.2 != 0)
 
-/-- The bulk-action recipient bound, as a state predicate.
-
-    `@[lex_pre]` because both bulk laws name it in their `lex_pre`
-    clause and the §7.2 grammar admits a user predicate only when it
-    is tagged.  The tag's contract is that the predicate is decidable
-    via `inferInstance` for in-grammar arguments, which
-    `BulkBounded.decidable` below supplies. -/
-@[lex_pre]
+/-- The bulk-action recipient bound, as a state predicate. -/
 def BulkBounded (s : State) (r : ResourceId) (excluded : ActorId) : Prop :=
   (bulkRecipients s r excluded).length ≤ maxRecipientsPerBulkAction
-
-/-! ### The `@[lex_pre]` tag really fires
-
-Checked at elaboration time rather than asserted, because the tag is
-easy to get silently wrong: it records FULLY-QUALIFIED names while the
-Lex walker runs on surface syntax before elaboration, so a `lex_pre`
-clause spelling the short form falls through to L003 with no error —
-just a warning someone would have to read the build log to notice.
-`BulkBounded` is the first declaration on this project to carry the
-tag, so nothing else would catch a regression here.
-
-A build failure is the right severity: an untagged predicate makes both
-bulk laws warn, and CI fails on any Lean warning. -/
-
-open Lean Elab Command in
-run_cmd do
-  unless LegalKernel.DSL.Lex.isLexPreTagged (← getEnv)
-      `LegalKernel.Laws.BulkBounded do
-    throwError "BulkBounded lost its @[lex_pre] tag: both bulk laws' \
-                `lex_pre` clauses will emit L003, and CI fails on warnings"
 
 /-- Decidable, so it composes into a `Transition.decPre` built by
     `inferInstance` like every other precondition on this project. -/

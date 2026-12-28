@@ -54,7 +54,7 @@ open LegalKernel.Tools (readFileSafe)
     ascription rule is about *test* bindings, and a `let _ := @f` in
     production code is ordinary term-level code, not a broken pin. -/
 def searchRoots : List String :=
-  ["LegalKernel/Test", "Lex/Test"]
+  ["LegalKernel/Test"]
 
 /-- Drop leading and trailing ASCII whitespace. -/
 def strip (s : String) : String := s.trimAscii.toString

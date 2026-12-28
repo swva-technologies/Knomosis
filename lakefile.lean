@@ -24,7 +24,7 @@ package knomosis where
   -- Lockstep with the Rust workspace version
   -- (`runtime/Cargo.toml`'s `[workspace.package] version`).  Bumped
   -- on every PR per the patch-version-bump policy in `CLAUDE.md`.
-  version := v!"0.14.68"
+  version := v!"0.14.72"
   -- `verification/` builds this package with another toolchain, and
   -- names a directory of its own for that.
   buildDir := ((get_config? buildDir).map System.FilePath.mk).getD defaultBuildDir
@@ -46,25 +46,6 @@ package knomosis where
     ⟨`linter.unusedVariables, true⟩,
     ⟨`linter.missingDocs, true⟩
   ]
-  -- Workstream LX (LX.1): register the action-index registry and
-  -- the codegen-input directory as extra build dependencies so
-  -- `lake build` re-fires when either changes.  Without this,
-  -- editing the registry alone wouldn't trigger a rebuild and the
-  -- `lex_lint` / `lex_codegen --check` gates would run against
-  -- stale state in incremental builds.
-  extraDepTargets := #[`lexIndexRegistry, `lexCodegenInputs]
-
-/-- LX.1: the action-index registry file as an input dependency.
-    Lake re-fires every dependent target when the registry's
-    bytes change. -/
-input_file lexIndexRegistry where
-  path := "Lex/IndexRegistry.txt"
-
-/-- LX.1: the codegen-input directory as an input dependency.
-    Lake re-fires every dependent target when any file in the
-    directory changes. -/
-input_dir lexCodegenInputs where
-  path := "Lex/Inputs"
 
 /-- AR.10 — default fallback static library for the hash-adaptor C
     ABI symbols (`knomosis_hash_bytes`, `knomosis_hash_stream`,
@@ -76,16 +57,7 @@ input_dir lexCodegenInputs where
     implementation is linked.  Production deployments override the
     symbols by linking a real BLAKE3-256 (or keccak256)
     implementation library AHEAD of this fallback in their link
-    order.
-
-    The macro elaborator (which evaluates Lean code at compile
-    time, including some macros that call `Runtime.Hash.*`) never
-    reaches `hashBytes` / `hashStream` / `hashImplementationIdentifier`
-    on the @[extern] path: deployment-manifest hashing in
-    `Lex/DSL/Deployment.lean` deliberately binds to the Lean
-    fallback `hashStreamFallback` so the macro is independent of
-    link-time configuration.  This keeps the `extern_lib` purely a
-    runtime concern. -/
+    order. -/
 extern_lib knomosisHashFallback (pkg : NPackage __name__) := do
   -- Opt-in keccak-linked cross-stack verification build: when
   -- `KNOMOSIS_HASH_BACKEND=keccak256`, link the pre-built
@@ -155,23 +127,6 @@ extern_lib knomosisVerifyFallback (pkg : NPackage __name__) := do
 @[default_target]
 lean_lib LegalKernel where
   roots := #[`LegalKernel]
-
-/-- Workstream LX — the Lex programming language.  Houses the
-    Lex DSL macros (`Lex.DSL.*`), the demonstration example
-    `Lex.Examples.ExampleLex`, and (via separate `lean_lib`
-    declarations below) the audit-binary tooling.  The
-    runtime-relevant surface re-exports from `Lex.lean`. -/
-@[default_target]
-lean_lib Lex where
-  roots := #[`Lex]
-
-/-- LX.37 — example deployment manifests.  Non-TCB; demonstrates
-    the `deployment` macro's full surface (LX.31 / LX.32 / LX.33)
-    and serves as the M3 acceptance gate.  See
-    `Deployments/Examples/UsdClearing.lean`. -/
-@[default_target]
-lean_lib Deployments where
-  roots := #[`Deployments]
 
 /-- Test driver: a thin executable that imports every test module and
     fails (non-zero exit) if any property check raises. `lake test`
@@ -282,8 +237,8 @@ lean_exe event_decode_oracle where
     exists, so reordering hypotheses or weakening a conclusion still
     elaborates and the test still reports PASS.
 
-    This gate flags the unascribed form under `LegalKernel/Test/**`
-    and `Lex/Test/**`, with no allowlist (QG.4 ascribed the historical
+    This gate flags the unascribed form under `LegalKernel/Test/**`,
+    with no allowlist (QG.4 ascribed the historical
     pins and deleted it).
 
     Exit semantics:
@@ -406,9 +361,8 @@ lean_exe consumer_report where
 
 /-- AR.9 / M-10 — production-import-of-test-module audit.  Scans
     every `.lean` file in the production source roots
-    (`LegalKernel/`, `Lex/`, `Tools/`, `Deployments/`, plus the
-    top-level driver files) for `import LegalKernel.Test.*`,
-    `import Lex.Test.*`, or `import Tools.Test.*` lines.  Any
+    (`LegalKernel/`, `Tools/`, plus the top-level driver files) for
+    `import LegalKernel.Test.*` or `import Tools.Test.*` lines.  Any
     match is reported as a CI-blocking violation.
 
     The historical hazard this closes: `LegalKernel/Test/MockCrypto.lean`
@@ -423,76 +377,4 @@ lean_exe consumer_report where
 @[default_target]
 lean_exe mock_import_audit where
   root := `Tools.MockImportAudit
-  supportInterpreter := true
-
-/-- Workstream LX (LX.4) — shared utilities consumed by the Lex
-    audit binaries (`lex_lint`, `lex_codegen`, `lex_diff`,
-    `lex_format`).  Provides the `LawDecl` Lean structure mirroring
-    `docs/dev_history/lex_implementation_plan.md` §5.2's JSON schema, registry
-    parsing, the JSON codec, and the `Diagnostic` record + uniform
-    formatter (§18.1). -/
-lean_lib LexCommon where
-  roots := #[`Lex.Tools.Common]
-
-/-- Workstream LX — make `Lex.Tools.Lint`, `Lex.Tools.Codegen`,
-    `Lex.Tools.Diff`, and `Lex.Tools.Format` importable as a
-    library (e.g. by test files in `Lex/Test/Tools/`).  The
-    `def main` entry-point glue lives in
-    `Lex/Bin/{Lint,Codegen,Diff,Format}.lean`, NOT in these
-    library modules; the library contains only the helper
-    functions, renderers, and type definitions. -/
-lean_lib LexAudit where
-  roots := #[`Lex.Tools.Lint, `Lex.Tools.Codegen, `Lex.Tools.Diff, `Lex.Tools.Format]
-
-/-- Workstream LX (LX.5) — the `lex_lint` audit binary.  Walks
-    `LegalKernel/Laws/`, `Lex/Examples/`, and `Deployments/` (M3),
-    parses every `.lean` file's `law` and `deployment`
-    declarations, and emits diagnostics for the §13.1 rule
-    violations.  CI runs this as a fast-fail gate after
-    `lake build`.
-
-    The `def main` entry-point glue lives at `Lex/Bin/Lint.lean`
-    (which imports `Lex.Tools.Lint`); this lets test files import
-    `Lex.Tools.Lint`'s helpers without colliding with
-    `Lex.Tools.Codegen`'s top-level `main`. -/
-@[default_target]
-lean_exe lex_lint where
-  root := `Lex.Bin.Lint
-  supportInterpreter := true
-
-/-- Workstream LX (LX.17 – LX.20) — the `lex_codegen` build-time
-    codegen binary.  Reads every JSON file under
-    `Lex/Inputs/`, sorts by `action_index`, and (in
-    M1's additive mode) appends new constructors / branches inside
-    `-- BEGIN LEX-GENERATED` / `-- END LEX-GENERATED` fences in the
-    four cross-module artefacts (`Authority/Action.lean`,
-    `Encoding/Action.lean`, `Events/Extract.lean`,
-    `Authority/SignedAction.lean`).  CI runs `lake exe lex_codegen
-    --check` to verify the committed files match generated.
-
-    The `def main` entry-point glue lives at
-    `Lex/Bin/Codegen.lean` (mirrors `lex_lint`). -/
-@[default_target]
-lean_exe lex_codegen where
-  root := `Lex.Bin.Codegen
-  supportInterpreter := true
-
-/-- Workstream LX (LX.34 / LX.35) — the `lex_diff` semantic-diff
-    binary.  Compares two trees of codegen-input JSON files and
-    emits a per-law / per-deployment diff.  Used by reviewers
-    walking PRs that mutate Lex laws, and by CI to gate
-    governance-critical changes (L007 mismatched version-bump,
-    L016 missing refinement proof). -/
-@[default_target]
-lean_exe lex_diff where
-  root := `Lex.Bin.Diff
-  supportInterpreter := true
-
-/-- Workstream LX (LX.36) — the `lex_format` pretty-printer.
-    Reads a Lex law / deployment file, normalises clause order
-    + indentation + trailing whitespace, and emits the canonical
-    form to stdout.  Idempotent: format-then-format = format. -/
-@[default_target]
-lean_exe lex_format where
-  root := `Lex.Bin.Format
   supportInterpreter := true

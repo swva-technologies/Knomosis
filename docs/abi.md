@@ -391,25 +391,25 @@ settle round fromResource account out       →  CBE-uint(34) ++ CBE-uint(round)
                                                CBE-uint(fromResource) ++
                                                CBE-uint(account) ++ CBE-amount(out)
 
-openPool pool maxDeal maxOpen       →  CBE-uint(35) ++ CBE-uint(pool) ++
-                                       CBE-amount(maxDeal) ++ CBE-amount(maxOpen)
+openPool pool resource maxDeal      →  CBE-uint(35) ++ CBE-uint(pool) ++
+                                       CBE-uint(resource) ++ CBE-amount(maxDeal)
 setPlace pool place juror           →  CBE-uint(36) ++ CBE-uint(pool) ++
                                        CBE-uint(place) ++ CBE-uint(juror; 0 for nobody)
 openDeal number terms               →  CBE-uint(37) ++ CBE-uint(number) ++ terms
-accept deal pool                    →  CBE-uint(38) ++ deal ++ CBE-uint(pool)
-offer deal pool share file resource deposit  →
-  CBE-uint(39) ++ deal ++ CBE-uint(pool) ++ CBE-amount(share) ++
-  CBE-bstr(file) ++ CBE-uint(resource) ++ CBE-amount(deposit)
+accept deal                         →  CBE-uint(38) ++ deal
+offer deal share file resource deposit  →
+  CBE-uint(39) ++ deal ++ CBE-amount(share) ++ CBE-bstr(file) ++
+  CBE-uint(resource) ++ CBE-amount(deposit)
 ballot deal pool onAppeal seat place period random choice resource pay  →
   CBE-uint(40) ++ deal ++ CBE-uint(pool) ++ CBE-uint(onAppeal: 0 or 1) ++
   CBE-uint(seat) ++ CBE-uint(place) ++ CBE-uint(period) ++ CBE-uint(random) ++
   CBE-uint(choice: 0 payer, 1 payee) ++ CBE-uint(resource) ++ CBE-amount(pay)
-appeal deal pool resource bond      →  CBE-uint(41) ++ deal ++ CBE-uint(pool) ++
-                                       CBE-uint(resource) ++ CBE-amount(bond)
-close deal pool resource payee appellant toPayer toPayee toAppellant  →
-  CBE-uint(42) ++ deal ++ CBE-uint(pool) ++ CBE-uint(resource) ++
-  CBE-uint(payee) ++ CBE-uint(appellant) ++ CBE-amount(toPayer) ++
-  CBE-amount(toPayee) ++ CBE-amount(toAppellant)
+appeal deal resource bond           →  CBE-uint(41) ++ deal ++ CBE-uint(resource) ++
+                                       CBE-amount(bond)
+close deal resource payee appellant toPayer toPayee toAppellant  →
+  CBE-uint(42) ++ deal ++ CBE-uint(resource) ++ CBE-uint(payee) ++
+  CBE-uint(appellant) ++ CBE-amount(toPayer) ++ CBE-amount(toPayee) ++
+  CBE-amount(toAppellant)
 
 deal    →  CBE-uint(payer) ++ CBE-uint(number)
 terms   →  CBE-bstr(text) ++ CBE-uint(resource) ++ CBE-uint(payer) ++
@@ -454,7 +454,7 @@ A deal is named by its payer's account and that account's number for it.
 `text` and `file` are hashes of 32 bytes, and nothing on the ledger reads
 what they are of.  `fallback` is the payee's part if nobody decides, `last`
 the turn from which the deal ends without a case, and `minPay` the least that a
-juror gets for a ballot.  An `openDeal` holds the amount and the dearest
+juror of the first jury gets for a ballot.  An `openDeal` holds the amount and the dearest
 first jury in the court, whose account is 2.  A deal that a room pays for is
 opened by enacting a proposal with effect 3, and its payer is the room's
 treasury.  Every amount a deal action moves is one of its fields, and has to
@@ -465,7 +465,7 @@ blob slot and in its fault-proof leaf, where `DealSteps.sol` reads them.
 A `ballot` names what L1 drew for the period that its jury is drawn by:
 `random` is the lowest 8 bytes of `KnomosisInbox.drawOf(period)`.  An entry
 of L1's list whose ballot names another number, a period without a draw or
-one 32 or more periods before the entry's own holds no action.
+one 48 or more periods before the entry's own holds no action.
 
 The `Action.withdraw` `recipientL1` field is encoded as a
 **lossless 20-byte CBE bytestring** (the big-endian byte form of
@@ -774,14 +774,14 @@ defines.
 | 32 | `SellBudget(uint64 units` |
 | 33 | `SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut` |
 | 34 | `SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut` |
-| 35 | `OpenPool(uint64 pool,uint256 largestDeal,uint256 mostOpen` |
+| 35 | `OpenPool(uint64 pool,uint64 resource,uint256 largestDeal` |
 | 36 | `SetPlace(uint64 pool,uint64 place,uint64 juror` |
 | 37 | `OpenDeal(uint64 deal,` *terms* |
-| 38 | `AcceptDeal(uint64 payer,uint64 deal,uint64 pool` |
-| 39 | `OfferSplit(uint64 payer,uint64 deal,uint64 pool,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit` |
+| 38 | `AcceptDeal(uint64 payer,uint64 deal` |
+| 39 | `OfferSplit(uint64 payer,uint64 deal,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit` |
 | 40 | `CastBallot(uint64 payer,uint64 deal,uint64 pool,bool onAppeal,uint64 seat,uint64 place,uint64 period,uint64 random,string choice,uint64 resource,uint256 pay` (`payer` or `payee`) |
-| 41 | `AppealRuling(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint256 bond` |
-| 42 | `CloseDeal(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant` |
+| 41 | `AppealRuling(uint64 payer,uint64 deal,uint64 resource,uint256 bond` |
+| 42 | `CloseDeal(uint64 payer,uint64 deal,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant` |
 
 *rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64
@@ -984,6 +984,7 @@ the client must drain.
 | `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.3) that has L1 pay it, in hex |
 | `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.3), in hex |
 | `16` owed | an account (u64, 0 for none), how many payments to leave out (u64), the account's owner (20 bytes), then deposits, each a turn (u64), its slot there (u64), and the action, a length (u32) and its bytes in the short form | the root of the last settled state in hex, then a line for each of the next 32 payments of the exit (§13.4), or none if there are no more; those for deposits come last: `balance`, `budget`, `order`, `deal` or `deposit`, the resource, the amount, and the bridge's whole call in hex, with spaces between |
+| `17` outlook | CBE `SignedAction`, whose signature may be 65 zero bytes | whether it would run now, as JSON (below) |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -991,6 +992,21 @@ asked for are still being worked out.  A refused submission's text is
 `NonceSpent`, `InsufficientBudget`, `PastLimits` (§10.2.2), `FalseDraw` (§5.1) or `NotAdmissible`, or, with
 status `3`, `NoTurnOpen`, `TurnFull` or `RelayOnly`.  A request frame longer
 than 512 KiB ends the process with exit 1.
+
+**Whether an action would run.**  `outlook` runs nothing and logs nothing
+(`LegalKernel/Runtime/Question.lean`).  Its answer is
+`{"runs", "turn", "charge", "conditions"}`: whether every condition holds, the
+open turn, and what the action would be charged, in budget units.  A condition is `{"name", "text", "holds", "values", "change"}`: the name of
+one check of the ledger, its sentence in English, whether it holds, the values
+that it compares, each `{"label", "value"}` with a decimal string or `null` for
+something that never happened, and the values with which it would hold, empty if
+it does or if no single value does it.  `question_right` proves that `runs`, for
+an action whose signature is good, says what running it then does.  While no turn is open to the action, the reply is that of a submission: status
+`3` with `NoTurnOpen` or `TurnFull`.  An action that has to be relayed needs no
+open turn, and is answered as if a relayer had sent it.  Of a kind that the
+ledger does not take, the only condition given is `takesIt`.  The signature is not
+judged, so whoever is about to sign can ask first, with 65 zero bytes in its
+place.
 
 **Following L1.**  `follow` gives the process everything L1 has of a turn
 before a slot (`LegalKernel/Runtime/Follow.lean`).  When a turn opens that
@@ -1675,8 +1691,10 @@ offset  size  field
 ```
 
 With 2 in the first byte the other 8 are a withdrawal's number: the host then
-sends one `WITHDRAWAL` frame and closes the connection.  Everybody else gets
-frames until they leave:
+sends one `WITHDRAWAL` frame and closes the connection.  With 3 they are the
+length of a CBE `SignedAction`, at most 2,048, whose bytes follow; its signature
+may be 65 zero bytes.  The host then sends one `OUTLOOK` frame and closes the
+connection.  Everybody else gets frames until they leave:
 
 ```text
 offset  size  field
@@ -1694,6 +1712,7 @@ offset  size  field
 | `2` | `BACK` | forget everything after it; what replaces it follows | empty |
 | `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes), 0 if nobody can post in it.  Live streams alone have it: at their start and whenever it changes |
 | `4` | `WITHDRAWAL` | the withdrawal's number, in place of an entry | the call that has L1 pay it (§13.3); empty while no settled period has it |
+| `5` | `OUTLOOK` | 0, in place of an entry | whether the action would run now, as JSON (§8.2); empty if the bytes are no action |
 
 An event is a CBE uint head with its constructor tag, then its fields in
 declaration order (`LegalKernel/Encoding/Event.lean`; tags in §5.3).  Tag 11
@@ -2289,9 +2308,6 @@ resourceId, uint256 amount)`, the first three indexed, says so.  Lean's model is
     `declareLocalPolicy` / `revokeLocalPolicy` Action ctors at
     frozen indices 15 / 16 and the matching `localPolicyDeclared` /
     `localPolicyRevoked` Event ctors at indices 11 / 12).
-  * `docs/dev_history/lex_implementation_plan.md` (Workstream LX — `lexlaw`
-    macro, `deployment` macro, `lex_diff` / `lex_format` audit
-    binaries).
   * `docs/fault_proof_design.md` — the state tree and the step contract.
 
 ## 15. Actions, claims and refutations on L1
@@ -2321,8 +2337,9 @@ the name says otherwise.
 | `RELEASE_BLOCKS` | 7,200 | how long after a close a bond stays locked, 1 day |
 | `PAID_BLOCKS` | 600 | a claim that is complete so soon after its period closed is paid, 2 hours |
 | `OPEN_PERIODS` | 128 | a period this far past the oldest unsettled one records nothing |
-| `DRAW_PERIODS` | 32 | the draws a ballot may name: of its own period and the 31 before |
-| `RING_PERIODS` | 160 | periods whose records L1 keeps, the sum of those two |
+| `DRAW_BLOCK` | 300 | the block of a period whose randomness draws for the next one |
+| `DRAW_PERIODS` | 48 | the draws a ballot may name: of its own period and the 47 before |
+| `RING_PERIODS` | 176 | periods whose records L1 keeps, the sum of those two |
 | `SEGMENT_SLOTS` | 4 | slots one refutation runs |
 | `TURN_SLOTS` | 3,272 | slots of a turn |
 
@@ -2386,8 +2403,11 @@ corpus.
     block's base fee: a node runs a call without a gas price at zero),
     `accountOf(address) view returns (uint64)`,
     `hasDeposit(uint256 turn, uint256 first, Deposit) view returns (bool)` (§13.4)
-  * `draw()` — draws the holders of the next period from L1's randomness,
-    if no posting has.
+  * `draw(bytes header)` — draws for the next period: `header` is the RLP
+    header of block 300 of this one, whose `prevrandao` is the draw.  Anybody
+    may call it once that block is there; it reverts with `WrongHeader` for
+    any other block (L1 keeps block hashes for it, EIP-2935) and with
+    `NothingToDraw` where the draw is made.
   * `repost(uint256 period, bool restart, Relay[] relays, Posting[] postings)` — proves the
     blobs of the transaction are the ones a period posted, so that it can
     be claimed again after its blobs expired.
@@ -2594,17 +2614,8 @@ this section.
 
 Constructor indices are pinned by the AR.5 regression tests
 (`LegalKernel/Test/Encoding/Action.lean` and
-`LegalKernel/Test/Authority/Action.lean`); the
-`naming_audit` + `lex_lint` gates enforce that no Lean rename
-silently re-grouping these indices.
-
-> **Two index spaces.**  `Lex/IndexRegistry.txt` is a SEPARATE,
-> gap-free Lex-registry index space (`lex_lint` L007 forbids
-> holes there; a retired law's line stays as a live tombstone),
-> NOT the frozen kernel `Action` tag space of §5: `ammSwap` sits
-> at Lex index 20 as a tombstone while the `Action` tag hole is
-> 23, `reclaimAmmReserves` at 21 while the hole is 24, and
-> `topUpActionBudget` is Lex index 18 against `Action` tag 20.
+`LegalKernel/Test/Authority/Action.lean`); no rename can
+regroup them silently.
 
 Workstream GP appends `Action` indices 19..24 (`depositWithFee`,
 `topUpActionBudget`; 21 to 25 are permanent holes); their field layouts
@@ -2772,8 +2783,9 @@ ledger the turn as soon as it is posted, or without a posting when it closes.
 Until L1's finalised block is past a turn's closing it reads the turn again
 with every new block, so a reorganisation of L1 is followed too.
 
-If no inbox call has drawn for the next period by the middle of one, it calls
-`draw()`, because turns of a period without a draw have no holder.
+Between a turn and 16 turns after block 300 of a period, so that not every
+seat pays for it, it calls `draw` with that block's header,
+if nobody has, because turns of a period without a draw have no holder.
 
 An account's number is handed out by the inbox to an L1 address.  The
 account sets, replaces or disables its key by queueing a `replaceKey` from

@@ -223,11 +223,10 @@
   source: docs/audits/19-findings-and-followups.md#m-6
   title: "lex_diff parameter and proof-override comparators compared names only"
   severity: major
-  status: closed
+  status: superseded
   owner: AR.7
   evidence:
-    - test: Lex/Tools/Diff.lean::AR.7 / M-6
-    - test: Lex/Tools/Diff.lean::proofOverridesDiff
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-M-7
   source: docs/audits/19-findings-and-followups.md#m-7
@@ -257,7 +256,6 @@
   owner: AR.8
   evidence:
     - file: Tools/NamingAudit.lean
-    - file: Deployments/Examples/UsdClearing.lean
 
 - id: A19-M-10
   source: docs/audits/19-findings-and-followups.md#m-10
@@ -341,59 +339,55 @@
   source: docs/audits/19-findings-and-followups.md#m-8
   title: "Lex codegen fence markers are a string convention"
   severity: minor
-  status: accepted
+  status: superseded
   owner: LX
   evidence:
-    - test: LegalKernel/Events/Extract.lean::BEGIN LEX-GENERATED
-    - note: "Documented in source; lex_codegen --check fails if the fenced region drifts"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-9
   source: docs/audits/19-findings-and-followups.md#m-9
   title: "LawDecl.toCanonicalJson emits reverse-alphabetical field order"
   severity: minor
-  status: accepted
+  status: superseded
   owner: LX
   evidence:
-    - file: Lex/Tools/Common.lean
-    - note: "Deterministic; the order is a canonicality contract with the JSON consumer"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-10
   source: docs/audits/19-findings-and-followups.md#m-10
   title: "lex_codegen emission policy is a no-op; full-body regeneration never landed"
   severity: minor
-  status: open
+  status: superseded
   owner: LX.30
   evidence:
-    - test: Lex/Tools/Codegen.lean::def requiresEmission
-    - file: docs/planning/deferred_work_index.md
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-11
   source: docs/audits/19-findings-and-followups.md#m-11
   title: "synth_* synthesizers emitted placeholder strings"
   severity: minor
-  status: closed
+  status: superseded
   owner: AR.11
   evidence:
-    - test: Lex/DSL/Property.lean::AR.11
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-12
   source: docs/audits/19-findings-and-followups.md#m-12
   title: "Shim.stmtReferencesSignedBy is a positionless substring match"
   severity: minor
-  status: open
+  status: superseded
   owner: QG.11
   evidence:
-    - test: Lex/DSL/Shim.lean::stmtReferencesSignedBy
-    - note: "Authorisation is enforced by the AuthorityPolicy; the lint is weaker than its name"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-13
   source: docs/audits/19-findings-and-followups.md#m-13
   title: "lexlaw renderSyntax := toString could drift from source bytes"
   severity: minor
-  status: closed
+  status: superseded
   owner: AR.12
   evidence:
-    - test: Lex/DSL/Law.lean::AR.12 / m-13
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-14
   source: docs/audits/19-findings-and-followups.md#m-14
@@ -438,11 +432,10 @@
   source: docs/audits/19-findings-and-followups.md#m-18
   title: "Codegen load order is non-deterministic under duplicate-index registries"
   severity: minor
-  status: open
+  status: superseded
   owner: QG.11
   evidence:
-    - test: Lex/Tools/Codegen.lean::Array.qsort
-    - note: "Tie-broken in the canonical manifest and AutoGen; not everywhere.  lex_lint rejects duplicate indices"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-19
   source: docs/audits/19-findings-and-followups.md#m-19
@@ -875,10 +868,10 @@
   title: "BulkBounded caps live holders at 256, making both bulk laws unusable on any real deployment and permanently griefable by any unprivileged actor"
   severity: major
   status: open
-  owner: BA.1
+  owner: GL.9g
   evidence:
     - file: LegalKernel/Laws/BulkBound.lean
-    - note: "BulkBounded stays in both bulk laws' preconditions until the accumulator replaces them (BA, after M5)"
+    - note: "The two bulk laws, and BulkBounded with them, are deleted by GL.9g"
 
 - id: A22-22
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -1505,6 +1498,26 @@
     - decl: signingInputWith_injective
     - file: solidity/src/lib/SignInput.sol
     - note: "SigningInputCrossCheck compares Lean, SignInput.sol and Foundry's own EIP-712 on every row of signing_input.json. The v1 verifier's signatureInvalid claim used the unconnected envelope and so would have upheld a dispute against an honest signature; it is deleted"
+
+- id: REM-14
+  source: docs/planning/remediation_plan.md
+  title: "The sequencer seat list can be filled with empty places for the price of gas: enter() appends while places are free, and the list never shortens, so ever fewer turns have a sequencer"
+  severity: major
+  status: open
+  owner: SQ.9
+  evidence:
+    - file: solidity/src/contracts/KnomosisSequencerBond.sol
+    - note: "Tried on the contract: 40 ETH recycled every 7.5 days beside 10 honest seats leaves a holder in 96% of turns after 75 days, 61% after 247 and 29% after 742, and all of it comes back. No funds are at risk: deposits, queued actions and relayed batches run in a turn without a holder"
+
+- id: REM-15
+  source: docs/planning/remediation_plan.md
+  title: "The indexer applies its own Rust copy of the ledger's rules, and --verify-against-knomosis, which should compare it with the kernel, is not wired"
+  severity: minor
+  status: open
+  owner: CK.8
+  evidence:
+    - file: runtime/knomosis-indexer/src/lib.rs
+    - note: "A mistake there shows users a wrong state; no money moves on it. CK.8 has the kernel send the changed values and deletes the copy"
 
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #

@@ -97,7 +97,7 @@ pub fn jury_view(index: &Index, l1_inbox: Option<&InboxReader>, id: DealId) -> R
         };
         let seats = random.map_or(Ok(vec![]), |random| {
             (0..round.seats(on_appeal, turn))
-                .filter_map(|seat| Some((seat, round.place(random, id, on_appeal, seat)?)))
+                .filter_map(|seat| Some((seat, d.drawn(random, id.1, on_appeal, seat)?)))
                 .map(|(seat, place)| {
                     let juror = juror(snap, &d, &round, place)?;
                     let vote = juror.map_or(Ok(None), |juror| {
@@ -124,7 +124,7 @@ pub fn jury_view(index: &Index, l1_inbox: Option<&InboxReader>, id: DealId) -> R
             "period": period.to_string(),
             "random": random.map(|r| r.to_string()),
             "resource": d.terms.resource.to_string(),
-            "pay": d.pay().to_string(),
+            "pay": d.juror_pay(on_appeal).to_string(),
             "seats": seats,
         }))
     })
@@ -141,9 +141,8 @@ pub fn jury_pool_view(index: &Index, pool: u64) -> RouteOutcome {
             "pool": pool.to_string(),
             "keeper": p.keeper.to_string(),
             "places": p.places.to_string(),
+            "resource": p.resource.to_string(),
             "largestDeal": p.max_deal.to_string(),
-            "mostOpen": p.max_open.to_string(),
-            "open": p.opened.to_string(),
         }))
     })
 }
@@ -162,6 +161,7 @@ pub fn place_view(index: &Index, pool: u64, place: u64) -> RouteOutcome {
             "juror": p.actor.to_string(),
             "since": p.since.to_string(),
             "left": p.left.map(|t| t.to_string()),
+            "removed": p.removed.map(|t| t.to_string()),
         }))
     })
 }
@@ -200,7 +200,7 @@ fn juror(
         .map_err(|e| read_failed("corrupt place", &e))?;
     let neutral = |a: u64| d.side_of(a).is_none() && a != d.terms.payer;
     Ok(place
-        .filter(|p| p.sits(round.start) && neutral(p.actor))
+        .filter(|p| p.sits(d.opened, round.start) && neutral(p.actor))
         .map(|p| p.actor))
 }
 
@@ -228,6 +228,8 @@ fn deal_json(id: DealId, d: &Deal, turn: u64) -> Value {
         "payer": id.0.to_string(),
         "deal": id.1.to_string(),
         "terms": terms(&d.terms),
+        "opened": d.opened.to_string(),
+        "places": d.places.to_string(),
         "accepted": d.accepted,
         "payerOffer": offer(Side::Payer),
         "payeeOffer": offer(Side::Payee),
@@ -251,7 +253,6 @@ fn deal_json(id: DealId, d: &Deal, turn: u64) -> Value {
 fn round_json(round: &JuryRound) -> Value {
     json!({
         "start": round.start.to_string(),
-        "places": round.places.to_string(),
         "forPayer": round.for_payer.to_string(),
         "forPayee": round.for_payee.to_string(),
         "decided": round.decided.map(|(turn, winner)| {
@@ -294,17 +295,19 @@ mod tests {
         actor: 5,
         since: 0,
         left: None,
+        removed: None,
     };
 
     /// The deal 2 of account 7, with offers 2100 apart since turn 7000.
+    /// It was opened when the pool had one place.
     fn disputed() -> Deal {
         Deal {
             accepted: true,
             by_payer: Some(600),
             by_payee: Some(2700),
             offered: 6900,
-            first: Some(JuryRound::begin(7000, 1)),
-            ..Deal::open(TERMS)
+            first: Some(JuryRound::begin(7000)),
+            ..Deal::open(TERMS, 6800, 1)
         }
     }
 
@@ -314,7 +317,7 @@ mod tests {
             by_payer: Some(600),
             offered: 0,
             accepted: true,
-            ..Deal::open(TERMS)
+            ..Deal::open(TERMS, 3, 1)
         };
         let ways = |turn| {
             let deal = deal_json((7, 2), &open, turn);
@@ -337,7 +340,7 @@ mod tests {
             by_payer: Some(600),
             offered: 0,
             accepted: true,
-            ..Deal::open(TERMS)
+            ..Deal::open(TERMS, 3, 1)
         };
         let (_dir, _writer, reads) = index(&[
             (&deal_key((7, 2)), &encode_deal(&open)),
@@ -351,7 +354,7 @@ mod tests {
                 "agent": "7", "payee": "9", "pool": "4", "amount": "3000",
                 "fallbackShare": "1000", "contestBefore": "500", "minJurorPay": "10",
             },
-            "accepted": true, "payerOffer": "600", "payeeOffer": null, "offered": "0",
+            "opened": "3", "places": "1", "accepted": true, "payerOffer": "600", "payeeOffer": null, "offered": "0",
             "jury": null, "appeal": null,
             "deposit": "300", "jurorPay": "10", "bond": "70",
             "closing": null,
@@ -384,7 +387,7 @@ mod tests {
 
     #[test]
     fn a_jury_has_the_places_that_l1_drew() {
-        let round = JuryRound::begin(7000, 1);
+        let round = JuryRound::begin(7000);
         let l1 = MockL1::start(&[], &[(round.draw_period(), 12)]).unwrap();
         let (_dir, writer, reads) = index(&[
             (&deal_key((7, 2)), &encode_deal(&disputed())),
@@ -417,17 +420,19 @@ mod tests {
             .put(&ballot_key((7, 2), 5), &encode_side(Side::Payee))
             .unwrap();
         assert_eq!(seen(7080)["seats"][0], seat("0", &json!("payee")));
-        assert_eq!(seen(7320)["seats"].as_array().unwrap().len(), 6);
-        // A week after the case began, the fallback applies.
-        assert_eq!(jury(8680).status, 404);
+        assert_eq!(seen(8759)["seats"].as_array().unwrap().len(), 3);
+        assert_eq!(seen(8760)["seats"].as_array().unwrap().len(), 4);
+        // Ten days after the case began, the fallback applies.
+        assert_eq!(jury(9400).status, 404);
         assert_eq!(jury_view(&reads, None, (7, 2)).status, 404);
         // Whoever joined too late, or has a part in the deal, does not sit.
         for place in [
+            Place { since: 81, ..PLACE },
+            Place { actor: 9, ..PLACE },
             Place {
-                since: 281,
+                removed: Some(6799),
                 ..PLACE
             },
-            Place { actor: 9, ..PLACE },
         ] {
             writer.put(&place_key(4, 0), &encode_place(&place)).unwrap();
             assert_eq!(seen(7080)["seats"][0]["juror"], none);
@@ -440,9 +445,8 @@ mod tests {
         let pool = JuryPool {
             keeper: 7,
             places: 1,
+            resource: 1,
             max_deal: 5000,
-            max_open: 90_000,
-            opened: 3000,
         };
         let (_dir, _writer, reads) = index(&[
             (&jury_pool_key(4), &encode_jury_pool(&pool)),
@@ -452,8 +456,8 @@ mod tests {
         assert_eq!(
             body(&jury_pool_view(&reads, 4)),
             json!({
-                "pool": "4", "keeper": "7", "places": "1", "largestDeal": "5000",
-                "mostOpen": "90000", "open": "3000",
+                "pool": "4", "keeper": "7", "places": "1", "resource": "1",
+                "largestDeal": "5000",
                 "seq": "42", "finalSeq": "42", "confirming": false,
             })
         );
@@ -461,6 +465,7 @@ mod tests {
             body(&place_view(&reads, 4, 0)),
             json!({
                 "pool": "4", "place": "0", "juror": "5", "since": "0", "left": null,
+                "removed": null,
                 "seq": "42", "finalSeq": "42", "confirming": false,
             })
         );

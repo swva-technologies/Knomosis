@@ -37,7 +37,6 @@ imported by `LegalKernel.lean` for re-export and by
 import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Laws.AmountBound
-import Lex.DSL.Law
 
 namespace LegalKernel
 namespace Laws
@@ -66,35 +65,6 @@ def reward (r : ResourceId) (to : ActorId) (amount : Amount) : Transition where
   decPre     := fun _ => inferInstance
   apply_impl := fun s =>
     setBalance s r to (getBalance s r to + amount)
-
-/-! ## LX-M2 (LX.24) Lex re-expression of `reward` -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_reward where
-  lex_id              legalkernel.reward
-  lex_version         "1.0.0"
-  lex_action_index    5
-  lex_intent          "Reward `to` with `amount` units of resource `r`.  Definitionally identical to `mint` at the kernel level; the semantic distinction lives in the `Action.reward` constructor and downstream authorisation policies."
-  lex_signed_by       to
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId) (to : ActorId) (amount : Amount)
-  lex_pre             := fun s => amount > 0 ∧
-                                LegalKernel.Laws.AmountBounded s r to amount
-  lex_impl            :=
-    fun s => setBalance s r to (getBalance s r to + amount)
-  -- Per plan §19.4 LX.24: `reward` claims `monotonic` (succeeds
-  -- via synth_monotonic, like `mint`), `local`,
-  -- `freeze_preserving`, `nonce_advances`, `registry_preserving`.
-  -- `conservative` is correctly omitted (reward is non-
-  -- conservative by design — it adds tokens, just like `mint`,
-  -- modulo the action-layer authorisation distinction).
-  lex_satisfies       := [monotonic, «local», freeze_preserving,
-                          nonce_advances, registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.24 byte-equivalence regression for `reward`. -/
-example (r : ResourceId) (to : ActorId) (amount : Amount) :
-    legalkernel_reward_transition r to amount = reward r to amount := rfl
 
 /-- Sanity decidability witness for `reward`'s precondition. -/
 example (r : ResourceId) (to : ActorId) (amount : Amount) (s : State) :
@@ -214,43 +184,6 @@ theorem reward_not_conservative
   rw [totalSupply_genesis_eq_zero r] at hcons_r
   simp at hcons_r
   exact absurd hcons_r (Nat.pos_iff_ne_zero.mp hpos)
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `reward r …` is `LocalTo [r]`. -/
-instance reward_localTo
-    (r : ResourceId) (to : ActorId) (amount : Amount) :
-    LocalTo [r] (reward r to amount) where
-  local_to := by
-    intro r' a s hr_not_in _
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact reward_does_not_touch_other_resources r r' to amount a s hne
-
-/-- `reward r …` preserves freeze for any resource set `S` not
-    containing `r`. -/
-theorem reward_freezePreserving
-    (r : ResourceId) (to : ActorId) (amount : Amount)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (reward r to amount) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [reward_other_resource_untouched r r' to amount s (Ne.symm hne)]
-    exact h_init
-
-/-- Vacuous-case `FreezePreserving []` instance for `reward`. -/
-instance reward_freezePreserving_empty
-    (r : ResourceId) (to : ActorId) (amount : Amount) :
-    FreezePreserving [] (reward r to amount) :=
-  reward_freezePreserving r to amount [] (by simp)
 
 end Laws
 end LegalKernel

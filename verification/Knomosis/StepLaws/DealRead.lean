@@ -267,7 +267,7 @@ theorem flag_iff {b : Bool} : Tagged v o 0 8 (flagWord b) ↔ Has v o (Encodable
   cases b <;> exact ⟨fun h => h.2, fun h => ⟨by decide, h⟩⟩
 
 /-- An offer's bytes. -/
-theorem offer_iff {x : Option LegalKernel.Amount} : Tagged v o 6 32 (offerWord x) ∧ offerWord x ≤ sizeLimit ↔ (∀ a ∈ x, a < sizeLimit) ∧ Has v o (encodeOffer x) := by
+theorem offer_iff {x : Option LegalKernel.Amount} : Tagged v o 6 32 (offerWord x) ∧ offerWord x ≤ sizeLimit ↔ (∀ a ∈ x, a < sizeLimit) ∧ Has v o (Codec.offer.encode x) := by
   have e : offerWord x ≤ sizeLimit ↔ ∀ a ∈ x, a < sizeLimit := by
     cases x with
     | none => exact ⟨(fun _ _ h => nomatch h), fun _ => Nat.zero_le _⟩

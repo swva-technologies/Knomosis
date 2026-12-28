@@ -26,7 +26,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret :
 set_option maxRecDepth 4000 in
 /-- **`_castVote`** is the law. -/
 theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.castVote room proposal choice))
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.castVote room proposal choice))
     (hp : ∀ p, c.proposal = some p → Effect.fieldsBounded p.effect) (h : BytesIn ctx d xs)
     (hf : f + 2 ^ 20 < 2 ^ 64) (hQ : Lawful Q s f C c (roomLaw now signer c (.castVote room proposal choice))) :
     Enter prog ctx 306 ⟨C.toU256 :: d :: xs.length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by

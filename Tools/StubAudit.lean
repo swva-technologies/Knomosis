@@ -57,10 +57,9 @@ namespace LegalKernel.Tools.StubAudit
 
 open LegalKernel.Tools (readFileSafe)
 
-/-- Files-and-directories search root.  Covers the kernel
-    (`LegalKernel`) and the Lex programming language (`Lex`)
-    source trees (mirroring `count_sorries`'s scope). -/
-def searchRoots : List String := ["LegalKernel", "Lex"]
+/-- Files-and-directories search root.  Covers the
+    `LegalKernel` source tree. -/
+def searchRoots : List String := ["LegalKernel"]
 
 /-- Allowlist file path. -/
 def stubAllowlistPath : String := "tools/stub_allowlist.txt"

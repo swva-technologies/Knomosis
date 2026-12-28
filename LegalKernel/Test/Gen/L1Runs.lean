@@ -98,7 +98,8 @@ namespace World
 variable (w : World)
 
 /-- The two seats take turns, from the one that the draw says. -/
-def rules : InboxRules := ⟨bridge, fun random turn _ => random + turn, w.chain.paused⟩
+def rules : InboxRules :=
+  ⟨bridge, fun random turn _ => random + turn, fun block => block * 7919 % 1009 + 1, w.chain.paused⟩
 
 /-- What the slots of a segment do. -/
 def entries (s : SegmentId) : List (Nat × ListEntry) :=
@@ -209,9 +210,8 @@ def addressOf (w : World) (account : ActorId) : Gen EthAddress := do
 
 /-- A call to the inbox. -/
 def genCall (w : World) (block : Nat) : Gen L1Call := do
-  let random ← range 1 1000
   let at_ (caller : EthAddress) (msg : L1Msg) (baseFee blobBaseFee : Nat := 1) : L1Call :=
-    ⟨caller, block, random, baseFee, blobBaseFee, msg⟩
+    ⟨caller, block, baseFee, blobBaseFee, msg⟩
   let es := w.ahead
   let now := block / turnBlocks
   let turn := now + (← weighted (pure 1) [(9, pure 1), (1, pick 1 [0, 2])]) - 1
@@ -227,8 +227,10 @@ def genCall (w : World) (block : Nat) : Gen L1Call := do
     let rates := (fees c).rates wanted
     let position := turn * Governance.slotsPerTurn + w.inbox.entriesEnd turn
     pure { c with msg := msg (← genPostedSlots es w.inbox.record w.inbox.drawOf rates turn position wanted) }
+  -- Whoever comes first once a period's draw is due mostly makes it.
+  let undrawn := (w.inbox.drawn w.rules (at_ bridge .draw)).draws.length > w.inbox.draws.length
   weighted (pure (at_ (address 101) .draw))
-    [ (1, pure (at_ (address 101) .draw)),
+    [ (if undrawn then 40 else 1, pure (at_ (address 101) .draw)),
       (4, do
         let (signer, action) ← genAimedAction es w.inbox.drawOf now
         -- No call has an action that does not read back.
@@ -280,17 +282,18 @@ def extend (w : World) (seen : Array Seen) (block : Nat) (m : Move) : World × A
   let w := next.getD w
   (w, seen.push ⟨block, m, next.isSome, w.chain⟩)
 
-/-- A run of about `n` moves.  Most draw at once for the second period, and
-    then go there. -/
+/-- A run of about `n` moves.  Most draw for the second period as soon as
+    they can, and then go there. -/
 def genRun (n : Nat) : Gen GenRun := do
   let watched ← chance 2 3
   let mut w := World.start (← genOurState)
   let mut seen := #[]
   for _ in [0:2] do (w, seen) := extend w seen 0 (.chain .bond)
   if ← chance 3 4 then
-    let c ← genCall w 1
-    (w, seen) := extend w seen 1 (.call { c with msg := .draw })
-    for _ in [0:← below 4] do (w, seen) := extend w seen 1 (.call (← genCall w 1))
+    let block := L1Inbox.drawBlock 0 + 1
+    let c ← genCall w block
+    (w, seen) := extend w seen block (.call { c with msg := .draw })
+    for _ in [0:← below 4] do (w, seen) := extend w seen block (.call (← genCall w block))
     let block := periodOpens 1 + (← below 20)
     (w, seen) := extend w seen block (.call (← genCall w block))
   for _ in [0:n] do
@@ -331,8 +334,8 @@ def signatures (w : World) (turn first count : Nat) : List Abi :=
       let secret ← ourKeys.findIdx? (· = key)
       pure (.struct [.nat (slot - first), .nat (secret + 1), .nat nonce])
 
-/-- A call as the consumer's `InboxCall`: its kind, the caller, what L1 says
-    in its block, its numbers, its bytes and the signatures in them, if the
+/-- A call as the consumer's `InboxCall`: its kind, the caller, what a draw
+    in its period shows, its block's fees, its numbers, its bytes and the signatures in them, if the
     inbox takes it. -/
 def callAbi (w : World) (c : L1Call) : ByteArray :=
   let slotBytes (slots : List Stream) : ByteArray := ⟨(slots.flatMap slotToElements).flatten.toArray⟩
@@ -351,7 +354,8 @@ def callAbi (w : World) (c : L1Call) : ByteArray :=
     | .draw => (4, [], .empty, [])
     | .seat _ => (5, [], .empty, [])
   uint256BE 32 ++ (Abi.struct
-    [ .nat kind, .nat c.caller.val, .nat c.random, .nat c.baseFee, .nat c.blobBaseFee
+    [ .nat kind, .nat c.caller.val
+    , .nat (w.rules.random (L1Inbox.drawBlock (periodAt c.block))), .nat c.baseFee, .nat c.blobBaseFee
     , nats numbers, .bytes data, .array signed ]).encode
 
 /-- The steps that a watcher shows for a segment, as the consumer's
@@ -395,7 +399,7 @@ def write (seed n : Nat) (path : System.FilePath) : IO UInt32 := do
 def tests : List TestCase :=
   [ { name := "runs reach everything the three contracts do, and a watcher keeps them true"
     , body := do
-        let runs := genRuns 67 24
+        let runs := genRuns 72 24
         let moves := runs.flatMap (·.moves)
         let call (p : L1Msg → Bool) (taken : Bool) : Nat :=
           moves.countP fun m => m.taken = taken && match m.move with | .call c => p c.msg | _ => false

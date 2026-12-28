@@ -14,7 +14,7 @@ info:
   # release version, served as `contractVersion` on /v1/info and pinned
   # by consumers (Licio's `gateway_contract_version`).  The gateway test
   # `contract_version_matches_openapi_document` keeps the two equal.
-  version: 0.14.68
+  version: 0.14.72
   summary: >-
     HTTP/JSON + SSE gateway fronting the Knomosis binary host, its event stream,
     and indexer surfaces for browser-facing consumers (first consumer: Licio BFF).
@@ -142,6 +142,47 @@ paths:
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
         '503': { $ref: '#/components/responses/Busy' }
         '504': { $ref: '#/components/responses/UpstreamTimeout' }
+
+  /actions/check:
+    post:
+      tags: [actions]
+      operationId: checkAction
+      summary: Ask whether an action would run now, before it is signed.
+      description: |
+        Runs nothing. The answer has every condition that the ledger sets for
+        this action, each as one English sentence with the values that it
+        compares. `runs` is true exactly if all of them hold, and then the
+        action runs once it has a good signature and nothing changed before it.
+
+        The body is the same as for `submitAction`. Nobody looks at the
+        signature, so 65 zero bytes do.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActionSubmission' }
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              description: Raw canonical CBE `SignedAction` bytes (no wrapper).
+      responses:
+        '200':
+          description: What the ledger asks of the action.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Outlook' }
+        '400': { $ref: '#/components/responses/ParseError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: No turn is open to the action now, the host does not answer, or the gateway runs without `--events-addr`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /addresses/{address}:
     get:
@@ -478,8 +519,9 @@ paths:
       description: |
         The open seats of the jury that decides now, with the place and the account
         drawn for each. The gateway asks L1 for the draw, so a `503` means that L1 does
-        not answer. A `404` means that no jury sits. More seats open every day until
-        the jury has decided.
+        not answer. A `404` means that no jury sits. The jurors drawn first
+        have seven days to themselves. Then more seats open every half day, until the
+        result is final or the jury has had ten days.
       parameters:
         - $ref: '#/components/parameters/Payer'
         - $ref: '#/components/parameters/DealNumber'
@@ -1078,6 +1120,54 @@ components:
           default: cbe
           description: Encoding of the decoded bytes; only `cbe` is defined.
 
+    Outlook:
+      type: object
+      required: [runs, turn, charge, conditions]
+      properties:
+        runs:
+          type: boolean
+          description: True iff every condition holds.
+        turn:
+          allOf: [{ $ref: '#/components/schemas/BigInt' }]
+          description: The open turn, which the answer is about.
+        charge:
+          allOf: [{ $ref: '#/components/schemas/BigInt' }]
+          description: What the action would be charged, in budget units.
+        conditions:
+          type: array
+          items: { $ref: '#/components/schemas/Condition' }
+    Condition:
+      type: object
+      required: [name, text, holds, values, change]
+      properties:
+        name:
+          type: string
+          description: The name of the check, which stays the same when the sentence is reworded.
+        text:
+          type: string
+          description: What has to be so, as one English sentence.
+        holds: { type: boolean }
+        values:
+          type: array
+          description: What the check compares.
+          items:
+            type: object
+            required: [label, value]
+            properties:
+              label: { type: string }
+              value:
+                description: A decimal string; null for something that never happened.
+                oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
+        change:
+          type: array
+          description: The values with which the condition would hold; empty if it does, or if no value of it would do.
+          items:
+            type: object
+            required: [label, value]
+            properties:
+              label: { type: string }
+              value: { $ref: '#/components/schemas/BigInt' }
+
     VerdictResponse:
       type: object
       required: [accepted, verdict, reason, seq]
@@ -1281,18 +1371,15 @@ components:
           description: The turn from which that applies to an accepted deal without an offer.
           $ref: '#/components/schemas/BigInt'
         minJurorPay:
-          description: The least that a juror is paid.
+          description: The least that a juror of the first jury is paid.
           $ref: '#/components/schemas/BigInt'
     JuryRound:
       type: object
       description: A jury at work. An appeal also names the `appellant`.
-      required: [start, places, forPayer, forPayee, decided]
+      required: [start, forPayer, forPayee, decided]
       properties:
         start:
           description: The turn the case was complete in.
-          $ref: '#/components/schemas/BigInt'
-        places:
-          description: How many places the pool had then.
           $ref: '#/components/schemas/BigInt'
         forPayer: { $ref: '#/components/schemas/BigInt' }
         forPayee: { $ref: '#/components/schemas/BigInt' }
@@ -1328,12 +1415,18 @@ components:
     OpenDeal:
       type: object
       description: A deal that is not closed.
-      required: [payer, deal, terms, accepted, payerOffer, payeeOffer, offered, jury,
-                 appeal, deposit, jurorPay, bond, closing, payerGivesUp, payeeGivesUp]
+      required: [payer, deal, terms, opened, places, accepted, payerOffer, payeeOffer,
+                 offered, jury, appeal, deposit, jurorPay, bond, closing, payerGivesUp, payeeGivesUp]
       properties:
         payer: { $ref: '#/components/schemas/ActorId' }
         deal: { $ref: '#/components/schemas/BigInt' }
         terms: { $ref: '#/components/schemas/DealTerms' }
+        opened:
+          description: The turn it was opened in. Who may sit in its juries depends on it.
+          $ref: '#/components/schemas/BigInt'
+        places:
+          description: How many places the pool had then. Its jurors are drawn from these.
+          $ref: '#/components/schemas/BigInt'
         accepted: { type: boolean }
         payerOffer:
           description: The payee's part that the payer offers.
@@ -1354,7 +1447,7 @@ components:
           description: What a side pays with its offer; the payer pays it with the deal.
           $ref: '#/components/schemas/BigInt'
         jurorPay:
-          description: What each vote pays its juror.
+          description: What each vote pays a juror of the first jury. Those of an appeal share its bond.
           $ref: '#/components/schemas/BigInt'
         bond:
           description: What an appeal costs. What its jury does not take comes back.
@@ -1440,29 +1533,25 @@ components:
         confirming: { $ref: '#/components/schemas/Confirming' }
     JuryPool:
       type: object
-      required: [pool, keeper, places, largestDeal, mostOpen, open, seq, finalSeq,
-                 confirming]
+      required: [pool, keeper, places, resource, largestDeal, seq, finalSeq, confirming]
       properties:
         pool: { $ref: '#/components/schemas/BigInt' }
         keeper:
           description: The account that fills the places.
           $ref: '#/components/schemas/ActorId'
         places: { $ref: '#/components/schemas/BigInt' }
+        resource:
+          description: What its deals are paid in.
+          $ref: '#/components/schemas/Resource'
         largestDeal:
           description: The largest deal it takes.
-          $ref: '#/components/schemas/BigInt'
-        mostOpen:
-          description: The most that its open deals may hold together.
-          $ref: '#/components/schemas/BigInt'
-        open:
-          description: What they hold now.
           $ref: '#/components/schemas/BigInt'
         seq: { $ref: '#/components/schemas/Cursor' }
         finalSeq: { $ref: '#/components/schemas/FinalSeq' }
         confirming: { $ref: '#/components/schemas/Confirming' }
     JuryPlace:
       type: object
-      required: [pool, place, juror, since, left, seq, finalSeq, confirming]
+      required: [pool, place, juror, since, left, removed, seq, finalSeq, confirming]
       properties:
         pool: { $ref: '#/components/schemas/BigInt' }
         place: { $ref: '#/components/schemas/BigInt' }
@@ -1472,6 +1561,9 @@ components:
           $ref: '#/components/schemas/BigInt'
         left:
           description: The turn it left in.
+          oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
+        removed:
+          description: The turn the pool's keeper removed it in. It may still sit for deals opened before.
           oneOf: [{ $ref: '#/components/schemas/BigInt' }, { type: 'null' }]
         seq: { $ref: '#/components/schemas/Cursor' }
         finalSeq: { $ref: '#/components/schemas/FinalSeq' }
@@ -1635,7 +1727,7 @@ components:
             document's info.version, which is the Knomosis release version).
             A consumer compares it with its pin and refuses to run on a
             mismatch.
-          examples: ["0.14.68"]
+          examples: ["0.14.72"]
         deploymentId: { type: string }
         submitProtocolVersion: { type: integer, minimum: 1 }
         indexerSeq:

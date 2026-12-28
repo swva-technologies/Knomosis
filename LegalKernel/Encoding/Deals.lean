@@ -30,7 +30,7 @@ open LegalKernel.Swaps (sizeLimit)
 
 /-- What a pool must satisfy to be stored. -/
 def JuryPool.fieldsBounded (p : JuryPool) : Prop :=
-  p.maxDeal < sizeLimit ∧ p.maxOpen < sizeLimit ∧ p.opened < sizeLimit
+  p.maxDeal < sizeLimit
 
 /-- `JuryPool.fieldsBounded` is decidable. -/
 instance JuryPool.decidableFieldsBounded (p : JuryPool) : Decidable (JuryPool.fieldsBounded p) := by
@@ -45,70 +45,82 @@ def Deal.fieldsBounded (d : Deal) : Prop :=
 instance Deal.decidableFieldsBounded (d : Deal) : Decidable (Deal.fieldsBounded d) := by
   unfold Deal.fieldsBounded; infer_instance
 
+open scoped Codec
+
 /-! ## Codecs -/
 
-instance instEncodableSide : Encodable Side where
-  encode c := Encodable.encode (T := Nat) c.ctorIdx
+/-- One of the two sides. -/
+def Codec.side : Codec Side :=
+  .choice [.payer, .payee] Side.ctorIdx (by intro a; cases a <;> rfl) (by decide)
+
+/-- A jury pool. -/
+def Codec.juryPool : Codec JuryPool :=
+  .record (word ⊹ word ⊹ word ⊹ smallAmount)
+    (fun p => (p.keeper, p.places, p.resource, p.maxDeal))
+    (fun (keeper, places, resource, maxDeal) => { keeper, places, resource, maxDeal })
+    JuryPool.fieldsBounded (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun h => ⟨⟨⟩, ⟨⟩, ⟨⟩, h⟩, (·.2.2.2)⟩
+
+/-- A juror's place. -/
+def Codec.place : Codec Place :=
+  .record (word ⊹ word ⊹ option word ⊹ option word) (fun p => (p.actor, p.since, p.left, p.removed))
+    (fun (actor, since, left, removed) => { actor, since, left, removed })
+    (fun _ => True) (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, fun _ _ => ⟨⟩, fun _ _ => ⟨⟩⟩, fun _ => ⟨⟩⟩
+
+/-- A jury's round. -/
+def Codec.juryRound : Codec JuryRound :=
+  .record (word ⊹ word ⊹ word ⊹ option (word ⊹ side))
+    (fun r => (r.start, r.forPayer, r.forPayee, r.decided))
+    (fun (start, forPayer, forPayee, decided) => { start, forPayer, forPayee, decided })
+    (fun _ => True) (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, ⟨⟩, fun _ _ => ⟨⟨⟩, ⟨⟩⟩⟩, fun _ => ⟨⟩⟩
+
+/-- An offer: 0 where there is none, and one more than it otherwise. -/
+def Codec.offer : Codec (Option Amount) where
+  encode o := encodeAmount (o.elim 0 (· + 1))
   decode s := do
-    let (tag, s) ← Encodable.decode (T := Nat) s
-    match tag with
-    | 0 => .ok (.payer, s)
-    | 1 => .ok (.payee, s)
-    | n => .error (.invalidConstructorIndex n)
+    let (n, s) ← decodeAmount s
+    if n = 0 then .ok (none, s)
+    else if n ≤ sizeLimit then .ok (some (n - 1), s)
+    else .error (.invalidLength "no deal holds this much")
+  Fits o := ∀ x ∈ o, x < sizeLimit
+  ne_nil _ := amount.ne_nil _
+  maxLength := 33
+  roundtrip
+    | none, rest, _ => by simp [amount_roundtrip 0 _ (by decide), bind, Except.bind]
+    | some x, rest, h => by
+      have hx : x < sizeLimit := h x rfl
+      have h' : x + 1 < 256 ^ 32 := Nat.lt_of_le_of_lt hx (by decide)
+      simp [amount_roundtrip _ _ h', bind, Except.bind, Nat.succ_le_of_lt hx]
+  fits h := by
+    obtain ⟨_, -, h⟩ := read_bind h
+    dsimp only at h
+    split at h
+    · cases h; exact nofun
+    · split at h
+      · next h0 h1 => cases h; rintro _ ⟨⟩; exact Nat.lt_of_lt_of_le (Nat.sub_one_lt h0) h1
+      · cases h
+  length_le _ _ := Nat.le_of_eq (cborAmountHeadEncode_length _)
 
-instance instEncodableJuryPool : Encodable JuryPool where
-  encode p := Encodable.encode p.keeper ++ (Encodable.encode p.places ++
-    (encodeAmount p.maxDeal ++ (encodeAmount p.maxOpen ++ encodeAmount p.opened)))
-  decode s := do
-    let (keeper, s) ← Encodable.decode s
-    let (places, s) ← Encodable.decode s
-    let (maxDeal, s) ← decodeSmallAmount s
-    let (maxOpen, s) ← decodeSmallAmount s
-    let (opened, s) ← decodeSmallAmount s
-    .ok ({ keeper, places, maxDeal, maxOpen, opened }, s)
+/-- A deal. -/
+def Codec.deal : Codec Deal :=
+  .record (dealTerms ⊹ word ⊹ word ⊹ bool ⊹ offer ⊹ offer ⊹ word ⊹ option juryRound ⊹
+      option (juryRound ⊹ word))
+    (fun d => (d.terms, d.opened, d.places, d.accepted, d.byPayer, d.byPayee, d.offered, d.first,
+      d.appeal))
+    (fun (terms, opened, places, accepted, byPayer, byPayee, offered, first, appeal) =>
+      { terms, opened, places, accepted, byPayer, byPayee, offered, first, appeal })
+    Deal.fieldsBounded (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, ⟨⟩, ⟨⟩, ⟨⟩, h2, h3, ⟨⟩, fun _ _ => ⟨⟩, fun _ _ => ⟨⟨⟩, ⟨⟩⟩⟩,
+      fun ⟨h1, _, _, _, h2, h3, _⟩ => ⟨h1, h2, h3⟩⟩
 
-instance instEncodablePlace : Encodable Place where
-  encode p := Encodable.encode p.actor ++ (Encodable.encode p.since ++ Encodable.encode p.left)
-  decode s := do
-    let (actor, s) ← Encodable.decode s
-    let (since, s) ← Encodable.decode s
-    let (left, s) ← Encodable.decode s
-    .ok ({ actor, since, left }, s)
 
-instance instEncodableJuryRound : Encodable JuryRound where
-  encode r := Encodable.encode r.start ++ (Encodable.encode r.places ++
-    (Encodable.encode r.forPayer ++ (Encodable.encode r.forPayee ++ Encodable.encode r.decided)))
-  decode s := do
-    let (start, s) ← Encodable.decode s
-    let (places, s) ← Encodable.decode s
-    let (forPayer, s) ← Encodable.decode s
-    let (forPayee, s) ← Encodable.decode s
-    let (decided, s) ← Encodable.decode s
-    .ok ({ start, places, forPayer, forPayee, decided }, s)
-
-/-- An offer. -/
-def encodeOffer (o : Option Amount) : Stream := encodeAmount (o.elim 0 (· + 1))
-
-/-- Read an offer. -/
-def decodeOffer (s : Stream) : Except DecodeError (Option Amount × Stream) := do
-  let (n, s) ← decodeAmount s
-  if n = 0 then .ok (none, s)
-  else if n ≤ sizeLimit then .ok (some (n - 1), s)
-  else .error (.invalidLength "no deal holds this much")
-
-instance instEncodableDeal : Encodable Deal where
-  encode d := Encodable.encode d.terms ++ (Encodable.encode d.accepted ++
-    (encodeOffer d.byPayer ++ (encodeOffer d.byPayee ++ (Encodable.encode d.offered ++
-      (Encodable.encode d.first ++ Encodable.encode d.appeal)))))
-  decode s := do
-    let (terms, s) ← Encodable.decode s
-    let (accepted, s) ← Encodable.decode s
-    let (byPayer, s) ← decodeOffer s
-    let (byPayee, s) ← decodeOffer s
-    let (offered, s) ← Encodable.decode s
-    let (first, s) ← Encodable.decode s
-    let (appeal, s) ← Encodable.decode s
-    .ok ({ terms, accepted, byPayer, byPayee, offered, first, appeal }, s)
+instance instEncodableSide : Encodable Side := Codec.side.toEncodable
+instance instEncodableJuryPool : Encodable JuryPool := Codec.juryPool.toEncodable
+instance instEncodablePlace : Encodable Place := Codec.place.toEncodable
+instance instEncodableJuryRound : Encodable JuryRound := Codec.juryRound.toEncodable
+instance instEncodableDeal : Encodable Deal := Codec.deal.toEncodable
 
 /-- The five maps, in declaration order. -/
 instance instEncodableDealState : Encodable DealState where
@@ -124,189 +136,66 @@ instance instEncodableDealState : Encodable DealState where
     .ok ({ pools := .ofList pools _, places := .ofList places _, counts := .ofList counts _,
            deals := .ofList deals _, ballots := .ofList ballots _ }, s)
 
-/-! ## Round trips -/
-
-/-- A side reads back. -/
-theorem side_roundtrip (c : Side) (rest : Stream) :
-    Encodable.decode (Encodable.encode c ++ rest) = .ok (c, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  cases c <;> simp [instEncodableSide, Side.ctorIdx, nat_roundtrip, bind, Except.bind]
-
-/-- A pair reads back if both halves do. -/
-theorem prod_roundtrip {α β : Type} [Encodable α] [Encodable β] (ha : ElemRoundtrip α)
-    (hb : ElemRoundtrip β) : ElemRoundtrip (α × β) := by
-  intro p rest
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableProd, ha _ _, hb _ _, bind, Except.bind]
-
-/-- A pool reads back. -/
-theorem juryPool_roundtrip (p : JuryPool) (rest : Stream) (h : JuryPool.fieldsBounded p) :
-    Encodable.decode (Encodable.encode p ++ rest) = .ok (p, rest) := by
-  obtain ⟨h1, h2, h3⟩ := h
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableJuryPool, uInt64_roundtrip, smallAmount_roundtrip _ _ h1,
-    smallAmount_roundtrip _ _ h2, smallAmount_roundtrip _ _ h3, bind, Except.bind]
-
-/-- A place reads back. -/
-theorem place_roundtrip (p : Place) (rest : Stream) :
-    Encodable.decode (Encodable.encode p ++ rest) = .ok (p, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodablePlace, uInt64_roundtrip, option_roundtrip uInt64_roundtrip, bind, Except.bind]
-
-/-- A round reads back. -/
-theorem juryRound_roundtrip (r : JuryRound) (rest : Stream) :
-    Encodable.decode (Encodable.encode r ++ rest) = .ok (r, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableJuryRound, uInt64_roundtrip,
-    option_roundtrip (prod_roundtrip uInt64_roundtrip side_roundtrip), bind, Except.bind]
-
-/-- An offer reads back. -/
-theorem offer_roundtrip (o : Option Amount) (rest : Stream) (h : ∀ x ∈ o, x < sizeLimit) :
-    decodeOffer (encodeOffer o ++ rest) = .ok (o, rest) := by
-  have hl : sizeLimit < 256 ^ 32 := by decide
-  rcases o with _ | x
-  · simp [decodeOffer, encodeOffer, amount_roundtrip 0 _ (by decide), bind, Except.bind]
-  · have hx : x < sizeLimit := h x rfl
-    have h' : x + 1 < 256 ^ 32 := Nat.lt_of_le_of_lt hx hl
-    simp [decodeOffer, encodeOffer, amount_roundtrip _ _ h', bind, Except.bind,
-      Nat.succ_le_of_lt hx]
-
-/-- A deal reads back. -/
-theorem deal_roundtrip (d : Deal) (rest : Stream) (h : Deal.fieldsBounded d) :
-    Encodable.decode (Encodable.encode d ++ rest) = .ok (d, rest) := by
-  obtain ⟨h1, h2, h3⟩ := h
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableDeal, uInt64_roundtrip, bool_roundtrip, dealTerms_roundtrip _ _ h1,
-    offer_roundtrip _ _ h2, offer_roundtrip _ _ h3, option_roundtrip juryRound_roundtrip,
-    option_roundtrip (prod_roundtrip juryRound_roundtrip uInt64_roundtrip), bind, Except.bind]
-
 /-! ## Deal actions
 
 The kind is written by the two action codecs, as for a room action. -/
 
 /-- What a deal action must satisfy to be encoded. -/
 def DealAction.fieldsBounded : DealAction → Prop
-  | .openPool _ maxDeal maxOpen => maxDeal < sizeLimit ∧ maxOpen < sizeLimit
+  | .openPool _ _ maxDeal => maxDeal < sizeLimit
   | .openDeal _ terms => DealTerms.fieldsBounded terms
-  | .offer _ _ share file _ deposit => share < 256 ^ 32 ∧ file.size = 32 ∧ deposit < 256 ^ 32
+  | .offer _ share file _ deposit => share < 256 ^ 32 ∧ file.size = 32 ∧ deposit < 256 ^ 32
   | .ballot _ _ _ _ _ _ _ _ _ pay => pay < 256 ^ 32
-  | .appeal _ _ _ bond => bond < 256 ^ 32
-  | .close _ _ _ _ _ toPayer toPayee toAppellant =>
+  | .appeal _ _ bond => bond < 256 ^ 32
+  | .close _ _ _ _ toPayer toPayee toAppellant =>
     toPayer < 256 ^ 32 ∧ toPayee < 256 ^ 32 ∧ toAppellant < 256 ^ 32
-  | .setPlace _ _ _ | .accept _ _ => True
+  | .setPlace _ _ _ | .accept _ => True
 
 instance DealAction.decidableFieldsBounded (a : DealAction) : Decidable (DealAction.fieldsBounded a) := by
   cases a <;> unfold DealAction.fieldsBounded <;> infer_instance
 
-/-- A deal action's fields, in order. -/
-def DealAction.encodeFields : DealAction → Stream
-  | .openPool pool maxDeal maxOpen =>
-    Encodable.encode pool ++ (encodeAmount maxDeal ++ encodeAmount maxOpen)
-  | .setPlace pool place juror =>
-    Encodable.encode pool ++ (Encodable.encode place ++ Encodable.encode juror)
-  | .openDeal number terms => Encodable.encode number ++ Encodable.encode terms
-  | .accept deal pool => Encodable.encode deal ++ Encodable.encode pool
-  | .offer deal pool share file resource deposit =>
-    Encodable.encode deal ++ (Encodable.encode pool ++ (encodeAmount share ++
-      (Encodable.encode file ++ (Encodable.encode resource ++ encodeAmount deposit))))
-  | .ballot deal pool onAppeal seat place period random choice resource pay =>
-    Encodable.encode deal ++ (Encodable.encode pool ++ (Encodable.encode onAppeal ++ (Encodable.encode seat ++
-      (Encodable.encode place ++ (Encodable.encode period ++ (Encodable.encode random ++
-        (Encodable.encode choice ++ (Encodable.encode resource ++ encodeAmount pay))))))))
-  | .appeal deal pool resource bond =>
-    Encodable.encode deal ++ (Encodable.encode pool ++ (Encodable.encode resource ++
-      encodeAmount bond))
-  | .close deal pool resource payee appellant toPayer toPayee toAppellant =>
-    Encodable.encode deal ++ (Encodable.encode pool ++ (Encodable.encode resource ++ (Encodable.encode payee ++
-      (Encodable.encode appellant ++ (encodeAmount toPayer ++ (encodeAmount toPayee ++
-        encodeAmount toAppellant))))))
+/-- A deal's name: its payer, and its number. -/
+def Codec.dealId : Codec DealId := word ⊹ word
 
-/-- Read the fields of the deal action with this kind; any other kind is
-    refused. -/
-def DealAction.decodeFields (kind : Nat) (s : Stream) :
-    Except DecodeError (DealAction × Stream) := do
-  match kind with
-  | 35 =>
-    let (pool, s) ← Encodable.decode s
-    let (maxDeal, s) ← decodeSmallAmount s
-    let (maxOpen, s) ← decodeSmallAmount s
-    return (.openPool pool maxDeal maxOpen, s)
-  | 36 =>
-    let (pool, s) ← Encodable.decode s
-    let (place, s) ← Encodable.decode s
-    let (juror, s) ← Encodable.decode s
-    return (.setPlace pool place juror, s)
-  | 37 =>
-    let (number, s) ← Encodable.decode s
-    let (terms, s) ← Encodable.decode s
-    return (.openDeal number terms, s)
-  | 38 =>
-    let (deal, s) ← Encodable.decode s
-    let (pool, s) ← Encodable.decode s
-    return (.accept deal pool, s)
-  | 39 =>
-    let (deal, s) ← Encodable.decode s
-    let (pool, s) ← Encodable.decode s
-    let (share, s) ← decodeAmount s
-    let (file, s) ← decodeHash s
-    let (resource, s) ← Encodable.decode s
-    let (deposit, s) ← decodeAmount s
-    return (.offer deal pool share file resource deposit, s)
-  | 40 =>
-    let (deal, s) ← Encodable.decode s
-    let (pool, s) ← Encodable.decode s
-    let (onAppeal, s) ← Encodable.decode s
-    let (seat, s) ← Encodable.decode s
-    let (place, s) ← Encodable.decode s
-    let (period, s) ← Encodable.decode s
-    let (random, s) ← Encodable.decode s
-    let (choice, s) ← Encodable.decode s
-    let (resource, s) ← Encodable.decode s
-    let (pay, s) ← decodeAmount s
-    return (.ballot deal pool onAppeal seat place period random choice resource pay, s)
-  | 41 =>
-    let (deal, s) ← Encodable.decode s
-    let (pool, s) ← Encodable.decode s
-    let (resource, s) ← Encodable.decode s
-    let (bond, s) ← decodeAmount s
-    return (.appeal deal pool resource bond, s)
-  | 42 =>
-    let (deal, s) ← Encodable.decode s
-    let (pool, s) ← Encodable.decode s
-    let (resource, s) ← Encodable.decode s
-    let (payee, s) ← Encodable.decode s
-    let (appellant, s) ← Encodable.decode s
-    let (toPayer, s) ← decodeAmount s
-    let (toPayee, s) ← decodeAmount s
-    let (toAppellant, s) ← decodeAmount s
-    return (.close deal pool resource payee appellant toPayer toPayee toAppellant, s)
-  | n => throw (.invalidConstructorIndex n)
-
-/-- A deal action's fields read back. -/
-theorem dealAction_roundtrip (a : DealAction) (rest : Stream) (h : DealAction.fieldsBounded a) :
-    DealAction.decodeFields a.tag (DealAction.encodeFields a ++ rest) = .ok (a, rest) := by
-  have id := prod_roundtrip uInt64_roundtrip uInt64_roundtrip
-  cases a <;> simp only [DealAction.fieldsBounded] at h <;>
-    simp [DealAction.decodeFields, DealAction.tag, DealAction.encodeFields, uInt64_roundtrip,
-      bool_roundtrip, side_roundtrip, id _ _, h, hash_roundtrip, dealTerms_roundtrip,
-      smallAmount_roundtrip, amount_roundtrip, bind, Except.bind, pure, Except.pure]
-
-/-- The longest deal action opens a deal. -/
-theorem dealAction_length_le (a : DealAction) (h : DealAction.fieldsBounded a) :
-    (DealAction.encodeFields a).length ≤ 203 := by
-  have nat (n : Nat) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ n
-  have id (n : UInt64) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ _
-  have bool (b : Bool) : (Encodable.encode b).length = 9 := cborHeadEncode_length _ _
-  have side (c : Side) : (Encodable.encode c).length = 9 := nat _
-  have deal (d : DealId) : (Encodable.encode d).length = 18 := by
-    show (Encodable.encode d.1 ++ Encodable.encode d.2).length = 18
-    rw [List.length_append, id, id]
-  have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
-  have bytes (b : ByteArray) : (Encodable.encode b).length = 9 + b.size := by
-    show (cborHeadEncode _ _ ++ b.data.toList).length = _
-    rw [List.length_append, cborHeadEncode_length]; rfl
-  cases a <;> simp only [DealAction.fieldsBounded] at h <;>
-    simp [DealAction.encodeFields, id, bool, side, deal, amount, bytes, dealTerms_length, h]
+/-- The eight deal actions. -/
+def Codec.dealAction : Variants DealAction where
+  kind := DealAction.tag
+  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
+  Fits := DealAction.fieldsBounded
+  variant
+    | 35 => some ⟨_, word ⊹ word ⊹ smallAmount,
+        fun | .openPool p r x => some (p, r, x) | _ => none,
+        fun (p, r, x) => .openPool p r x, fun _ h => h.2.2⟩
+    | 36 => some ⟨_, word ⊹ word ⊹ word,
+        fun | .setPlace p i j => some (p, i, j) | _ => none,
+        fun (p, i, j) => .setPlace p i j, fun _ _ => ⟨⟩⟩
+    | 37 => some ⟨_, word ⊹ dealTerms,
+        fun | .openDeal n t => some (n, t) | _ => none, fun (n, t) => .openDeal n t, fun _ h => h.2⟩
+    | 38 => some ⟨_, dealId, fun | .accept d => some d | _ => none, .accept, fun _ _ => ⟨⟩⟩
+    | 39 => some ⟨_, dealId ⊹ amount ⊹ hash ⊹ word ⊹ amount,
+        fun | .offer d s f r x => some (d, s, f, r, x) | _ => none,
+        fun (d, s, f, r, x) => .offer d s f r x, fun _ ⟨_, h1, h2, _, h3⟩ => ⟨h1, h2, h3⟩⟩
+    | 40 => some ⟨_, dealId ⊹ word ⊹ bool ⊹ word ⊹ word ⊹ word ⊹ word ⊹ side ⊹ word ⊹ amount,
+        fun | .ballot d p a s i t x c r v => some (d, p, a, s, i, t, x, c, r, v) | _ => none,
+        fun (d, p, a, s, i, t, x, c, r, v) => .ballot d p a s i t x c r v,
+        fun _ h => h.2.2.2.2.2.2.2.2.2⟩
+    | 41 => some ⟨_, dealId ⊹ word ⊹ amount,
+        fun | .appeal d r b => some (d, r, b) | _ => none,
+        fun (d, r, b) => .appeal d r b, fun _ h => h.2.2⟩
+    | 42 => some ⟨_, dealId ⊹ word ⊹ word ⊹ word ⊹ amount ⊹ amount ⊹ amount,
+        fun | .close d r a b x y z => some (d, r, a, b, x, y, z) | _ => none,
+        fun (d, r, a, b, x, y, z) => .close d r a b x y z, fun _ h => h.2.2.2.2⟩
+    | _ => none
+  maxLength := 203
+  covers
+    | .openPool .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
+    | .setPlace .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
+    | .openDeal .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, h⟩, by decide⟩
+    | .accept .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩⟩, by decide⟩
+    | .offer .., ⟨h1, h2, h3⟩ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, h1, h2, ⟨⟩, h3⟩, by decide⟩
+    | .ballot .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
+    | .appeal .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, h⟩, by decide⟩
+    | .close .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
 
 end Encoding
 end LegalKernel

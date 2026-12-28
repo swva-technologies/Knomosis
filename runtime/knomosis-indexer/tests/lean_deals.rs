@@ -81,10 +81,10 @@ fn follows_the_rules(
             let d = held(deal);
             let (sits_on_appeal, round) = d.jury().unwrap();
             assert_eq!(sits_on_appeal, on_appeal);
-            assert_eq!(pay, d.pay().into());
+            assert_eq!(pay, d.juror_pay(on_appeal).into());
             assert_eq!(period, round.draw_period());
             assert!(seat < round.seats(on_appeal, now));
-            assert_eq!(round.place(random, deal, on_appeal, seat), Some(place));
+            assert_eq!(d.drawn(random, deal.1, on_appeal, seat), Some(place));
         }
         DealAction::Appeal { deal, bond, .. } => assert_eq!(bond, held(deal).bond().into()),
         DealAction::Close {

@@ -4,7 +4,6 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
@@ -14,6 +13,7 @@ import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {L1Root} from "src/lib/L1Root.sol";
+import {L1Blocks} from "./L1Blocks.sol";
 
 /// @notice Two seats that take turns.
 contract TwoSeats is ISequencerSeats {
@@ -32,7 +32,7 @@ contract TwoSeats is ISequencerSeats {
 
 /// @title InboxTestBase
 /// @notice The inbox beside the claim chain it asks, with nobody who refutes.
-abstract contract InboxTestBase is Test {
+abstract contract InboxTestBase is L1Blocks {
     uint256 internal constant BOND = 1 ether;
     uint256 internal constant GENESIS = (77 << 8) | 2;
     uint256 internal constant PERIOD = 1800;
@@ -60,7 +60,6 @@ abstract contract InboxTestBase is Test {
         chain = new KnomosisClaimChain(inbox, IKnomosisRefuter(address(0)), BOND, _genesis());
         assertEq(address(chain), to);
         assertEq(chain.START(), start);
-        vm.prevrandao(uint256(2));
     }
 
     /// The root before the first action.
@@ -76,8 +75,8 @@ abstract contract InboxTestBase is Test {
 
     /// Draw for a period, in the one before it.
     function _drawFor(uint256 period) internal {
-        _goto((period - 1) * PERIOD);
-        inbox.draw();
+        _goto((period - 1) * PERIOD + 301);
+        _drawNow(inbox, 2);
     }
 
     function _blobs(uint256 seed, uint256 count) internal pure returns (bytes32[] memory out) {
@@ -132,8 +131,7 @@ abstract contract InboxTestBase is Test {
             _settleEmpty(p);
         }
         _settleEmpty(to - 1);
-        _goto((to - 1) * PERIOD + 25);
-        inbox.draw();
+        _drawFor(to);
     }
 
     /// Claim a period whose last turn has so many segments and settle it.

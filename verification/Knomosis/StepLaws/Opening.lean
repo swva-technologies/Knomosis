@@ -47,7 +47,7 @@ set_option maxRecDepth 4000 in
 /-- **`_open`** is the law. -/
 theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : LegalKernel.Bridge.EthAddress}
     {rule rule' : VoteRule} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.openRoom room registrar steward hash exit rule rule'))
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.openRoom room registrar steward hash exit rule rule'))
     (hs : hash.size = 32) (h : BytesIn ctx d xs) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : Lawful Q s f C c (roomLaw now signer c (.openRoom room registrar steward hash exit rule rule'))) :
     Enter prog ctx 309 ⟨C.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by

@@ -56,7 +56,6 @@ this one bounds WHAT each written cell may hold.
 -/
 
 import LegalKernel.Kernel
-import Lex.DSL.PreGrammar
 
 namespace LegalKernel
 namespace Laws
@@ -85,12 +84,7 @@ def maxAmount : Nat := 256 ^ 32
     the POST-DEBIT state (§4.11's read-after-debit, which is what
     makes a self-transfer conserve), so its conjunct is stated over
     that intermediate state and a self-transfer is bounded by the
-    sender's balance rather than by twice it.
-
-    `@[lex_pre]` because the crediting laws with a `lexlaw` mirror
-    name it in their `lex_pre` clause, and the §7.2 grammar admits a
-    user predicate only when it is tagged. -/
-@[lex_pre]
+    sender's balance rather than by twice it. -/
 def AmountBounded (s : State) (r : ResourceId) (a : ActorId)
     (amount : Amount) : Prop :=
   getBalance s r a + amount < maxAmount
@@ -121,11 +115,7 @@ instance AmountBounded.decidable (s : State) (r : ResourceId) (a : ActorId)
     It need not be: `bulkRecipients_keys_pairwise_ne` says the recipients
     are pairwise distinct, so each write lands on a cell no other
     iteration touches and every recipient's pre-credit balance is
-    still the one `s` holds.
-
-    `@[lex_pre]` for the same reason `AmountBounded` carries it: both
-    bulk laws name it in their `lex_pre` clause. -/
-@[lex_pre]
+    still the one `s` holds. -/
 def AmountBoundedAll (s : State) (r : ResourceId)
     (recipients : List (ActorId × Amount))
     (credit : ActorId × Amount → Amount) : Prop :=
@@ -138,28 +128,6 @@ instance AmountBoundedAll.decidable (s : State) (r : ResourceId)
     (credit : ActorId × Amount → Amount) :
     Decidable (AmountBoundedAll s r recipients credit) := by
   unfold AmountBoundedAll; exact inferInstance
-
-/-! ### The `@[lex_pre]` tags really fire
-
-Same check `BulkBounded` carries, for the same reason: the tag
-records fully-qualified names while the Lex walker runs on surface
-syntax before elaboration, so a `lex_pre` clause spelling the short
-form falls through to L003 with only a warning.  CI fails on Lean
-warnings, so a build failure here is the right severity — but the
-warning would issue from each crediting law rather than from this
-file, which is the harder place to read it.
-
-Placed below both definitions so the check sees them; a `run_cmd`
-reads the environment as it stands at that point in the file. -/
-
-open Lean Elab Command in
-run_cmd do
-  for n in [`LegalKernel.Laws.AmountBounded,
-            `LegalKernel.Laws.AmountBoundedAll] do
-    unless LegalKernel.DSL.Lex.isLexPreTagged (← getEnv) n do
-      throwError "{n} lost its @[lex_pre] tag: a crediting law's \
-                  `lex_pre` clause will emit L003, and CI fails on \
-                  warnings"
 
 /-- A bulk bound, read at one recipient. -/
 theorem amountBoundedAll_mem {s : State} {r : ResourceId}

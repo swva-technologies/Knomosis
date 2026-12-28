@@ -18,7 +18,8 @@
 //!
 //! **Surface (G1.2b → G3.3).**  The operational endpoints plus the 405 +
 //! `Allow` discipline and the `/v1` prefix, the read routes (accounts,
-//! balances, budgets, pools, rooms, proposals, swap rounds and deals), `POST /v1/actions` (G2), and the
+//! balances, budgets, pools, rooms, proposals, swap rounds and deals), `POST /v1/actions` (G2) and
+//! `POST /v1/actions/check`, and the
 //! `GET /v1/events` page with its `since` / `limit` / repeatable
 //! `type` query parameters (G3.3) and the live SSE stream
 //! (`GET /v1/events/stream`, G3.5).
@@ -138,6 +139,8 @@ pub enum Route {
     /// `POST /v1/actions` — submit a client-signed `SignedAction` to the
     /// host (the dispatcher reads the request body + `Content-Type`).
     SubmitAction,
+    /// `POST /v1/actions/check` — ask whether an action would run now.
+    CheckAction,
     /// `GET /v1/pools/{pool}?resource={0|1}` — one gas-pool resource
     /// view (a single `PoolView`).  `resource` defaults to `0` (ETH)
     /// when the query parameter is absent.
@@ -340,6 +343,7 @@ pub fn apply_conditional(outcome: RouteOutcome, if_none_match: Option<&str>) -> 
 ///     `/v1/addresses/{address}`, `/v1/rooms/{id}[/proposals/{id}]`,
 ///     `/v1/deals/{payer}/{id}[/jury]`, `/v1/juries/{id}[/places/{id}]`,
 ///     `/v1/withdrawals/{id}` → the reads.
+///   * `POST /v1/actions` / `/v1/actions/check` → the respective route.
 ///   * `GET /v1/pools/{id}?resource={0|1}` → [`Route::Pool`].
 ///   * a known path with a non-permitted method → [`Route::MethodNotAllowed`].
 ///   * an unknown path → [`Route::NotFound`].
@@ -357,6 +361,7 @@ pub fn route(method: &str, path: &str, query: &str) -> Route {
         "/v1/limits" => get_only(method, Route::Limits),
         "/v1/swaps" => get_only(method, Route::Swaps),
         "/v1/actions" => post_only(method, Route::SubmitAction),
+        "/v1/actions/check" => post_only(method, Route::CheckAction),
         "/v1/events" => route_v1_events(method, query),
         "/v1/events/stream" => route_v1_event_stream(method, query),
         _ => route_v1_records(method, path)
@@ -857,6 +862,11 @@ mod tests {
         // A non-POST method on the submit path → 405 + Allow: POST.
         assert_eq!(
             r("GET", "/v1/actions"),
+            Route::MethodNotAllowed { allow: "POST" }
+        );
+        assert_eq!(r("POST", "/v1/actions/check"), Route::CheckAction);
+        assert_eq!(
+            r("GET", "/v1/actions/check"),
             Route::MethodNotAllowed { allow: "POST" }
         );
     }

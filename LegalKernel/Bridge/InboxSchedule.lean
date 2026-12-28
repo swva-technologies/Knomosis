@@ -37,7 +37,7 @@ def periodTurns : Nat := 60
 /-- The oldest draw a ballot may name, in periods before its own.  No case is
     open for as long (`Runtime.ballot_draw_recent`), and L1 keeps the draws
     for as long after the last dispute about a turn. -/
-def drawPeriods : Nat := 32
+def drawPeriods : Nat := 48
 
 /-- A turn closes this long after the next one opens. -/
 def closingBlocks : Nat := 25

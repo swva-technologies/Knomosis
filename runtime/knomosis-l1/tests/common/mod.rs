@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use knomosis_l1::blobs::Blobs;
 use knomosis_l1::follower::Source;
-use knomosis_l1::inbox::{word, Inbox, Word};
+use knomosis_l1::inbox::{word, Inbox, Word, DRAW_BLOCK, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::promises::Store;
 use knomosis_l1::rpc::Rpc;
 use serde_json::{json, Value};
@@ -84,27 +84,33 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 impl Chain {
+    /// The block that a node shows for a number, or for a name it has.
+    fn block(&self, name: &str) -> Value {
+        let number = match name {
+            "latest" => START + self.head,
+            "finalized" => START + self.finalised,
+            number => u64::from_str_radix(&number[2..], 16).unwrap(),
+        };
+        if number > START + self.head {
+            return Value::Null;
+        }
+        if (number - START) % (PERIOD_TURNS * TURN_BLOCKS) == DRAW_BLOCK {
+            return serde_json::from_str(include_str!("../l1_block.json")).unwrap();
+        }
+        json!({
+            "number": format!("{number:#x}"),
+            "hash": hex(&word(number)),
+            "baseFeePerGas": "0x64",
+            "parentBeaconBlockRoot": hex(&word(number - 1)),
+        })
+    }
+
     /// What a node answers to a call.
     fn answer(&mut self, method: &str, params: &Value) -> Value {
         match method {
             "eth_blockNumber" => json!(format!("{:#x}", START + self.head)),
             "eth_chainId" => json!("0x1"),
-            "eth_getBlockByNumber" => {
-                let number = match params[0].as_str().unwrap() {
-                    "latest" => START + self.head,
-                    "finalized" => START + self.finalised,
-                    number => u64::from_str_radix(&number[2..], 16).unwrap(),
-                };
-                if number > START + self.head {
-                    return Value::Null;
-                }
-                json!({
-                    "number": format!("{number:#x}"),
-                    "hash": hex(&word(number)),
-                    "baseFeePerGas": "0x64",
-                    "parentBeaconBlockRoot": hex(&word(number - 1)),
-                })
-            }
+            "eth_getBlockByNumber" => self.block(params[0].as_str().unwrap()),
             "eth_feeHistory" => {
                 assert_eq!((&params[0], &params[2]), (&json!("0x1"), &json!([])));
                 let number = params[1].as_str().unwrap().strip_prefix("0x").unwrap();

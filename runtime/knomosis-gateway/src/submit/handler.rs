@@ -18,7 +18,13 @@
 //! Any other `Content-Type` is a `415`.  The bytes are **forwarded
 //! verbatim** — the gateway never inspects, re-encodes, or re-signs them
 //! (§8.2, no key custody).
+//!
+//! [`check`] takes the same bodies to `POST /v1/actions/check`, where
+//! nobody looks at the signature, and answers with the ledger's conditions.
 
+use std::net::SocketAddr;
+
+use knomosis_event_stream::{outlook, MAX_ACTION_BYTES};
 use serde::Deserialize;
 
 use crate::dispatch::RequestPayload;
@@ -103,6 +109,40 @@ pub fn handle(state: &AppState, request: &RequestPayload) -> RouteOutcome {
     outcome
 }
 
+/// Handle `POST /v1/actions/check`: whether the action would run now, asked of
+/// the host whose event listener is `events`.  Nothing is submitted.
+#[must_use]
+pub fn check(events: Option<SocketAddr>, request: &RequestPayload) -> RouteOutcome {
+    let unavailable = |detail: &str| {
+        Problem::new("check-unavailable", "Check Unavailable", 503)
+            .with_detail(detail)
+            .into_outcome()
+    };
+    let no_action = || {
+        Problem::new("parse-error", "Not an action", 400)
+            .with_detail("the bytes are no CBE SignedAction")
+            .into_outcome()
+    };
+    let Some(host) = events else {
+        return unavailable("the gateway was started without --events-addr");
+    };
+    let action = match decode_body(request.content_type, request.body) {
+        Ok(action) => action,
+        Err(problem) => return problem,
+    };
+    if MAX_ACTION_BYTES < action.len() {
+        return no_action();
+    }
+    match outlook(host, &action) {
+        Ok(Some(answer)) => RouteOutcome::json(200, answer),
+        Ok(None) => no_action(),
+        Err(e) => {
+            tracing::warn!(error = %e, "no answer about an action");
+            unavailable("no turn is open, or the host does not answer")
+        }
+    }
+}
+
 /// Content-negotiate the request body into opaque CBE bytes, or an error
 /// outcome (`400` malformed / `415` unsupported media type).
 fn decode_body(content_type: Option<&str>, body: &[u8]) -> Result<Vec<u8>, RouteOutcome> {
@@ -149,7 +189,34 @@ fn decode_body(content_type: Option<&str>, body: &[u8]) -> Result<Vec<u8>, Route
 
 #[cfg(test)]
 mod tests {
-    use super::decode_body;
+    use super::{check, decode_body, RequestPayload, MAX_ACTION_BYTES};
+    use crate::mock_events::MockEvents;
+
+    /// The ledger's answer is passed on as it is, and whatever is no action
+    /// is refused.
+    #[test]
+    fn an_action_is_checked() {
+        let host = MockEvents::start().unwrap();
+        let ask = |events, body| {
+            let request = RequestPayload {
+                content_type: Some("application/octet-stream"),
+                body,
+                ..RequestPayload::EMPTY
+            };
+            check(events, &request)
+        };
+        let there = Some(host.addr());
+        assert_eq!(ask(there, b"action").status, 400);
+        host.outlook(r#"{"runs":true}"#);
+        let answer = ask(there, b"action");
+        assert_eq!((answer.status, &*answer.body), (200, r#"{"runs":true}"#));
+        assert_eq!(ask(there, &[0; MAX_ACTION_BYTES + 1]).status, 400);
+        assert_eq!(check(there, &RequestPayload::EMPTY).status, 415);
+        drop(host);
+        for events in [None, there] {
+            assert_eq!(ask(events, b"action").status, 503);
+        }
+    }
 
     #[test]
     fn octet_stream_is_the_raw_body() {
