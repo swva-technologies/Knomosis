@@ -146,7 +146,7 @@ def roomDeal (i : Nat) : Governance.Effect :=
 
 /-- The jury's round of every case: one vote is missing. -/
 def juryRound (votes : UInt64) : Deals.JuryRound :=
-  ⟨UInt64.ofNat (epoch - 2 * periodTurns), 1, votes, votes, none⟩
+  ⟨UInt64.ofNat (epoch - 2 * periodTurns), votes, votes, none⟩
 
 /-- A ruling of the first jury against `loser`, one turn ago. -/
 def ruling (loser : Deals.Side) : Deals.JuryRound :=
@@ -156,7 +156,7 @@ def ruling (loser : Deals.Side) : Deals.JuryRound :=
 
 /-- A deal whose sides have made their offers. -/
 def contested (t : Deals.DealTerms) : Deals.Deal :=
-  { terms := t, accepted := true, byPayer := some (2 * 10 ^ 18), byPayee := some (8 * 10 ^ 18)
+  { terms := t, opened := UInt64.ofNat (epoch - 2 * periodTurns), places := 1, accepted := true, byPayer := some (2 * 10 ^ 18), byPayee := some (8 * 10 ^ 18)
     offered := UInt64.ofNat (epoch - 2 * periodTurns), first := none, appeal := none }
 
 /-- The deals of the `i`-th pair, each before the action that is its number's:
@@ -166,25 +166,25 @@ def deals (i : Nat) : List (Deals.DealId × Deals.Deal) :=
   let appealed (votes : UInt64) : Deals.Deal :=
     { contested { theirs with payee := poster } with
       first := some (ruling .payer), appeal := some (juryRound votes, other i) }
-  let voted := (juryRound 3).vote true (UInt64.ofNat turn) .payer
+  let voted := (juryRound 7).vote true (UInt64.ofNat turn) .payer
   [ ((other i, 0), { contested theirs with accepted := false, byPayer := none, byPayee := none })
   , ((other i, 1), { contested theirs with byPayee := none })
-  , ((other i, 2), appealed 3)
+  , ((other i, 2), appealed 7)
   , ((user i, 3), { contested (terms i (user i) (user i) (other i)) with first := some (ruling .payer) })
-  , ((other i, 4), { appealed 3 with appeal := some (voted, other i) }) ]
+  , ((other i, 4), { appealed 7 with appeal := some (voted, other i) }) ]
 
 /-- What the `i`-th signer does with the deal of that number. -/
 def dealAction (n i : Nat) : Action := Id.run do
   let some (id, d) := (deals i)[n]? | return .revokeLocalPolicy
   let t := d.terms
   return .deal <| match n with
-    | 0 => .accept id t.pool
-    | 1 => .offer id t.pool (8 * 10 ^ 18) t.text t.resource t.deposit
-    | 2 => .ballot id t.pool true 0 0 (UInt64.ofNat draw.1) draw.2 .payer t.resource d.pay
-    | 3 => .appeal id t.pool t.resource d.bond
+    | 0 => .accept id
+    | 1 => .offer id (8 * 10 ^ 18) t.text t.resource t.deposit
+    | 2 => .ballot id t.pool true 0 0 (UInt64.ofNat draw.1) draw.2 .payer t.resource (d.jurorPay true)
+    | 3 => .appeal id t.resource d.bond
     | _ =>
       let (toPayer, toPayee, rest) := d.split (d.rule .payer)
-      .close id t.pool t.resource t.payee d.appellant toPayer toPayee rest
+      .close id t.resource t.payee d.appellant toPayer toPayee rest
 
 /-- An open proposal: enough members approved it. -/
 def proposal (afterEpoch : Nat) (effect : Governance.Effect) : Governance.Proposal :=
@@ -229,8 +229,8 @@ def before : ExtendedState := Id.run do
           rounds := es.swaps.rounds.insert number ⟨round, 100⟩
           orders := es.swaps.orders.insert ((number, 0), other i) ⟨10 ^ 18⟩ }
       deals :=
-        { pools := es.deals.pools.insert pool ⟨user i, 1, rich, rich, 10 ^ 20⟩
-          places := es.deals.places.insert (pool, 0) ⟨user i, 1, none⟩
+        { pools := es.deals.pools.insert pool ⟨user i, 1, 0, rich⟩
+          places := es.deals.places.insert (pool, 0) ⟨user i, 1, none, none⟩
           counts := es.deals.counts.insert (user i) 9
           deals := es.deals.deals.insertMany (deals i)
           ballots := es.deals.ballots } }
@@ -312,7 +312,7 @@ def segments : List (String × List Row) :=
     ("sellBudget", signed fun _ => .sellBudget 7),
     ("order", signed order),
     ("settle", signed settle),
-    ("openPool", signed fun i => .deal (.openPool (UInt64.ofNat (90 + i)) rich rich)),
+    ("openPool", signed fun i => .deal (.openPool (UInt64.ofNat (90 + i)) 1 rich)),
     ("setPlace", signed fun i => .deal (.setPlace (UInt64.ofNat i) 1 (other i))),
     ("openDeal", signed fun i => .deal (.openDeal 9 (terms i (user i) (user i) (other i)))),
     ("accept", signed (dealAction 0)),

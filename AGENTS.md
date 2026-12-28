@@ -379,6 +379,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | SQ | Every deposit runs, whoever has the turn | `Runtime.L1Inbox.deposit_runs` | `Runtime/ActionList.lean` |
 | DA | Every relayed batch runs, whoever has the turn | `Runtime.L1Inbox.relayed_included` | `Runtime/ActionList.lean` |
 | SQ | Only a turn's holder posts in it, once and in time | `Runtime.L1Inbox.posted_by_holder` | `Runtime/ActionList.lean` |
+| JL | Nobody chooses the random number | `Runtime.L1Inbox.draw_from_fixed_block` | `Runtime/ActionList.lean` |
 | SQ | A poster gets no more than was charged | `Runtime.L1Inbox.poster_pay_le_charges` | `Runtime/PosterPay.lean` |
 | SQ | A poster gets its cost and a tenth, no more | `Runtime.L1Inbox.poster_pay_le_cost_plus_margin` | `Runtime/PosterPay.lean` |
 | SQ | Nobody pays more than they signed for | `Runtime.charge_le_signed_max` | `Runtime/SignedLimits.lean` |
@@ -399,8 +400,9 @@ The Genesis Plan promises a small set of type-level guarantees
 | JL | A final result stays | `Deals.Deal.result_final` | `Deals/Book.lean` |
 | JL | The loser pays the jury | `Deals.Deal.loser_pays` | `Deals/Book.lean` |
 | JL | The court holds the money of every open deal | `Runtime.court_holds_what_it_owes` | `Runtime/DealReachable.lean` |
-| JL | Anyone can close a deal 18 days after its last turn | `Runtime.deal_always_closes` | `Runtime/DealReachable.lean` |
+| JL | Anyone can close a deal 24 days after its last turn | `Runtime.deal_always_closes` | `Runtime/DealReachable.lean` |
 | JL | A deal pays exactly what is held for it | `Runtime.close_pays_what_is_held` | `Runtime/DealReachable.lean` |
+| JL | Who may judge a deal is fixed when it is opened | `Runtime.jury_fixed_at_opening` | `Runtime/DealReachable.lean` |
 | JL | Only a drawn juror votes, and never in its own case | `Runtime.juror_is_drawn` | `Runtime/DealReachable.lean` |
 | JL | A juror votes once in a deal | `Runtime.juror_votes_once` | `Runtime/DealReachable.lean` |
 | JL | A jury's count is the ballots cast | `Runtime.tally_is_ballots` | `Runtime/DealReachable.lean` |

@@ -89,21 +89,20 @@ def readSwap : SwapCheck → Bool
 
 /-- The conditions of the deal laws, as read from the sentences. -/
 def readDeal : DealCheck → Bool
-  | .newPool f | .notLeftYet f | .newDeal f | .notAccepted f | .notEnded f | .firstOffer f
+  | .newPool f | .newDeal f | .notAccepted f | .notEnded f | .firstOffer f
   | .notInvolved f | .notVoted f | .notAppealed f => !f
   | .poolExists f | .placeExists f | .dealExists f | .accepted f | .yourDeal f | .juryCalled f
   | .juryDecided f | .youLost f | .canEnd f => f
-  | .keeperOrJuror a b c => a.toNat = b.toNat || a.toNat = c.toNat
+  | .leaveOrRemove you juror keeper left removed =>
+    (you.toNat = juror.toNat && !left) || (you.toNat = keeper.toNat && !removed)
   | .placeNumber a | .roomForNumber a => a.toNat < 18446744073709551615
-  | .placeFree a b c d => a.toNat = b.toNat || d.any fun l => l.toNat + 1920 ≤ c.toNat
   | .twoSides a b c => c.toNat ≠ a.toNat && c.toNat ≠ b.toNat
   | .notTheCourt a b c => a.toNat ≠ 2 && b.toNat ≠ 2 && c.toNat ≠ 2
   | .someAmount a => a > 0
   | .fallbackWithin a b | .poolTakes a b | .shareWithin a b => a ≤ b
   | .juryPay a b => a > 0 && 3 * a ≤ b
   | .beforeLast a b => a.toNat < b.toNat
-  | .poolHasRoom a b c => a + b ≤ c
-  | .keeper a b | .youPay a b | .nextNumber a b | .samePool a b | .youArePaid a b
+  | .keeper a b | .nextPlace a b | .poolMoney a b | .youPay a b | .nextNumber a b | .samePool a b | .youArePaid a b
   | .sameResource a b | .yourPlace a b | .rightPayee a b | .rightAppellant a b => a.toNat = b.toNat
   | .rightDeposit a b | .rightPay a b | .rightBond a b => a = b
   | .rightPeriod a b | .drawnPlace a b => a.toNat = b
@@ -113,6 +112,7 @@ def readDeal : DealCheck → Bool
   | .votesLeft a b => a < b
   | .somePlaces a => a.toNat ≥ 1
   | .joinedEarly a b => a.toNat + 6720 ≤ b.toNat
+  | .notRemovedBefore a b => b.all fun l => l.toNat ≥ a.toNat
   | .notLeftBefore a b => b.all fun l => a.toNat < l.toNat
   | .rightParts a b c d e f => a = b && c = d && e = f
 
@@ -158,8 +158,9 @@ theorem deals_read (c : DealCheck) : c.holds = readDeal c := by
   case notAppealedPast a b => exact Bool.or_comm ..
   all_goals
     rw [Bool.eq_iff_iff]
-    simp [DealCheck.holds, readDeal, *, Nat.add_assoc, UInt64.lt_iff_toNat_lt, ← UInt64.toNat_inj]
-  case placeFree | joinedEarly => exact Iff.rfl
+    simp [DealCheck.holds, readDeal, *, UInt64.lt_iff_toNat_lt,
+      UInt64.le_iff_toNat_le, ← UInt64.toNat_inj]
+  case joinedEarly => exact Iff.rfl
   all_goals omega
 
 /-- The checks of every action are what their sentences say. -/
@@ -278,16 +279,15 @@ def dealRows : List (Row DealCheck) := [
     [.poolExists true], [.poolExists false]⟩,
   ⟨"The juror's place must exist in the pool.",
     [.placeExists true], [.placeExists false]⟩,
-  ⟨"You must be the pool's keeper, or the juror who has this place.",
-    [.keeperOrJuror 5 5 9, .keeperOrJuror 9 5 9], [.keeperOrJuror 5 6 9]⟩,
-  ⟨"The juror must not be marked as gone already.",
-    [.notLeftYet false], [.notLeftYet true]⟩,
+  ⟨"One of these must be true: you are the juror who has this place, and you have not left it already; or you are the pool's keeper, and the keeper has not removed this juror already.",
+    [.leaveOrRemove 9 9 5 false true, .leaveOrRemove 5 9 5 true false],
+    [.leaveOrRemove 9 9 5 true false, .leaveOrRemove 5 9 5 false true, .leaveOrRemove 6 9 5 false false]⟩,
   ⟨"You must be the pool's keeper.",
     [.keeper 5 5], [.keeper 5 6]⟩,
   ⟨"The place's number must be below 18446744073709551615 (one less than 2 to the power of 64).",
     [.placeNumber 18446744073709551614], [.placeNumber 18446744073709551615]⟩,
-  ⟨"The place must be the pool's next new one, or one whose juror was marked as gone 1920 turns ago or earlier (8 days).",
-    [.placeFree 8 8 5000 none, .placeFree 3 8 5000 (some 3080)], [.placeFree 7 8 5000 none, .placeFree 9 8 5000 none, .placeFree 3 8 5000 (some 3081)]⟩,
+  ⟨"The place must be the pool's next new one. The first is 0, and no place is ever given again.",
+    [.nextPlace 8 8, .nextPlace 0 0], [.nextPlace 7 8, .nextPlace 9 8]⟩,
   ⟨"You must be the payer in the deal's terms.",
     [.youPay 5 5], [.youPay 5 6]⟩,
   ⟨"The deal's number must be your next one. The first is 0.",
@@ -320,8 +320,8 @@ def dealRows : List (Row DealCheck) := [
     [.accepted true], [.accepted false]⟩,
   ⟨"The deal's amount must be no more than the largest deal the pool takes.",
     [.poolTakes 100 100], [.poolTakes 101 100]⟩,
-  ⟨"The amounts of the pool's open deals and of this one, added up, must be no more than the pool allows.",
-    [.poolHasRoom 60 40 100], [.poolHasRoom 60 41 100]⟩,
+  ⟨"The deal must be in the kind of money that the pool takes.",
+    [.poolMoney 1 1], [.poolMoney 0 1]⟩,
   ⟨"You must be the payee, or the one who acts for the payer.",
     [.yourDeal true], [.yourDeal false]⟩,
   ⟨"The deal must not have a final result yet.",
@@ -338,7 +338,7 @@ def dealRows : List (Row DealCheck) := [
     [.juryCalled true], [.juryCalled false]⟩,
   ⟨"If somebody has appealed, you must vote in the appeal's jury, not in the first one.",
     [.notAppealedPast true true, .notAppealedPast false false], [.notAppealedPast false true]⟩,
-  ⟨"The pay must be exactly what a juror gets in this deal.",
+  ⟨"The pay must be exactly what a juror of this jury gets.",
     [.rightPay 10 10], [.rightPay 9 10]⟩,
   ⟨"You must name the period whose draw picked this jury.",
     [.rightPeriod 4 4], [.rightPeriod 5 4]⟩,
@@ -348,15 +348,17 @@ def dealRows : List (Row DealCheck) := [
     [.seatOpen 2 3, .seatOpen 0 3], [.seatOpen 3 3]⟩,
   ⟨"The jury must not have all its votes yet.",
     [.votesLeft 2 3], [.votesLeft 3 3]⟩,
-  ⟨"The pool must have had at least one place when the jury was called.",
+  ⟨"The pool must have had at least one place when the deal was opened.",
     [.somePlaces 1], [.somePlaces 0]⟩,
   ⟨"The place must be the one that was drawn for this seat.",
     [.drawnPlace 6 6], [.drawnPlace 5 6]⟩,
   ⟨"You must be the juror who has the place.",
     [.yourPlace 5 5], [.yourPlace 5 6]⟩,
-  ⟨"You must have got your place at least 28 days (6720 turns) before the jury was called.",
+  ⟨"You must have got your place at least 28 days (6720 turns) before the deal was opened.",
     [.joinedEarly 280 7000], [.joinedEarly 281 7000]⟩,
-  ⟨"If you were marked as gone, that must have been in a later turn than the one the jury was called in. The same turn is too early.",
+  ⟨"If the pool's keeper removed you, that must have been in the turn the deal was opened in, or later.",
+    [.notRemovedBefore 500 none, .notRemovedBefore 500 (some 500)], [.notRemovedBefore 500 (some 499)]⟩,
+  ⟨"If you have left your place, that must have been in a later turn than the one the jury was called in. The same turn is too early.",
     [.notLeftBefore 500 none, .notLeftBefore 500 (some 501)], [.notLeftBefore 500 (some 500), .notLeftBefore 500 (some 499)]⟩,
   ⟨"You must not be the payer, the payee, or the one who acts for the payer.",
     [.notInvolved false], [.notInvolved true]⟩,
@@ -368,7 +370,7 @@ def dealRows : List (Row DealCheck) := [
     [.youLost true], [.youLost false]⟩,
   ⟨"Nobody may have appealed already.",
     [.notAppealed false], [.notAppealed true]⟩,
-  ⟨"The bond must be exactly the pay of seven jurors.",
+  ⟨"The bond must be exactly seven times the pay of a juror of the first jury.",
     [.rightBond 70 70], [.rightBond 69 70]⟩,
   ⟨"One of these must be true: the deal has a final result, or no jury has been called and you give in for your side.",
     [.canEnd true], [.canEnd false]⟩,

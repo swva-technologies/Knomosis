@@ -125,17 +125,17 @@ def swapTypeHead : SwapAction → String
 
 /-- A deal action's type up to the members every type ends with. -/
 def dealTypeHead : DealAction → String
-  | .openPool .. => "OpenPool(uint64 pool,uint256 largestDeal,uint256 mostOpen,"
+  | .openPool .. => "OpenPool(uint64 pool,uint64 resource,uint256 largestDeal,"
   | .setPlace .. => "SetPlace(uint64 pool,uint64 place,uint64 juror,"
   | .openDeal .. => "OpenDeal(uint64 deal," ++ termMembers ++ ","
-  | .accept .. => "AcceptDeal(uint64 payer,uint64 deal,uint64 pool,"
-  | .offer .. => "OfferSplit(uint64 payer,uint64 deal,uint64 pool,uint256 payeeShare,bytes file,\
+  | .accept .. => "AcceptDeal(uint64 payer,uint64 deal,"
+  | .offer .. => "OfferSplit(uint64 payer,uint64 deal,uint256 payeeShare,bytes file,\
       uint64 resource,uint256 deposit,"
   | .ballot .. => "CastBallot(uint64 payer,uint64 deal,uint64 pool,bool onAppeal,uint64 seat,uint64 place,\
       uint64 period,uint64 random,string choice,uint64 resource,uint256 pay,"
-  | .appeal .. => "AppealRuling(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint256 bond,"
-  | .close .. => "CloseDeal(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint64 payee,\
-      uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant,"
+  | .appeal .. => "AppealRuling(uint64 payer,uint64 deal,uint64 resource,uint256 bond,"
+  | .close .. => "CloseDeal(uint64 payer,uint64 deal,uint64 resource,uint64 payee,uint64 appellant,\
+      uint256 toPayer,uint256 toPayee,uint256 toAppellant,"
 
 /-- An action's type up to the members every type ends with: its name and
     its own members. -/
@@ -223,21 +223,20 @@ def sideText : Side → String
 
 /-- A deal action's own members. -/
 def dealTypedFields : DealAction → List TypedField
-  | .openPool pool maxDeal maxOpen => [.word pool.toNat, .word maxDeal, .word maxOpen]
+  | .openPool pool r maxDeal => [.word pool.toNat, .word r.toNat, .word maxDeal]
   | .setPlace pool place juror => [.word pool.toNat, .word place.toNat, .word juror.toNat]
   | .openDeal number terms => .word number.toNat :: termFields terms
-  | .accept (payer, n) pool => [.word payer.toNat, .word n.toNat, .word pool.toNat]
-  | .offer (payer, n) pool share file r deposit =>
-      [.word payer.toNat, .word n.toNat, .word pool.toNat, .word share, .blob file, .word r.toNat,
-       .word deposit]
+  | .accept (payer, n) => [.word payer.toNat, .word n.toNat]
+  | .offer (payer, n) share file r deposit =>
+      [.word payer.toNat, .word n.toNat, .word share, .blob file, .word r.toNat, .word deposit]
   | .ballot (payer, n) pool onAppeal seat place period random choice r pay =>
       [.word payer.toNat, .word n.toNat, .word pool.toNat, .word onAppeal.toNat, .word seat.toNat,
        .word place.toNat, .word period.toNat, .word random.toNat, .blob (sideText choice).toUTF8,
        .word r.toNat, .word pay]
-  | .appeal (payer, n) pool r bond =>
-      [.word payer.toNat, .word n.toNat, .word pool.toNat, .word r.toNat, .word bond]
-  | .close (payer, n) pool r payee appellant toPayer toPayee toAppellant =>
-      [.word payer.toNat, .word n.toNat, .word pool.toNat, .word r.toNat, .word payee.toNat,
+  | .appeal (payer, n) r bond =>
+      [.word payer.toNat, .word n.toNat, .word r.toNat, .word bond]
+  | .close (payer, n) r payee appellant toPayer toPayee toAppellant =>
+      [.word payer.toNat, .word n.toNat, .word r.toNat, .word payee.toNat,
        .word appellant.toNat, .word toPayer, .word toPayee, .word toAppellant]
 
 /-- An action's own members, in the order its type names them. -/
@@ -479,6 +478,7 @@ private theorem dealSignedFields_inj (hH : Hash32 H) {a b : DealAction} {s₁ s�
   all_goals repeat first
     | cases id_inj h.1; replace h := h.2
     | cases bool_inj h.1; replace h := h.2
+    | cases small_inj ha hb h.1; replace h := h.2
     | cases small_inj ha.1 hb.1 h.1; replace h := h.2
     | cases small_inj ha.2 hb.2 h.1; replace h := h.2
     | cases small_inj ha.2.1 hb.2.1 h.1; replace h := h.2

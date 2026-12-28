@@ -8,6 +8,7 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
+import {L1Header} from "src/lib/L1Header.sol";
 import {IKnomosisInbox} from "src/interfaces/IKnomosisInbox.sol";
 import {InboxTestBase} from "./utils/InboxTestBase.sol";
 
@@ -143,39 +144,106 @@ contract KnomosisInboxTest is InboxTestBase {
 
     // --------------------------------------------------------------- Drawing
 
-    function test_the_first_transaction_of_a_period_draws_the_next() public {
-        _goto(100);
-        vm.prevrandao(uint256(6) << 200 | 4);
-        inbox.draw();
+    /// One block of a period draws for the next, whoever shows it and when.
+    function test_a_fixed_block_draws() public {
+        bytes memory header = _headerOf(start + 300, uint256(6) << 200 | 4);
+        _goto(300);
+        vm.expectRevert(L1Header.WrongHeader.selector);
+        inbox.draw(header);
+        _goto(301);
+        // The proposer of the block that draws has no say.
+        vm.prevrandao(uint256(5));
+        vm.expectEmit(address(inbox));
+        emit KnomosisInbox.Drawn(1, 4);
+        inbox.draw(header);
         assertEq(inbox.drawOf(1), 4, "the low 168 bits");
         assertEq(inbox.drawOf(0), 0);
-        vm.prevrandao(uint256(5));
         vm.expectRevert(KnomosisInbox.NothingToDraw.selector);
-        inbox.draw();
-        _post(60, 1);
-        assertEq(inbox.drawOf(1), 4, "a posting leaves its own period's");
-        assertEq(inbox.drawOf(2), 5, "and draws for the next");
-        vm.prevrandao(uint256(6));
-        _post(61, 1);
-        assertEq(inbox.drawOf(2), 5, "once");
-        // A late posting of the last turn draws for the period after its own.
-        _goto(120 * 30 + 3);
-        vm.prevrandao(uint256(0));
-        _postNow(119, 1);
-        assertEq(inbox.drawOf(3), 1, "0 would mean no draw");
+        inbox.draw(header);
+        _goto(60 * 30 + 1);
+        _postNow(60, 1);
+        assertEq(inbox.drawOf(2), 0, "a posting draws nothing");
+        _goto(2 * PERIOD - 1);
+        _drawNow(inbox, uint256(1) << 168);
+        assertEq(inbox.drawOf(2), 1, "0 would mean no draw");
+    }
+
+    function test_no_other_block_draws() public {
+        bytes memory before = _headerOf(start + 299, 4);
+        bytes memory behind = _headerOf(start + 301, 4);
+        _goto(1000);
+        vm.expectRevert(L1Header.WrongHeader.selector);
+        inbox.draw(before);
+        vm.expectRevert(L1Header.WrongHeader.selector);
+        inbox.draw(behind);
+        bytes memory right = _headerOf(start + 300, 4);
+        right[right.length - 20] ^= 0x01;
+        vm.expectRevert(L1Header.WrongHeader.selector);
+        inbox.draw(right);
+        // The next period has a block of its own.
+        _headerOf(start + 300, 4);
+        _goto(PERIOD + 200);
+        vm.expectRevert(L1Header.WrongHeader.selector);
+        inbox.draw(_headerOf(start + 300, 4));
+        assertEq(inbox.drawOf(1), 0, "too late for this period");
+    }
+
+    /// A header as a node made it: anvil's, under the rules of Glamsterdam.
+    function test_a_nodes_header() public {
+        bytes memory header = vm.parseBytes(vm.readFile("test/CrossCheck/fixtures/l1_header.txt"));
+        _l1Has(start + 300, keccak256(header));
+        _goto(301);
+        inbox.draw(header);
+        assertEq(
+            inbox.drawOf(1),
+            uint168(uint256(0x73f29b8449d411964eb67743e9368467a8eda37741fac2da7318f771f5fc487c))
+        );
+    }
+
+    /// Items of any length before the randomness.
+    function testFuzz_the_randomness_of_any_header(uint256 random, uint64 number, uint8 extra)
+        public
+    {
+        bytes memory hash = abi.encodePacked(bytes1(0xa0), keccak256(abi.encode(random)));
+        bytes memory body = bytes.concat(
+            hash, hash, hex"94", bytes20(address(7)), hash, hash, hash, hex"b90100", new bytes(256)
+        );
+        body = bytes.concat(
+            body, hex"80", _item(number), _item(60_000_000), _item(random % 128), _item(number / 7)
+        );
+        extra %= 33;
+        body = bytes.concat(body, bytes1(0x80 + extra), new bytes(extra), hex"a0", bytes32(random));
+        bytes memory header =
+            bytes.concat(hex"f9", bytes2(uint16(body.length + 9)), body, hex"88", new bytes(8));
+        _l1Has(start + 300, keccak256(header));
+        _goto(301);
+        inbox.draw(header);
+        uint168 low = uint168(random);
+        assertEq(inbox.drawOf(1), low == 0 ? 1 : low);
+    }
+
+    /// A number in RLP.
+    function _item(uint256 n) internal pure returns (bytes memory) {
+        if (n != 0 && n < 128) return abi.encodePacked(uint8(n));
+        uint256 length = 0;
+        while (n >> (8 * length) != 0) ++length;
+        bytes memory out = new bytes(length);
+        for (uint256 i = 0; i < length; ++i) {
+            out[length - 1 - i] = bytes1(uint8(n >> (8 * i)));
+        }
+        return bytes.concat(bytes1(uint8(0x80 + length)), out);
     }
 
     /// Nothing is written for a period 128 after the marker, and a settled one
     /// goes 160 after it.
     function test_no_draw_into_an_unsettled_periods_place() public {
-        _goto(126 * PERIOD);
-        inbox.draw();
-        _goto(127 * PERIOD);
+        _drawFor(127);
+        _goto(127 * PERIOD + 301);
+        bytes memory header = _headerOf(start + 127 * PERIOD + 300, 2);
         vm.expectRevert(KnomosisInbox.NothingToDraw.selector);
-        inbox.draw();
+        inbox.draw(header);
         _settleEmpty(1);
-        _goto(127 * PERIOD);
-        inbox.draw();
+        _drawFor(128);
         assertEq(inbox.drawOf(128), 2);
         assertFalse(inbox.hasBatch(0), "kept for 32 periods after it settled");
         _settleAndDraw(160);
@@ -258,8 +326,7 @@ contract KnomosisInboxTest is InboxTestBase {
         _settleEmpty(1);
         // The turn that opens nine days after period 1 still takes blobs.
         uint256 turn = (PERIOD + 9 * DAY) / 30;
-        _goto(turn * 30 - PERIOD);
-        inbox.draw();
+        _drawFor(turn * 30 / PERIOD);
         _post(turn, 1);
         _goto((turn + 1) * 30 + 1);
         vm.blobhashes(_blobs(1, 1));

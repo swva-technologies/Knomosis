@@ -36,27 +36,28 @@ open LegalKernel.Test.Gen (Gen below range weighted)
 /-- The bridge, which alone records deposits. -/
 def bridge : EthAddress := InboxQueue.address 9
 
-/-- Nothing is posted here. -/
-def rules : InboxRules := ⟨bridge, fun _ _ _ => 0, fun _ => false⟩
+/-- Nothing is posted here.  A block's randomness has more bits than L1
+    keeps for a draw. -/
+def rules : InboxRules :=
+  ⟨bridge, fun _ _ _ => 0, fun block => (block + 1) * (2 ^ 250 / 10 ^ 7 + 1), fun _ => false⟩
 
 /-- A call after the one in `block`. -/
 def genCall (block : Nat) : Gen L1Call := do
   let block := block + (← weighted (pure 0) [(8, pure 0), (3, below 20), (1, below 600)])
   let who := InboxQueue.address ((← below 8) + 1)
-  let random ← range 1 (2 ^ 168 - 1)
   let kind ← below 4
   if kind = 0 then
     let slots ← (List.range ((← below 20) + 1)).mapM fun _ => do
       pure (List.replicate (slotContentBytes + 1) (← below 256).toUInt8)
     -- L1's price of blobs passes through every value up to some millions.
-    pure ⟨who, block, random, ← below (10 ^ 12), ← range 1 4000000, .relay slots 10000⟩
+    pure ⟨who, block, ← below (10 ^ 12), ← range 1 4000000, .relay slots 10000⟩
   else if kind = 1 then
     let resource ← below 2
     let pool ← if resource = 0 then weighted (pure 0) [(1, pure 0), (2, below (10 ^ 20))] else pure 0
-    pure ⟨bridge, block, random, 0, 0, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
+    pure ⟨bridge, block, 0, 0, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
   else
     let size ← weighted (pure 0) [(3, below 3), (1, below 109)]
-    pure ⟨who, block, random, 0, 0, .queue (InboxQueue.sized size) 10000⟩
+    pure ⟨who, block, 0, 0, .queue (InboxQueue.sized size) 10000⟩
 
 /-- `n` calls, each after the one before it. -/
 def genCalls (block : Nat) : Nat → Gen (List L1Call)
@@ -65,8 +66,18 @@ def genCalls (block : Nat) : Nat → Gen (List L1Call)
     let c ← genCall block
     pure (c :: (← genCalls c.block n))
 
+/-- The calls, and one before each that could be the first to draw in its
+    period, which does. -/
+def withDraws (drawn : Nat) : List L1Call → List L1Call
+  | [] => []
+  | c :: cs =>
+    let period := periodAt c.block
+    if drawn ≤ period ∧ L1Inbox.drawBlock period < c.block then
+      ⟨c.caller, c.block, 0, 0, .draw⟩ :: c :: withDraws (period + 1) cs
+    else c :: withDraws drawn cs
+
 /-- The calls. -/
-def calls : List L1Call := Gen.run' (genCalls 0 200) 11
+def calls : List L1Call := withDraws 0 (Gen.run' (genCalls 0 200) 11)
 
 /-- The inbox after them. -/
 def inbox : L1Inbox := L1Inbox.ofCalls rules calls
@@ -141,23 +152,22 @@ def lastLog (calls : List L1Call) : Option (Stream × Stream × Stream) := do
     pure ([], entryLog s!"Deposited(uint256,uint64,{entryType},bytes)" id bridgeActor.toNat d.place
       (d.deposit.action id))
   | .relay .. => (relayedBy calls).map fun b => (b.elements, batchLog b)
+  | .draw => do
+    let (period, random) ← s.draws.head?
+    pure ([], signature "Drawn(uint256,uint256)" ++ word period, word (random % 2 ^ 168))
   | _ => none
 
-/-- The logs of the draws, in order: the topics and the data. -/
-def drawLogs : List (Stream × Stream) :=
-  inbox.draws.reverse.map fun (period, random) =>
-    (signature "Drawn(uint256,uint256)" ++ word period, word random)
-
-/-- A call in eight numbers: the block, whom it is for, whether it queues (0),
-    deposits (1) or relays (2), a deposit's resource and amounts, and for a
-    batch how many slots it has and the block's two base fees; last the
-    block's randomness. -/
+/-- A call in seven numbers: the block, whom it is for, whether it queues
+    (0), deposits (1), relays (2) or draws (3), a deposit's resource and
+    amounts, for a batch how many slots it has and the block's two base fees,
+    and for a draw what the block it shows has. -/
 def callWords (c : L1Call) : Stream :=
   let (who, rest) : EthAddress × List Nat := match c.msg with
     | .deposit owner r user pool seed => (owner, [1, r.toNat, user, pool, seed])
     | .relay slots _ => (c.caller, [2, 0, slots.length, c.baseFee, c.blobBaseFee])
+    | .draw => (c.caller, [3, 0, rules.random (L1Inbox.drawBlock (periodAt c.block)), 0, 0])
     | _ => (c.caller, [0, 0, 0, 0, 0])
-  ([c.block, who.val] ++ rest ++ [c.random]).flatMap word
+  ([c.block, who.val] ++ rest).flatMap word
 
 /-- Every call with what it sends along and its log. -/
 def rows : List (L1Call × Stream × Stream × Stream) :=
@@ -212,13 +222,11 @@ def turns : List Nat := List.range (max (max (lastTurn inbox.queue.places)
 def buildFixture : Json :=
   let hex (bytes : Stream) : Json := .str (hexFromBytes ⟨bytes.toArray⟩)
   .obj
-    [ ("identifier", .str "knomosis-inbox/log/v2")
+    [ ("identifier", .str "knomosis-inbox/log/v3")
     , ("calls", .arr (rows.map fun (c, _) => hex (callWords c)))
     , ("actions", .arr (rows.map fun (_, short, _) => hex short))
     , ("topics", .arr (rows.map fun (_, _, topics, _) => hex topics))
     , ("data", .arr (rows.map fun (_, _, _, data) => hex data))
-    , ("drawTopics", .arr (drawLogs.map (hex ·.1)))
-    , ("drawData", .arr (drawLogs.map (hex ·.2)))
     , ("requests", .arr (turns.map (hex ∘ request))) ]
 
 /-- The suite. -/
@@ -226,7 +234,8 @@ def tests : List TestCase :=
   [ { name := "every call is taken, and turns have entries of every kind"
     , body := do
         assertEq calls.length rows.length "rows"
-        assertEq calls.length (inbox.queue.queue.length + inbox.deposits.length + inbox.relays.length) "taken"
+        assertEq calls.length (inbox.queue.queue.length + inbox.deposits.length + inbox.relays.length +
+          inbox.draws.length) "taken"
         let mixed := turns.filter fun t =>
           inbox.queueEnd t > 8 ∧ usedIn t inbox.depositPlaces > 1 ∧
             (batches.filter (·.place.turn = t)).length > 1

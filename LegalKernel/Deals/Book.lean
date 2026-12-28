@@ -16,15 +16,17 @@ import LegalKernel.Swaps.Book
 Genesis Plan §8.13; design `docs/planning/jury_design.md` §6 and §7.
 
 `Kept` holds of the deals after every action: each fits its terms and its
-juries, stands under its payer's name, and has a pool once it is accepted.
+juries, and stands under its payer's name.
 From it follows how a deal ends:
 
 * `Deal.split_sum`: it pays what the court holds for it, to the last unit;
 * `Deal.result_final`: a final result stays;
 * `Deal.ruling_is_an_offer`: a jury's result is what the winner offered;
-* `Deal.result_isSome`: there is a result from 18 days after the last turn;
+* `Deal.result_isSome`: there is a result from 24 days after the last turn;
 * `owed_apply`: an action changes what the court owes by what it pays in
-  and out.
+  and out;
+* `sits_apply`: nobody becomes a juror of a deal after it was opened, and
+  nobody stops being one but by leaving.
 
 `Runtime/DealReachable.lean` carries them along runs of the runtime.  Turns
 are `Nat` here, so that a day added to one cannot overflow.
@@ -72,11 +74,13 @@ structure Deal.Good (d : Deal) (now : Nat) : Prop where
   /-- An appeal begins within a day of the first ruling, by a side. -/
   appeal : ∀ r a, d.appeal = some (r, a) → r.Good true now ∧ (d.sideOf a).isSome ∧
     ∃ f t w, d.first = some f ∧ f.decided = some (t, w) ∧ r.start.toNat < t.toNat + dayTurns
+  /-- It was opened by now. -/
+  begun : d.opened.toNat ≤ now
 
 /-- What every action keeps. -/
 def Kept (s : DealState) (now : Nat) : Prop :=
   ∀ (n : DealId) (d : Deal), s.deal? n = some d →
-    d.Good now ∧ d.terms.payer = n.1 ∧ (d.accepted = true → (s.pool? d.terms.pool).isSome)
+    d.Good now ∧ d.terms.payer = n.1
 
 /-- Time harms no round. -/
 theorem JuryRound.Good.mono {r : JuryRound} {appeal : Bool} {now later : Nat}
@@ -89,7 +93,7 @@ theorem Deal.Good.mono {d : Deal} {now later : Nat} (h : d.Good now) (h_le : now
     d.Good later :=
   ⟨h.valid, h.payer, h.payee, fun x => ⟨(h.offered x).1, Nat.le_trans (h.offered x).2 h_le⟩,
     fun r e => ⟨(h.first r e).1.mono h_le, (h.first r e).2⟩,
-    fun r a e => ⟨(h.appeal r a e).1.mono h_le, (h.appeal r a e).2⟩⟩
+    fun r a e => ⟨(h.appeal r a e).1.mono h_le, (h.appeal r a e).2⟩, Nat.le_trans h.begun h_le⟩
 
 /-- Time harms nothing that is kept. -/
 theorem Kept.mono {s : DealState} {now later : Nat} (h : Kept s now) (h_le : now ≤ later) :
@@ -172,7 +176,7 @@ theorem ruling_is_an_offer {d : Deal} {now : Nat} (h : d.Good now) {t : Turn} {r
     · split at hr
       · grind
       · split at hr
-        · grind
+        · split at hr <;> grind
         · grind
 
 /-- **A final result stays.** -/
@@ -254,7 +258,7 @@ theorem close_share_le {d : Deal} {now : Nat} (h : d.Good now) {t : Turn} {signe
       exact giveUp_share_le h side
     · cases hr
 
-/-- **A deal always ends**, 18 days after its last turn at the latest. -/
+/-- **A deal always ends**, 24 days after its last turn at the latest. -/
 theorem result_isSome {d : Deal} {now : Turn} (h : d.Good now.toNat)
     (ht : d.terms.last.toNat + answerTurns + 2 * juryTurns + dayTurns ≤ now.toNat) :
     (d.result now).isSome := by
@@ -283,22 +287,22 @@ theorem result_isSome {d : Deal} {now : Turn} (h : d.Good now.toNat)
         rw [hf] at e1; cases e1; rw [hd] at e2; cases e2
         rcases hr : r.decided with _ | ⟨t2, w2⟩ <;> dsimp only
         · rw [ite_eq_left (by unfold juryTurns dayTurns; omega)]; rfl
-        · rfl
+        · rw [ite_eq_left (.inr (.inr (by unfold juryTurns dayTurns; omega)))]; rfl
 
 end Deal
 
 /-! ## What an action does to a deal -/
 
 /-- A new round is good. -/
-theorem JuryRound.Good.begin (now : Turn) (places : UInt64) (appeal : Bool) :
-    (JuryRound.begin now places).Good appeal now.toNat := by
+theorem JuryRound.Good.begin (now : Turn) (appeal : Bool) :
+    (JuryRound.begin now).Good appeal now.toNat := by
   constructor <;> simp [JuryRound.begin, JuryRound.cast]
   cases appeal <;> simp [jurySize]
 
 /-- A vote counts once. -/
 theorem JuryRound.cast_vote {r : JuryRound} {appeal : Bool} (now : Turn) (side : Side)
     (hc : r.cast < jurySize appeal) : (r.vote appeal now side).cast = r.cast + 1 := by
-  have hsz : jurySize appeal = 3 ∨ jurySize appeal = 7 := by cases appeal <;> simp [jurySize]
+  have hsz : jurySize appeal = 3 ∨ jurySize appeal = 15 := by cases appeal <;> simp [jurySize]
   have hb : r.forPayer.toNat + r.forPayee.toNat < jurySize appeal := hc
   have e1 : (r.forPayer + 1).toNat = r.forPayer.toNat + 1 := by
     rw [UInt64.toNat_add]; exact Nat.mod_eq_of_lt (by simp; omega)
@@ -316,7 +320,7 @@ theorem JuryRound.Good.vote {r : JuryRound} {appeal : Bool} {now : Turn}
   have h1 := h.started
   have h2 := h.undecided
   have h3 := h.timely
-  have hsz : jurySize appeal = 3 ∨ jurySize appeal = 7 := by cases appeal <;> simp [jurySize]
+  have hsz : jurySize appeal = 3 ∨ jurySize appeal = 15 := by cases appeal <;> simp [jurySize]
   have hb : r.forPayer.toNat + r.forPayee.toNat < jurySize appeal := hc
   have e1 : (r.forPayer + 1).toNat = r.forPayer.toNat + 1 := by
     rw [UInt64.toNat_add]; exact Nat.mod_eq_of_lt (by simp; omega)
@@ -327,9 +331,9 @@ theorem JuryRound.Good.vote {r : JuryRound} {appeal : Bool} {now : Turn}
     simp_all [JuryRound.cast, JuryRound.votes] <;> grind
 
 /-- An offer keeps a deal good. -/
-theorem Deal.Good.afterOffer {d : Deal} {now : Turn} {places : UInt64} {share : Amount}
+theorem Deal.Good.afterOffer {d : Deal} {now : Turn} {share : Amount}
     {side : Side} (h : d.Good now.toNat) (hres : d.result now = none) (hno : d.offer side = none)
-    (hsh : share ≤ d.terms.amount) : (d.afterOffer side now places share).Good now.toNat := by
+    (hsh : share ≤ d.terms.amount) : (d.afterOffer side now share).Good now.toNat := by
   have hf : d.first = none := by
     rcases hf : d.first with _ | f
     · rfl
@@ -338,9 +342,9 @@ theorem Deal.Good.afterOffer {d : Deal} {now : Turn} {places : UInt64} {share : 
     rcases ha : d.appeal with _ | ⟨r, a⟩
     · rfl
     · have ⟨_, _, f, _, _, e, _⟩ := h.appeal r a ha; simp_all
-  have h1 := h.offered; have h2 := h.payer; have h3 := h.payee; have h4 := h.valid
-  have h5 := JuryRound.Good.begin now places false
-  have h6 : (JuryRound.begin now places).start = now := rfl
+  have h1 := h.offered; have h2 := h.payer; have h3 := h.payee; have h4 := h.valid; have h7 := h.begun
+  have h5 := JuryRound.Good.begin now false
+  have h6 : (JuryRound.begin now).start = now := rfl
   unfold Deal.result at hres
   cases side <;> rcases hb : d.byPayer with _ | b <;> rcases hc : d.byPayee with _ | a <;>
     simp_all [Deal.offer] <;> unfold Deal.afterOffer <;>
@@ -361,7 +365,7 @@ theorem Deal.Good.afterBallot {d : Deal} {now : Turn} {appeal : Bool} {r : JuryR
       intro e; unfold Deal.result at hres; simp only [hr, e] at hres; grind
     have ⟨v1, v2⟩ := g.vote choice hc ht
     simp only [Deal.afterBallot, Bool.false_eq_true, ite_false]
-    refine ⟨h.valid, h.payer, h.payee, h.offered, ?_, ?_⟩
+    refine ⟨h.valid, h.payer, h.payee, h.offered, ?_, ?_, h.begun⟩
     · intro x e; cases e; exact ⟨v1, i1, i2, v2 ▸ i3⟩
     · intro x a e; simp [hap] at e
   · simp only [Deal.round, ite_true, Option.map_eq_some_iff] at hr
@@ -371,19 +375,19 @@ theorem Deal.Good.afterBallot {d : Deal} {now : Turn} {appeal : Bool} {r : JuryR
       intro e; unfold Deal.result at hres; simp only [e1, e2, hd, e] at hres; grind
     have ⟨v1, v2⟩ := g.vote choice hc ht
     simp only [Deal.afterBallot, ite_true, hd, Option.map_some]
-    refine ⟨h.valid, h.payer, h.payee, h.offered, h.first, ?_⟩
+    refine ⟨h.valid, h.payer, h.payee, h.offered, h.first, ?_, h.begun⟩
     intro x b e; cases e
     exact ⟨v1, hs, f, t, w, e1, e2, v2 ▸ e3⟩
 
 /-- An appeal keeps a deal good. -/
-theorem Deal.Good.afterAppeal {d : Deal} {now : Turn} {places : UInt64} {r : JuryRound} {t : Turn}
+theorem Deal.Good.afterAppeal {d : Deal} {now : Turn} {r : JuryRound} {t : Turn}
     {w : Side} {a : ActorId} (h : d.Good now.toNat) (hs : (d.sideOf a).isSome)
     (hr : d.first = some r) (hd : r.decided = some (t, w)) (hno : d.appeal = none)
     (hres : d.result now = none) :
-    ({ d with appeal := some (.begin now places, a) } : Deal).Good now.toNat := by
-  refine ⟨h.valid, h.payer, h.payee, h.offered, h.first, ?_⟩
+    ({ d with appeal := some (.begin now, a) } : Deal).Good now.toNat := by
+  refine ⟨h.valid, h.payer, h.payee, h.offered, h.first, ?_, h.begun⟩
   intro x b e; cases e
-  refine ⟨JuryRound.Good.begin now places true, hs, r, t, w, hr, hd, ?_⟩
+  refine ⟨JuryRound.Good.begin now true, hs, r, t, w, hr, hd, ?_⟩
   unfold Deal.result at hres; simp only [hr, hd, hno] at hres
   show now.toNat < _
   grind
@@ -415,29 +419,14 @@ private theorem deal?_insert {m : TreeMap DealId Deal (pairCmp compare compare)}
   · next hk => exact .inl ⟨(LawfulEqCmp.eq_of_compare hk).symm, (Option.some.inj h).symm⟩
   · exact .inr h
 
-/-- Writing a pool takes none away. -/
-private theorem pool?_insert {m : TreeMap PoolId JuryPool compare} {k q : PoolId} {v : JuryPool}
-    (h : (m[k]?).isSome) : ((m.insert q v)[k]?).isSome := by
-  rw [TreeMap.getElem?_insert]; split
-  · rfl
-  · exact h
-
-/-- Pools may be written beside kept deals. -/
-private theorem Kept.pools {s : DealState} {now : Nat} (h : Kept s now) {q : PoolId}
-    {v : JuryPool} {places counts ballots} :
-    Kept ⟨s.pools.insert q v, places, counts, s.deals, ballots⟩ now :=
-  fun n d hd => ⟨(h n d hd).1, (h n d hd).2.1, fun ha => pool?_insert ((h n d hd).2.2 ha)⟩
-
-/-- A deal may be written in the place of another, beside a pool or not. -/
+/-- A deal may be written in the place of another. -/
 private theorem Kept.write {s : DealState} {now : Nat} (h : Kept s now) {n : DealId} {d : Deal}
-    (hd : d.Good now) (hp : d.terms.payer = n.1)
-    {pools : TreeMap PoolId JuryPool compare} (h_pools : ∀ k : PoolId, (s.pools[k]?).isSome → (pools[k]?).isSome)
-    (hq : d.accepted = true → (pools[d.terms.pool]?).isSome) {places counts ballots} :
+    (hd : d.Good now) (hp : d.terms.payer = n.1) {pools places counts ballots} :
     Kept ⟨pools, places, counts, s.deals.insert n d, ballots⟩ now := by
   intro k e he
   rcases deal?_insert he with ⟨rfl, rfl⟩ | he
-  · exact ⟨hd, hp, hq⟩
-  · exact ⟨(h k e he).1, (h k e he).2.1, fun ha => h_pools _ ((h k e he).2.2 ha)⟩
+  · exact ⟨hd, hp⟩
+  · exact h k e he
 
 /-- What the court owes after a deal is written. -/
 private theorem owed_write {s : DealState} {n : DealId} {d d' : Deal} (hd : s.deals[n]? = some d)
@@ -457,20 +446,19 @@ theorem Kept.openDeal {s s' : DealState} {now : Turn} {number : UInt64} {t : Dea
       if t.resource = r then t.amount + t.deposit else 0 := by
   simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
     Option.pure_def, Option.some.injEq] at ho
-  obtain ⟨_, ⟨h_valid, _, h_new⟩, rfl⟩ := ho
-  refine ⟨h.write ?_ rfl (fun _ h => h) (fun h => Bool.noConfusion h), fun r => ?_⟩
+  obtain ⟨p, _, _, ⟨h_valid, _, h_new, _⟩, rfl⟩ := ho
+  refine ⟨h.write ?_ rfl, fun r => ?_⟩
   · constructor <;> simp [h_valid]
   · have := weigh_insert_absent (fun _ (d : Deal) => if d.terms.resource = r then d.held else 0)
-      (m := s.deals) (k := (t.payer, number)) ⟨t, false, none, none, 0, none, none⟩ h_new
+      (m := s.deals) (k := (t.payer, number)) ⟨t, now, p.places, false, none, none, 0, none, none⟩ h_new
     exact this
 
 /-- An offer changes no terms, and adds the payee's deposit to what the
     court holds. -/
-private theorem held_afterOffer {d : Deal} {side : Side} {now : Turn} {places : UInt64}
+private theorem held_afterOffer {d : Deal} {side : Side} {now : Turn}
     {share : Amount} {t : Nat} (h : d.Good t) (hno : d.offer side = none) :
-    (d.afterOffer side now places share).terms = d.terms ∧
-      (d.afterOffer side now places share).accepted = d.accepted ∧
-      (d.afterOffer side now places share).held =
+    (d.afterOffer side now share).terms = d.terms ∧
+      (d.afterOffer side now share).held =
         d.held + if side = .payee then d.terms.deposit else 0 := by
   have hf : d.first = none := by
     rcases hf : d.first with _ | f
@@ -481,7 +469,7 @@ private theorem held_afterOffer {d : Deal} {side : Side} {now : Turn} {places : 
     · rfl
     · have ⟨_, _, f, _, _, e, _⟩ := h.appeal r a ha; simp_all
   cases side <;> simp only [Deal.offer] at hno <;> unfold Deal.afterOffer <;> dsimp only <;>
-    (repeat' split) <;> refine ⟨rfl, rfl, ?_⟩ <;>
+    (repeat' split) <;> refine ⟨rfl, ?_⟩ <;>
     simp_all [Deal.held, Deal.payeeDeposit, Deal.firstFee, Deal.bondLeft,
       JuryRound.cast, JuryRound.begin]
 
@@ -489,7 +477,7 @@ private theorem held_afterOffer {d : Deal} {side : Side} {now : Turn} {places : 
 private theorem held_afterBallot {d : Deal} {appeal : Bool} {r r' : JuryRound} {now : Nat}
     (h : (d.afterBallot appeal r').Good now) (hr : d.round appeal = some r)
     (hap : appeal = true ∨ d.appeal = none) (hc : r.cast < jurySize appeal)
-    (hc' : r'.cast = r.cast + 1) : (d.afterBallot appeal r').held + d.pay = d.held := by
+    (hc' : r'.cast = r.cast + 1) : (d.afterBallot appeal r').held + d.jurorPay appeal = d.held := by
   cases appeal
   · simp only [Deal.round, Bool.false_eq_true, ite_false] at hr
     have hap : d.appeal = none := by simpa using hap
@@ -503,21 +491,22 @@ private theorem held_afterBallot {d : Deal} {appeal : Bool} {r r' : JuryRound} {
     have e : (d.afterBallot false r').held =
         d.terms.amount + d.terms.deposit + d.payeeDeposit - d.pay * r'.cast + d.bondLeft := rfl
     have e₀ : d.bondLeft = 0 := by simp [Deal.bondLeft, hap]
+    show _ + d.pay = _
     rw [e, e₀, hc', Nat.mul_add, Nat.mul_one, this, Deal.held, e₀, Deal.firstFee, hr]
     rfl
   · simp only [Deal.round, ite_true, Option.map_eq_some_iff] at hr
     obtain ⟨⟨r, a⟩, hr, rfl⟩ := hr
-    have h_seven : d.pay * r.cast + d.pay ≤ 7 * d.pay := by
-      rw [← Nat.mul_succ, Nat.mul_comm 7]
-      exact Nat.mul_le_mul_left _ hc
+    have h_bond : d.jurorPay true * r.cast + d.jurorPay true ≤ d.bond := by
+      rw [← Nat.mul_succ]
+      exact Nat.le_trans (Nat.mul_le_mul_left _ hc) (Nat.div_mul_le_self _ _)
     have sums {held paid pay bond : Nat} (h : paid + pay ≤ bond) :
         held + (bond - (paid + pay)) + pay = held + (bond - paid) := by omega
-    have := sums (held := d.terms.amount + d.terms.deposit + d.payeeDeposit - d.firstFee) h_seven
+    have := sums (held := d.terms.amount + d.terms.deposit + d.payeeDeposit - d.firstFee) h_bond
     have e : (d.afterBallot true r').held =
         d.terms.amount + d.terms.deposit + d.payeeDeposit - d.firstFee +
-          (d.appeal.map fun (_, a) => (r', a)).elim 0 fun (r, _) => 7 * d.pay - d.pay * r.cast := rfl
+          (d.appeal.map fun (_, a) => (r', a)).elim 0 fun (r, _) => d.bond - d.jurorPay true * r.cast := rfl
     rw [e, hr]
-    show _ + (7 * d.pay - d.pay * r'.cast) + d.pay = _
+    show _ + (d.bond - d.jurorPay true * r'.cast) + d.jurorPay true = _
     rw [hc', Nat.mul_add, Nat.mul_one, this, Deal.held, Deal.bondLeft, hr]
     rfl
 
@@ -531,12 +520,15 @@ theorem owed_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealA
   cases a <;>
     simp only [DealAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at ha
-  case openPool => obtain ⟨_, _, rfl⟩ := ha; exact ⟨h.pools, fun r => rfl⟩
+  case openPool => obtain ⟨_, _, rfl⟩ := ha; exact ⟨h, fun r => rfl⟩
   case setPlace =>
     obtain ⟨p, hp, ha⟩ := ha
     split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨_, _, _, _, rfl⟩ := ha; exact ⟨h, fun r => rfl⟩
-    · obtain ⟨_, _, rfl⟩ := ha; exact ⟨h.pools, fun r => rfl⟩
+    · obtain ⟨_, _, ha⟩ := ha
+      split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
+      · subst ha; exact ⟨h, fun r => rfl⟩
+      · obtain ⟨_, _, rfl⟩ := ha; exact ⟨h, fun r => rfl⟩
+    · obtain ⟨_, _, rfl⟩ := ha; exact ⟨h, fun r => rfl⟩
   case openDeal number t =>
     obtain ⟨_, _, s₁, h₁, rfl⟩ := ha
     obtain ⟨h_kept, h_owed⟩ := h.openDeal h₁
@@ -545,24 +537,21 @@ theorem owed_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealA
     simp only [DealAction.paysIn, DealAction.paysOut, DealAction.payment?, h_signer, ne_eq,
       not_false_eq_true, and_true, and_false, ite_false, Laws.Credits.total]
     exact this
-  case accept deal pool =>
-    obtain ⟨d, hd, p, hp, _, ⟨rfl, _⟩, rfl⟩ := ha
-    obtain ⟨g, h_payer, _⟩ := h _ d hd
+  case accept deal =>
+    obtain ⟨d, hd, _, _, rfl⟩ := ha
+    obtain ⟨g, h_payer⟩ := h _ d hd
     refine ⟨h.write (d := { d with accepted := true })
-      ⟨g.valid, g.payer, g.payee, g.offered, g.first, g.appeal⟩ h_payer
-      (fun _ => pool?_insert) (fun _ => by simp), fun r => ?_⟩
+      ⟨g.valid, g.payer, g.payee, g.offered, g.first, g.appeal, g.begun⟩ h_payer, fun r => ?_⟩
     have := owed_write (d' := { d with accepted := true }) hd r
-      (pools := s.pools.insert d.terms.pool { p with opened := p.opened + d.terms.amount })
+      (pools := s.pools)
       (places := s.places) (counts := s.counts) (ballots := s.ballots)
     exact Nat.add_right_cancel this
-  case offer deal pool share file resource deposit =>
-    obtain ⟨d, hd, side, _, p, hp, _, ⟨rfl, _, hres, hno, hsh, rfl, rfl⟩, rfl⟩ := ha
-    obtain ⟨g, h_payer, h_pool⟩ := h _ d hd
-    obtain ⟨h_terms, h_acc, h_held⟩ := held_afterOffer (now := now) (places := p.places)
-      (share := share) g hno
-    refine ⟨h.write (g.afterOffer hres hno hsh) (h_terms ▸ h_payer) (fun _ h => h)
-      (h_terms ▸ h_acc ▸ h_pool), fun r => ?_⟩
-    have := owed_write (d' := d.afterOffer side now p.places share) hd r (pools := s.pools)
+  case offer deal share file resource deposit =>
+    obtain ⟨d, hd, side, _, _, ⟨_, hres, hno, hsh, rfl, rfl⟩, rfl⟩ := ha
+    obtain ⟨g, h_payer⟩ := h _ d hd
+    obtain ⟨h_terms, h_held⟩ := held_afterOffer (now := now) (share := share) g hno
+    refine ⟨h.write (g.afterOffer hres hno hsh) (h_terms ▸ h_payer), fun r => ?_⟩
+    have := owed_write (d' := d.afterOffer side now share) hd r (pools := s.pools)
       (places := s.places) (counts := s.counts) (ballots := s.ballots)
     rw [h_terms, h_held] at this
     simp only [DealAction.paysIn, DealAction.paysOut, DealAction.payment?, h_signer,
@@ -570,18 +559,16 @@ theorem owed_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealA
     split at this <;> simp_all <;> omega
   case ballot deal pool onAppeal seat place period random choice resource pay =>
     obtain ⟨d, hd, r₀, hr, m, hm, _, ⟨rfl, hres, hap, rfl, rfl, _, _, _, hc, _⟩, rfl⟩ := ha
-    obtain ⟨g, h_payer, h_pool⟩ := h _ d hd
+    obtain ⟨g, h_payer⟩ := h _ d hd
     have g' := g.afterBallot (choice := choice) hr hres hap hc
     have h_held := held_afterBallot g' hr hap hc (r₀.cast_vote now choice hc)
-    have h_terms : (d.afterBallot onAppeal (r₀.vote onAppeal now choice)).terms = d.terms ∧
-        (d.afterBallot onAppeal (r₀.vote onAppeal now choice)).accepted = d.accepted := by
-      unfold Deal.afterBallot; split <;> exact ⟨rfl, rfl⟩
-    refine ⟨h.write g' (h_terms.1 ▸ h_payer) (fun _ h => h) (h_terms.1 ▸ h_terms.2 ▸ h_pool),
-      fun r => ?_⟩
+    have h_terms : (d.afterBallot onAppeal (r₀.vote onAppeal now choice)).terms = d.terms := by
+      unfold Deal.afterBallot; split <;> rfl
+    refine ⟨h.write g' (h_terms ▸ h_payer), fun r => ?_⟩
     have := owed_write (d' := d.afterBallot onAppeal (r₀.vote onAppeal now choice)) hd r
       (pools := s.pools) (places := s.places) (counts := s.counts)
       (ballots := s.ballots.insert (deal, signer) choice)
-    rw [h_terms.1] at this
+    rw [h_terms] at this
     simp only [DealAction.paysIn, DealAction.paysOut, DealAction.payment?, Laws.Credits.total,
       and_true, ne_eq, not_true_eq_false, and_false, ite_false]
     split at this
@@ -592,25 +579,25 @@ theorem owed_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealA
           now + (pay + 0) = before + 0 := by omega
       exact sums this
     · next h_r => rw [ite_eq_right h_r]; exact this
-  case appeal deal pool resource bond =>
-    obtain ⟨d, hd, side, hs, r₀, hr, ⟨t, w⟩, hdec, p, hp, _, ⟨rfl, _, hno, hres, rfl, rfl⟩, rfl⟩ := ha
-    obtain ⟨g, h_payer, h_pool⟩ := h _ d hd
-    refine ⟨h.write (d := { d with appeal := some (.begin now p.places, signer) })
-      (g.afterAppeal (by rw [hs]; rfl) hr hdec hno hres) h_payer (fun _ h => h) h_pool, fun r => ?_⟩
-    have := owed_write (d' := { d with appeal := some (.begin now p.places, signer) }) hd r
+  case appeal deal resource bond =>
+    obtain ⟨d, hd, side, hs, r₀, hr, ⟨t, w⟩, hdec, _, ⟨_, hno, hres, rfl, rfl⟩, rfl⟩ := ha
+    obtain ⟨g, h_payer⟩ := h _ d hd
+    refine ⟨h.write (d := { d with appeal := some (.begin now, signer) })
+      (g.afterAppeal (by rw [hs]; rfl) hr hdec hno hres) h_payer, fun r => ?_⟩
+    have := owed_write (d' := { d with appeal := some (.begin now, signer) }) hd r
       (pools := s.pools) (places := s.places) (counts := s.counts) (ballots := s.ballots)
-    have h_held : ({ d with appeal := some (.begin now p.places, signer) } : Deal).held =
+    have h_held : ({ d with appeal := some (.begin now, signer) } : Deal).held =
         d.held + d.bond := by
       simp only [Deal.held, Deal.bondLeft, hno, Option.elim_none, Option.elim_some]
-      show _ + (d.bond - d.pay * 0) = _
+      show _ + (d.bond - d.jurorPay true * 0) = _
       rw [Nat.mul_zero]; rfl
     rw [h_held] at this
     simp only [DealAction.paysIn, DealAction.paysOut, DealAction.payment?, h_signer,
       Laws.Credits.total]
     split at this <;> simp_all <;> omega
-  case close deal pool resource payee appellant toPayer toPayee toAppellant =>
-    obtain ⟨d, hd, res, hres, _, ⟨rfl, rfl, rfl, rfl, h_split⟩, ha⟩ := ha
-    obtain ⟨g, h_payer, h_pool⟩ := h _ d hd
+  case close deal resource payee appellant toPayer toPayee toAppellant =>
+    obtain ⟨d, hd, res, hres, _, ⟨rfl, rfl, rfl, h_split⟩, rfl⟩ := ha
+    obtain ⟨g, h_payer⟩ := h _ d hd
     have h_sum := Deal.split_sum g res (Deal.close_share_le g hres)
     rw [← h_split] at h_sum
     have h_erase : Kept { s with deals := s.deals.erase deal } now.toNat := fun k e he =>
@@ -628,16 +615,9 @@ theorem owed_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealA
     have h_paid : ∀ r, s.owed r = DealState.owed { s with deals := s.deals.erase deal } r +
         (if d.terms.resource = r then toPayer + (toPayee + (toAppellant + 0)) else 0) := fun r => by
       rw [← h_owed r, ← h_sum]; simp [Nat.add_assoc]
-    split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨p, _, rfl⟩ := ha
-      refine ⟨h_erase.pools, fun r => ?_⟩
-      rw [h_paid r]
-      simp [DealAction.paysIn, DealAction.paysOut, DealAction.payment?, Laws.Credits.total,
-        DealState.owed]
-    · subst ha
-      refine ⟨h_erase, fun r => ?_⟩
-      rw [h_paid r]
-      simp [DealAction.paysIn, DealAction.paysOut, DealAction.payment?, Laws.Credits.total]
+    refine ⟨h_erase, fun r => ?_⟩
+    rw [h_paid r]
+    simp [DealAction.paysIn, DealAction.paysOut, DealAction.payment?, Laws.Credits.total]
 
 /-! ## The ballots -/
 
@@ -665,7 +645,7 @@ theorem cast_openDeal {s s' : DealState} {now : Turn} {number : UInt64} {t : Dea
     (hs : s.openDeal now number t = some s') (n : DealId) : s'.cast n = s.cast n := by
   simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
     Option.pure_def, Option.some.injEq] at hs
-  obtain ⟨_, ⟨_, _, h_none⟩, rfl⟩ := hs
+  obtain ⟨_, _, _, ⟨_, _, h_none, _⟩, rfl⟩ := hs
   rw [cast_write rfl]
   split
   · next h => subst h; simp [DealState.cast, h_none]
@@ -686,19 +666,22 @@ theorem cast_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealA
   case setPlace =>
     obtain ⟨p, hp, ha⟩ := ha
     split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨_, _, _, _, rfl⟩ := ha; rfl
+    · obtain ⟨_, _, ha⟩ := ha
+      split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
+      · subst ha; rfl
+      · obtain ⟨_, _, rfl⟩ := ha; rfl
     · obtain ⟨_, _, rfl⟩ := ha; rfl
   case openDeal number t =>
     obtain ⟨_, _, s₁, h₁, rfl⟩ := ha
     exact cast_openDeal h₁ n
-  case accept deal pool =>
-    obtain ⟨d, hd, p, hp, _, _, rfl⟩ := ha
+  case accept deal =>
+    obtain ⟨d, hd, _, _, rfl⟩ := ha
     rw [cast_write rfl]
     split
     · next h => subst h; simp [DealState.cast, hd]
     · rfl
-  case offer deal pool share file resource deposit =>
-    obtain ⟨d, hd, side, _, p, hp, _, ⟨_, _, _, hno, _⟩, rfl⟩ := ha
+  case offer deal share file resource deposit =>
+    obtain ⟨d, hd, side, _, _, ⟨_, _, hno, _⟩, rfl⟩ := ha
     obtain ⟨g, _⟩ := h _ d hd
     rw [cast_write rfl]
     split
@@ -732,18 +715,15 @@ theorem cast_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealA
         simp only [Deal.afterBallot, ite_true, hr, Option.map_some, Option.elim_some, h_one,
           Nat.add_assoc]
     · rfl
-  case appeal deal pool resource bond =>
-    obtain ⟨d, hd, side, hs, r₀, hr, ⟨t, w⟩, hdec, p, hp, _, ⟨_, _, hno, _⟩, rfl⟩ := ha
+  case appeal deal resource bond =>
+    obtain ⟨d, hd, side, hs, r₀, hr, ⟨t, w⟩, hdec, _, ⟨_, hno, _⟩, rfl⟩ := ha
     rw [cast_write rfl]
     split
     · next h => subst h; simp [DealState.cast, hd, hno, JuryRound.begin, JuryRound.cast]
     · rfl
-  case close deal pool resource payee appellant toPayer toPayee toAppellant =>
+  case close deal resource payee appellant toPayer toPayee toAppellant =>
     obtain ⟨d, hd, res, hres, _, _, ha⟩ := ha
-    have h_deals : s'.deals = s.deals.erase deal := by
-      split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-      · obtain ⟨p, _, rfl⟩ := ha; rfl
-      · subst ha; rfl
+    have h_deals : s'.deals = s.deals.erase deal := by rw [← ha]
     unfold DealState.cast
     unfold DealState.deal? at h_stays ⊢
     rw [h_deals, TreeMap.getElem?_erase] at h_stays ⊢
@@ -772,13 +752,16 @@ theorem deal_from_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : 
   case setPlace =>
     obtain ⟨p, hp, ha⟩ := ha
     split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨_, _, _, _, rfl⟩ := ha; exact .inl h_new
+    · obtain ⟨_, _, ha⟩ := ha
+      split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
+      · subst ha; exact .inl h_new
+      · obtain ⟨_, _, rfl⟩ := ha; exact .inl h_new
     · obtain ⟨_, _, rfl⟩ := ha; exact .inl h_new
   case openDeal number t =>
     obtain ⟨_, ⟨rfl, h_number, h_max⟩, s₁, h₁, rfl⟩ := ha
     simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at h₁
-    obtain ⟨_, _, rfl⟩ := h₁
+    obtain ⟨_, _, _, _, rfl⟩ := h₁
     unfold DealState.deal? at h_new ⊢
     rw [TreeMap.getElem?_insert] at h_new
     split at h_new
@@ -788,17 +771,14 @@ theorem deal_from_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : 
       rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, UInt64.toNat_one, Nat.mod_eq_of_lt h_max]
       exact Nat.lt_succ_self _
     · exact .inl h_new
-  case accept => obtain ⟨d, hd, p, hp, _, _, rfl⟩ := ha; exact .inl (h_write hd rfl)
-  case offer => obtain ⟨d, hd, _, _, p, hp, _, _, rfl⟩ := ha; exact .inl (h_write hd rfl)
+  case accept => obtain ⟨d, hd, _, _, rfl⟩ := ha; exact .inl (h_write hd rfl)
+  case offer => obtain ⟨d, hd, _, _, _, _, rfl⟩ := ha; exact .inl (h_write hd rfl)
   case ballot => obtain ⟨d, hd, _, _, _, _, _, _, rfl⟩ := ha; exact .inl (h_write hd rfl)
   case appeal =>
-    obtain ⟨d, hd, _, _, _, _, _, _, _, _, _, _, rfl⟩ := ha; exact .inl (h_write hd rfl)
-  case close deal _ _ _ _ _ _ _ =>
+    obtain ⟨d, hd, _, _, _, _, _, _, _, _, rfl⟩ := ha; exact .inl (h_write hd rfl)
+  case close deal _ _ _ _ _ _ =>
     obtain ⟨d, hd, res, hres, _, _, ha⟩ := ha
-    have h_deals : s'.deals = s.deals.erase deal := by
-      split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-      · obtain ⟨p, _, rfl⟩ := ha; rfl
-      · subst ha; rfl
+    have h_deals : s'.deals = s.deals.erase deal := by rw [← ha]
     unfold DealState.deal? at h_new ⊢
     rw [h_deals, TreeMap.getElem?_erase] at h_new
     split at h_new
@@ -816,13 +796,16 @@ theorem count_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : Deal
   case setPlace =>
     obtain ⟨p, hp, ha⟩ := ha
     split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨_, _, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
+    · obtain ⟨_, _, ha⟩ := ha
+      split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
+      · subst ha; exact ⟨c, h, UInt64.le_refl c⟩
+      · obtain ⟨_, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
     · obtain ⟨_, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
   case openDeal number t =>
     obtain ⟨_, ⟨rfl, h_number, h_max⟩, s₁, h₁, rfl⟩ := ha
     simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at h₁
-    obtain ⟨_, _, rfl⟩ := h₁
+    obtain ⟨_, _, _, _, rfl⟩ := h₁
     unfold DealState.count? at h ⊢
     rw [TreeMap.getElem?_insert]
     split
@@ -833,16 +816,13 @@ theorem count_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : Deal
       rw [UInt64.le_iff_toNat_le, UInt64.toNat_add, UInt64.toNat_one, Nat.mod_eq_of_lt h_max]
       exact Nat.le_succ _
     · exact ⟨c, h, UInt64.le_refl c⟩
-  case accept => obtain ⟨d, hd, p, hp, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
-  case offer => obtain ⟨d, hd, _, _, p, hp, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
+  case accept => obtain ⟨d, hd, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
+  case offer => obtain ⟨d, hd, _, _, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
   case ballot => obtain ⟨d, hd, _, _, _, _, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
   case appeal =>
-    obtain ⟨d, hd, _, _, _, _, _, _, _, _, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
+    obtain ⟨d, hd, _, _, _, _, _, _, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
   case close =>
-    obtain ⟨d, hd, res, hres, _, _, ha⟩ := ha
-    split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨p, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
-    · subst ha; exact ⟨c, h, UInt64.le_refl c⟩
+    obtain ⟨d, hd, res, hres, _, _, rfl⟩ := ha; exact ⟨c, h, UInt64.le_refl c⟩
 
 /-- A ballot is cast once, and stays. -/
 theorem ballot_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealAction}
@@ -856,16 +836,19 @@ theorem ballot_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : Dea
   case setPlace =>
     obtain ⟨p, hp, ha⟩ := ha
     split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨_, _, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
+    · obtain ⟨_, _, ha⟩ := ha
+      split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
+      · subst ha; exact ⟨nofun, fun _ _ _ h => h⟩
+      · obtain ⟨_, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
     · obtain ⟨_, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
   case openDeal =>
     obtain ⟨_, _, s₁, h₁, rfl⟩ := ha
     simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at h₁
-    obtain ⟨_, _, rfl⟩ := h₁
+    obtain ⟨_, _, _, _, rfl⟩ := h₁
     exact ⟨nofun, fun _ _ _ h => h⟩
-  case accept => obtain ⟨d, hd, p, hp, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
-  case offer => obtain ⟨d, hd, _, _, p, hp, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
+  case accept => obtain ⟨d, hd, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
+  case offer => obtain ⟨d, hd, _, _, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
   case ballot deal _ _ _ _ _ _ choice _ _ =>
     obtain ⟨d, hd, _, _, _, _, _, ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h_none⟩, rfl⟩ := ha
     refine ⟨fun k hk => ?_, fun n b v h => ?_⟩
@@ -876,12 +859,156 @@ theorem ballot_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : Dea
       · next h_eq => rw [← LawfulEqCmp.compare_eq_iff_eq.mp h_eq, h_none] at h; cases h
       · exact h
   case appeal =>
-    obtain ⟨d, hd, _, _, _, _, _, _, _, _, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
+    obtain ⟨d, hd, _, _, _, _, _, _, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
   case close =>
-    obtain ⟨d, hd, res, hres, _, _, ha⟩ := ha
-    split at ha <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at ha
-    · obtain ⟨p, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
-    · subst ha; exact ⟨nofun, fun _ _ _ h => h⟩
+    obtain ⟨d, hd, res, hres, _, _, rfl⟩ := ha; exact ⟨nofun, fun _ _ _ h => h⟩
+
+/-! ## The jurors -/
+
+/-- Every place that has a juror is one the pool counts. -/
+def DealState.Numbered (s : DealState) : Prop :=
+  ∀ q i, (s.place? q i).isSome → ∃ p, s.pool? q = some p ∧ i < p.places
+
+/-- **An action makes nobody a juror of a deal that is open, and takes nobody
+    from it but a juror who leaves.**  Strategy: only `setPlace` writes a
+    place.  A new juror joins too late to sit, and one whom the keeper
+    removes now is removed for later deals. -/
+theorem sits_apply {s s' : DealState} {now : Turn} {signer : ActorId} {a : DealAction}
+    (h : s.Numbered) (ha : a.apply now signer s = some s') :
+    s'.Numbered ∧ ∀ q i,
+      (∀ m', s'.place? q i = some m' → ∀ {opened start : Turn}, opened ≤ now →
+        m'.sits opened start = true →
+          ∃ m, s.place? q i = some m ∧ m.actor = m'.actor ∧ m.sits opened start = true) ∧
+      ∀ m, s.place? q i = some m → ∃ m', s'.place? q i = some m' ∧ m'.actor = m.actor ∧
+        ∀ {opened start : Turn}, opened ≤ now → m.sits opened start = true →
+          m'.sits opened start = true ∨ signer = m.actor ∧ a = .setPlace q i 0 := by
+  -- An action that writes no place.
+  have h_other (h_places : s'.places = s.places)
+      (h_pools : ∀ q p, s.pool? q = some p → s'.pool? q = some p) :
+      s'.Numbered ∧ ∀ q i,
+        (∀ m', s'.place? q i = some m' → ∀ {opened start : Turn}, opened ≤ now →
+          m'.sits opened start = true →
+            ∃ m, s.place? q i = some m ∧ m.actor = m'.actor ∧ m.sits opened start = true) ∧
+        ∀ m, s.place? q i = some m → ∃ m', s'.place? q i = some m' ∧ m'.actor = m.actor ∧
+          ∀ {opened start : Turn}, opened ≤ now → m.sits opened start = true →
+            m'.sits opened start = true ∨ signer = m.actor ∧ a = .setPlace q i 0 := by
+    unfold DealState.Numbered DealState.place? at *
+    rw [h_places]
+    exact ⟨fun q i hq => let ⟨p, hp, h_lt⟩ := h q i hq; ⟨p, h_pools q p hp, h_lt⟩,
+      fun q i => ⟨fun m hm _ _ _ hs => ⟨m, hm, rfl, hs⟩, fun m hm => ⟨m, hm, rfl, fun _ hs => .inl hs⟩⟩⟩
+  cases a <;>
+    simp only [DealAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
+      Option.pure_def, Option.some.injEq] at ha
+  case openPool pool resource maxDeal =>
+    obtain ⟨_, h_new, rfl⟩ := ha
+    refine h_other rfl fun q p hp => ?_
+    unfold DealState.pool? at h_new hp ⊢
+    rw [TreeMap.getElem?_insert]
+    split
+    · next h_eq => rw [← LawfulEqCmp.compare_eq_iff_eq.mp h_eq, h_new] at hp; cases hp
+    · exact hp
+  case openDeal =>
+    obtain ⟨_, _, s₁, h₁, rfl⟩ := ha
+    simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
+      Option.pure_def, Option.some.injEq] at h₁
+    obtain ⟨_, _, _, _, rfl⟩ := h₁
+    exact h_other rfl fun _ _ h => h
+  case accept => obtain ⟨d, hd, _, _, rfl⟩ := ha; exact h_other rfl fun _ _ h => h
+  case offer => obtain ⟨d, hd, _, _, _, _, rfl⟩ := ha; exact h_other rfl fun _ _ h => h
+  case ballot => obtain ⟨d, hd, _, _, _, _, _, _, rfl⟩ := ha; exact h_other rfl fun _ _ h => h
+  case appeal =>
+    obtain ⟨d, hd, _, _, _, _, _, _, _, _, rfl⟩ := ha; exact h_other rfl fun _ _ h => h
+  case close => obtain ⟨d, hd, res, hres, _, _, rfl⟩ := ha; exact h_other rfl fun _ _ h => h
+  case setPlace pool place juror =>
+    obtain ⟨p, hp, ha⟩ := ha
+    split at ha <;> simp only [Option.bind_eq_some_iff, guard_eq_some, Option.some.injEq] at ha
+    · next h_zero =>
+      obtain ⟨m, hm, ha⟩ := ha
+      -- The place keeps its juror, and is marked.
+      have h_mark (m₁ : Place) (h_actor : m₁.actor = m.actor)
+          (h_eq : s' = { s with places := s.places.insert (pool, place) m₁ })
+          (h_back : ∀ {opened start : Turn}, opened ≤ now → m₁.sits opened start = true →
+            m.sits opened start = true)
+          (h_keep : ∀ {opened start : Turn}, opened ≤ now → m.sits opened start = true →
+            m₁.sits opened start = true ∨ signer = m.actor) :
+          s'.Numbered ∧ ∀ q i,
+            (∀ m', s'.place? q i = some m' → ∀ {opened start : Turn}, opened ≤ now →
+              m'.sits opened start = true →
+                ∃ m, s.place? q i = some m ∧ m.actor = m'.actor ∧ m.sits opened start = true) ∧
+            ∀ m, s.place? q i = some m → ∃ m', s'.place? q i = some m' ∧ m'.actor = m.actor ∧
+              ∀ {opened start : Turn}, opened ≤ now → m.sits opened start = true →
+                m'.sits opened start = true ∨
+                  signer = m.actor ∧ DealAction.setPlace pool place juror = .setPlace q i 0 := by
+        subst h_eq h_zero
+        have h_read (q : PoolId) (i : UInt64) :
+            DealState.place? { s with places := s.places.insert (pool, place) m₁ } q i =
+              if (pool, place) = (q, i) then some m₁ else s.place? q i := by
+          simp [DealState.place?, TreeMap.getElem?_insert, LawfulEqCmp.compare_eq_iff_eq]
+        refine ⟨fun q i hq => h q i ?_, fun q i => ⟨fun m' hm' _ _ ho hs => ?_, fun m₀ hm₀ => ?_⟩⟩
+        · rw [h_read] at hq
+          split at hq
+          · next e => cases e; rw [hm]; rfl
+          · exact hq
+        · rw [h_read] at hm'
+          split at hm'
+          · next e => cases e; cases hm'; exact ⟨m, hm, h_actor.symm, h_back ho hs⟩
+          · exact ⟨m', hm', rfl, hs⟩
+        · rw [h_read]
+          split
+          · next e =>
+            cases e; cases hm.symm.trans hm₀
+            exact ⟨m₁, rfl, h_actor, fun ho hs => (h_keep ho hs).imp_right fun e => ⟨e, rfl⟩⟩
+          · exact ⟨m₀, hm₀, rfl, fun _ hs => .inl hs⟩
+      split at ha <;> simp only [Option.bind_eq_some_iff, guard_eq_some, Option.some.injEq] at ha
+      · next h_leaves =>
+        refine h_mark { m with left := some now } rfl ha.symm (fun _ hs => ?_)
+          fun _ _ => .inr h_leaves.1
+        simp_all [Place.sits]
+      · obtain ⟨_, ⟨_, h_there⟩, ha⟩ := ha
+        refine h_mark { m with removed := some now } rfl ha.symm (fun _ hs => ?_) fun ho hs => .inl ?_
+        · simp_all [Place.sits]
+        · simp_all [Place.sits]
+    · obtain ⟨_, ⟨_, rfl, h_max⟩, rfl⟩ := ha
+      have h_next : p.places < p.places + 1 := by
+        rw [UInt64.lt_iff_toNat_lt, UInt64.toNat_add, UInt64.toNat_one, Nat.mod_eq_of_lt h_max]
+        exact Nat.lt_succ_self _
+      have h_new : s.place? pool p.places = none := by
+        refine Option.not_isSome_iff_eq_none.mp fun hs => ?_
+        obtain ⟨p', hp', h_lt⟩ := h _ _ hs
+        cases hp.symm.trans hp'
+        exact UInt64.lt_irrefl _ h_lt
+      have h_read (q : PoolId) (i : UInt64) :
+          DealState.place? { s with
+              pools := s.pools.insert pool { p with places := p.places + 1 }
+              places := s.places.insert (pool, p.places) ⟨juror, now, none, none⟩ } q i =
+            if (pool, p.places) = (q, i) then some ⟨juror, now, none, none⟩ else s.place? q i := by
+        simp [DealState.place?, TreeMap.getElem?_insert, LawfulEqCmp.compare_eq_iff_eq]
+      refine ⟨fun q i hq => ?_, fun q i => ⟨fun m' hm' _ _ ho hs => ?_, fun m₀ hm₀ => ?_⟩⟩
+      · rw [h_read] at hq
+        unfold DealState.pool?
+        rw [TreeMap.getElem?_insert]
+        split at hq
+        · next e => cases e; exact ⟨{ p with places := p.places + 1 }, by simp, h_next⟩
+        · obtain ⟨p', hp', h_lt⟩ := h q i hq
+          split
+          · next e =>
+            cases LawfulEqCmp.compare_eq_iff_eq.mp e
+            cases hp.symm.trans hp'
+            exact ⟨_, rfl, UInt64.lt_trans h_lt h_next⟩
+          · exact ⟨p', hp', h_lt⟩
+      · rw [h_read] at hm'
+        split at hm'
+        · cases hm'
+          simp only [Place.sits, Bool.and_eq_true, decide_eq_true_eq] at hs
+          have := UInt64.le_iff_toNat_le.mp ho
+          have := hs.1.1
+          unfold standingTurns dayTurns at this
+          omega
+        · exact ⟨m', hm', rfl, hs⟩
+      · rw [h_read]
+        split
+        · next e => cases e; rw [h_new] at hm₀; cases hm₀
+        · exact ⟨m₀, hm₀, rfl, fun _ hs => .inl hs⟩
 
 end Deals
 end LegalKernel

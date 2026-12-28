@@ -47,7 +47,7 @@ structure DealTerms where
   fallback : Amount
   /-- The turn from which `fallback` applies to a deal nobody contested. -/
   last : UInt64
-  /-- The least that a juror is paid. -/
+  /-- The least that a juror of the first jury is paid. -/
   minPay : Amount
   deriving Repr, DecidableEq
 

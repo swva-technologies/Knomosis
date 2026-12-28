@@ -61,10 +61,12 @@ theorem not_mem_roomAction_writeCells {t : CellTag} (signer : ActorId) (a : Room
   rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
     cases t <;> simp_all [RoomAction.writeCells, CellTag.isRoom]
 
-/-- And it reads room cells only. -/
+/-- And it reads room cells only, but for the pool of a deal it opens. -/
 theorem not_mem_roomAction_readCells {t : CellTag} (signer : ActorId) (a : RoomAction)
-    (h_room : t.isRoom = false) : t ∉ RoomAction.readCells signer a := by
-  cases a <;> cases t <;> simp_all [RoomAction.readCells, CellTag.isRoom]
+    (h_room : t.isRoom = false) (h_pool : ∀ p, t ≠ .juryPool p) :
+    t ∉ RoomAction.readCells signer a := by
+  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
+    cases t <;> simp_all [RoomAction.readCells, CellTag.isRoom]
 
 /-- **A room action leaves the cells it does not declare alone.** -/
 theorem roomDatum_apply_of_not_written {now : Turn} {signer : ActorId} {g g' : GovernanceState}
