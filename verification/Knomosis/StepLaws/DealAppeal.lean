@@ -53,9 +53,9 @@ theorem pay_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fie
 
 /-- What the fields of an appeal are. -/
 theorem appeal_fields {deal : DealId} {pool : PoolId} {bond : Amount} {r : ResourceId}
-    (hx : xs = DealAction.encodeFields (.appeal deal pool r bond)) (h1 : bond < 2 ^ 256) :
+    (hx : xs = Codec.dealAction.encodeFields (.appeal deal pool r bond)) (h1 : bond < 2 ^ 256) :
     Tagged xs 18 0 8 pool.toNat ∧ Tagged xs 27 0 8 r.toNat ∧ Tagged xs 36 6 32 bond := by
-  rw [has_all, DealAction.encodeFields] at hx
+  rw [has_all, encode_deal] at hx
   have l1 : (Encodable.encode deal).length = 18 := by
     show (Encodable.encode deal.1 ++ Encodable.encode deal.2).length = 18
     rw [List.length_append, number_length, number_length]
@@ -245,7 +245,7 @@ theorem fresh_stage (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f < 2 
 /-- **`_appeal`** is the law. -/
 theorem appeal_enter {deal : DealId} {bond : Amount} {r : ResourceId} {q : JuryPool} (w : Desk m f C P v O c) (hv : v = c.values)
     (hd : c.deal = some d) (hp : c.pool = some q) (bd : Deal.fieldsBounded d) (b1 : bond < 2 ^ 256)
-    (hx : BytesIn ctx D xs) (he : xs = DealAction.encodeFields (.appeal deal d.terms.pool r bond)) (hf : f + 2 ^ 20 < 2 ^ 64)
+    (hx : BytesIn ctx D xs) (he : xs = Codec.dealAction.encodeFields (.appeal deal d.terms.pool r bond)) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.appeal deal d.terms.pool r bond))) :
     Enter prog ctx 211 ⟨C.toU256 :: O.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low

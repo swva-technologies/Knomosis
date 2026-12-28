@@ -418,17 +418,10 @@ theorem str_front {p e : Nat} {a b : List UInt8} (h : Str m p (a ++ b)) (ha : a.
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   rw [List.getElem_map, List.getElem_range, h.2 i (by rw [List.length_append]; omega), List.getD_append _ _ _ _ h2, List.getD_eq_getElem]
 
-/-- An effect's bytes are its own. -/
-theorem effect_injective {x y : Effect} (hx : Effect.fieldsBounded x) (hy : Effect.fieldsBounded y) (h : Encodable.encode x = Encodable.encode y) : x = y := by
-  have a := effect_roundtrip x [] hx
-  rw [h, effect_roundtrip y [] hy] at a
-  injection a with a
-  exact (congrArg Prod.fst a).symm
-
 set_option maxRecDepth 4000 in
 /-- **`_enact`** after what it does to a deal is the law; `u` is whether that may be. -/
 theorem enact_enter {room number : UInt64} {effect : Effect} {j u : U256} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.enact room number effect)) (he : Effect.fieldsBounded effect)
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.enact room number effect)) (he : Effect.fieldsBounded effect)
     (hr : ∀ r, c.room = some r → r.charterHash.size = 32) (hp : ∀ p, c.proposal = some p → Effect.fieldsBounded p.effect) (h : BytesIn ctx d xs)
     (hK : ∀ p, c.proposal = some p → keccakBytes (Encodable.encode p.effect) = keccakBytes (Encodable.encode effect) →
       Encodable.encode p.effect = Encodable.encode effect)
@@ -512,7 +505,7 @@ theorem enact_enter {room number : UInt64} {effect : Effect} {j u : U256} (t : T
     have := (hh.grown (t1.free.extend (a := f) (n := 32))).read
     rwa [hE] at this
   have same : keccakBytes (Encodable.encode effect) = keccakBytes (Encodable.encode p.effect) ↔ p.effect = effect :=
-    ⟨fun h => effect_injective (hp p hprop) he (key h.symm), fun h => by rw [h]⟩
+    ⟨fun h => Codec.effect.injective (hp p hprop) he (key h.symm), fun h => by rw [h]⟩
   steps_mem [↓at32, hh.str.1, hE, rP, rE, flag_eq (keccakBytes _), yes_not]
   have t2 := t1.extend (a := f) (n := 32) |>.extend (a := f + 32) (n := e)
   rw [yes_iff (not_congr same)]

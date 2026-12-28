@@ -218,7 +218,7 @@ theorem balance_canon {v : List UInt8} {x : Nat} (h : amountOf v = some x) : ∃
   unfold amountOf at h
   split at h
   · next k e =>
-    have hk := amount_only e
+    have hk := Codec.amount.fits e
     refine ⟨k, hk, ?_⟩
     unfold decodeAmount cborAmountHeadDecode at e
     split at e
@@ -496,7 +496,7 @@ theorem kept_unfit {V B : Prop} {st : LedgerAction} {position : Nat} (h : ¬ (V 
 
 /-- **A room action, from the call to the answer.** -/
 theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} {a : RoomAction} {position : Nat} (ha : st.action = .room a)
-    (h : Question ctx.toCallContext a.tag (Encoding.RoomAction.encodeFields a) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
+    (h : Question ctx.toCallContext a.tag (Encoding.Codec.roomAction.encodeFields a) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
     (hpos : position < 2 ^ 64) (hf : RoomAction.fieldsBounded a) (O : Opens cs n read (admissionCells st) u)
     (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (hb : B → ∀ r x, .balance r x ∈ admissionCells st → ∀ v, read (.balance r x) = some v → Canon (.balance r x) v)
@@ -564,7 +564,7 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
 
 /-- **A deal action, from the call to the answer.** -/
 theorem deal_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} {a : DealAction} {position : Nat} (ha : st.action = .deal a)
-    (h : Question ctx.toCallContext a.tag (DealAction.encodeFields a) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
+    (h : Question ctx.toCallContext a.tag (Codec.dealAction.encodeFields a) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
     (hpos : position < 2 ^ 64) (hf : InWords (.deal a)) (O : Opens cs n read (admissionCells st) u)
     (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (hb : B → ∀ r x, .balance r x ∈ admissionCells st → ∀ v, read (.balance r x) = some v → Canon (.balance r x) v)

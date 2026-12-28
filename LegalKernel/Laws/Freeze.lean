@@ -42,7 +42,6 @@ import LegalKernel.Conservation
 import LegalKernel.Laws.Transfer
 import LegalKernel.Laws.Mint
 import LegalKernel.Laws.Burn
-import Lex.DSL.Law
 
 namespace LegalKernel
 namespace Laws
@@ -71,37 +70,6 @@ def freezeResource (_r : ResourceId) : Transition where
   pre        := fun _ => True
   decPre     := fun _ => inferInstance
   apply_impl := fun s => s
-
-/-! ## LX-M2 (LX.24) Lex re-expression of `freezeResource` -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_freezeResource where
-  lex_id              legalkernel.freezeResource
-  lex_version         "1.0.0"
-  lex_action_index    3
-  lex_intent          "Mark resource `_r` as frozen.  No-op at the kernel level (Genesis Plan §4.10); deployment commitment to never mutate `_r` after this transition."
-  lex_signed_by       deployer
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (_r : ResourceId)
-  lex_pre             := fun _ => True
-  lex_impl            := fun s => s
-  -- Per plan §19.4 LX.24: `freezeResource` exercises `LocalTo {}`
-  -- (touches no balance cell — empty `local` set since the
-  -- transition is identity) and `FreezePreserving [*]` (no
-  -- balance change preserves any frozen invariant).  Also
-  -- `conservative`, `monotonic`, `nonce_advances`,
-  -- `registry_preserving` (all hold for an identity transition).
-  -- The `local` claim is parameterised in M3 (`local []` for the
-  -- empty set); M2 uses the unparameterised form (synthesizer
-  -- skips when impl is identity).
-  lex_satisfies       := [conservative, monotonic, «local»,
-                          freeze_preserving, nonce_advances,
-                          registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.24 byte-equivalence regression for `freezeResource`. -/
-example (r : ResourceId) :
-    legalkernel_freezeResource_transition r = freezeResource r := rfl
 
 /-- Sanity decidability witness for `freezeResource`'s precondition. -/
 example (r : ResourceId) (s : State) :
@@ -214,53 +182,6 @@ theorem burn_preserves_freeze
   unfold FrozenForResource at *
   rw [burn_other_resource_untouched r' r fromActor amount s (Ne.symm h)]
   exact hI
-
-/-! ## Workstream LX (LX.3) — `LocalTo` and `FreezePreserving`
-    instances + `FrozenForResource` ↔ §10.2 phrasing equivalence
-
-`freezeResource _` is the kernel-level identity transition: its
-`apply_impl` is `fun s => s`, so `step_impl s (freezeResource _)`
-reduces definitionally to `s`.  Every cell's balance is therefore
-unchanged regardless of resource set membership — `LocalTo S` and
-`FreezePreserving S` hold for arbitrary `S`. -/
-
-/-- `freezeResource _r` is `LocalTo S` for every resource set `S`:
-    the kernel-level `apply_impl` is identity, so `step_impl s
-    (freezeResource _r) = s` and `getBalance` reads the same value
-    on both sides. -/
-instance freezeResource_localTo (r : ResourceId) (S : List ResourceId) :
-    LocalTo S (freezeResource r) where
-  local_to := fun _ _ _ _ _ => rfl
-
-/-- `freezeResource _r` preserves freeze for every resource set
-    `S`: the kernel-level `apply_impl` is identity, so
-    `(step_impl s (freezeResource _r)).balances[r']?` reduces to
-    `s.balances[r']?` definitionally. -/
-instance freezeResource_freezePreserving
-    (r : ResourceId) (S : List ResourceId) :
-    FreezePreserving S (freezeResource r) where
-  preserves := fun _ _ _ _ h_init _ => h_init
-
-/-- The §10.2 typeclass formulation of `FreezePreserving` is
-    equivalent to the `FrozenForResource` formulation used by the
-    earlier preservation lemmas (`*_preserves_freeze`).  Stated as
-    a `theorem` rather than a definitional unfolding because the
-    typeclass is on `Transition` (not on a specific law) and the
-    iff packages the two-direction equivalence cleanly. -/
-theorem freezePreserving_iff_FrozenForResource_preserved
-    (S : List ResourceId) (t : Transition) :
-    FreezePreserving S t ↔
-      ∀ (r : ResourceId), r ∈ S →
-      ∀ (snap : Option BalanceMap) (s : State),
-        FrozenForResource r snap s →
-        t.pre s →
-        FrozenForResource r snap (step_impl s t) := by
-  unfold FrozenForResource
-  constructor
-  · intro hfp r hr snap s h_init hpre
-    exact hfp.preserves r hr snap s h_init hpre
-  · intro h
-    exact ⟨h⟩
 
 end Laws
 end LegalKernel

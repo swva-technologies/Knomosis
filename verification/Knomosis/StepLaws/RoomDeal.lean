@@ -82,7 +82,7 @@ theorem gather329 {w n x4 x6 x7 x8 x9 x10 x11 x12 x13 x14 : U256} (k : Nat) : �
 set_option maxRecDepth 8000 in
 /-- **`_enact`** decides both laws. -/
 theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.enact room number effect)) (he : Effect.fieldsBounded effect)
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.enact room number effect)) (he : Effect.fieldsBounded effect)
     (hr : ∀ r, c.room = some r → r.charterHash.size = 32) (hp : ∀ p, c.proposal = some p → Effect.fieldsBounded p.effect) (h : BytesIn ctx d xs)
     (hK : ∀ p, c.proposal = some p → keccakBytes (Encodable.encode p.effect) = keccakBytes (Encodable.encode effect) →
       Encodable.encode p.effect = Encodable.encode effect)

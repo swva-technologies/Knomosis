@@ -220,7 +220,7 @@ def actionFieldsForL1 : Action → ByteArray
   -- The canonical fields, as the ledger encodes them: a proposal's cell
   -- holds its effect in this form, so the L1 compares and stores the
   -- bytes without taking them apart.
-  | .room a => ByteArray.mk (RoomAction.encodeFields a).toArray
+  | .room a => ByteArray.mk (Codec.roomAction.encodeFields a).toArray
   -- `uint64BE round || uint64BE fromResource || uint256BE amount ||
   -- uint256BE minOut` (80 bytes).
   | .swap (.order number r amount minOut) =>
@@ -230,7 +230,7 @@ def actionFieldsForL1 : Action → ByteArray
   | .swap (.settle number r account out) =>
       uint64BE number.toNat ++ uint64BE r.toNat ++ uint64BE account.toNat ++ uint256BE out
   -- The canonical fields again: a deal's cell holds its terms in this form.
-  | .deal a => ByteArray.mk (DealAction.encodeFields a).toArray
+  | .deal a => ByteArray.mk (Codec.dealAction.encodeFields a).toArray
 
 /-! ## Smoke checks -/
 

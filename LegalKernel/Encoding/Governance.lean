@@ -44,120 +44,111 @@ instance (r : Room) : Decidable (Room.fieldsBounded r) :=
 instance (e : Effect) : Decidable (Effect.fieldsBounded e) := by
   cases e <;> unfold Effect.fieldsBounded <;> infer_instance
 
+/-- What a room action must satisfy to be encoded. -/
+def RoomAction.fieldsBounded : RoomAction → Prop
+  | .openRoom _ _ _ charterHash _ _ _ => charterHash.size = 32
+  | .propose _ _ effect | .enact _ _ effect => Effect.fieldsBounded effect
+  | .setRole _ _ _ | .castVote _ _ _ | .cancelProposal _ _ => True
+
+instance (a : RoomAction) : Decidable (RoomAction.fieldsBounded a) := by
+  cases a <;> unfold RoomAction.fieldsBounded <;> infer_instance
+
 /-! ## Codecs -/
 
-/-- Read an L1 address off its 20 bytes. -/
-def decodeEthAddress (s : Stream) : Except DecodeError (EthAddress × Stream) :=
-  match Encodable.decode (T := ByteArray) s with
-  | .ok (bs, s) =>
-    match EthAddress.ofBytes bs with
-    | some a => .ok (a, s)
-    | none => .error (.invalidLength "an L1 address is 20 bytes")
-  | .error e => .error e
+namespace Codec
 
-/-- An L1 address, as its 20 bytes. -/
-instance instEncodableEthAddress : Encodable EthAddress where
-  encode a := Encodable.encode a.toBytes
-  decode := decodeEthAddress
+/-- The six numbers of a rule. -/
+def voteRule : Codec VoteRule :=
+  .record (word ⊹ word ⊹ word ⊹ word ⊹ word ⊹ word)
+    (fun r => (r.quorumBps, r.thresholdBps, r.minApprovals, r.window, r.delay, r.grace))
+    (fun (quorumBps, thresholdBps, minApprovals, window, delay, grace) =>
+      { quorumBps, thresholdBps, minApprovals, window, delay, grace })
+    (fun _ => True) (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, fun _ => ⟨⟩⟩
 
-instance instEncodableVoteRule : Encodable VoteRule where
-  encode r := Encodable.encode r.quorumBps ++ (Encodable.encode r.thresholdBps ++
-    (Encodable.encode r.minApprovals ++ (Encodable.encode r.window ++
-      (Encodable.encode r.delay ++ Encodable.encode r.grace))))
-  decode s := do
-    let (quorumBps, s) ← Encodable.decode s
-    let (thresholdBps, s) ← Encodable.decode s
-    let (minApprovals, s) ← Encodable.decode s
-    let (window, s) ← Encodable.decode s
-    let (delay, s) ← Encodable.decode s
-    let (grace, s) ← Encodable.decode s
-    .ok ({ quorumBps, thresholdBps, minApprovals, window, delay, grace }, s)
+/-- A room. -/
+def room : Codec Room :=
+  .record (word ⊹ word ⊹ hash ⊹ address ⊹ word ⊹ voteRule ⊹ voteRule)
+    (fun r => (r.registrar, r.steward, r.charterHash, r.exitAddress, r.members, r.charterRule, r.payoutRule))
+    (fun (registrar, steward, charterHash, exitAddress, members, charterRule, payoutRule) =>
+      { registrar, steward, charterHash, exitAddress, members, charterRule, payoutRule })
+    Room.fieldsBounded (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun h => ⟨⟨⟩, ⟨⟩, h, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, fun h => h.2.2.1⟩
 
-instance instEncodableRoom : Encodable Room where
-  encode r := Encodable.encode r.registrar ++ (Encodable.encode r.steward ++
-    (Encodable.encode r.charterHash ++ (Encodable.encode r.exitAddress ++
-      (Encodable.encode r.members ++ (Encodable.encode r.charterRule ++
-        Encodable.encode r.payoutRule)))))
-  decode s := do
-    let (registrar, s) ← Encodable.decode s
-    let (steward, s) ← Encodable.decode s
-    let (charterHash, s) ← decodeHash s
-    let (exitAddress, s) ← Encodable.decode s
-    let (members, s) ← Encodable.decode s
-    let (charterRule, s) ← Encodable.decode s
-    let (payoutRule, s) ← Encodable.decode s
-    .ok ({ registrar, steward, charterHash, exitAddress, members, charterRule, payoutRule }, s)
+/-- An effect: which one, then its fields. -/
+def effect : Codec Effect := Variants.codec {
+  kind := Effect.ctorIdx
+  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
+  variant := fun
+    | 0 => some ⟨_, hash ⊹ address ⊹ voteRule ⊹ voteRule,
+        fun | .charter h x r₁ r₂ => some (h, x, r₁, r₂) | _ => none, fun (h, x, r₁, r₂) => .charter h x r₁ r₂, fun _ h => h.1⟩
+    | 1 => some ⟨_, word ⊹ word, fun | .officers r s => some (r, s) | _ => none, fun (r, s) => .officers r s, fun _ _ => ⟨⟩⟩
+    | 2 => some ⟨_, word ⊹ word ⊹ amount,
+        fun | .payout r a n => some (r, a, n) | _ => none, fun (r, a, n) => .payout r a n, fun _ h => h.2.2⟩
+    | 3 => some ⟨_, dealTerms, fun | .deal t => some t | _ => none, .deal, fun _ h => h⟩
+    | _ => none
+  Fits := Effect.fieldsBounded
+  maxLength := 194
+  covers := fun
+    | .charter .., h => ⟨_, _, rfl, rfl, rfl, ⟨h, ⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
+    | .officers .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩⟩, by decide⟩
+    | .payout .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
+    | .deal _, h => ⟨_, _, rfl, rfl, rfl, h, by decide⟩ }
 
-instance instEncodableEffect : Encodable Effect where
-  encode
-    | .charter charterHash exitAddress charterRule payoutRule =>
-      Encodable.encode (T := Nat) 0 ++ (Encodable.encode charterHash ++
-        (Encodable.encode exitAddress ++ (Encodable.encode charterRule ++
-          Encodable.encode payoutRule)))
-    | .officers registrar steward =>
-      Encodable.encode (T := Nat) 1 ++ (Encodable.encode registrar ++ Encodable.encode steward)
-    | .payout resource recipient amount =>
-      Encodable.encode (T := Nat) 2 ++ (Encodable.encode resource ++
-        (Encodable.encode recipient ++ encodeAmount amount))
-    | .deal terms => Encodable.encode (T := Nat) 3 ++ Encodable.encode terms
-  decode s := do
-    let (tag, s) ← Encodable.decode (T := Nat) s
-    match tag with
-    | 0 =>
-      let (charterHash, s) ← decodeHash s
-      let (exitAddress, s) ← Encodable.decode s
-      let (charterRule, s) ← Encodable.decode s
-      let (payoutRule, s) ← Encodable.decode s
-      .ok (.charter charterHash exitAddress charterRule payoutRule, s)
-    | 1 =>
-      let (registrar, s) ← Encodable.decode s
-      let (steward, s) ← Encodable.decode s
-      .ok (.officers registrar steward, s)
-    | 2 =>
-      let (resource, s) ← Encodable.decode s
-      let (recipient, s) ← Encodable.decode s
-      let (amount, s) ← decodeAmount s
-      .ok (.payout resource recipient amount, s)
-    | 3 =>
-      let (terms, s) ← Encodable.decode s
-      .ok (.deal terms, s)
-    | n => .error (.invalidConstructorIndex n)
+/-- What became of a proposal. -/
+def outcome : Codec Outcome :=
+  .choice [.pending, .enacted, .cancelled] Outcome.ctorIdx (by intro a; cases a <;> rfl) (by decide)
 
-instance instEncodableOutcome : Encodable Outcome where
-  encode o := Encodable.encode (T := Nat) o.ctorIdx
-  decode s := do
-    let (tag, s) ← Encodable.decode (T := Nat) s
-    match tag with
-    | 0 => .ok (.pending, s)
-    | 1 => .ok (.enacted, s)
-    | 2 => .ok (.cancelled, s)
-    | n => .error (.invalidConstructorIndex n)
+/-- A vote. -/
+def vote : Codec Choice :=
+  .choice [.approve, .reject, .abstain] Choice.ctorIdx (by intro a; cases a <;> rfl) (by decide)
 
-instance instEncodableChoice : Encodable Choice where
-  encode c := Encodable.encode (T := Nat) c.ctorIdx
-  decode s := do
-    let (tag, s) ← Encodable.decode (T := Nat) s
-    match tag with
-    | 0 => .ok (.approve, s)
-    | 1 => .ok (.reject, s)
-    | 2 => .ok (.abstain, s)
-    | n => .error (.invalidConstructorIndex n)
+/-- A proposal. -/
+def proposal : Codec Proposal :=
+  .record (effect ⊹ voteRule ⊹ word ⊹ word ⊹ word ⊹ word ⊹ word ⊹ outcome)
+    (fun p => (p.effect, p.rule, p.opened, p.electorate, p.approve, p.reject, p.abstain, p.outcome))
+    (fun (effect, rule, opened, electorate, approve, reject, abstain, outcome) =>
+      { effect, rule, opened, electorate, approve, reject, abstain, outcome })
+    (Effect.fieldsBounded ·.effect) (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun h => ⟨h, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, (·.1)⟩
 
-instance instEncodableProposal : Encodable Proposal where
-  encode p := Encodable.encode p.effect ++ (Encodable.encode p.rule ++
-    (Encodable.encode p.opened ++ (Encodable.encode p.electorate ++
-      (Encodable.encode p.approve ++ (Encodable.encode p.reject ++
-        (Encodable.encode p.abstain ++ Encodable.encode p.outcome))))))
-  decode s := do
-    let (effect, s) ← Encodable.decode s
-    let (rule, s) ← Encodable.decode s
-    let (opened, s) ← Encodable.decode s
-    let (electorate, s) ← Encodable.decode s
-    let (approve, s) ← Encodable.decode s
-    let (reject, s) ← Encodable.decode s
-    let (abstain, s) ← Encodable.decode s
-    let (outcome, s) ← Encodable.decode s
-    .ok ({ effect, rule, opened, electorate, approve, reject, abstain, outcome }, s)
+/-- The six room actions.  The kind is written by the two action codecs
+    (`Encoding/Action.lean`, `Encoding/PostedAction.lean`). -/
+def roomAction : Variants RoomAction where
+  kind := RoomAction.tag
+  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
+  variant
+    | 26 => some ⟨_, word ⊹ word ⊹ word ⊹ hash ⊹ address ⊹ voteRule ⊹ voteRule,
+        fun | .openRoom k r s h x r₁ r₂ => some (k, r, s, h, x, r₁, r₂) | _ => none,
+        fun (k, r, s, h, x, r₁, r₂) => .openRoom k r s h x r₁ r₂, fun _ h => h.2.2.2.1⟩
+    | 27 => some ⟨_, word ⊹ word ⊹ bool,
+        fun | .setRole k a m => some (k, a, m) | _ => none, fun (k, a, m) => .setRole k a m, fun _ _ => ⟨⟩⟩
+    | 28 => some ⟨_, word ⊹ word ⊹ effect,
+        fun | .propose k n e => some (k, n, e) | _ => none, fun (k, n, e) => .propose k n e, fun _ h => h.2.2⟩
+    | 29 => some ⟨_, word ⊹ word ⊹ vote,
+        fun | .castVote k n c => some (k, n, c) | _ => none, fun (k, n, c) => .castVote k n c, fun _ _ => ⟨⟩⟩
+    | 30 => some ⟨_, word ⊹ word,
+        fun | .cancelProposal k n => some (k, n) | _ => none, fun (k, n) => .cancelProposal k n, fun _ _ => ⟨⟩⟩
+    | 31 => some ⟨_, word ⊹ word ⊹ effect,
+        fun | .enact k n e => some (k, n, e) | _ => none, fun (k, n, e) => .enact k n e, fun _ h => h.2.2⟩
+    | _ => none
+  Fits := RoomAction.fieldsBounded
+  maxLength := 221
+  covers
+    | .openRoom .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩, h, ⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
+    | .propose .., h | .enact .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
+    | .setRole .., _ | .castVote .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
+    | .cancelProposal .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩⟩, by decide⟩
+
+end Codec
+
+instance instEncodableEthAddress : Encodable EthAddress := Codec.address.toEncodable
+instance instEncodableVoteRule : Encodable VoteRule := Codec.voteRule.toEncodable
+instance instEncodableRoom : Encodable Room := Codec.room.toEncodable
+instance instEncodableEffect : Encodable Effect := Codec.effect.toEncodable
+instance instEncodableOutcome : Encodable Outcome := Codec.outcome.toEncodable
+instance instEncodableChoice : Encodable Choice := Codec.vote.toEncodable
+instance instEncodableProposal : Encodable Proposal := Codec.proposal.toEncodable
 
 /-- A pair, component by component: the keys of the maps below. -/
 instance instEncodableProd {α β : Type} [Encodable α] [Encodable β] : Encodable (α × β) where
@@ -178,191 +169,6 @@ instance instEncodableGovernanceState : Encodable GovernanceState where
     let (votes, s) ← decodeMap s (pairCmp (pairCmp compare compare) compare)
     .ok ({ rooms := .ofList rooms _, roles := .ofList roles _,
            proposals := .ofList proposals _, votes := .ofList votes _ }, s)
-
-/-! ## Round trips
-
-Each proof unfolds one codec and lets the round trips of its fields
-rewrite the reads, left to right. -/
-
-/-- An address reads back. -/
-theorem ethAddress_roundtrip (a : EthAddress) (rest : Stream) :
-    Encodable.decode (Encodable.encode a ++ rest) = .ok (a, rest) := by
-  show decodeEthAddress (Encodable.encode a.toBytes ++ rest) = _
-  rw [decodeEthAddress, byteArray_roundtrip _ _ (by rw [EthAddress.toBytes_size]; decide)]
-  simp only [EthAddress.ofBytes_toBytes]
-
-/-- A rule reads back. -/
-theorem voteRule_roundtrip (r : VoteRule) (rest : Stream) :
-    Encodable.decode (Encodable.encode r ++ rest) = .ok (r, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableVoteRule, uInt64_roundtrip, bind, Except.bind]
-
-/-- A room reads back. -/
-theorem room_roundtrip (r : Room) (rest : Stream) (h : Room.fieldsBounded r) :
-    Encodable.decode (Encodable.encode r ++ rest) = .ok (r, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableRoom, uInt64_roundtrip, voteRule_roundtrip, ethAddress_roundtrip,
-    hash_roundtrip _ _ h, bind, Except.bind]
-
-/-- An effect reads back. -/
-theorem effect_roundtrip (e : Effect) (rest : Stream) (h : Effect.fieldsBounded e) :
-    Encodable.decode (Encodable.encode e ++ rest) = .ok (e, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  cases e with
-  | charter c x r₁ r₂ =>
-    simp [instEncodableEffect, nat_roundtrip, voteRule_roundtrip, ethAddress_roundtrip,
-      hash_roundtrip _ _ h, bind, Except.bind]
-  | officers r s =>
-    simp [instEncodableEffect, nat_roundtrip, uInt64_roundtrip, bind, Except.bind]
-  | payout r a n =>
-    simp [instEncodableEffect, nat_roundtrip, uInt64_roundtrip, amount_roundtrip _ _ h,
-      bind, Except.bind]
-  | deal t =>
-    simp [instEncodableEffect, nat_roundtrip, dealTerms_roundtrip _ _ h, bind, Except.bind]
-
-/-- An outcome reads back. -/
-theorem outcome_roundtrip (o : Outcome) (rest : Stream) :
-    Encodable.decode (Encodable.encode o ++ rest) = .ok (o, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  cases o <;> simp [instEncodableOutcome, Outcome.ctorIdx, nat_roundtrip, bind, Except.bind]
-
-/-- A vote reads back. -/
-theorem choice_roundtrip (c : Choice) (rest : Stream) :
-    Encodable.decode (Encodable.encode c ++ rest) = .ok (c, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  cases c <;> simp [instEncodableChoice, Choice.ctorIdx, nat_roundtrip, bind, Except.bind]
-
-/-- A proposal reads back. -/
-theorem proposal_roundtrip (p : Proposal) (rest : Stream) (h : Effect.fieldsBounded p.effect) :
-    Encodable.decode (Encodable.encode p ++ rest) = .ok (p, rest) := by
-  rw [Encodable.encode, Encodable.decode]
-  simp [instEncodableProposal, uInt64_roundtrip, voteRule_roundtrip, outcome_roundtrip,
-    effect_roundtrip _ _ h, bind, Except.bind]
-
-/-! ## Room actions
-
-The kind byte or head is written by the two action codecs
-(`Encoding/Action.lean`, `Encoding/PostedAction.lean`); both use the
-fields below. -/
-
-/-- What a room action must satisfy to be encoded. -/
-def RoomAction.fieldsBounded : RoomAction → Prop
-  | .openRoom _ _ _ charterHash _ _ _ => charterHash.size = 32
-  | .propose _ _ effect | .enact _ _ effect => Effect.fieldsBounded effect
-  | .setRole _ _ _ | .castVote _ _ _ | .cancelProposal _ _ => True
-
-instance (a : RoomAction) : Decidable (RoomAction.fieldsBounded a) := by
-  cases a <;> unfold RoomAction.fieldsBounded <;> infer_instance
-
-/-- A room action's fields, in order. -/
-def RoomAction.encodeFields : RoomAction → Stream
-  | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule =>
-    Encodable.encode room ++ (Encodable.encode registrar ++ (Encodable.encode steward ++
-      (Encodable.encode charterHash ++ (Encodable.encode exitAddress ++
-        (Encodable.encode charterRule ++ Encodable.encode payoutRule)))))
-  | .setRole room actor member =>
-    Encodable.encode room ++ (Encodable.encode actor ++ Encodable.encode member)
-  | .propose room number effect | .enact room number effect =>
-    Encodable.encode room ++ (Encodable.encode number ++ Encodable.encode effect)
-  | .castVote room number choice =>
-    Encodable.encode room ++ (Encodable.encode number ++ Encodable.encode choice)
-  | .cancelProposal room number => Encodable.encode room ++ Encodable.encode number
-
-/-- Read the fields of the room action with this kind; any other kind is
-    refused. -/
-def RoomAction.decodeFields (kind : Nat) (s : Stream) :
-    Except DecodeError (RoomAction × Stream) := do
-  if kind < 26 ∨ 31 < kind then throw (.invalidConstructorIndex kind)
-  let (room, s) ← Encodable.decode s
-  match kind with
-  | 26 =>
-    let (registrar, s) ← Encodable.decode s
-    let (steward, s) ← Encodable.decode s
-    let (charterHash, s) ← decodeHash s
-    let (exitAddress, s) ← Encodable.decode s
-    let (charterRule, s) ← Encodable.decode s
-    let (payoutRule, s) ← Encodable.decode s
-    return (.openRoom room registrar steward charterHash exitAddress charterRule payoutRule, s)
-  | 27 =>
-    let (actor, s) ← Encodable.decode s
-    let (member, s) ← Encodable.decode s
-    return (.setRole room actor member, s)
-  | 28 =>
-    let (number, s) ← Encodable.decode s
-    let (effect, s) ← Encodable.decode s
-    return (.propose room number effect, s)
-  | 29 =>
-    let (number, s) ← Encodable.decode s
-    let (choice, s) ← Encodable.decode s
-    return (.castVote room number choice, s)
-  | 30 =>
-    let (number, s) ← Encodable.decode s
-    return (.cancelProposal room number, s)
-  | _ =>
-    let (number, s) ← Encodable.decode s
-    let (effect, s) ← Encodable.decode s
-    return (.enact room number effect, s)
-
-/-- A room action's fields read back. -/
-theorem roomAction_roundtrip (a : RoomAction) (rest : Stream) (h : RoomAction.fieldsBounded a) :
-    RoomAction.decodeFields a.tag (RoomAction.encodeFields a ++ rest) = .ok (a, rest) := by
-  cases a <;> simp only [RoomAction.fieldsBounded] at h <;>
-    simp [RoomAction.decodeFields, RoomAction.tag, RoomAction.encodeFields, uInt64_roundtrip,
-      bool_roundtrip, voteRule_roundtrip, ethAddress_roundtrip, choice_roundtrip, h,
-      hash_roundtrip, effect_roundtrip, bind, Except.bind, pure, Except.pure]
-
-/-- The longest room action proposes a deal, or enacts it. -/
-theorem roomAction_length_le (a : RoomAction) (h : RoomAction.fieldsBounded a) :
-    (RoomAction.encodeFields a).length ≤ 221 := by
-  have nat (n : Nat) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ n
-  have id (n : UInt64) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ _
-  have bool (b : Bool) : (Encodable.encode b).length = 9 := cborHeadEncode_length _ _
-  have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
-  have bytes (b : ByteArray) : (Encodable.encode b).length = 9 + b.size := by
-    show (cborHeadEncode _ _ ++ b.data.toList).length = _
-    rw [List.length_append, cborHeadEncode_length]; rfl
-  have address (x : EthAddress) : (Encodable.encode x).length = 29 := by
-    show (Encodable.encode x.toBytes).length = 29
-    rw [bytes, EthAddress.toBytes_size]
-  have rule (r : VoteRule) : (Encodable.encode r).length = 54 := by
-    rw [Encodable.encode]; simp [instEncodableVoteRule, id]
-  have effect (e : Effect) (he : Effect.fieldsBounded e) : (Encodable.encode e).length ≤ 203 := by
-    rw [Encodable.encode]
-    cases e <;> simp only [Effect.fieldsBounded] at he <;>
-      simp [instEncodableEffect, nat, id, amount, bytes, address, rule, dealTerms_length, he]
-  cases a with
-  | propose _ _ e | enact _ _ e =>
-    have := effect e h
-    simp only [RoomAction.encodeFields, List.length_append, id]; omega
-  | castVote _ _ c => simp [RoomAction.encodeFields, id, show (Encodable.encode c).length = 9 from nat _]
-  | openRoom =>
-    simp only [RoomAction.fieldsBounded] at h
-    simp [RoomAction.encodeFields, id, bytes, address, rule, h]
-  | _ => simp [RoomAction.encodeFields, id, bool]
-
-/-! ## Injectivity: equal bytes, equal record -/
-
-private theorem eq_of_decode {α : Type} [Encodable α] {a b : α}
-    (ha : Encodable.decode (Encodable.encode a ++ []) = .ok (a, []))
-    (hb : Encodable.decode (Encodable.encode b ++ []) = .ok (b, []))
-    (h : Encodable.encode a = Encodable.encode b) : a = b := by
-  rw [h, hb] at ha
-  exact (congrArg Prod.fst (Except.ok.inj ha)).symm
-
-/-- One encoding names one room record. -/
-@[api] theorem room_encode_injective (a b : Room) (ha : Room.fieldsBounded a)
-    (hb : Room.fieldsBounded b) (h : Encodable.encode a = Encodable.encode b) : a = b :=
-  eq_of_decode (room_roundtrip a [] ha) (room_roundtrip b [] hb) h
-
-/-- One encoding names one proposal. -/
-@[api] theorem proposal_encode_injective (a b : Proposal) (ha : Effect.fieldsBounded a.effect)
-    (hb : Effect.fieldsBounded b.effect) (h : Encodable.encode a = Encodable.encode b) : a = b :=
-  eq_of_decode (proposal_roundtrip a [] ha) (proposal_roundtrip b [] hb) h
-
-/-- One encoding names one vote. -/
-@[api] theorem choice_encode_injective (a b : Choice)
-    (h : Encodable.encode a = Encodable.encode b) : a = b :=
-  eq_of_decode (choice_roundtrip a []) (choice_roundtrip b []) h
 
 end Encoding
 end LegalKernel

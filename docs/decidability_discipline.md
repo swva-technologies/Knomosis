@@ -182,15 +182,6 @@ compile to the identity `Transition` (`Laws.freezeResource 0`), so
 they have no per-module `Transition` to probe — the identity's own
 smoke-test in `Laws/Freeze.lean` covers them.
 
-The Lex-side `lexlaw` macro takes the discipline a step further:
-clauses are parsed from a structured `lex_pre := <expr>` field, and
-the macro emits `decPre := fun _ => inferInstance` automatically
-in the elaborated `Transition`.  A user-supplied `lex_pre` that
-fails to resolve `Decidable` triggers a Lean elaboration error
-anchored at the offending clause; no runtime / review-time scan is
-needed.  This means the discipline is *mechanically enforced* for
-every law authored under the Lex surface.
-
 ## Cross-references
 
 - Genesis Plan §4.4 — `Transition` structure including `decPre`.

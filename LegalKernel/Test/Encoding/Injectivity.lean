@@ -177,7 +177,7 @@ The tests below cover the EI.1 sub-units shipped by Workstream EI:
   * EI.1.f — `uIntN_encode_injective` quartet
   * EI.1.g — Project-wrapper injectivity (ActorId, ResourceId, Amount,
               Nonce, DepositId, WithdrawalId, PublicKey)
-  * EI.1.h — `list_encode_injective` / `option_encode_injective`
+  * EI.1.h — `list_encode_injective`
   * EI.1.i — `HasInjective` ergonomic class
 
 Each lemma gets a term-level API-stability test (catches signature
@@ -581,19 +581,6 @@ def test_list_encode_injective_api : TestCase := {
           Encodable.encode (T := List α) xs₁ = Encodable.encode (T := List α) xs₂ →
           xs₁ = xs₂ :=
       @list_encode_injective
-    pure ()
-}
-
-/-- Term-level API stability for `option_encode_injective`. -/
-def test_option_encode_injective_api : TestCase := {
-  name := "option_encode_injective API stability"
-  body := do
-    let _proof : ∀ {α : Type} [Encodable α],
-        ElemRoundtrip α →
-        ∀ {o₁ o₂ : Option α},
-          Encodable.encode (T := Option α) o₁ =
-          Encodable.encode (T := Option α) o₂ → o₁ = o₂ :=
-      @option_encode_injective
     pure ()
 }
 
@@ -1598,7 +1585,6 @@ def tests : List TestCase :=
   , test_project_wrapper_distinguishes
     -- EI.1.h — List / Option injectivity.
   , test_list_encode_injective_api
-  , test_option_encode_injective_api
   , test_list_encode_distinguishes
   , test_option_encode_distinguishes
     -- EI.1.i — HasInjective class.

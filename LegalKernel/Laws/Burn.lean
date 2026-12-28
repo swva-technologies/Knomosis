@@ -27,7 +27,6 @@ imported by `LegalKernel.lean` for re-export and by
 
 import LegalKernel.Kernel
 import LegalKernel.Conservation
-import Lex.DSL.Law
 
 namespace LegalKernel
 namespace Laws
@@ -53,37 +52,6 @@ def burn (r : ResourceId) (fromActor : ActorId) (amount : Amount) : Transition w
 example (r : ResourceId) (fromActor : ActorId) (amount : Amount) (s : State) :
     Decidable ((burn r fromActor amount).pre s) :=
   inferInstance
-
-/-! ## LX-M2 (LX.23) Lex re-expression of `burn` -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_burn where
-  lex_id              legalkernel.burn
-  lex_version         "1.0.0"
-  lex_action_index    2
-  lex_intent          "Burn `amount` units of resource `r` from actor `fromActor`'s balance.  Non-conservative AND non-monotonic by design (Genesis Plan §5.6 + Phase-4 prelude `burn_not_monotonic`)."
-  lex_signed_by       fromActor
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId) (fromActor : ActorId) (amount : Amount)
-  lex_pre             :=
-    fun s => getBalance s r fromActor ≥ amount ∧ amount > 0
-  lex_impl            :=
-    fun s => setBalance s r fromActor (getBalance s r fromActor - amount)
-  -- Per plan §19.4 LX.23: `burn` claims only `local`,
-  -- `freeze_preserving`, `nonce_advances`, `registry_preserving`.
-  -- `conservative` and `monotonic` are correctly omitted: burn is
-  -- non-conservative AND non-monotonic by design (the explicit
-  -- `burn_not_conservative` and `burn_not_monotonic` negative
-  -- witnesses in this file are the kernel-level proofs of these
-  -- omissions; `synth_conservative` and `synth_monotonic` would
-  -- both fail L004 on burn).
-  lex_satisfies       := [«local», freeze_preserving,
-                          nonce_advances, registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.23 byte-equivalence regression for `burn`. -/
-example (r : ResourceId) (fromActor : ActorId) (amount : Amount) :
-    legalkernel_burn_transition r fromActor amount = burn r fromActor amount := rfl
 
 /-! ## Effect on `TotalSupply` (negative change) -/
 
@@ -266,44 +234,6 @@ theorem burn_not_monotonic
   rw [h_post_zero] at hmon_r
   -- hmon_r : amount ≤ 0; combined with hpos : amount > 0, contradiction.
   exact absurd hmon_r (Nat.not_le.mpr hpos)
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `burn r …` is `LocalTo [r]`.  Direct consequence of
-    `burn_does_not_touch_other_resources`. -/
-instance burn_localTo
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount) :
-    LocalTo [r] (burn r fromActor amount) where
-  local_to := by
-    intro r' a s hr_not_in _
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact burn_does_not_touch_other_resources r r' fromActor amount a s hne
-
-/-- `burn r …` preserves freeze for any resource set `S` not
-    containing `r`. -/
-theorem burn_freezePreserving
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (burn r fromActor amount) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [burn_other_resource_untouched r r' fromActor amount s (Ne.symm hne)]
-    exact h_init
-
-/-- Vacuous-case `FreezePreserving []` instance for `burn`. -/
-instance burn_freezePreserving_empty
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount) :
-    FreezePreserving [] (burn r fromActor amount) :=
-  burn_freezePreserving r fromActor amount [] (by simp)
 
 end Laws
 end LegalKernel

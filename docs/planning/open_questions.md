@@ -37,7 +37,6 @@ implementation proceeds.
   * §2 Cross-cutting / architectural questions
   * §3 PA (Parameterized Laws) — forward-roadmap questions
   * §4 LP (Actor-Scoped Policies) — open questions
-  * §5 LX (Lex language) — v2 / v3 design questions
   * §6 Workstream H (Fault-Proof) — open questions
   * §7 Phase 7 — portfolio prioritisation questions
   * §8 Documentation / process questions
@@ -49,7 +48,7 @@ implementation proceeds.
 ## §1 How to use this document
 
   * **For workstream planners.**  Read the relevant section
-    (PA, LP, LX, etc.) before writing implementation details.
+    (PA, LP, etc.) before writing implementation details.
     A question marked "OPEN" with no recommendation means the
     workstream must surface the trade-off in its plan and
     request a project-level decision.  A question with a
@@ -89,8 +88,6 @@ question becomes necessary for a workstream to proceed.
 | **Before WG.1 lands** | OQ-WG-1 (§15 numbering decision) | WG.1.a |
 | **Before CA.3 lands** | OQ-CA-1 (L1EscrowLedger ownership) | CA.3.a |
 | **Before PA lands** | OQ-PA-1 through OQ-PA-9 (most default to "v1 simpler") | PA |
-| **Before LX2 lands** | OQ-LX-1 (refinement direction), OQ-LX-5 (deploymentId derivation), OQ-LX2-4-1 (Decidable fallback) | LX2 |
-| **Before LX3 lands** | OQ-LX-6 (resource-roles), OQ-LX-7 (LSP scope), OQ-LX-8 (revokeKey kernel) | LX3 |
 | **Before Phase 7 sub-workstream selection** | OQ-P7-1 (selection), OQ-X-3 (multi-deployment) | P7 portfolio review |
 | **Before P7.A lands** | OQ-P7-A-1 (delegation depth) | P7.A.7 |
 | **Before P7.B lands** | OQ-P7-B-1 (FROST flavour) | P7.B.1 |
@@ -124,10 +121,6 @@ OQ-DOC-4 (synthesis-doc refresh policy)
 OQ-WG-1 (GENESIS_PLAN §15 numbering)
    └──► every §15-numbered cross-reference in source
        (affects CLAUDE.md, audit_remediation_plan.md, …)
-
-OQ-LX-8 (revokeKey kernel addition)
-   ◄── depends on ► OQ-X-4 (Mathlib in non-TCB?)
-                   (independent of kernel touch policy)
 
 OQ-P7-C-1 (proof-system choice)
    ├── depends on ► OQ-X-3 (deployment-isolation model)
@@ -164,15 +157,6 @@ OQ-CA-1 (L1EscrowLedger type ownership)
 | OQ-LP-4 | Policy versioning | OPEN | Demand-driven | (a) No versioning |
 | OQ-LP-5 | Policy commitments / hashes | OPEN | Demand-driven | (a) Full storage |
 | OQ-LP-6 | Solidity-side LP mirror | OPEN | Demand-driven | (b) Future Workstream-E follow-up |
-| OQ-LX-1 | Refinement direction policy | OPEN | Before LX2.1 | (b) Weakening allowed under opt-in |
-| OQ-LX-2 | In-flight signed actions across amendments | OPEN | Per deployment | (c) Deployment chooses |
-| OQ-LX-3 | Cross-law invariant synthesis | OPEN | Before LX3.5 | (a) No cross-law for v2 |
-| OQ-LX-4 | Property-test seed reproducibility | OPEN | Before LX3.6 | (b) Seed printed and replayable |
-| OQ-LX-5 | Deployment-ID derivation sub-language | OPEN | Before LX2.3 | (b) Derivation function |
-| OQ-LX-6 | Resource-role wrappers | OPEN | Before LX3.1 | (b) Opt-in per law |
-| OQ-LX-7 | LSP integration scope | OPEN | Before LX3.2 | (b) Squiggles + hovers + go-to-impl |
-| OQ-LX-8 | `Action.revokeKey` kernel addition | OPEN | Before LX3.3 | (b) Ship the constructor |
-| OQ-LX-9 | Signer-identity strengthening lift to kernel | OPEN | Before LX2.5 | (a) Shim only |
 | OQ-H-1 | SMT cell-proof scheme variants | RESOLVED | (resolved) | (a) Depth 256 uniform |
 | OQ-H-2 | Multi-sequencer support (OQ3) | RESOLVED | (resolved — owner decision 2026-12-22) | (c) Permissionless, bonded: plan workstream SQ |
 | OQ-H-3 | ZK Phase 3 timing | OPEN | Long-term | (a) Stay optimistic for v1 |
@@ -585,167 +569,6 @@ policy check for L1-visible audit.
 it.
 
 **Status.**  OPEN.  Owner: Workstream-E follow-up.
-
----
-
-## §5 LX (Lex language) — v2 / v3 design questions
-
-Sources: `docs/law_language_design.md` §14, audit catalog.
-
-### OQ-LX-1 — Refinement direction policy
-
-**Context.**  v1 admits only `pre` strengthening across
-versions.  v2 may admit weakening under opt-in.
-
-**Options.**
-
-  - (a) **Strengthening only.**  v1.
-  - (b) **Weakening allowed under `@weakening_allowed`.**
-    v2 / LX2.1.
-
-**Recommendation.**  (b) in v2 with `lex_diff` flagging.
-
-**Status.**  OPEN until LX2.1 lands.
-
----
-
-### OQ-LX-2 — In-flight signed actions across amendments
-
-**Context.**  When a deployment amends a law, what happens
-to signed actions in-flight (signed under the old law's
-admissibility)?
-
-**Options.**
-
-  - (a) **Reject.**  Old actions become inadmissible
-    immediately.
-  - (b) **Accept under old law for one epoch.**
-  - (c) **Deployment chooses.**  Each amendment specifies
-    behaviour.
-
-**Recommendation.**  (c).  Deployment-level policy.
-
-**Status.**  OPEN.
-
----
-
-### OQ-LX-3 — Cross-law invariant synthesis
-
-**Context.**  v3 may synthesize cross-law invariants
-("no two laws grant minting authority").  N² scaling.
-
-**Options.**
-
-  - (a) **No cross-law invariants.**  v1 / v2.
-  - (b) **Limited cross-law (mint authority only).**
-  - (c) **Full cross-law (arbitrary user-supplied
-    predicates).**
-
-**Recommendation.**  (a) until v3 establishes a clear use
-case.
-
-**Status.**  OPEN until LX3.5.
-
----
-
-### OQ-LX-4 — Property-test seed reproducibility
-
-**Context.**  v1 property tests use a non-reproducible seed.
-
-**Options.**
-
-  - (a) **No seed reproducibility.**  v1.
-  - (b) **Seed printed and replayable.**  v3 / LX3.6.
-
-**Recommendation.**  (b).
-
-**Status.**  OPEN until LX3.6.
-
----
-
-### OQ-LX-5 — Deployment-ID derivation sub-language
-
-**Context.**  v1 hard-codes `deploymentId`.  v2 / LX2.3 may
-introduce a derivation language.
-
-**Options.**
-
-  - (a) **Hard-coded.**  v1.
-  - (b) **Derivation function.**  v2.
-
-**Recommendation.**  (b) in v2; derivation function is small.
-
-**Status.**  OPEN until LX2.3.
-
----
-
-### OQ-LX-6 — Resource-role wrappers (typed-flow enforcement)
-
-**Context.**  v3 / LX3.1 introduces `Roled ρ` phantom-typed
-wrappers.
-
-**Options.**
-
-  - (a) **Untyped flat `ResourceId`.**  v1.
-  - (b) **Phantom-typed wrappers; opt-in per law.**  v3.
-  - (c) **Phantom-typed wrappers; mandatory across all laws.**
-    Most disruptive; rejects existing flat-resource laws.
-
-**Recommendation.**  (b) in v3.
-
-**Status.**  OPEN until LX3.1.
-
----
-
-### OQ-LX-7 — LSP integration scope
-
-**Context.**  v3 / LX3.2.  How much LSP functionality is in scope?
-
-**Options.**
-
-  - (a) **Error squiggles only.**  Cheapest.
-  - (b) **Squiggles + hovers + go-to-impl.**  Recommended.
-  - (c) **Full IDE support: refactorings, completions,
-    code actions.**  Expensive.
-
-**Recommendation.**  (b).
-
-**Status.**  OPEN until LX3.2.
-
----
-
-### OQ-LX-8 — `Action.revokeKey` kernel addition
-
-**Context.**  v3 / LX3.3.  Kernel amendment requires §13.6
-two-reviewer rule.
-
-**Options.**
-
-  - (a) **No `revokeKey`.**  v1.  Workaround: `replaceKey`
-    with a known-burnt key.
-  - (b) **Ship `Action.revokeKey`.**  v3.
-
-**Recommendation.**  (b).  `replaceKey`-with-burnt-key is
-fragile.
-
-**Status.**  OPEN until LX3.3 begins.
-
----
-
-### OQ-LX-9 — Signer-identity strengthening lift to kernel
-
-**Context.**  v1 ships a shim-layer signer-identity check.
-v2 / LX2.5 may lift to the kernel.
-
-**Options.**
-
-  - (a) **Shim only.**  v1 / v2.
-  - (b) **Kernel-level lift.**  Triggers §13.6 two-reviewer.
-
-**Recommendation.**  (a).  Shim is sufficient; kernel touch
-adds risk.
-
-**Status.**  OPEN until LX2.5.
 
 ---
 
@@ -1162,26 +985,6 @@ biggest operational advantage; tooling is mature.
 
 **Status.**  NEW.
 
-### OQ-LX2-4-1 — `Decidable`-synthesis fallback policy
-
-**Context.**  LX2.4 (`docs/dev_history/lex_v2_v3_roadmap_plan.md`)
-synthesises `Decidable` instances at elaboration time.  If
-synthesis fails, what's the behaviour?
-
-**Options.**
-
-  - (a) **Emit lint warning L024; let elaboration continue.**
-    Author can supply hand-written `Decidable`.
-  - (b) **Reject elaboration entirely.**  Forces hand-written
-    instance.
-
-**Recommendation.**  (a).  Forcing rejection is too strict;
-authors should opt into manual instances explicitly.
-
-**Status.**  NEW.
-
----
-
 ## §9A GW (Gateway, Workstream GW) — design questions
 
 The gateway's design questions `OQ-GW-1 … OQ-GW-15` are specified in
@@ -1295,7 +1098,6 @@ ships this layout.
   * `docs/dev_history/chain_level_accounting_plan.md`
   * `docs/dev_history/parameterized_laws_landing_plan.md`
   * `docs/dev_history/phase_7_plan.md`
-  * `docs/dev_history/lex_v2_v3_roadmap_plan.md`
   * `docs/dev_history/cleanup_and_consolidation_plan.md`
   * `docs/planning/deferred_work_index.md`
   * `docs/GENESIS_PLAN.md`

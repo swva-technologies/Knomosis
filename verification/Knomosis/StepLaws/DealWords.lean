@@ -151,15 +151,7 @@ theorem Has.unique {α : Type} [Encodable α] {P : α → Prop} (back : ∀ x re
 
 /-- A round is read one way. -/
 theorem round_unique {r r' : Option JuryRound} (h : Has xs o (Encodable.encode r)) (h' : Has xs o (Encodable.encode r')) : r = r' :=
-  Has.unique (P := fun _ => True) (fun x rest _ => option_roundtrip juryRound_roundtrip x rest) trivial trivial h h'
-
-/-- The length of terms. -/
-theorem terms_length {t : DealTerms} (h : t.text.size = 32) : (Encodable.encode t).length = 194 := by
-  have ht : (Encodable.encode t.text).length = 41 := by
-    show (cborHeadEncode _ _ ++ t.text.data.toList).length = _
-    rw [List.length_append, cborHeadEncode_length]; show 9 + t.text.size = 41; rw [h]
-  rw [Encodable.encode]
-  simp [instEncodableDealTerms, number_length, amount_length, ht]
+  Has.unique (P := fun _ => True) (fun x rest _ => (Codec.option Codec.juryRound).roundtrip x rest fun _ _ => trivial) trivial trivial h h'
 
 /-- The terms' fields in their places. -/
 theorem terms_place {t : DealTerms} (h : t.text.size = 32) : Has xs o (Encodable.encode t.text) ∧ Tagged xs (o + 41) 0 8 t.resource.toNat ∧
@@ -185,20 +177,22 @@ theorem appeal_bytes (a : Option (JuryRound × ActorId)) :
 /-- The length of a flag. -/
 theorem flag_length (b : Bool) : (Encodable.encode b).length = 9 := cborHeadEncode_length _ _
 
+/-- The length of an offer. -/
+theorem offer_length (x : Option Amount) : (Codec.offer.encode x).length = 33 := amount_length _
+
 /-- **A deal's fields in their places.** -/
 theorem deal_place {d : Deal} (h : d.terms.text.size = 32) : xs = Encodable.encode d ↔
-    Has xs 0 (Encodable.encode d.terms) ∧ Has xs 194 (Encodable.encode d.accepted) ∧ Has xs 203 (encodeOffer d.byPayer) ∧
-      Has xs 236 (encodeOffer d.byPayee) ∧ Has xs 269 (Encodable.encode d.offered) ∧ Has xs 278 (Encodable.encode d.first) ∧
+    Has xs 0 (Encodable.encode d.terms) ∧ Has xs 194 (Encodable.encode d.accepted) ∧ Has xs 203 (Codec.offer.encode d.byPayer) ∧
+      Has xs 236 (Codec.offer.encode d.byPayee) ∧ Has xs 269 (Encodable.encode d.offered) ∧ Has xs 278 (Encodable.encode d.first) ∧
       Has xs (278 + (Encodable.encode d.first).length) (Encodable.encode (d.appeal.map (·.1))) ∧
       Has xs (278 + (Encodable.encode d.first).length + (Encodable.encode (d.appeal.map (·.1))).length)
         (d.appeal.elim [] fun x => Encodable.encode x.2) ∧
       278 + (Encodable.encode d.first).length + (Encodable.encode (d.appeal.map (·.1))).length +
         (d.appeal.elim [] fun x => Encodable.encode x.2).length = xs.length := by
-  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (encodeOffer d.byPayer ++ (encodeOffer d.byPayee ++
+  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (Codec.offer.encode d.byPayer ++ (Codec.offer.encode d.byPayee ++
     (Encodable.encode d.offered ++ (Encodable.encode d.first ++ Encodable.encode d.appeal))))) := rfl
-  have l (x : Option Amount) : (encodeOffer x).length = 33 := amount_length _
   rw [has_all, e, appeal_bytes]
-  simp only [has_both, terms_length h, flag_length, l, number_length, List.length_append, Nat.zero_add, Nat.reduceAdd, ← Nat.add_assoc,
+  simp only [has_both, terms_length h, flag_length, offer_length, number_length, List.length_append, Nat.zero_add, Nat.reduceAdd, ← Nat.add_assoc,
     and_assoc]
 
 /-- A pool's fields in their places. -/

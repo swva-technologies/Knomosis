@@ -225,7 +225,7 @@ theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} (t
 set_option maxRecDepth 4000 in
 /-- **`_propose`** is the law. -/
 theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.propose room number effect)) (he : Effect.fieldsBounded effect)
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.propose room number effect)) (he : Effect.fieldsBounded effect)
     (hr : ∀ r, c.room = some r → r.charterHash.size = 32) (h : BytesIn ctx d xs)
     (hf : f + 2 ^ 20 < 2 ^ 64) (hQ : Lawful Q s f C c (roomLaw now signer c (.propose room number effect))) :
     Enter prog ctx 307 ⟨C.toU256 :: d :: xs.length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by

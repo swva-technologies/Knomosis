@@ -113,7 +113,7 @@ jobs:
         # making this gate silently ineffective until corrected.  Since
         # `lakefile.lean` marks EVERY library + executable
         # `@[default_target]`, this `lake build` compiles every
-        # first-party module (kernel, laws, tests, Lex, Deployments, the
+        # first-party module (kernel, laws, tests, the
         # runtime + audit-binary executables), so no module's warnings
         # can hide from the gate.
         run: |
@@ -164,39 +164,6 @@ jobs:
         # exit blocks the merge.  Catches the historical
         # `signingInput := ByteArray.empty` regression class.
         run: lake exe stub_audit
-
-      - name: lake exe lex_lint (Workstream LX.5)
-        # Lex-language audit binary.  Walks the action-index
-        # registry (`Lex/IndexRegistry.txt`) and every codegen-
-        # input JSON file under `Lex/Inputs/`,
-        # validating §13.1 rules (registry well-formedness,
-        # increasing-index discipline, identifier / release
-        # well-formedness, reserved-range discipline, codegen-input
-        # vs registry consistency).  Non-zero exit blocks the
-        # merge.  Runs in <1s.
-        run: lake exe lex_lint
-
-      - name: lake exe lex_codegen --check (Workstream LX.17 – LX.20)
-        # Lex codegen consistency gate.  Verifies that every
-        # codegen-input file's `(identifier, action_index)` pair
-        # matches the registry, and (post-LX.20) that the rendered
-        # cross-module artefacts (`Authority/Action.lean` etc.)
-        # match the committed-source bytes byte-for-byte.  CI
-        # fails on any divergence (diagnostic L026); the operator
-        # must run `lake exe lex_codegen` and commit the
-        # regenerated files.
-        run: lake exe lex_codegen --check
-
-      - name: lake exe lex_codegen --canonical --check (manifest gate)
-        # The canonical manifest (`Lex/Inputs/canonical_manifest.txt`)
-        # is a generated artefact and must be regenerated whenever a
-        # law is added or its metadata changes.  Without this gate it
-        # drifted silently: it was missing
-        # `reserved.gp.reclaimAmmReserves` entirely, so the manifest
-        # described a law set the registry no longer matched.  Do NOT
-        # hand-edit the file — the emitter's layout must be byte-exact;
-        # run `lake exe lex_codegen --canonical` and commit the result.
-        run: lake exe lex_codegen --canonical --check
 
       - name: lake exe api_stability_audit (term-level API-pin gate)
         # CLAUDE.md promises every post-Phase-0 theorem carries a
@@ -289,11 +256,10 @@ jobs:
 
       - name: every test module runs (no orphaned suites)
         # A test module the driver does not import is compiled by nothing
-        # and runs nowhere; Lex/Test/Tools/Lint.lean sat in that state
-        # until QG.3's loader tripped over its missing .olean.
+        # and runs nowhere.
         run: |
           missing=0
-          for f in $(find LegalKernel Lex Deployments -path '*/Test/*' -name '*.lean'); do
+          for f in $(find LegalKernel -path '*/Test/*' -name '*.lean'); do
             m=$(echo "${f%.lean}" | tr / .)
             if ! grep -qx "import $m" Tests.lean; then
               echo "::error file=$f::test module $m is not imported by Tests.lean"
@@ -320,11 +286,10 @@ jobs:
 
       - name: lake exe mock_import_audit (AR.9 / M-10)
         # Enforces "no production module imports Test/* modules".
-        # Scans every `.lean` file in `LegalKernel/`, `Lex/`,
-        # `Tools/`, `Deployments/`, and the top-level driver files
-        # for `import LegalKernel.Test.*` / `import Lex.Test.*` /
-        # `import Tools.Test.*` lines.  The `Test/` directories
-        # themselves are intentionally excluded.  Non-zero exit
+        # Scans every `.lean` file in `LegalKernel/`,
+        # `Tools/` and the top-level driver files for
+        # `import LegalKernel.Test.*` / `import Tools.Test.*` lines.  The
+        # `Test/` directories themselves are intentionally excluded.  Non-zero exit
         # blocks the merge.  Closes the documented-vs-enforced gap
         # in `MockCrypto.lean`'s docstring (pre-AR the docstring
         # claimed `stub_audit` flagged production imports; it did

@@ -39,7 +39,7 @@ theorem rewrite_enter (w : Desk m f C P v O c) (hv : v 10 = Encodable.encode d) 
   obtain ⟨hP, T1⟩ := T.cut hv ts
   have h10 := T1.held 10 (by omega)
   have hl : 194 ≤ (v 10).length := by
-    rw [hv, show Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (encodeOffer d.byPayer ++ (encodeOffer d.byPayee ++
+    rw [hv, show Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (Codec.offer.encode d.byPayer ++ (Codec.offer.encode d.byPayee ++
       (Encodable.encode d.offered ++ (Encodable.encode d.first ++ Encodable.encode d.appeal))))) from rfl, List.length_append, terms_length ts]
     omega
   simp only [upd, ite_true] at h10

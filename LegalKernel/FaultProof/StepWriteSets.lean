@@ -24,11 +24,9 @@ The work splits in two, and only the second half is per-variant:
     signer, and the budgets move only at the signer, at the actor the
     action credits and at its poster.  Proved once, here.
   * **The balance footprint of each law.**  `getBalance` after
-    `step_impl` is where the variants genuinely differ, and
-    `Conservation.LocalTo` does not cover it: that class is about
-    RESOURCE locality, and a step VM needs actor locality within a
-    resource too (a transfer moves two actors at one resource, and the
-    cell space is keyed by the pair).
+    `step_impl` is where the variants genuinely differ.  It is about
+    actors within a resource, not resources alone: a transfer moves two
+    actors at one resource, and the cell space is keyed by the pair.
 
 All variants are in scope, bulk included.  The two bulk
 actions were once out of scope on the grounds that they touch every

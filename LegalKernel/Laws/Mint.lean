@@ -31,7 +31,6 @@ imported by `LegalKernel.lean` for re-export to deployments and by
 import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Laws.AmountBound
-import Lex.DSL.Law
 
 namespace LegalKernel
 namespace Laws
@@ -56,50 +55,6 @@ def mint (r : ResourceId) (to : ActorId) (amount : Amount) : Transition where
   decPre     := fun _ => inferInstance
   apply_impl := fun s =>
     setBalance s r to (getBalance s r to + amount)
-
-/-! ## LX-M2 (LX.23) Lex re-expression of `mint`
-
-The hand-written `mint` above is the canonical kernel-level law.
-The `lexlaw` declaration below produces a definitionally-equivalent
-`def legalkernel_mint_transition` (verified by the regression
-`example` underneath), serving as the LX-M2 codegen-input source
-of truth for the JSON sidecar at
-`Lex/Inputs/legalkernel_mint.json`.
-
-Both forms coexist in this file: the hand-written form is the
-canonical kernel-level implementation referenced by all
-downstream theorems (`mint_isMonotonic`, etc.); the Lex form is
-the same `Transition` value, packaged for the codegen pipeline. -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_mint where
-  lex_id              legalkernel.mint
-  lex_version         "1.0.0"
-  lex_action_index    1
-  lex_intent          "Mint `amount` units of resource `r` into actor `to`'s balance.  Non-conservative by design (Genesis Plan §5.6); classified as `IsMonotonic`."
-  lex_signed_by       to
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId) (to : ActorId) (amount : Amount)
-  lex_pre             := fun s => amount > 0 ∧
-                                LegalKernel.Laws.AmountBounded s r to amount
-  lex_impl            :=
-    fun s => setBalance s r to (getBalance s r to + amount)
-  -- Per plan §19.4 LX.23: `mint` claims `monotonic` (succeeds via
-  -- synth_monotonic), `local` (touches only resource `r`),
-  -- `freeze_preserving` (other resources untouched),
-  -- `nonce_advances` (signed_by `to`), and `registry_preserving`
-  -- (no registry mutation).  `conservative` is correctly omitted
-  -- (mint is non-conservative by design — `synth_conservative`
-  -- would fail L004).
-  lex_satisfies       := [monotonic, «local», freeze_preserving,
-                          nonce_advances, registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.23 byte-equivalence regression: the Lex re-expression
-    of `mint` is definitionally equal to the hand-written `Laws.mint`.
-    Closes by `rfl`. -/
-example (r : ResourceId) (to : ActorId) (amount : Amount) :
-    legalkernel_mint_transition r to amount = mint r to amount := rfl
 
 /-- Sanity decidability witness for `mint`'s precondition. -/
 example (r : ResourceId) (to : ActorId) (amount : Amount) (s : State) :
@@ -216,7 +171,7 @@ theorem mint_not_conservative
     untouched.  No `IsConservative` instance exists (witnessed by
     `mint_not_conservative` above), so this instance is what places
     `mint` in the positive-incentive tier. -/
-instance mint_isMonotonic
+@[api] instance mint_isMonotonic
     (r : ResourceId) (to : ActorId) (amount : Amount) :
     IsMonotonic (mint r to amount) where
   monotone := by
@@ -227,48 +182,6 @@ instance mint_isMonotonic
       omega
     · have h := mint_conserves_other_resource r r' to amount s hr
       omega
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `mint r …` is `LocalTo [r]`: every resource `r' ≠ r` sees no
-    balance change for any actor.  Direct consequence of
-    `mint_does_not_touch_other_resources`. -/
-instance mint_localTo
-    (r : ResourceId) (to : ActorId) (amount : Amount) :
-    LocalTo [r] (mint r to amount) where
-  local_to := by
-    intro r' a s hr_not_in _
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact mint_does_not_touch_other_resources r r' to amount a s hne
-
-/-- `mint r …` preserves freeze for any resource set `S` not
-    containing `r`.  Stated as a theorem (rather than an instance)
-    because `S` is a parameter; deployments instantiating
-    `FreezePreservingLawSet` for a specific `S` invoke this
-    explicitly. -/
-theorem mint_freezePreserving
-    (r : ResourceId) (to : ActorId) (amount : Amount)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (mint r to amount) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [mint_other_resource_untouched r r' to amount s (Ne.symm hne)]
-    exact h_init
-
-/-- Vacuous-case `FreezePreserving []` instance for `mint`. -/
-instance mint_freezePreserving_empty
-    (r : ResourceId) (to : ActorId) (amount : Amount) :
-    FreezePreserving [] (mint r to amount) :=
-  mint_freezePreserving r to amount [] (by simp)
 
 end Laws
 end LegalKernel

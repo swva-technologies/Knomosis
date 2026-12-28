@@ -90,9 +90,9 @@ source ~/.elan/env            # put lean/lake on PATH for the current shell
 **The three canonical "did I break anything?" queries:**
 
 ```bash
-lake test                                   # Lean — ~2 320 tests across 154 suites
-(cd runtime  && cargo test --workspace)     # Rust — ~2 130 tests across the 14-crate workspace
-(cd solidity && forge test)                 # Solidity — ~630 tests across 53 suites
+lake test                                   # Lean — ~1 380 tests across 133 suites
+(cd runtime  && cargo test --workspace)     # Rust — ~1 210 tests across the 15-crate workspace
+(cd solidity && forge test)                 # Solidity — ~470 tests across 59 suites
 ```
 
 ## 3. Repository topology
@@ -104,9 +104,8 @@ three stacks agree byte-for-byte.
 ```text
 Lean 4 kernel (source of truth)
   ├─ LegalKernel/Kernel.lean + RBMapLemmas.lean   ← the Trusted Computing Base
-  ├─ Laws / Authority / Encoding / DSL / Events
-  ├─ Bridge / FaultProof / LocalPolicy
-  └─ Lex language + governance tooling
+  ├─ Laws / Authority / Encoding / Events
+  └─ Bridge / FaultProof / LocalPolicy
         │  byte-equivalent commitments + fixture-verified behaviour
         ▼
 Solidity mirror (L1 contracts)          Rust mirror (host runtime)
@@ -117,9 +116,7 @@ Solidity mirror (L1 contracts)          Rust mirror (host runtime)
 | Path | Stack | What lives here |
 |------|-------|-----------------|
 | `LegalKernel/` | Lean | Kernel (TCB), laws, authority, encoding, bridge, fault-proof, disputes, runtime, tests |
-| `Lex/` | Lean | The Lex programming language (DSL macros, audit tools, codegen inputs) |
-| `Deployments/` | Lean | Worked example deployments |
-| `Tools/` | Lean | Non-Lex audit binaries + shared `Tools.Common` library |
+| `Tools/` | Lean | Audit binaries + shared `Tools.Common` library |
 | `Main.lean`, `Replay.lean`, `Tests.lean` | Lean | The `knomosis` CLI, the `knomosis-replay` audit binary, the `lake test` driver |
 | `runtime/` | Rust | 14-crate Cargo workspace (host runtime + crypto adaptors + gateway), plus the separate nightly-only `fuzz/` workspace |
 | `solidity/` | Solidity | The L1 contracts, their libraries and interfaces (Foundry project) |
@@ -377,7 +374,6 @@ this is the fastest feedback loop and is required by project convention:
 
 ```bash
 lake build LegalKernel.<Module.Path>     # e.g. lake build LegalKernel.Laws.Transfer
-lake build Lex.<Module.Path>             # for Lex DSL / tools / examples / tests
 ```
 
 ### 6.2 Whole-project build & test
@@ -413,9 +409,6 @@ lake exe naming_audit         # content-name discipline (no provenance tokens)
 lake exe deferral_audit       # no-deferrals policy
 lake exe mock_import_audit    # no Test/* import in production modules
 lake exe api_stability_audit  # term-level API pins must be type-ascribed
-lake exe lex_lint             # Lex action-index registry + sidecar discipline
-lake exe lex_codegen --check  # Lex codegen-consistency (committed == generated)
-lake exe lex_codegen --canonical --check  # Lex canonical-manifest consistency
 python3 scripts/regenerate_codemaps.py   # regenerate navigation maps (CI gate)
 ```
 
@@ -428,9 +421,6 @@ python3 scripts/regenerate_codemaps.py   # regenerate navigation maps (CI gate)
 | `deferral_audit` | No-deferrals policy: ship the proof or don't ship the theorem. Scans docstrings/comments for `DEFERRED`, `PARTIAL`, `TODO:`, `FIXME:`, `not yet provable`, etc. | Any deferral marker under `LegalKernel/` or `Tools/`. | **none** — fix it or rewrite the comment |
 | `mock_import_audit` | No production module imports a `*.Test.*` module. | `import LegalKernel.Test.*` (etc.) from a production root. | — |
 | `api_stability_audit` | Every test-module term-level API pin (`let _proof : T := @theoremName`) carries a full type ascription — an unascribed pin cannot catch a signature change, which is the one job a pin exists for. | A new unascribed `let _ := @theoremName` pin. | none (QG.4 ascribed every historical pin and deleted the allowlist) |
-| `lex_lint` | The frozen Lex action-index registry (`Lex/IndexRegistry.txt`) is well-formed, append-only, strictly increasing, and consistent with the codegen-input sidecars under `Lex/Inputs/`. | Registry corruption or a sidecar/registry mismatch. | — |
-| `lex_codegen --check` | The committed cross-module artefacts (e.g. `Authority/Action.lean`) match what codegen would regenerate, byte-for-byte. | Editing a generated fence by hand, or forgetting to re-run `lake exe lex_codegen`. | — |
-| `lex_codegen --canonical --check` | The committed canonical manifest (`Lex/Inputs/canonical_manifest.txt`) is consistent with the registry + sidecars. | A registry/sidecar change without a `--canonical` regeneration. | — |
 | codemap gate | `codemaps/{lean,solidity,rust}/codemap.json` are in sync with tracked source. | A source change without a `regenerate_codemaps.py` re-run. | — |
 
 > **On allowlists.** `stub_audit` and `naming_audit` each read an allowlist for
@@ -451,7 +441,7 @@ Order your local loop from cheapest to most expensive so failures surface early:
 3. `lake test` — semantic regressions.
 4. The audit gates that touch your change (always `count_sorries` + `tcb_audit`
    for kernel-adjacent work; `naming_audit` + `deferral_audit` for any new
-   declarations; `lex_lint` + `lex_codegen --check` for Lex changes).
+   declarations).
 5. `python3 scripts/regenerate_codemaps.py` — last, then commit the result.
 
 ## 7. The Rust workflow (`runtime/`)
@@ -1067,8 +1057,8 @@ template — it is the canonical §4.11 worked example.
 2. Define the `Transition`: `pre`, `decPre := fun _ => inferInstance` (when the
    precondition is decidable arithmetic), and `apply_impl`.
 3. Prove the law's invariants (e.g. conservation) and provide the typeclass
-   instances downstream code consumes (`IsConservative`, `LocalTo`,
-   `FreezePreserving`, …).
+   instances downstream code consumes (`IsConservative`,
+   `IsMonotonic`).
 4. Add the law to the `LegalKernel.lean` umbrella re-export.
 5. Add a test suite under `LegalKernel/Test/Laws/<YourLaw>.lean` (value-level +
    term-level), and **import it in `Tests.lean`**.
@@ -1079,34 +1069,19 @@ template — it is the canonical §4.11 worked example.
 > Changing the `transfer` law specifically touches a `count_sorries`-gated file;
 > treat it with kernel-level care.
 
-### 13.2 Adding a Lex action (codegen path)
+### 13.2 Adding an action or a state cell
 
-The Lex action-index registry is **append-only and frozen**; new actions extend
-it through a disciplined codegen flow (Workstream LX). The registry is
-`Lex/IndexRegistry.txt`; codegen inputs are JSON sidecars under `Lex/Inputs/`.
+An action kind or an event tag is a **frozen index**: a new one follows the
+last, and the index of a deleted one is never reused (`docs/abi.md` §5).
 
-1. Append the new action to the registry and add its codegen-input JSON under
-   `Lex/Inputs/` (strictly increasing `action_index`; respect reserved ranges).
-2. Run the generator to regenerate the cross-module artefacts (it edits inside
-   `-- BEGIN LEX-GENERATED` / `-- END LEX-GENERATED` fences in
-   `Authority/Action.lean`, `Encoding/Action.lean`, `Events/Extract.lean`,
-   `Authority/SignedAction.lean`):
-
-   ```bash
-   lake exe lex_codegen           # regenerate the fenced artefacts
-   lake exe lex_codegen --check   # verify committed == generated
-   lake exe lex_lint              # registry + sidecar discipline
-   ```
-
-3. `lakefile.lean` registers the registry and `Lex/Inputs/` as build inputs, so
-   `lake build` re-fires when either changes — rebuild and run `lake test`.
-4. If the action has L1/host mirrors, propagate to the Solidity step-VM handler
-   and the Rust encoders/indexer **in the same PR** (cross-stack lockstep), and
+1. Add the constructor, and write its fields once as a codec
+   (`LegalKernel/Encoding/Codec.lean`): `Codec.record` for a cell, a row of a
+   `Variants` table for an action. The encoder, the decoder, the round trip,
+   injectivity and the length bound all come from that one description.
+2. Say what the action does in one function, and which cells it writes.
+3. Propagate to the Solidity step contracts, their bytecode proofs
+   (`verification/`) and the Rust encoders and indexer **in the same PR**, and
    widen the cross-stack corpus.
-
-Never hand-edit inside the generated fences — `lex_codegen --check` will reject
-it. The Lex pretty-printer (`lake exe lex_format <file>`) and semantic-diff
-(`lake exe lex_diff <before> <after>`) help review registry-touching PRs.
 
 ### 13.3 Adding a Rust crate (uncommon)
 
@@ -1174,7 +1149,7 @@ committed**. Current version: `v0.14.2` (Lean + Rust).
 > **Pre-commit checklist (Lean change):** `lake build LegalKernel.<Module>` →
 > `lake build` (no warnings) → `lake test` → `count_sorries` + `tcb_audit` +
 > `naming_audit` + `deferral_audit` + `api_stability_audit` +
-> `mock_import_audit` (+ `lex_lint` / `lex_codegen --check` for Lex) →
+> `mock_import_audit` →
 > `regenerate_codemaps.py` → stage → name-discipline grep → commit.
 
 ## 16. Pull requests & code review
@@ -1213,7 +1188,7 @@ changed.  The release gate restores nothing.
 
 | Workflow | Triggers on | Gates |
 |----------|-------------|-------|
-| `ci.yml` | every PR (always) | `workflows-active` job (every workflow `active` per the API) · `lake build` (full project) · strict-warnings gate · `lake test` · F-1/F-2 fail-closed assertion · `count_sorries` · `tcb_audit` · `stub_audit` · `lex_lint` · `lex_codegen --check` · `lex_codegen --canonical --check` · `api_stability_audit` · `naming_audit` · `deferral_audit` · codemap-sync · `mock_import_audit` |
+| `ci.yml` | every PR (always) | `workflows-active` job (every workflow `active` per the API) · `lake build` (full project) · strict-warnings gate · `lake test` · F-1/F-2 fail-closed assertion · `count_sorries` · `tcb_audit` · `stub_audit` · `api_stability_audit` · `naming_audit` · `deferral_audit` · codemap-sync · `mock_import_audit` |
 | `ci-rust.yml` | `runtime/**` (+ shared fixtures, Lean sources) | `cargo fmt --check` · `cargo build --workspace --all-targets --locked` · `lake build knomosis` · `cargo test --workspace --locked` with `KNOMOSIS_REQUIRE_BINARY=1`, so the `real_knomosis_*` tests fail rather than skip · fee-split fixture drift · `cargo clippy -- -D warnings` |
 | `ci-fuzz.yml` | `runtime/**` + weekly schedule | Nightly-toolchain libFuzzer lane: fuzz-lockfile freshness · `cargo +nightly fuzz build` (all targets, the API-drift guard) · per-target smoke runs. |
 | `ci-cargo-deny.yml` | `runtime/**` manifests / lockfiles / `deny.toml`, weekly | `cargo deny check` on **both** the stable workspace and the `fuzz/` workspace (licences, advisories, bans, sources). |
@@ -1273,7 +1248,6 @@ follow the standard tracker workflow.
 | `tcb_audit` fails | A new import in a TCB-core file. Either remove it or pursue a §13.6 TCB expansion (two reviewers + `tcb_allowlist.txt` + `std_dependencies.md`). |
 | `naming_audit` fails | A provenance/process token in an identifier or filename. Rename to describe *content*. Pre-check with the staged-diff grep in §11.3. |
 | `deferral_audit` fails | A `TODO:`/`DEFERRED`/`PARTIAL`-class marker. Implement it, or lift it into the debt register and rewrite the comment without deferral language. |
-| `lex_codegen --check` fails | You hand-edited a generated fence or forgot to regenerate. Run `lake exe lex_codegen` and commit. |
 | codemap gate fails | Run `python3 scripts/regenerate_codemaps.py` and commit the result. |
 | `forge build` can't find the pinned solc | `foundry.toml` pins `/usr/local/bin/solc`. Re-run `./scripts/setup.sh` — it installs solc (under `~/.local/bin/solc` on a non-root host) and sets `FOUNDRY_SOLC` to it — then `source ~/.bashrc`. |
 | `anvil` fails: `version 'GLIBC_2.35' not found` | The host glibc is < 2.35 (e.g. RHEL 9 / glibc 2.34); modern Foundry's `anvil` needs ≥ 2.35. `forge` / `cast` / `solc` still work — use `make deploy-sepolia-dryrun` / `forge script` (in-memory) instead of `make devnet` / `deploy-local`, or run anvil on a glibc ≥ 2.35 host / container. |
@@ -1291,12 +1265,9 @@ knomosis/
 ├── Main.lean / Replay.lean  the knomosis CLI / knomosis-replay binary
 ├── Tests.lean               @[test_driver] — imports every test suite
 ├── LegalKernel.lean         umbrella re-export + kernelVersion
-├── Lex.lean / Deployments.lean   umbrella modules
 ├── LegalKernel/             kernel (TCB) + laws + authority + encoding +
 │                            events + runtime + disputes + bridge + faultproof +
 │                            localpolicy + Test/
-├── Lex/                     the Lex language (DSL, Tools, Bin, Inputs, Examples, Test)
-├── Deployments/Examples/    worked example deployments
 ├── Tools/                   audit-binary libraries + Tools.Common
 ├── solidity/                Foundry L1 mirror (contracts, libs, interfaces, tests)
 ├── runtime/                 Rust host-runtime Cargo workspace (15 crates
@@ -1343,7 +1314,7 @@ path that produced it.
 - Active plan: [`planning/remediation_plan.md`](planning/remediation_plan.md)
   (post-audit remediation through the Sepolia testnet; the single planning index).
 - Earlier workstream plans: [`dev_history/`](dev_history/) (Ethereum integration,
-  fault-proof migration, unified gas pool, Lex, Rust host runtime, encoder
+  fault-proof migration, unified gas pool, Rust host runtime, encoder
   injectivity, …), kept as the historical record.
 - Audit reports & open questions: [`audits/`](audits/),
   [`planning/open_questions.md`](planning/open_questions.md),

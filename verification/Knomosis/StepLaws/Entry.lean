@@ -40,7 +40,7 @@ structure Readable (k : Nat) (xs : Bytes) (E : Prop) [Decidable E] : Prop where
     Enter prog ctx 209 ⟨k.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q
 
 /-- A room action's are. -/
-theorem room_readable {a : RoomAction} (hx : xs = Encoding.RoomAction.encodeFields a) (ha : Encoding.RoomAction.fieldsBounded a) :
+theorem room_readable {a : RoomAction} (hx : xs = Encoding.Codec.roomAction.encodeFields a) (ha : Encoding.RoomAction.fieldsBounded a) :
     Readable a.tag xs True where
   kind := by cases a <;> simp [lawKinds, RoomAction.tag]
   fits h hQ := fits_room h hx ha hQ
@@ -58,7 +58,7 @@ theorem room_readable {a : RoomAction} (hx : xs = Encoding.RoomAction.encodeFiel
       exact go (effectTag_lt e) (fun _ => (effect_at he hx).1) (by rw [he, restText, ite_eq_left this]; rfl)
 
 /-- A deal action's are. -/
-theorem deal_readable {a : DealAction} (hx : xs = DealAction.encodeFields a) (ha : InWords (.deal a)) :
+theorem deal_readable {a : DealAction} (hx : xs = Codec.dealAction.encodeFields a) (ha : InWords (.deal a)) :
     Readable a.tag xs (Holdable (.deal a)) where
   kind := by cases a <;> simp [lawKinds, DealAction.tag]
   fits h hQ := fits_deal h hx ha hQ

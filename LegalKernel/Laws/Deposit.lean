@@ -40,7 +40,6 @@ import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Bridge.State
 import LegalKernel.Laws.AmountBound
-import Lex.DSL.Law
 
 namespace LegalKernel
 namespace Laws
@@ -67,36 +66,6 @@ example (r : ResourceId) (recipient : ActorId) (amount : Amount)
     (depositId : Bridge.DepositId) (s : State) :
     Decidable ((deposit r recipient amount depositId).pre s) :=
   inferInstance
-
-/-! ## LX-M2 (LX.26) Lex re-expression of `deposit` -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_deposit where
-  lex_id              legalkernel.deposit
-  lex_version         "1.0.0"
-  lex_action_index    13
-  lex_intent          "Bridge L1 → L2 deposit (Workstream C / Genesis Plan §7.4): credit `amount` units of resource `r` to `recipient` on L2, marking `_depositId` as consumed (the bridge-level effect happens in `applyActionToBridgeState`).  Kernel-level effect is `mint`-shaped balance increment."
-  lex_signed_by       bridge
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId) (recipient : ActorId)
-                      (amount : Amount) (_depositId : Bridge.DepositId)
-  lex_pre             := fun s =>
-                                LegalKernel.Laws.AmountBounded s r recipient amount
-  lex_impl            :=
-    fun s => setBalance s r recipient (getBalance s r recipient + amount)
-  -- Per plan §19.4 LX.26: `deposit` is `mint`-style: claims
-  -- `monotonic`, `local`, `freeze_preserving`,
-  -- `registry_preserving`.  NOT `conservative` (additive supply
-  -- increase by `amount`).
-  lex_satisfies       := [monotonic, «local», freeze_preserving,
-                          registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.26 byte-equivalence regression for `deposit`. -/
-example (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (depositId : Bridge.DepositId) :
-    legalkernel_deposit_transition r recipient amount depositId =
-    deposit r recipient amount depositId := rfl
 
 /-! ## Effect on `TotalSupply` (positive change) -/
 
@@ -222,48 +191,6 @@ instance deposit_isMonotonic
       omega
     · have h := deposit_conserves_other_resource r r' recipient amount depositId s hr
       omega
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `deposit r …` is `LocalTo [r]`. -/
-instance deposit_localTo
-    (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (depositId : LegalKernel.Bridge.DepositId) :
-    LocalTo [r] (deposit r recipient amount depositId) where
-  local_to := by
-    intro r' a s hr_not_in _
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact deposit_does_not_touch_other_resources r r' recipient amount
-            depositId a s hne
-
-/-- `deposit r …` preserves freeze for any resource set `S` not
-    containing `r`. -/
-theorem deposit_freezePreserving
-    (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (depositId : LegalKernel.Bridge.DepositId)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (deposit r recipient amount depositId) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [deposit_other_resource_untouched r r' recipient amount depositId s
-          (Ne.symm hne)]
-    exact h_init
-
-/-- Vacuous-case `FreezePreserving []` instance for `deposit`. -/
-instance deposit_freezePreserving_empty
-    (r : ResourceId) (recipient : ActorId) (amount : Amount)
-    (depositId : LegalKernel.Bridge.DepositId) :
-    FreezePreserving [] (deposit r recipient amount depositId) :=
-  deposit_freezePreserving r recipient amount depositId [] (by simp)
 
 end Laws
 end LegalKernel

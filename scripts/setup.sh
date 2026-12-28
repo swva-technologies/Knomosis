@@ -104,15 +104,12 @@ log_elapsed() {
 # `--build` builds the ENTIRE project so it leaves behind a complete
 # lake cache, not just the default `LegalKernel` library.  This list
 # mirrors the `lean_lib` / `lean_exe` declarations in `lakefile.lean`:
-# building every executable transitively builds every library it needs,
-# and the standalone library roots are listed explicitly so a library
-# with no executable consumer (e.g. `Deployments`) is still cached.
+# building every executable transitively builds every library it needs.
 # Add new targets here when the lakefile gains them.
 LAKE_BUILD_TARGETS=(
-  LegalKernel Lex Deployments Tests
+  LegalKernel Tests
   knomosis knomosis-replay
   tcb_audit count_sorries stub_audit naming_audit deferral_audit mock_import_audit
-  lex_lint lex_codegen lex_diff lex_format
 )
 
 # Build every target above.  The pinned toolchain's Lake (5.0.0 /

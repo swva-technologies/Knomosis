@@ -90,7 +90,7 @@ set_option maxRecDepth 8000 in
 /-- **A room action.**  The answer is the law on the twelve values that the cells give, and there is none if one
 of the cells cannot be a room's. -/
 theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs n room) (hv : ctx.value = 0) (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
-    (hx : xs = Encoding.RoomAction.encodeFields a) (ha : RoomAction.fieldsBounded a)
+    (hx : xs = Encoding.Codec.roomAction.encodeFields a) (ha : RoomAction.fieldsBounded a)
     (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
     (no : room → ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
@@ -120,7 +120,7 @@ theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs
 set_option maxRecDepth 8000 in
 /-- **A deal action**, likewise. -/
 theorem deal_run {a : DealAction} (h : Question ctx a.tag xs signer.toNat pos cs n room) (hv : ctx.value = 0) (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
-    (hx : xs = DealAction.encodeFields a) (ha : InWords (.deal a)) (hb : Holdable (.deal a) → DealAction.fieldsBounded a) (hh : DrawAgrees a)
+    (hx : xs = Codec.dealAction.encodeFields a) (ha : InWords (.deal a)) (hb : Holdable (.deal a) → DealAction.fieldsBounded a) (hh : DrawAgrees a)
     (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
     (no : room ∧ Holdable (.deal a) → ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))

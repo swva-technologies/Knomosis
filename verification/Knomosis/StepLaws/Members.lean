@@ -25,7 +25,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret :
 set_option maxRecDepth 4000 in
 /-- **`_setRole`** is the law. -/
 theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.setRole room actor member))
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.setRole room actor member))
     (hr : ∀ r, c.room = some r → r.charterHash.size = 32) (h : BytesIn ctx d xs) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : Lawful Q s f C c (roomLaw now signer c (.setRole room actor member))) :
     Enter prog ctx 308 ⟨C.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by

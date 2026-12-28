@@ -23,11 +23,11 @@ variable {ctx : Env} {Q : Res → Prop} {m m' M : Memory} {s : List U256} {ret D
 
 /-- What the fields of a ballot are. -/
 theorem ballot_fields {deal : DealId} {pool : PoolId} {seat place period random : UInt64} {r : ResourceId} {pay : Amount}
-    (hx : xs = DealAction.encodeFields (.ballot deal pool on seat place period random choice r pay)) (h1 : pay < 2 ^ 256) :
+    (hx : xs = Codec.dealAction.encodeFields (.ballot deal pool on seat place period random choice r pay)) (h1 : pay < 2 ^ 256) :
     (Tagged xs 27 0 8 (flagWord on) ∧ Tagged xs 36 0 8 seat.toNat ∧ Tagged xs 45 0 8 place.toNat ∧ Tagged xs 54 0 8 period.toNat ∧
       Tagged xs 72 0 8 (sideWord choice - 1) ∧ Tagged xs 81 0 8 r.toNat ∧ Tagged xs 90 6 32 pay) ∧ 123 ≤ xs.length ∧
     Has xs 0 (Encodable.encode deal) ∧ Has xs 27 (Encodable.encode on ++ Encodable.encode seat) ∧ Has xs 63 (Encodable.encode random) := by
-  rw [has_all, DealAction.encodeFields] at hx
+  rw [has_all, encode_deal] at hx
   have l1 : (Encodable.encode deal).length = 18 := by
     show (Encodable.encode deal.1 ++ Encodable.encode deal.2).length = 18
     rw [List.length_append, number_length, number_length]
@@ -148,7 +148,7 @@ noncomputable instance {l : Place} {deal : DealId} {seat place period random : U
 theorem checks_enter {seat place period random : UInt64} {deal : DealId} {pay : Amount} {r : ResourceId}
     (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d) (hj : d.round on = some j)
     (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 20 + 2 ^ 10 < 2 ^ 64) (hx : BytesIn ctx D xs) (b1 : pay < 2 ^ 256)
-    (he : xs = DealAction.encodeFields (.ballot deal d.terms.pool on seat place period random choice r pay)) (ha : on ∨ d.appeal = none)
+    (he : xs = Codec.dealAction.encodeFields (.ballot deal d.terms.pool on seat place period random choice r pay)) (ha : on ∨ d.appeal = none)
     (hh : PickIs random deal on seat)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.ballot deal d.terms.pool on seat place period random choice r pay))) :
     Enter prog ctx 73 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: (flagWord on).toU256 :: D :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: xs.length.toU256 ::
@@ -249,7 +249,7 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
 theorem ballot_enter {seat place period random : UInt64} {deal : DealId} {pay : Amount} {r : ResourceId}
     (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d)
     (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 21 < 2 ^ 64) (hx : BytesIn ctx D xs) (b1 : pay < 2 ^ 256)
-    (he : xs = DealAction.encodeFields (.ballot deal d.terms.pool on seat place period random choice r pay))
+    (he : xs = Codec.dealAction.encodeFields (.ballot deal d.terms.pool on seat place period random choice r pay))
     (hh : PickIs random deal on seat)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.ballot deal d.terms.pool on seat place period random choice r pay))) :
     Enter prog ctx 215 ⟨C.toU256 :: O.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by

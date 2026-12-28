@@ -465,10 +465,10 @@ theorem outcome_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal
 
 /-- Where a closing's fields are. -/
 theorem close_fields {deal : DealId} {pool : PoolId} {r : ResourceId} {payee appellant : ActorId} {x y z : Amount}
-    (hx : xs = DealAction.encodeFields (.close deal pool r payee appellant x y z)) (h1 : x < 2 ^ 256) (h2 : y < 2 ^ 256) (h3 : z < 2 ^ 256) :
+    (hx : xs = Codec.dealAction.encodeFields (.close deal pool r payee appellant x y z)) (h1 : x < 2 ^ 256) (h2 : y < 2 ^ 256) (h3 : z < 2 ^ 256) :
     Tagged xs 27 0 8 r.toNat ∧ Tagged xs 36 0 8 payee.toNat ∧ Tagged xs 45 0 8 appellant.toNat ∧
       Tagged xs 54 6 32 x ∧ Tagged xs 87 6 32 y ∧ Tagged xs 120 6 32 z := by
-  rw [has_all, DealAction.encodeFields] at hx
+  rw [has_all, encode_deal] at hx
   have l1 : (Encodable.encode deal).length = 18 := by
     show (Encodable.encode deal.1 ++ Encodable.encode deal.2).length = 18
     rw [List.length_append, number_length, number_length]
@@ -491,7 +491,7 @@ theorem close_law {deal : DealId} {resource : ResourceId} {payee appellant : Act
 /-- **`_close`** decides the law of a closing. -/
 theorem close_enter {deal : DealId} {resource : ResourceId} {payee appellant : ActorId} {x y z : Amount} (w : Desk m f C P v O c) (hv : v = c.values)
     (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (bq : ∀ q ∈ c.pool, JuryPool.fieldsBounded q) (hf : f + 2 ^ 15 < 2 ^ 64) (hx : BytesIn ctx D xs)
-    (b1 : x < 2 ^ 256) (b2 : y < 2 ^ 256) (b3 : z < 2 ^ 256) (he : xs = DealAction.encodeFields (.close deal d.terms.pool resource payee appellant x y z))
+    (b1 : x < 2 ^ 256) (b2 : y < 2 ^ 256) (b3 : z < 2 ^ 256) (he : xs = Codec.dealAction.encodeFields (.close deal d.terms.pool resource payee appellant x y z))
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.close deal d.terms.pool resource payee appellant x y z))) :
     Enter prog ctx 214 ⟨C.toU256 :: O.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨n1, n2, n3, n4, n5, n6⟩ := close_fields he b1 b2 b3
