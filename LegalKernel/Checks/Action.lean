@@ -196,12 +196,15 @@ def gateChecks (es : ExtendedState) (st : LedgerAction) : List ActionCheck :=
      .enoughBudget ((creditBudgets st.action es.budgets).balance st.signer)
       (st.terms.charge + budgetSold st.action)]
 
+/-- Does the deployment take such an action from the signer? -/
+def kindCheck (cfg : RuntimeConfig) (st : LedgerAction) : ActionCheck :=
+  .takesIt (decide (cfg.policy.authorized st.signer st.action) && !st.depositId?.isSome &&
+    (!cfg.policy.faultProofOnly || decide (st.action.tag ∉ bulkTags)))
+
 /-- What the signer's consent asks, the signature apart. -/
 def consentChecks (cfg : RuntimeConfig) (es : ExtendedState) (now : Turn) (st : LedgerAction) :
     List ActionCheck :=
-  [.takesIt (decide (cfg.policy.authorized st.signer st.action) && !st.depositId?.isSome &&
-      (!cfg.policy.faultProofOnly || decide (st.action.tag ∉ bulkTags))),
-   .hasKey (es.registry[st.signer]?.any (·.size ≠ 0)),
+  [kindCheck cfg st, .hasKey (es.registry[st.signer]?.any (·.size ≠ 0)),
    .ownPolicy (decide (localPolicyPermits es st.signer st.action))] ++
   match st.origin with
   | .signed nonce _ terms limits =>
@@ -226,12 +229,19 @@ def lawAnswers (es : ExtendedState) (now : Turn) (signer : ActorId) : Action →
       | _ => []) ++
     [(ActionCheck.notARoomsMoney ((a.controls signer).all (· < Governance.firstTreasury))).answer]
 
-/-- **Everything the ledger asks of the action**, if it stood at `position`. -/
-def actionAnswers (cfg : RuntimeConfig) (es : ExtendedState) (position : Nat) (st : LedgerAction) :
+/-- What the ledger asks of an action of a kind that it takes. -/
+def takenAnswers (cfg : RuntimeConfig) (es : ExtendedState) (position : Nat) (st : LedgerAction) :
     List Answer :=
   lawAnswers es (Governance.turnOf position) st.signer st.action ++
     (moneyChecks es.base st.signer st.action ++ gateChecks es st ++
       consentChecks cfg es (Governance.turnOf position) st).map ActionCheck.answer
+
+/-- **Everything the ledger asks of the action**, if it stood at `position`.
+    Of a kind that it does not take it asks nothing more: the retired laws read
+    every account, and anybody can ask. -/
+def actionAnswers (cfg : RuntimeConfig) (es : ExtendedState) (position : Nat) (st : LedgerAction) :
+    List Answer :=
+  if (kindCheck cfg st).holds then takenAnswers cfg es position st else [(kindCheck cfg st).answer]
 
 /-! ## The lists are complete -/
 
@@ -331,9 +341,20 @@ theorem consentChecks_iff (cfg : RuntimeConfig) (es : ExtendedState) (now : Turn
   cases origin with
   | queued | deposited => simp [SignatureGood]
   | signed nonce sig terms limits =>
-    unfold SignatureGood BridgeAdmissibleWith AdmissibleWith Authentic limitsGate consentChecks
+    unfold SignatureGood BridgeAdmissibleWith AdmissibleWith Authentic limitsGate consentChecks kindCheck
     cases hk : es.registry[signer]? <;> cases hd : LedgerAction.depositId? ⟨a, signer, .signed nonce sig terms limits⟩ <;>
       cases hf : cfg.policy.faultProofOnly <;> simp [ActionCheck.holds, *] <;> grind
+
+/-- Leaving the rest out changes no answer. -/
+theorem actionAnswers_iff (cfg : RuntimeConfig) (es : ExtendedState) (position : Nat) (st : LedgerAction) :
+    (∀ x ∈ actionAnswers cfg es position st, x.holds) ↔ ∀ x ∈ takenAnswers cfg es position st, x.holds := by
+  unfold actionAnswers
+  split
+  · exact Iff.rfl
+  · next h =>
+    refine ⟨fun all => absurd (all _ (List.mem_singleton_self _)) h, fun all => absurd (all (kindCheck cfg st).answer ?_) h⟩
+    simp only [takenAnswers, consentChecks, List.mem_append, List.mem_map]
+    exact .inr ⟨_, .inr (.inl (List.mem_cons_self ..)), rfl⟩
 
 /-- **The list is everything.**  The ledger runs a signed action at a place
     exactly when every answer is yes and the signature is good under the
@@ -344,7 +365,7 @@ theorem runs_iff_answers (cfg : RuntimeConfig) (es : ExtendedState) (position : 
       (∀ x ∈ actionAnswers cfg es position st, x.holds) ∧ SignatureGood cfg es st := by
   have h_consent := consentChecks_iff cfg es (Governance.turnOf position) st
   simp only [h_signed, true_and] at h_consent
-  simp only [Runtime.runtimeStep_ok_iff, apply_bridge_admissible_with_budget_eq_some_iff, actionAnswers,
+  simp only [Runtime.runtimeStep_ok_iff, apply_bridge_admissible_with_budget_eq_some_iff, actionAnswers_iff, takenAnswers,
     List.forall_mem_append, List.forall_mem_map, lawAnswers_iff, ActionCheck.answer, Answer.of, moneyChecks_iff,
     gateChecks_iff, Option.isSome_iff_exists]
   constructor

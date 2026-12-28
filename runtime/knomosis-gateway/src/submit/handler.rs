@@ -138,7 +138,7 @@ pub fn check(events: Option<SocketAddr>, request: &RequestPayload) -> RouteOutco
         Ok(None) => no_action(),
         Err(e) => {
             tracing::warn!(error = %e, "no answer about an action");
-            unavailable("the host does not answer")
+            unavailable("no turn is open, or the host does not answer")
         }
     }
 }

@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "85ab4bd9b4d946934984e243f987117b4aa3746c8d9d5065189c47592e2f241a"
+    "source_digest": "843b43de6ba0b3c7d1c351eb639a60d7adff2d524861d8873aaf1e9cfe052d8b"
   },
   "summary": {
     "module_count": 199,
@@ -37566,7 +37566,7 @@
         {
           "kind": "fn",
           "name": "outlook",
-          "line": 447,
+          "line": 448,
           "called": [
             "Err",
             "KernelProcessError",
@@ -37582,7 +37582,7 @@
         {
           "kind": "fn",
           "name": "changes",
-          "line": 462,
+          "line": 464,
           "called": [
             "lock"
           ]
@@ -37590,7 +37590,7 @@
         {
           "kind": "fn",
           "name": "wait_change",
-          "line": 468,
+          "line": 470,
           "called": [
             "_",
             "changes",
@@ -37601,7 +37601,7 @@
         {
           "kind": "fn",
           "name": "note_change",
-          "line": 478,
+          "line": 480,
           "called": [
             "changes",
             "lock"
@@ -37610,7 +37610,7 @@
         {
           "kind": "fn",
           "name": "query",
-          "line": 488,
+          "line": 490,
           "called": [
             "KernelProcessError",
             "Query",
@@ -37624,7 +37624,7 @@
         {
           "kind": "fn",
           "name": "with_state",
-          "line": 493,
+          "line": 495,
           "called": [
             "State",
             "lock",
@@ -37634,7 +37634,7 @@
         {
           "kind": "fn",
           "name": "running",
-          "line": 498,
+          "line": 500,
           "called": [
             "KernelProcessError",
             "Running",
@@ -37650,7 +37650,7 @@
         {
           "kind": "fn",
           "name": "exchange",
-          "line": 511,
+          "line": 513,
           "called": [
             "KernelProcessError",
             "Reply",
@@ -37663,13 +37663,13 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 523,
+          "line": 525,
           "called": []
         },
         {
           "kind": "fn",
           "name": "query_payload",
-          "line": 528,
+          "line": 530,
           "called": [
             "payload"
           ]
@@ -39432,21 +39432,32 @@
           "name": "an_action_is_asked_about",
           "line": 132,
           "called": [
+            "FollowRequest",
             "answer",
             "binary",
+            "draws",
+            "entries",
+            "fees",
+            "follow",
             "head",
             "join",
             "kernel",
             "kind",
+            "open",
             "outlook",
             "path",
-            "to_le_bytes"
+            "payload",
+            "posted",
+            "relayed",
+            "stop",
+            "to_le_bytes",
+            "turn"
           ]
         },
         {
           "kind": "fn",
           "name": "a_log_has_one_writer",
-          "line": 159,
+          "line": 172,
           "called": [
             "Err",
             "binary",

@@ -179,7 +179,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503':
-          description: The gateway runs without `--events-addr`, or the host does not answer.
+          description: No turn is open to the action now, the host does not answer, or the gateway runs without `--events-addr`.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

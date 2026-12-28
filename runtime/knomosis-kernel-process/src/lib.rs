@@ -444,16 +444,18 @@ impl KernelProcess {
     ///
     /// # Errors
     ///
-    /// The child failed; the next question starts another.
+    /// No turn is open to the action now, or the child failed; the next question
+    /// starts another.
     pub fn outlook(&self, action: &[u8]) -> Result<Option<String>, KernelProcessError> {
         let payload = [&[OUTLOOK], action].concat();
         let reply = self.with_state(|state| self.exchange(state, &payload))?;
         match reply.status {
             Status::Ok => Ok(Some(reply.text)),
             Status::Malformed => Ok(None),
-            Status::Refused | Status::Busy => {
-                Err(KernelProcessError::Protocol("no answer about an action"))
-            }
+            Status::Busy => Err(KernelProcessError::Protocol(
+                "no turn is open to the action",
+            )),
+            Status::Refused => Err(KernelProcessError::Protocol("no answer about an action")),
         }
     }
 

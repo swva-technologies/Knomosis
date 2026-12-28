@@ -1001,8 +1001,10 @@ one check of the ledger, its sentence in English, whether it holds, the values
 that it compares, each `{"label", "value"}` with a decimal string or `null` for
 something that never happened, and the values with which it would hold, empty if
 it does or if no single value does it.  `question_right` proves that `runs`, for
-an action whose signature is good, says what running it then does.  An action
-that has to be relayed is answered as if it had been.  The signature is not
+an action whose signature is good, says what running it then does.  While no turn is open to the action, the reply is that of a submission: status
+`3` with `NoTurnOpen` or `TurnFull`.  An action that has to be relayed needs no
+open turn, and is answered as if a relayer had sent it.  Of a kind that the
+ledger does not take, the only condition given is `takesIt`.  The signature is not
 judged, so whoever is about to sign can ask first, with 65 zero bytes in its
 place.
 

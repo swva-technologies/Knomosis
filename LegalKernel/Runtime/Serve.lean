@@ -522,8 +522,23 @@ def saveKept (sv : Server) : IO Server := do
     it has none. -/
 def lastSeq (sv : Server) : Nat := sv.history.entries.back?.elim 0 (·.position + 1)
 
-/-- Process one submitted action.  It goes into the turn that is open, and
-    into no other: the entries of a later one are not known yet.  The answer
+/-- Why `st` can go into no turn now, if so.  It can go into the one that is
+    open, and into no other: the entries of a later one are not known yet. -/
+def closed? (sv : Server) (st : SignedAction) : IO (Option String) := do
+  if sv.openTo ≤ (← IO.monoMsNow) then return some "NoTurnOpen"
+  return if sv.turn ≤ sv.rs.placeOf st / Governance.slotsPerTurn then some "TurnFull" else none
+
+/-- Would this action run?  While it can go into no turn there is no answer,
+    as `submit` has none.  One that waits for a relayer needs no open turn. -/
+def outlook (sv : Server) (action : ByteArray) : IO Reply := do
+  match Encodable.decodeAllBytes (T := SignedAction) action with
+  | .error e => return .text .malformed s!"{repr e}"
+  | .ok st =>
+    if !st.limits.relayOnly then
+      if let some why ← closed? sv st then return .text .busy why
+    return .text .ok (sv.rs.outlook (sv.draws.lookup ·) st).json
+
+/-- Process one submitted action, if a turn is open to it.  The answer
     is the number of its entry.  A refusal says whether the nonce is spent,
     since the action may then be in the log already.  A "relay only" action
     waits for a relayer. -/
@@ -532,10 +547,8 @@ def submit (sv : Server) (action : ByteArray) : IO (Server × Reply) := do
   | .error e => return (sv, .text .malformed s!"{repr e}")
   | .ok st =>
     if st.limits.relayOnly then return (sv, .text .busy "RelayOnly")
-    if sv.openTo ≤ (← IO.monoMsNow) then return (sv, .text .busy "NoTurnOpen")
-    let turn := sv.rs.placeOf st / Governance.slotsPerTurn
-    if sv.turn ≤ turn then return (sv, .text .busy "TurnFull")
-    if !trueDraw (sv.draws.lookup ·) turn st.action then
+    if let some why ← closed? sv st then return (sv, .text .busy why)
+    if !trueDraw (sv.draws.lookup ·) (sv.rs.placeOf st / Governance.slotsPerTurn) st.action then
       return (sv, .text .refused "FalseDraw")
     match ← processSignedActionWith sv.cfg.verify sv.cfg.deploymentId sv.rs st with
     | .ok r =>
@@ -646,10 +659,7 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   match Request.decode frame with
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
-  | some (.outlook action) =>
-    return (sv, match Encodable.decodeAllBytes (T := SignedAction) action with
-      | .error e => .text .malformed s!"{repr e}"
-      | .ok st => .text .ok (sv.rs.outlook (sv.draws.lookup ·) st).json)
+  | some (.outlook action) => return (sv, ← outlook sv action)
   | some (.follow turn stop lease fees draws list) =>
     follow sv turn stop lease fees draws list said
   | some (.settle turn) => settle sv turn

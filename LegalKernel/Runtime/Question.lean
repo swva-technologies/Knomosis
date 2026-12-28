@@ -61,8 +61,9 @@ def RuntimeState.outlook (rs : RuntimeState) (draws : Nat → Option UInt64) (st
 
 /-- **The answer is what happens.**  An action that need not be relayed runs,
     signed well and sent now, exactly when every condition holds.  Here
-    `processPureWith` is what a submission does, and before it the server
-    refuses a false draw. -/
+    `processPureWith` is what a submission does.  Before it the server refuses
+    a false draw, and while no turn is open to the action it answers neither
+    the question nor the submission (`Server.closed?`). -/
 @[headline "LI" "The answer before signing is what then happens"]
 theorem question_right (verify : PublicKey → ByteArray → Signature → Bool) (rs : RuntimeState)
     (draws : Nat → Option UInt64) (st : SignedAction) (h_direct : st.limits.relayOnly = false) :

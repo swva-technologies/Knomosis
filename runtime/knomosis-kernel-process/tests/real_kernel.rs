@@ -145,6 +145,19 @@ fn an_action_is_asked_about() {
         vec![0; 65],
     ]
     .concat();
+    // While it could not be placed there is no answer.
+    assert!(kernel.outlook(&transfer).is_err());
+    let open = FollowRequest {
+        turn: 0,
+        stop: 0,
+        lease: 60,
+        fees: PostingFees::default(),
+        draws: Vec::new(),
+        entries: Vec::new(),
+        relayed: Vec::new(),
+        posted: None,
+    };
+    assert_eq!(kernel.follow(&open.payload()).unwrap().status, Status::Ok);
     let answer = kernel.outlook(&transfer).unwrap().unwrap();
     assert!(
         answer.starts_with(r#"{"runs":false,"turn":"0","#),

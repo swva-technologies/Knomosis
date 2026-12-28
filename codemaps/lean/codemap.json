@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "59772c657be047bac6a05b8986e1f25d11861c40de53072b8263d98ab30c3241"
+    "source_digest": "48474995a880153c1918eff8e20bb4c92c7c519bf01e110d09b1173bfb174c62"
   },
   "summary": {
     "module_count": 492,
-    "declaration_count": 8026
+    "declaration_count": 8031
   },
   "modules": [
     {
@@ -7137,7 +7137,7 @@
     {
       "module": "LegalKernel.Checks.Action",
       "path": "LegalKernel/Checks/Action.lean",
-      "declaration_count": 22,
+      "declaration_count": 25,
       "declarations": [
         {
           "kind": "namespace",
@@ -7295,17 +7295,29 @@
         },
         {
           "kind": "def",
-          "name": "consentChecks",
+          "name": "kindCheck",
           "line": 199,
+          "called": [
+            "ActionCheck",
+            "LedgerAction",
+            "RuntimeConfig",
+            "bulkTags",
+            "cfg"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "consentChecks",
+          "line": 204,
           "called": [
             "ActionCheck",
             "ExtendedState",
             "LedgerAction",
             "RuntimeConfig",
             "Turn",
-            "bulkTags",
             "cfg",
             "expectsNonce",
+            "kindCheck",
             "limits",
             "localPolicyPermits",
             "signed",
@@ -7315,7 +7327,7 @@
         {
           "kind": "def",
           "name": "lawAnswers",
-          "line": 213,
+          "line": 216,
           "called": [
             "Action",
             "ActorId",
@@ -7338,8 +7350,8 @@
         },
         {
           "kind": "def",
-          "name": "actionAnswers",
-          "line": 229,
+          "name": "takenAnswers",
+          "line": 232,
           "called": [
             "ActionCheck.answer",
             "Answer",
@@ -7354,9 +7366,24 @@
           ]
         },
         {
+          "kind": "def",
+          "name": "actionAnswers",
+          "line": 241,
+          "called": [
+            "Answer",
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "answer",
+            "cfg",
+            "kindCheck",
+            "takenAnswers"
+          ]
+        },
+        {
           "kind": "theorem",
           "name": "payChecks_iff",
-          "line": 238,
+          "line": 248,
           "called": [
             "ActionCheck.holds",
             "ActorId",
@@ -7371,7 +7398,7 @@
         {
           "kind": "theorem",
           "name": "creditChecks_iff",
-          "line": 243,
+          "line": 253,
           "called": [
             "ActionCheck.holds",
             "ResourceId",
@@ -7383,7 +7410,7 @@
         {
           "kind": "theorem",
           "name": "moneyChecks_iff",
-          "line": 252,
+          "line": 262,
           "called": [
             "Action",
             "Action.toTransition",
@@ -7413,7 +7440,7 @@
         {
           "kind": "theorem",
           "name": "gateChecks_iff",
-          "line": 276,
+          "line": 286,
           "called": [
             "ActionCheck.holds",
             "ExtendedState",
@@ -7435,7 +7462,7 @@
         {
           "kind": "theorem",
           "name": "lawAnswers_iff",
-          "line": 291,
+          "line": 301,
           "called": [
             "Action",
             "ActionCheck.answer",
@@ -7464,7 +7491,7 @@
         {
           "kind": "def",
           "name": "SignatureGood",
-          "line": 316,
+          "line": 326,
           "called": [
             "ExtendedState",
             "LedgerAction",
@@ -7478,7 +7505,7 @@
         {
           "kind": "theorem",
           "name": "consentChecks_iff",
-          "line": 324,
+          "line": 334,
           "called": [
             "ActionCheck.holds",
             "AdmissibleWith",
@@ -7494,6 +7521,7 @@
             "cfg",
             "consentChecks",
             "deposited",
+            "kindCheck",
             "limits",
             "limitsGate",
             "signed",
@@ -7502,8 +7530,27 @@
         },
         {
           "kind": "theorem",
+          "name": "actionAnswers_iff",
+          "line": 348,
+          "called": [
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "actionAnswers",
+            "answer",
+            "cfg",
+            "consentChecks",
+            "kindCheck",
+            "next",
+            "only",
+            "split",
+            "takenAnswers"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "runs_iff_answers",
-          "line": 340,
+          "line": 361,
           "called": [
             "ActionCheck.answer",
             "Answer.of",
@@ -7514,6 +7561,7 @@
             "RuntimeConfig",
             "SignatureGood",
             "actionAnswers",
+            "actionAnswers_iff",
             "apply_bridge_admissible_with_budget_eq_some_iff",
             "cfg",
             "consentChecks_iff",
@@ -7522,7 +7570,8 @@
             "moneyChecks_iff",
             "only",
             "runtimeStep",
-            "signed"
+            "signed",
+            "takenAnswers"
           ]
         }
       ]
@@ -45085,7 +45134,7 @@
         {
           "kind": "theorem",
           "name": "question_right",
-          "line": 66,
+          "line": 67,
           "called": [
             "ActionCheck.answer",
             "ActionCheck.holds",
@@ -45114,13 +45163,13 @@
         {
           "kind": "def",
           "name": "jsonList",
-          "line": 93,
+          "line": 94,
           "called": []
         },
         {
           "kind": "def",
           "name": "jsonValue",
-          "line": 97,
+          "line": 98,
           "called": [
             "jsonList"
           ]
@@ -45128,7 +45177,7 @@
         {
           "kind": "def",
           "name": "Outlook.json",
-          "line": 107,
+          "line": 108,
           "called": [
             "LegalKernel",
             "Outlook",
@@ -46263,7 +46312,7 @@
     {
       "module": "LegalKernel.Runtime.Serve",
       "path": "LegalKernel/Runtime/Serve.lean",
-      "declaration_count": 46,
+      "declaration_count": 48,
       "declarations": [
         {
           "kind": "namespace",
@@ -46327,6 +46376,7 @@
             "fees",
             "follow",
             "lease",
+            "outlook",
             "owed",
             "settle",
             "steps",
@@ -46425,6 +46475,7 @@
             "drawn",
             "fees",
             "follow",
+            "outlook",
             "owed",
             "poster",
             "priced",
@@ -46654,26 +46705,49 @@
         },
         {
           "kind": "def",
-          "name": "submit",
-          "line": 529,
+          "name": "closed?",
+          "line": 526,
+          "called": [
+            "Server",
+            "SignedAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "outlook",
+          "line": 532,
           "called": [
             "Reply",
             "Server",
             "SignedAction",
             "action",
             "busy",
+            "closed?",
+            "malformed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "submit",
+          "line": 544,
+          "called": [
+            "Reply",
+            "Server",
+            "SignedAction",
+            "action",
+            "busy",
+            "closed?",
             "expectsNonce",
             "malformed",
             "processSignedActionWith",
             "saveKept",
-            "trueDraw",
-            "turn"
+            "trueDraw"
           ]
         },
         {
           "kind": "def",
           "name": "agree",
-          "line": 554,
+          "line": 567,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -46682,7 +46756,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 563,
+          "line": 576,
           "called": [
             "Reply",
             "Server"
@@ -46691,7 +46765,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 567,
+          "line": 580,
           "called": [
             "Reply",
             "Server",
@@ -46705,7 +46779,7 @@
         {
           "kind": "def",
           "name": "confirm",
-          "line": 580,
+          "line": 593,
           "called": [
             "Reply",
             "Server",
@@ -46718,7 +46792,7 @@
         {
           "kind": "def",
           "name": "renew",
-          "line": 596,
+          "line": 609,
           "called": [
             "Server",
             "lease",
@@ -46728,7 +46802,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 609,
+          "line": 622,
           "called": [
             "PostingFees",
             "ReadEntry",
@@ -46752,7 +46826,7 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 640,
+          "line": 653,
           "called": [
             "CommittedState",
             "History",
@@ -46761,7 +46835,6 @@
             "Reply",
             "Request.decode",
             "Server",
-            "SignedAction",
             "SlotRates",
             "action",
             "beToNat",
@@ -46773,6 +46846,7 @@
             "follow",
             "lease",
             "malformed",
+            "outlook",
             "owed",
             "owedAt",
             "owedAtOnce",
@@ -46799,7 +46873,7 @@
         {
           "kind": "def",
           "name": "loop",
-          "line": 722,
+          "line": 732,
           "called": [
             "Server",
             "beToNat",
@@ -46814,7 +46888,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 743,
+          "line": 753,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -74241,6 +74315,7 @@
             "least",
             "listed",
             "noFees",
+            "outlook",
             "owed",
             "posted",
             "question",
@@ -74642,6 +74717,8 @@
             "assertEq",
             "assertThat",
             "bytesOf",
+            "distributeOthers",
+            "policy",
             "request",
             "serverOn",
             "talk",
@@ -74654,7 +74731,7 @@
         {
           "kind": "def",
           "name": "tellsWhatIsOwed",
-          "line": 625,
+          "line": 631,
           "called": [
             "TestCase",
             "assertEq",
@@ -74685,7 +74762,7 @@
         {
           "kind": "def",
           "name": "eventsFrom",
-          "line": 660,
+          "line": 666,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -74703,7 +74780,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 676,
+          "line": 682,
           "called": [
             "TestCase",
             "assertEq",
@@ -74728,7 +74805,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 696,
+          "line": 702,
           "called": [
             "TestCase",
             "after",
@@ -74751,7 +74828,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 716,
+          "line": 722,
           "called": [
             "TestCase",
             "assertEq",
@@ -74770,12 +74847,13 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 732,
+          "line": 738,
           "called": [
             "Action",
             "LedgerAction",
             "SignedAction",
             "TestCase",
+            "asked",
             "assertEq",
             "assertThat",
             "before",
@@ -74804,7 +74882,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 773,
+          "line": 780,
           "called": [
             "Server",
             "Stream",
@@ -74821,7 +74899,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 785,
+          "line": 792,
           "called": [
             "Action",
             "LedgerAction",
@@ -74858,7 +74936,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 825,
+          "line": 832,
           "called": [
             "TestCase",
             "assertEq",
@@ -74874,7 +74952,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 837,
+          "line": 844,
           "called": [
             "CommittedState",
             "CommittedState.of",
@@ -74923,7 +75001,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 885,
+          "line": 892,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
