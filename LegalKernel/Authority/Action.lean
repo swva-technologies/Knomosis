@@ -241,16 +241,7 @@ inductive Action
       35 to 42 (`Deals.DealAction.tag`).  Its effect on the deals is
       `Deals.DealAction.apply`, run by the admission layer. -/
   | deal (a : Deals.DealAction)
-  -- Workstream-LX (LX.17): codegen-managed Lex constructors land
-  -- between the fence markers below.  M1's example law (frozen
-  -- index 17) deliberately does not extend `Action` — it lives
-  -- in the JSON sidecar registry only — so the fence is empty in
-  -- M1.  M2 (LX.22 – LX.30) populates this fence as the kernel-
-  -- built-in laws are re-expressed in Lex.
   -- Indices 8 to 12, 17, 18 and 21 to 25 are retired and never reused.
-  -- Future Lex-generated ctors (M2+) will append at index 43+.
-  -- BEGIN LEX-GENERATED (do not edit by hand)
-  -- END LEX-GENERATED
   deriving Repr, DecidableEq
 
 /-! ## The transition function (§4.13 / WU 3.1, KR.2) -/
@@ -315,13 +306,6 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
     match a.payment? signer with
     | some (r, payer, credits) => Laws.payOut r payer credits
     | none => Laws.freezeResource 0
-  -- Workstream-LX (LX.17): codegen-managed Lex transition
-  -- arms land between the fence markers below.  Empty in M1;
-  -- populated in M2 once the kernel-built-in laws are re-expressed
-  -- in Lex.
-  -- BEGIN LEX-GENERATED (do not edit by hand)
-  -- END LEX-GENERATED
-
 
 end Authority
 end LegalKernel

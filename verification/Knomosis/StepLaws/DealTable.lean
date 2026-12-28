@@ -69,7 +69,7 @@ theorem Table.cut {d : Deal} (t : Table m f C P v) (hv : v 10 = Encodable.encode
   have F0 := F.low; have T0 := t.low
   have hh := t.held 10 (by decide)
   have hP := t.place 10 (by decide)
-  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (encodeOffer d.byPayer ++ (encodeOffer d.byPayee ++
+  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (Codec.offer.encode d.byPayer ++ (Codec.offer.encode d.byPayee ++
     (Encodable.encode d.offered ++ (Encodable.encode d.first ++ Encodable.encode d.appeal))))) := rfl
   have ht := terms_length ht
   have hl : (Encodable.encode d.terms).length ≤ (v 10).length := by rw [hv, e, List.length_append]; omega

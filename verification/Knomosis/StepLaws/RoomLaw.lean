@@ -21,7 +21,15 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel
 open Knomosis.StepVMRoot hiding prog code
 
 /-- What the cells of a room action hold. -/
-structure RoomCells extends RoomRow where
+structure RoomCells where
+  /-- The room. -/
+  room : Option Room
+  /-- When the account in question joined. -/
+  role : Option Turn
+  /-- The proposal. -/
+  proposal : Option Proposal
+  /-- The signer's vote. -/
+  vote : Option Choice
   /-- The deal that an enacted proposal opens. -/
   deal : Option Deals.Deal
 
@@ -49,9 +57,43 @@ def roomDeal (now : Turn) (d : Option Deals.Deal) : RoomAction → Option (Optio
   | .enact room _ (.deal terms) => (openedDeal now room d terms).map some
   | _ => some d
 
-/-- **The law of a room action**, on the cells that its step opens. -/
-def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) (a : RoomAction) : Option RoomCells :=
-  (a.rule now signer c.toRoomRow).map (⟨·, c.deal⟩)
+/-- **The law of a room action** (`RoomAction.apply`), on the cells that its step opens. -/
+def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Option RoomCells
+  | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule => do
+    guard (room < firstTreasury ∧ c.room = none ∧ charterRule.valid ∧ payoutRule.valid)
+    return { c with room := some { registrar, steward, charterHash, exitAddress, members := 0, charterRule, payoutRule } }
+  | .setRole _ _ true => do
+    let r ← c.room
+    guard (signer = r.registrar ∧ c.role = none ∧ r.members.toNat + 1 < 2 ^ 64)
+    return { c with room := some { r with members := r.members + 1 }, role := some now }
+  | .setRole _ _ false => do
+    let r ← c.room
+    guard (signer = r.registrar ∧ c.role ≠ none)
+    return { c with room := some { r with members := r.members - 1 }, role := none }
+  | .propose _ _ effect => do
+    let r ← c.room
+    guard (c.role ≠ none ∧ c.proposal = none ∧ effect.valid)
+    return { c with proposal := some { effect, rule := r.ruleFor effect, opened := now, electorate := r.members,
+                                       approve := 0, reject := 0, abstain := 0, outcome := .pending } }
+  | .castVote _ _ choice => do
+    let joined ← c.role
+    let p ← c.proposal
+    guard (joined < p.opened ∧ p.outcome = .pending ∧ now.toNat < p.closes ∧ c.vote = none ∧ p.count choice + 1 < 2 ^ 64)
+    return { c with proposal := some (p.addVote choice), vote := some choice }
+  | .cancelProposal _ _ => do
+    let r ← c.room
+    let p ← c.proposal
+    guard (signer = r.steward ∧ p.outcome = .pending ∧ p.effect.cancellable)
+    return { c with proposal := some { p with outcome := .cancelled } }
+  | .enact _ _ effect => do
+    let p ← c.proposal
+    guard (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)
+    let c := { c with proposal := some { p with outcome := .enacted } }
+    match effect with
+    | .payout _ _ _ | .deal _ => return c
+    | _ =>
+      let r ← c.room
+      return { c with room := some (r.enact effect) }
 
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
   {f C : Nat} {P : Nat → Nat} {now : Turn} {signer : ActorId} {c : RoomCells} {a : RoomAction}

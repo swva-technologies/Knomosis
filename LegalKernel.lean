@@ -166,33 +166,6 @@ import LegalKernel.Encoding.StateInjective
 import LegalKernel.Encoding.LocalPolicyInjective
 import LegalKernel.Encoding.PolicyTable
 import LegalKernel.Encoding.BridgeInjective
-import LegalKernel.DSL.Law
-import LegalKernel.DSL.LawSyntax
-import Lex.DSL.PreGrammar
-import Lex.DSL.ImplCalculus
-import Lex.DSL.Events
-import Lex.DSL.Shim
-import Lex.DSL.Law
-import Lex.DSL.Property
-import Lex.DSL.Deployment
--- LexImplLowering is intentionally NOT in the umbrella: it
--- registers `to`, `from`, `as`, `amt`, `nop` as global Lean
--- tokens (the §6.2 calculus keywords).  Files that consume the
--- calculus-form `lex_do <stmt>` import `Lex.DSL.ImplLowering`
--- explicitly; everywhere else (test suites, hand-written law
--- files using common `(to : ActorId)` parameters) is unaffected.
-import Lex.Examples.ExampleLex
--- Workstream LX (M2): Lex re-expressions of the 13 kernel-built-in
--- laws.  After the LX-M2 in-place migration, the Lex re-expressions
--- of the 9 hand-written laws (transfer, mint, burn, freezeResource,
--- reward, deposit, withdraw, distributeOthers, proportionalDilute)
--- live alongside their hand-written counterparts in the same files
--- under `Laws/`.  The 3 kernel-identity laws (replaceKey,
--- declareLocalPolicy, revokeLocalPolicy) are top-level Lex declarations in dedicated
--- files under `Laws/` (no hand-written counterpart, since their
--- kernel-level transition is `Laws.freezeResource 0`).
-import LegalKernel.Laws.ReplaceKey
-import LegalKernel.Laws.LocalPolicy
 import LegalKernel.Events.Types
 import LegalKernel.Events.Extract
 import LegalKernel.Runtime.Hash
@@ -319,6 +292,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.69"
+def kernelVersion : String := "0.14.70"
 
 end LegalKernel

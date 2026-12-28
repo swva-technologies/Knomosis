@@ -79,7 +79,7 @@ theorem kind_is {a b : Nat} (ha : a < 256) (hb : b < 256) : (a.toU256.eqCheck b.
   rw [yes_eq (by omega) (by omega), yes_eq_zero]
 
 /-- Where the pool is named. -/
-theorem named_at {a : DealAction} {p : PoolId} (h : namedPool a = some p) (he : xs = DealAction.encodeFields a) : Tagged xs 18 0 8 p.toNat := by
+theorem named_at {a : DealAction} {p : PoolId} (h : namedPool a = some p) (he : xs = Codec.dealAction.encodeFields a) : Tagged xs 18 0 8 p.toNat := by
   have go {deal : DealId} {ys : List UInt8} (e : xs = Encodable.encode deal ++ (Encodable.encode p ++ ys)) : Tagged xs 18 0 8 p.toNat := by
     have l1 : (Encodable.encode deal).length = 18 := by
       show (Encodable.encode deal.1 ++ Encodable.encode deal.2).length = 18
@@ -159,7 +159,7 @@ theorem pooled_enter (w : Desk m f C P v O c) (hv : v = c.values) (hk : k = 38 �
 /-- **`run`** of the laws of deals decides the action's law on what its cells hold. -/
 theorem deals_enter (a : DealAction) (T : Table m f C P v) (h : Question ctx (a.tag) xs signer.toNat pos cs n room) (hl : l = xs.length) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 26)
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22) (hf : f + 2 ^ 22 < 2 ^ 64)
-    (hx : BytesIn ctx D xs) (he : xs = DealAction.encodeFields a) (ha : DealAction.fieldsBounded a) (hh : DrawAgrees a) (hv : ∀ c, DealDrew cs n c → v = c.values)
+    (hx : BytesIn ctx D xs) (he : xs = Codec.dealAction.encodeFields a) (ha : DealAction.fieldsBounded a) (hh : DrawAgrees a) (hv : ∀ c, DealDrew cs n c → v = c.values)
     (no : ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : ∀ c, DealDrew cs n c → DealLawful Q s (f + 1376) C c (dealLaw now signer c a)) :
     Enter prog ctx 204 ⟨C.toU256 :: (a.tag).toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (cellsAt l).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by

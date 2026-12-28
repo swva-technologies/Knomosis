@@ -259,7 +259,8 @@ private theorem governance_cases {now : Governance.Turn} {action : Action} {sign
       · exact hp k p h
     rcases a with _ | ⟨_, _, _ | _⟩ | _ | ⟨_, _, _ | _ | _ | _⟩ | _ | ⟨_, _, _ | _ | _ | _⟩
     all_goals
-      room_action at h
+      simp only [Governance.RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
+        Option.pure_def, Option.some.injEq] at h
     case openRoom => obtain ⟨_, _, rfl⟩ := h; exact ⟨hroom hb, hp⟩
     case setRole.false | setRole.true =>
       obtain ⟨r, h, _, _, rfl⟩ := h

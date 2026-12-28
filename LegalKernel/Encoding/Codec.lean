@@ -215,6 +215,39 @@ def seq (c : Codec α) (d : Codec β) : Codec (α × β) where
 
 @[inherit_doc] scoped infixr:67 " ⊹ " => seq
 
+/-- Something or nothing (a list of at most one). -/
+def option {α : Type} (c : Codec α) : Codec (Option α) where
+  encode
+    | none => cborHeadEncode cbeTagArray 0
+    | some a => cborHeadEncode cbeTagArray 1 ++ c.encode a
+  decode s := match cborHeadDecode s cbeTagArray with
+    | .ok (0, s) => .ok (none, s)
+    | .ok (1, s) => match c.decode s with
+      | .ok (a, s) => .ok (some a, s)
+      | .error e => .error e
+    | .ok (n, _) => .error (.invalidConstructorIndex n)
+    | .error e => .error e
+  Fits o := ∀ a ∈ o, c.Fits a
+  ne_nil o := by cases o <;> simp [cborHeadEncode]
+  maxLength := 9 + c.maxLength
+  roundtrip
+    | none, rest, _ => by simp only [cborHeadRoundtrip_append cbeTagArray 0 rest (by decide)]
+    | some a, rest, h => by
+      simp only [List.append_assoc, cborHeadRoundtrip_append cbeTagArray 1 _ (by decide),
+        c.roundtrip a rest (h a rfl)]
+  fits h := by
+    split at h
+    · cases h; exact nofun
+    · split at h <;> cases h
+      next hd => rintro _ ⟨⟩; exact c.fits hd
+    · cases h
+    · cases h
+  length_le
+    | none, _ => Nat.le_add_right_of_le (Nat.le_of_eq (cborHeadEncode_length _ _))
+    | some a, h => by
+      rw [List.length_append]
+      exact Nat.add_le_add (Nat.le_of_eq (cborHeadEncode_length _ _)) (c.length_le a (h a rfl))
+
 /-- A record, as its fields in order. -/
 def record (c : Codec β) (split : α → β) (join : β → α) (Fits : α → Prop)
     (h : ∀ a, join (split a) = a) (h' : ∀ b, split (join b) = b)

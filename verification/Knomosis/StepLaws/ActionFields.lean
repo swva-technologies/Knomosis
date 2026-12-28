@@ -110,7 +110,7 @@ theorem room_bytes {a : Governance.RoomAction} (h : Encoding.RoomAction.fieldsBo
   | cancelProposal => simp only [roomFields, List.flatMap_cons, List.flatMap_nil, List.append_nil]; rfl
 
 /-- A deal action's encoding. -/
-theorem deal_bytes {a : Deals.DealAction} (h : InWords (.deal a)) : DealAction.encodeFields a = (dealFields a).flatMap Field.bytes := by
+theorem deal_bytes {a : Deals.DealAction} (h : InWords (.deal a)) : Codec.dealAction.encodeFields a = (dealFields a).flatMap Field.bytes := by
   cases a with
   | openDeal => simp only [dealFields, List.flatMap_cons, ← terms_bytes h.1]; rfl
   | offer => simp only [dealFields, List.flatMap_cons, List.flatMap_nil, List.append_nil, ← hash_bytes h.2.1]; rfl

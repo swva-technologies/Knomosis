@@ -462,13 +462,6 @@ that `apply_admissible` invokes after the kernel-level state advance. -/
     is unchanged. -/
 def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   | .replaceKey actor newKey       => kr.insert actor newKey
-  -- Workstream-LX (LX.19): codegen-managed Lex
-  -- `applyActionToRegistry` arms land between the fence markers
-  -- below, *before* the named identity arms.  Empty in M1.  M2 allows
-  -- Lex laws to dispatch on specific constructors (e.g. a Lex-
-  -- defined `replaceKey`-analogue) by inserting an arm here.
-  -- BEGIN LEX-GENERATED (do not edit by hand)
-  -- END LEX-GENERATED
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
   | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
@@ -720,13 +713,6 @@ theorem non_replaceKey_preserves_registry
   | swap _                    => rfl
   | deal _                    => rfl
   | room _                        => rfl
-  -- Workstream-LX (LX.19): codegen-managed Lex
-  -- `non_replaceKey_preserves_registry` proof arms land
-  -- between the fence markers below.  Each Lex law that compiles
-  -- to a non-replaceKey action emits an
-  -- `rfl`-shaped arm.  Empty in M1.
-  -- BEGIN LEX-GENERATED (do not edit by hand)
-  -- END LEX-GENERATED
 
 /-- After applying a `replaceKey actor₁ newKey` action via
     `apply_admissible`, *other* actors' registry entries are
@@ -933,152 +919,6 @@ theorem apply_admissible_localPolicies
     (st : LedgerAction) (h : Admissible P es st) :
     (apply_admissible P es st h).localPolicies =
     applyActionToLocalPolicies es.localPolicies st.signer st.action := rfl
-
-/-! ## Workstream LX (LX.2 / LX.3) — `RegistryPreserving` typeclass
-    + per-Action instances
-
-The `RegistryPreserving` class classifies an `Action` constructor
-as preserving `KeyRegistry` pointwise: applying the action's
-authority-layer effect (`applyActionToRegistry`) returns the
-registry unchanged.
-
-Indexed by `Action`, not `Transition`.  `applyActionToRegistry`
-dispatches on `Action`; multiple `Action` constructors compile to
-definitionally-equal `Transition` values (e.g. `replaceKey`,
-`declareLocalPolicy`, `revokeLocalPolicy` all compile to
-`Laws.freezeResource 0`); among those, only `replaceKey` mutates the
-registry.
-A typeclass on `Transition` could not distinguish them; the
-`Action`-indexed form can.
-
-Lives in this module (rather than `Conservation.lean`) because
-`Action` and `applyActionToRegistry` both live downstream of
-`Conservation.lean`; importing them upstream would create a
-circular dependency.  Logically the typeclass sits alongside
-`LocalTo` / `FreezePreserving` (defined in `Conservation.lean`);
-together they form the Lex synthesizer library's classification
-surface. -/
-
-/-- `RegistryPreserving a` — applying `a`'s authority-layer effect
-    leaves the `KeyRegistry` unchanged pointwise.  Trivial for
-    every `Action` constructor that does NOT mutate the registry —
-    i.e. all but `replaceKey`.
-
-    `replaceKey` is deliberately *not* an instance (it would be false): `applyActionToRegistry kr
-    (.replaceKey actor newKey) = kr.insert actor newKey`, which is
-    not pointwise-equal to `kr` in general.  Lean's `inferInstance`
-    fails for these by construction, serving as the negative
-    witness. -/
-class RegistryPreserving (a : Action) : Prop where
-  /-- The registry-preservation obligation: for every key registry
-      `kr`, applying `a`'s authority-layer effect to `kr` returns
-      `kr` unchanged. -/
-  preserves : ∀ (kr : KeyRegistry), applyActionToRegistry kr a = kr
-
-/-! ### Per-action instances (LX.3)
-
-One instance per kernel-built-in `Action` constructor that does
-NOT mutate the registry — every constructor except the two
-registry-mutating ones.  Each reduces to `rfl` via the catch-all
-`_ => kr` branch of `applyActionToRegistry`.  The two deliberate
-absence (`replaceKey`) makes Lean's
-`inferInstance` fail for those constructors; downstream callers
-needing "this action preserves the registry" automatically
-discover the exclusion. -/
-
-/-- `transfer` preserves the registry. -/
-instance transfer_registryPreserving
-    (r : ResourceId) (sender receiver : ActorId) (amount : Amount) :
-    RegistryPreserving (.transfer r sender receiver amount) where
-  preserves := fun _ => rfl
-
-/-- `mint` preserves the registry. -/
-instance mint_registryPreserving
-    (r : ResourceId) (to : ActorId) (amount : Amount) :
-    RegistryPreserving (.mint r to amount) where
-  preserves := fun _ => rfl
-
-/-- `burn` preserves the registry. -/
-instance burn_registryPreserving
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount) :
-    RegistryPreserving (.burn r fromActor amount) where
-  preserves := fun _ => rfl
-
-/-- `freezeResource` preserves the registry. -/
-instance freezeResource_registryPreserving (r : ResourceId) :
-    RegistryPreserving (.freezeResource r) where
-  preserves := fun _ => rfl
-
-/-- `reward` preserves the registry. -/
-instance reward_registryPreserving
-    (r : ResourceId) (to : ActorId) (amount : Amount) :
-    RegistryPreserving (.reward r to amount) where
-  preserves := fun _ => rfl
-
-/-- `distributeOthers` preserves the registry. -/
-instance distributeOthers_registryPreserving
-    (r : ResourceId) (excluded : ActorId) (amount : Amount) :
-    RegistryPreserving (.distributeOthers r excluded amount) where
-  preserves := fun _ => rfl
-
-/-- `proportionalDilute` preserves the registry. -/
-instance proportionalDilute_registryPreserving
-    (r : ResourceId) (excluded : ActorId) (totalReward : Amount) :
-    RegistryPreserving (.proportionalDilute r excluded totalReward) where
-  preserves := fun _ => rfl
-
-/-- `deposit` preserves the registry. -/
-instance deposit_registryPreserving
-    (r : ResourceId) (recipient : ActorId)
-    (amount : Amount) (depositId : Bridge.DepositId) :
-    RegistryPreserving (.deposit r recipient amount depositId) where
-  preserves := fun _ => rfl
-
-/-- `withdraw` preserves the registry. -/
-instance withdraw_registryPreserving
-    (r : ResourceId) (sender : ActorId)
-    (amount : Amount) (recipientL1 : Bridge.EthAddress) (maxFee : Amount) :
-    RegistryPreserving (.withdraw r sender amount recipientL1 maxFee) where
-  preserves := fun _ => rfl
-
-/-- `declareLocalPolicy` preserves the registry.  (LP.5 mutates the
-    `localPolicies` table, NOT the `KeyRegistry`.) -/
-instance declareLocalPolicy_registryPreserving (policy : LocalPolicy) :
-    RegistryPreserving (.declareLocalPolicy policy) where
-  preserves := fun _ => rfl
-
-/-- `revokeLocalPolicy` preserves the registry. -/
-instance revokeLocalPolicy_registryPreserving :
-    RegistryPreserving .revokeLocalPolicy where
-  preserves := fun _ => rfl
-
-/-- `depositWithFee` preserves the registry. -/
-instance depositWithFee_registryPreserving
-    (recipient : ActorId) (userAmount poolAmount : Amount)
-    (depositId : Bridge.DepositId) (seedAmount : Amount) :
-    RegistryPreserving (.depositWithFee recipient userAmount poolAmount depositId
-                          seedAmount) where
-  preserves := fun _ => rfl
-
-/-- `topUpActionBudget` preserves the registry. -/
-instance topUpActionBudget_registryPreserving (recipient : ActorId) (units : Nat) :
-    RegistryPreserving (.topUpActionBudget recipient units) where
-  preserves := fun _ => rfl
-
-/-- A swap action preserves the registry. -/
-@[api] instance swap_registryPreserving (a : Swaps.SwapAction) :
-    RegistryPreserving (.swap a) where
-  preserves := fun _ => rfl
-
-/-- A deal action preserves the registry. -/
-@[api] instance deal_registryPreserving (a : Deals.DealAction) :
-    RegistryPreserving (.deal a) where
-  preserves := fun _ => rfl
-
-/-- `sellBudget` preserves the registry. -/
-@[api] instance sellBudget_registryPreserving (units : Nat) :
-    RegistryPreserving (.sellBudget units) where
-  preserves := fun _ => rfl
 
 end Authority
 end LegalKernel

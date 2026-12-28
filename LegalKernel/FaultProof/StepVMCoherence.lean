@@ -230,7 +230,7 @@ def actionFieldsForL1 : Action → ByteArray
   | .swap (.settle number r account out) =>
       uint64BE number.toNat ++ uint64BE r.toNat ++ uint64BE account.toNat ++ uint256BE out
   -- The canonical fields again: a deal's cell holds its terms in this form.
-  | .deal a => ByteArray.mk (DealAction.encodeFields a).toArray
+  | .deal a => ByteArray.mk (Codec.dealAction.encodeFields a).toArray
 
 /-! ## Smoke checks -/
 

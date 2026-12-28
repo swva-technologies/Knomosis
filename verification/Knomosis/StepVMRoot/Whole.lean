@@ -270,7 +270,7 @@ theorem few_cells : (verifierCells st id).length ≤ 12 := by
   unfold tailCells
   cases st.action with
   | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
-      simp [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, Governance.RoomAction.payment?, roomCell, Action.readCells, RoomAction.readCells, Governance.RoomAction.reads, roomCell]
+      simp [Action.writeCells, RoomAction.writeCells, Action.readCells, RoomAction.readCells]
   | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells, Action.readCells, SwapAction.readCells]
   | deal a => cases a <;> exact of_decide_eq_true rfl
   | _ => simp [Action.writeCells, Action.readCells]
@@ -294,7 +294,7 @@ theorem law_record (h : HasLaw (kindOf st.action)) : ∃ t ∈ verifierWriteCell
   unfold tailCells
   cases e : st.action with
   | room a =>
-    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, Governance.RoomAction.payment?, roomCell, CellTag.kindIndex]
+    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells, CellTag.kindIndex]
   | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells, CellTag.kindIndex]
   | deal a => cases a <;> simp [Action.writeCells, DealAction.writeCells, DealAction.dealCells, CellTag.kindIndex, or_and_right, exists_or]
   | _ => rw [e] at h; exact absurd h (of_decide_eq_true rfl)

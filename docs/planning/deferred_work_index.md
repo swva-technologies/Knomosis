@@ -31,7 +31,6 @@ second landing order.
 | Item | Plan (in `docs/dev_history/`) | Effort | Unfreeze condition |
 |------|-------------------------------|--------|--------------------|
 | P7 — Phase 7 advanced capabilities (P7.A–P7.G) | `phase_7_plan.md` | 25+ wks, open-ended | M4 reached |
-| LX2 / LX3 — Lex v2 and v3 | `lex_v2_v3_roadmap_plan.md` | ~22 wks | M4 reached |
 | PA — parameterised laws | `parameterized_laws_plan.md`, `parameterized_laws_landing_plan.md` | ~5 wks | M4 reached |
 | G2.1c — gateway submit pipelining | `gateway_integration_plan.md` | ~days | M4 reached |
 | New laws of any kind, **except** those the owner lifted the freeze for: governance (GL, remediation plan §9.6), swap rounds (SR, §10.9), deals and juries (JL, §12.4) | — | — | M4 reached |
@@ -46,7 +45,6 @@ before it starts (§3.3).
 | Item | Owner | Status |
 |------|-------|--------|
 | GP.10 — two-reviewer ratification of the gas-pool laws | remediation plan §16 (waits on the external reader, QG.7) | Open |
-| LX.30 — `lex_codegen --canonical` full-body regeneration of `Authority/Action.lean`, `Encoding/Action.lean`, `Events/Extract.lean`, `Authority/SignedAction.lean` (`docs/dev_history/lex_implementation_plan.md` LX.30).  Planned for Lex M2 and never delivered: `--canonical` emits only `Lex/Inputs/canonical_manifest.txt` | not yet a remediation-plan unit | Open; Lex v1 work, so not covered by the Lex v2/v3 freeze |
 | Open design questions | [`open_questions.md`](open_questions.md) | Living registry |
 
 ## Status-tracking rule

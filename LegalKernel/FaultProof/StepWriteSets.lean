@@ -24,11 +24,9 @@ The work splits in two, and only the second half is per-variant:
     signer, and the budgets move only at the signer, at the actor the
     action credits and at its poster.  Proved once, here.
   * **The balance footprint of each law.**  `getBalance` after
-    `step_impl` is where the variants genuinely differ, and
-    `Conservation.LocalTo` does not cover it: that class is about
-    RESOURCE locality, and a step VM needs actor locality within a
-    resource too (a transfer moves two actors at one resource, and the
-    cell space is keyed by the pair).
+    `step_impl` is where the variants genuinely differ.  It is about
+    actors within a resource, not resources alone: a transfer moves two
+    actors at one resource, and the cell space is keyed by the pair.
 
 All variants are in scope, bulk included.  The two bulk
 actions were once out of scope on the grounds that they touch every
@@ -414,25 +412,23 @@ theorem productionApplyBudget_getBalance_of_not_written
     case enact room n e =>
       cases e
       case deal t =>
-        simp only [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.payment?,
-          Action.stateWriteCells,
+        simp only [Action.writeCells, RoomAction.writeCells, Action.stateWriteCells,
           List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
           not_or] at h
         show LegalKernel.getBalance ((Laws.transfer t.resource (Governance.treasuryOf room)
           Bridge.courtActor (t.amount + t.deposit)).apply_impl es.base) r a = _
         simp only [Laws.transfer]
-        rw [getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.1.1.2)]
-        exact getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.1.1.1)
+        rw [getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.2.1)]
+        exact getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.1)
       case payout r' recipient amount =>
-        simp only [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.payment?,
-          Action.stateWriteCells,
+        simp only [Action.writeCells, RoomAction.writeCells, Action.stateWriteCells,
           List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
           not_or] at h
         show LegalKernel.getBalance ((Laws.transfer r' (Governance.treasuryOf room) recipient
           amount).apply_impl es.base) r a = _
         simp only [Laws.transfer]
-        rw [getBalance_setBalance_of_ne _ r' recipient _ r a (balance_pair_ne h.1.1.2)]
-        exact getBalance_setBalance_of_ne _ r' _ _ r a (balance_pair_ne h.1.1.1)
+        rw [getBalance_setBalance_of_ne _ r' recipient _ r a (balance_pair_ne h.1.2.1)]
+        exact getBalance_setBalance_of_ne _ r' _ _ r a (balance_pair_ne h.1.1)
       all_goals rfl
     all_goals rfl
   | deal da =>

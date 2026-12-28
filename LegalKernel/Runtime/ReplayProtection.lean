@@ -56,8 +56,7 @@ open LegalKernel.Bridge
 
 /-- What the unbudgeted bridge step does to the expected nonces: a signed
     action raises its signer's by one and leaves every other actor's
-    alone, and a queued one leaves them all.  The fact behind Lex's
-    `nonce_advances` property. -/
+    alone, and a queued one leaves them all. -/
 @[api] theorem expectsNonce_apply_bridge
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es : ExtendedState}

@@ -122,10 +122,32 @@ theorem encode_enact (room : Governance.RoomId) (n : Governance.ProposalId) (e :
     Encoding.Codec.roomAction.encodeFields (.enact room n e) =
       Encodable.encode room ++ (Encodable.encode n ++ Encodable.encode e) := rfl
 
+/-- What a deal's action holds, in order. -/
+theorem encode_deal (a : Deals.DealAction) : Codec.dealAction.encodeFields a = match a with
+  | .openPool pool maxDeal maxOpen =>
+    Encodable.encode pool ++ (encodeAmount maxDeal ++ encodeAmount maxOpen)
+  | .setPlace pool place juror =>
+    Encodable.encode pool ++ (Encodable.encode place ++ Encodable.encode juror)
+  | .openDeal number terms => Encodable.encode number ++ Encodable.encode terms
+  | .accept deal pool => Encodable.encode deal ++ Encodable.encode pool
+  | .offer deal pool share file resource deposit =>
+    Encodable.encode deal ++ (Encodable.encode pool ++ (encodeAmount share ++
+      (Encodable.encode file ++ (Encodable.encode resource ++ encodeAmount deposit))))
+  | .ballot deal pool onAppeal seat place period random choice resource pay =>
+    Encodable.encode deal ++ (Encodable.encode pool ++ (Encodable.encode onAppeal ++ (Encodable.encode seat ++
+      (Encodable.encode place ++ (Encodable.encode period ++ (Encodable.encode random ++
+        (Encodable.encode choice ++ (Encodable.encode resource ++ encodeAmount pay))))))))
+  | .appeal deal pool resource bond =>
+    Encodable.encode deal ++ (Encodable.encode pool ++ (Encodable.encode resource ++ encodeAmount bond))
+  | .close deal pool resource payee appellant toPayer toPayee toAppellant =>
+    Encodable.encode deal ++ (Encodable.encode pool ++ (Encodable.encode resource ++ (Encodable.encode payee ++
+      (Encodable.encode appellant ++ (encodeAmount toPayer ++ (encodeAmount toPayee ++ encodeAmount toAppellant)))))) := by
+  cases a <;> rfl
+
 /-- Finds a field of an action. -/
 macro "has" : tactic => `(tactic| (
   simp only [fieldsOf, actionFieldsForL1, ByteArray.data_append, Array.toList_append, List.append_assoc,
-    encode_enact, Encoding.DealAction.encodeFields, encode_u64, encode_payout, encode_bool,
+    encode_enact, encode_deal, encode_u64, encode_payout, encode_bool,
     encode_side, encode_dealId, encode_terms, encode_opening]
   repeat first
     | with_reducible exact has_self _

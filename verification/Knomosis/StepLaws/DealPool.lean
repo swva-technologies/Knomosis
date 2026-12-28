@@ -89,15 +89,15 @@ theorem juryPool_length (q : JuryPool) : (Encodable.encode q).length = 117 := by
   rw [e]; simp only [List.length_append, amount_length, number_length]
 
 /-- What the fields of an opened pool are. -/
-theorem openPool_fields {pool : PoolId} {x y : Amount} (hx : xs = DealAction.encodeFields (.openPool pool x y)) (h1 : x < 2 ^ 256) (h2 : y < 2 ^ 256) :
+theorem openPool_fields {pool : PoolId} {x y : Amount} (hx : xs = Codec.dealAction.encodeFields (.openPool pool x y)) (h1 : x < 2 ^ 256) (h2 : y < 2 ^ 256) :
     Tagged xs 0 0 8 pool.toNat ∧ Tagged xs 9 6 32 x ∧ Tagged xs 42 6 32 y := by
-  rw [has_all, DealAction.encodeFields] at hx
+  rw [has_all, encode_deal] at hx
   simp only [has_both, number_length, amount_length, Nat.zero_add, Nat.reduceAdd] at hx
   exact ⟨number_iff.2 hx.1.1, ⟨h1, hx.1.2.1⟩, ⟨h2, hx.1.2.2⟩⟩
 
 /-- **`_openPool`** is the law. -/
 theorem openPool_enter {pool : PoolId} {x y : Amount} (w : Desk m f C P v O c) (hv : v = c.values) (h : BytesIn ctx d xs)
-    (hx : xs = DealAction.encodeFields (.openPool pool x y))
+    (hx : xs = Codec.dealAction.encodeFields (.openPool pool x y))
     (hb : DealAction.fieldsBounded (.openPool pool x y)) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.openPool pool x y))) :
     Enter prog ctx 303 ⟨C.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: ret :: s, m⟩ Q := by
@@ -171,9 +171,9 @@ macro "gather_on" n:num fn:num name:ident : command => `(
 gather_on 8 327 gather327
 
 /-- What the fields of a filled place are. -/
-theorem setPlace_fields {pool : PoolId} {i juror : UInt64} (hx : xs = DealAction.encodeFields (.setPlace pool i juror)) :
+theorem setPlace_fields {pool : PoolId} {i juror : UInt64} (hx : xs = Codec.dealAction.encodeFields (.setPlace pool i juror)) :
     Tagged xs 0 0 8 pool.toNat ∧ Tagged xs 9 0 8 i.toNat ∧ Tagged xs 18 0 8 juror.toNat := by
-  rw [has_all, DealAction.encodeFields] at hx
+  rw [has_all, encode_deal] at hx
   simp only [has_both, number_length, Nat.zero_add, Nat.reduceAdd] at hx
   exact ⟨number_iff.2 hx.1.1, number_iff.2 hx.1.2.1, number_iff.2 hx.1.2.2⟩
 
@@ -342,7 +342,7 @@ theorem come_then {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m 
 
 /-- `_setPlace` for a juror who goes. -/
 theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P v O c) (hv : v = c.values) (h : BytesIn ctx d xs)
-    (hx : xs = DealAction.encodeFields (.setPlace pool i 0)) (hc : c.pool = some q) (hf : f + 2 ^ 20 < 2 ^ 64)
+    (hx : xs = Codec.dealAction.encodeFields (.setPlace pool i 0)) (hc : c.pool = some q) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.setPlace pool i 0))) :
     Enter prog ctx 302 ⟨C.toU256 :: O.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have hlow := w.table.low; have := w.low; have := w.high; have := w.table.free.top
@@ -411,7 +411,7 @@ theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P
 set_option maxRecDepth 8000 in
 /-- `_setPlace` for a juror who comes. -/
 theorem come_enter {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m f C P v O c) (hv : v = c.values) (h : BytesIn ctx d xs)
-    (hx : xs = DealAction.encodeFields (.setPlace pool i juror)) (hc : c.pool = some q) (hj : juror ≠ 0) (hq : JuryPool.fieldsBounded q) (hf : f + 2 ^ 20 < 2 ^ 64)
+    (hx : xs = Codec.dealAction.encodeFields (.setPlace pool i juror)) (hc : c.pool = some q) (hj : juror ≠ 0) (hq : JuryPool.fieldsBounded q) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.setPlace pool i juror))) :
     Enter prog ctx 302 ⟨C.toU256 :: O.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have hlow := w.table.low; have := w.low; have := w.high; have := w.table.free.top
@@ -483,7 +483,7 @@ theorem come_enter {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m
 
 /-- **`_setPlace`** is the law. -/
 theorem setPlace_enter {pool : PoolId} {i juror : UInt64} (w : Desk m f C P v O c) (hv : v = c.values) (h : BytesIn ctx d xs)
-    (hx : xs = DealAction.encodeFields (.setPlace pool i juror)) (hb : ∀ q, c.pool = some q → JuryPool.fieldsBounded q) (hf : f + 2 ^ 20 < 2 ^ 64)
+    (hx : xs = Codec.dealAction.encodeFields (.setPlace pool i juror)) (hb : ∀ q, c.pool = some q → JuryPool.fieldsBounded q) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.setPlace pool i juror))) :
     Enter prog ctx 302 ⟨C.toU256 :: O.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low

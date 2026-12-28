@@ -41,26 +41,26 @@ qualification.  The Lean compiler looks up
 `Action` argument; placing the definitions here aligns the
 namespace with the type. -/
 
-/-- The cell that holds a record of the rooms. -/
-def roomCell : Sigma Governance.roomTables.Key → CellTag
-  | ⟨.room, room⟩ => .room room
-  | ⟨.role, room, actor⟩ => .role room actor
-  | ⟨.proposal, room, n⟩ => .proposal room n
-  | ⟨.vote, (room, n), voter⟩ => .vote room n voter
-
-/-- The cells a room action writes: both sides of its payment lead, and a
-    deal it opens is last. -/
-def RoomAction.writeCells (signer : ActorId) (a : Governance.RoomAction) : List CellTag :=
-  (match a.payment? with
-   | some (r, source, to, _) => [.balance r source, .balance r to]
-   | none => []) ++ (a.writes signer).map roomCell ++
-  (match a with
-   | .enact room n (.deal _) => [.deal (Governance.treasuryOf room, n)]
-   | _ => [])
+/-- The cells a room action writes.  A payout and a deal also move two
+    balances, which lead, and a deal is opened. -/
+def RoomAction.writeCells (signer : ActorId) : Governance.RoomAction → List CellTag
+  | .openRoom room .. => [.room room]
+  | .setRole room actor _ => [.room room, .role room actor]
+  | .propose room n _ | .cancelProposal room n => [.proposal room n]
+  | .castVote room n _ => [.proposal room n, .vote room n signer]
+  | .enact room n (.payout r to _) =>
+      [.balance r (Governance.treasuryOf room), .balance r to, .proposal room n]
+  | .enact room n (.deal t) =>
+      [.balance t.resource (Governance.treasuryOf room), .balance t.resource Bridge.courtActor,
+       .proposal room n, .deal (Governance.treasuryOf room, n)]
+  | .enact room n _ => [.room room, .proposal room n]
 
 /-- The cells a room action reads and does not write. -/
-def RoomAction.readCells (signer : ActorId) (a : Governance.RoomAction) : List CellTag :=
-  (a.reads signer).map roomCell
+def RoomAction.readCells (signer : ActorId) : Governance.RoomAction → List CellTag
+  | .propose room _ _ => [.role room signer, .room room]
+  | .castVote room _ _ => [.role room signer]
+  | .cancelProposal room _ => [.room room]
+  | .openRoom .. | .setRole .. | .enact .. => []
 
 /-- The cells a swap action writes: both sides of its payment lead. -/
 def SwapAction.writeCells (signer : ActorId) : Swaps.SwapAction → List CellTag

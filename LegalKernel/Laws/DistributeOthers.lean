@@ -39,7 +39,6 @@ import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Laws.AmountBound
 import LegalKernel.Laws.BulkBound
-import Lex.DSL.Law
 
 open Std
 open scoped Std.TreeMap
@@ -79,46 +78,6 @@ def distributeOthers
     (bulkRecipients s r excluded).foldl
       (fun s' kv => setBalance s' r kv.1 (getBalance s' r kv.1 + amount))
       s
-
-/-! ## LX-M2 (LX.29) Lex re-expression of `distributeOthers` -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_distributeOthers where
-  lex_id              legalkernel.distributeOthers
-  lex_version         "1.0.0"
-  lex_action_index    6
-  lex_intent          "Distribute `amount` to every actor in `r`'s `BalanceMap` except `excluded`.  Substitute for 'fining excluded by amount * k' without removing tokens.  Classified `IsMonotonic` (positive-incentive tier)."
-  lex_signed_by       deployer
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId) (excluded : ActorId) (amount : Amount)
-  lex_pre             := fun s => amount > 0 ∧
-                                LegalKernel.Laws.BulkBounded s r excluded ∧
-                                LegalKernel.Laws.AmountBoundedAll s r
-                                  (LegalKernel.Laws.bulkRecipients s r excluded)
-                                  (fun _ => amount)
-  lex_impl            :=
-    fun s =>
-      (LegalKernel.Laws.bulkRecipients s r excluded).foldl
-        (fun s' kv => setBalance s' r kv.1 (getBalance s' r kv.1 + amount))
-        s
-  -- Per plan §19.4 LX.29: `distributeOthers` claims `monotonic`
-  -- (positive-incentive tier — every actor's balance can only
-  -- increase via the foldl-of-setBalance pattern), `local`,
-  -- `freeze_preserving`, `nonce_advances`, `registry_preserving`.
-  -- NOT `conservative` (additive — distributes new tokens).
-  -- The plan calls for `proof monotonic := by exact
-  -- distributeOthers_isMonotonic ...` override since the
-  -- synthesizer would fail on the for-loop impl shape; in M2
-  -- the synthesizer skeleton emits placeholder bodies (M3
-  -- integration), so the override is metadata-only.
-  lex_satisfies       := [monotonic, «local», freeze_preserving,
-                          nonce_advances, registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.29 byte-equivalence regression for `distributeOthers`. -/
-example (r : ResourceId) (excluded : ActorId) (amount : Amount) :
-    legalkernel_distributeOthers_transition r excluded amount =
-    distributeOthers r excluded amount := rfl
 
 /-- Sanity decidability witness for `distributeOthers`'s precondition. -/
 example (r : ResourceId) (excluded : ActorId) (amount : Amount) (s : State) :
@@ -427,44 +386,6 @@ theorem distributeOthers_not_conservative
     exact Nat.le_zero.mp h_amt_le
   -- amount = 0 contradicts hpos : amount > 0.
   exact absurd h_amt_zero (Nat.pos_iff_ne_zero.mp hpos)
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `distributeOthers r …` is `LocalTo [r]`. -/
-instance distributeOthers_localTo
-    (r : ResourceId) (excluded : ActorId) (amount : Amount) :
-    LocalTo [r] (distributeOthers r excluded amount) where
-  local_to := by
-    intro r' a s hr_not_in _
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact distributeOthers_does_not_touch_other_resources r r' excluded amount a s hne
-
-/-- `distributeOthers r …` preserves freeze for any resource set
-    `S` not containing `r`. -/
-theorem distributeOthers_freezePreserving
-    (r : ResourceId) (excluded : ActorId) (amount : Amount)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (distributeOthers r excluded amount) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [distributeOthers_other_resource_untouched r r' excluded amount s
-          (Ne.symm hne)]
-    exact h_init
-
-/-- Vacuous-case `FreezePreserving []` instance for `distributeOthers`. -/
-instance distributeOthers_freezePreserving_empty
-    (r : ResourceId) (excluded : ActorId) (amount : Amount) :
-    FreezePreserving [] (distributeOthers r excluded amount) :=
-  distributeOthers_freezePreserving r excluded amount [] (by simp)
 
 end Laws
 end LegalKernel

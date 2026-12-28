@@ -326,15 +326,14 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
   · steps_mem [code 49, code 50, code 53, yes_eq_zero, yes_not, not_not]
     simp only [g, not_true_eq_false, ite_false]
     refine hQ.no ?_ t (by omega)
-    simp only [roomLaw, RoomAction.rule, hprop, Option.bind_eq_bind, Option.bind_some, mt hbad.2 (not_not.2 g), guard, ite_false]; rfl
+    simp only [roomLaw, hprop, Option.bind_eq_bind, Option.bind_some, mt hbad.2 (not_not.2 g), guard, ite_false]; rfl
   have ok := hbad.1 g
   have hv2 : c.values 2 = cellBytes (some p) := congrArg cellBytes hprop
   have lt := effectTag_lt effect
   have law : roomLaw now signer c (.enact room number effect) = (match effect with
       | .payout _ _ _ | .deal _ => some { c with proposal := some { p with outcome := .enacted } }
       | _ => c.room.bind fun r => some { c with proposal := some { p with outcome := .enacted }, room := some (r.enact effect) }) := by
-    simp only [roomLaw, RoomAction.rule, hprop, Option.bind_eq_bind, Option.bind_some, ok, and_self, guard, ite_true]
-    cases effect <;> first | rfl | (rcases c with ⟨⟨_ | _, _, _, _⟩, _⟩ <;> rfl)
+    simp only [roomLaw, hprop, Option.bind_eq_bind, Option.bind_some, ok, and_self, guard, ite_true]; cases effect <;> rfl
   cases effect with
   | payout rs am rc =>
     steps_mem [code 49, code 50, ↓at35, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag]
@@ -449,14 +448,14 @@ theorem enact_enter {room number : UInt64} {effect : Effect} {j u : U256} (t : T
     steps_mem [code 46, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz]
     simp only [show ¬ 18 + e + 90 < e by omega, not_false_eq_true, ite_true]
     refine hQ.no ?_ t.extend (by omega)
-    simp only [roomLaw, RoomAction.rule, hprop]; rfl
+    simp only [roomLaw, hprop]; rfl
   | some p =>
   have hv2 : c.values 2 = cellBytes (some p) := congrArg cellBytes hprop
   obtain ⟨e3, e4⟩ := effect_length (hp p hprop)
   have hz2 : (c.values 2).length = (Encodable.encode p.effect).length + 108 := by rw [hv2, proposal_length]
   have no (g : ¬ (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)) :
       roomLaw now signer c (.enact room number effect) = none := by
-    simp only [roomLaw, RoomAction.rule, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
+    simp only [roomLaw, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
   have key := hK p hprop
   by_cases g0 : (Encodable.encode p.effect).length = e
   on_goal 2 =>

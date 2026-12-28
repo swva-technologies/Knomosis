@@ -28,9 +28,9 @@ gather_of 32 315 gather315 x y
 
 /-- What the fields of an offer are. -/
 theorem offer_fields {deal : DealId} {pool : PoolId} {share dep : Amount} {file : ByteArray} {r : ResourceId}
-    (hx : xs = DealAction.encodeFields (.offer deal pool share file r dep)) (h1 : share < 2 ^ 256) (h2 : dep < 2 ^ 256) (hf : file.size = 32) :
+    (hx : xs = Codec.dealAction.encodeFields (.offer deal pool share file r dep)) (h1 : share < 2 ^ 256) (h2 : dep < 2 ^ 256) (hf : file.size = 32) :
     Tagged xs 18 0 8 pool.toNat ∧ Tagged xs 27 6 32 share ∧ Tagged xs 101 0 8 r.toNat ∧ Tagged xs 110 6 32 dep := by
-  rw [has_all, DealAction.encodeFields] at hx
+  rw [has_all, encode_deal] at hx
   have l1 : (Encodable.encode deal).length = 18 := by
     show (Encodable.encode deal.1 ++ Encodable.encode deal.2).length = 18
     rw [List.length_append, number_length, number_length]
@@ -342,7 +342,7 @@ theorem guard_some {α : Type} {p : Prop} [Decidable p] {x : α} : ((if p then p
 /-- **`_offer`** is the law. -/
 theorem offer_enter {deal : DealId} {share dep : Amount} {file : ByteArray} {r : ResourceId} {q : JuryPool} (w : Desk m f C P v O c) (hv : v = c.values)
     (hd : c.deal = some d) (hp : c.pool = some q) (bd : Deal.fieldsBounded d) (b1 : share < 2 ^ 256) (b2 : dep < 2 ^ 256) (hz : file.size = 32)
-    (hx : BytesIn ctx D xs) (he : xs = DealAction.encodeFields (.offer deal d.terms.pool share file r dep)) (hf : f + 2 ^ 20 < 2 ^ 64)
+    (hx : BytesIn ctx D xs) (he : xs = Codec.dealAction.encodeFields (.offer deal d.terms.pool share file r dep)) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.offer deal d.terms.pool share file r dep))) :
     Enter prog ctx 212 ⟨C.toU256 :: O.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low

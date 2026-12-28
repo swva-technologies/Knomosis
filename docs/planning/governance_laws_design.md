@@ -106,8 +106,7 @@ three counters rise by one per step, which bounds them the way
 
 One function, `RoomAction.apply` (`LegalKernel/Governance/Action.lean`),
 holds all six: the rooms after the action, or `none` where it does not
-apply.  They act on the rooms and not on balances, so they are not Lex
-laws; a payout's transfer is the existing one.  `now` is the turn of the
+apply.  They act on the rooms and not on balances; a payout's transfer is the existing one.  `now` is the turn of the
 step.
 
 | Action | Index | Signer | Applies only if | Effect |

@@ -225,10 +225,10 @@ infrastructure layer.
 
 ## Later phases (informational)
 
-Phases 4 (DSL + CBE encoding), 5 (runtime + log + replay + snapshot),
+Phases 4 (CBE encoding), 5 (runtime + log + replay + snapshot),
 6 (disputes and adjudication), the Ethereum-integration Workstreams
-A – F (`LegalKernel/Bridge/*`), Workstream LP (actor-scoped policies),
-and Workstream LX (Lex law-declaration language) are all strictly
+A – F (`LegalKernel/Bridge/*`) and Workstream LP (actor-scoped policies)
+are all strictly
 **non-TCB** and do not introduce any new TCB allowlist entries.
 The `Std` dependencies for these phases are documented in their
 respective module headers and not re-tabulated here:
@@ -257,12 +257,6 @@ respective module headers and not re-tabulated here:
   `Authority/LocalPolicySemantics.lean`)** — reuses
   `Std.Data.TreeMap` over `ActorId` for the `LocalPolicies` table;
   no new TreeMap lemmas.
-* **Workstream LX (`Lex/DSL/Law.lean`, `Lex/DSL/Deployment.lean`,
-  `Lex/Tools/*.lean` + the `Lex/Bin/*.lean` entry points)** — pure
-  macro / IO / parsing infrastructure using `Lean.Syntax`,
-  `Lean.Json`, `IO.FS.*` from Lean core.  No new `Std.TreeMap`
-  lemmas.  The macro pipeline does not touch the TCB allowlist
-  surface.
 
 A toolchain bump that touches the post-Phase-1 modules is checked
 by `lake build` directly; this audit document tracks the *TCB*

@@ -140,12 +140,6 @@ def Action.fieldsBounded : Action → Prop
   | .room a => RoomAction.fieldsBounded a
   | .swap a => SwapAction.fieldsBounded a
   | .deal a => DealAction.fieldsBounded a
-  -- Workstream-LX (LX.18): codegen-managed Lex `fieldsBounded`
-  -- arms land between the fence markers below.  Empty in M1
-  -- (the example law has no new constructor).  M2 populates the
-  -- fence as kernel-built-in laws are migrated.
-  -- BEGIN LEX-GENERATED (do not edit by hand)
-  -- END LEX-GENERATED
 
 /-- Decidable instance for `fieldsBounded`.  Each branch reduces to
     a finite conjunction of `Nat <` comparisons, so `Decidable`
@@ -235,12 +229,8 @@ def Action.encode : Action → Stream
   | .sellBudget units =>
       Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
   | .room a => Encodable.encode (T := Nat) a.tag ++ Codec.roomAction.encodeFields a
-  | .swap a => Encodable.encode (T := Nat) a.tag ++ SwapAction.encodeFields a
-  | .deal a => Encodable.encode (T := Nat) a.tag ++ DealAction.encodeFields a
-  -- Workstream-LX (LX.18): codegen-managed Lex `encode` arms land
-  -- between the fence markers below.  Empty in M1.
-  -- BEGIN LEX-GENERATED (do not edit by hand)
-  -- END LEX-GENERATED
+  | .swap a => Encodable.encode (T := Nat) a.tag ++ Codec.swapAction.encodeFields a
+  | .deal a => Encodable.encode (T := Nat) a.tag ++ Codec.dealAction.encodeFields a
 
 /-! ## Decoder -/
 
@@ -439,25 +429,14 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
     match Action.readNatField s₁ with
     | .ok (units, s₂) => .ok (.sellBudget units, s₂)
     | .error e => .error e
-  | .ok (33, s₁) =>
-    match SwapAction.decodeOrder s₁ with
-    | .ok (a, s₂) => .ok (.swap a, s₂)
-    | .error e => .error e
-  | .ok (34, s₁) =>
-    match SwapAction.decodeSettle s₁ with
-    | .ok (a, s₂) => .ok (.swap a, s₂)
-    | .error e => .error e
-  -- The retired tags fall through to the unknown-tag refusal below,
-  -- exactly like a never-assigned one.
-  -- Workstream-LX (LX.18): codegen-managed Lex `decode` arms land
-  -- between the fence markers below, dispatching on constructor
-  -- tags ≥ 19.  Workstream GP (v1.0) reserves indices 19 and 20.
-  -- BEGIN LEX-GENERATED (do not edit by hand)
-  -- END LEX-GENERATED
   | .ok (kind, s₁) =>
     if 35 ≤ kind then
-      match DealAction.decodeFields kind s₁ with
+      match Codec.dealAction.decodeFields kind s₁ with
       | .ok (a, s₂) => .ok (.deal a, s₂)
+      | .error e => .error e
+    else if 33 ≤ kind then
+      match Codec.swapAction.decodeFields kind s₁ with
+      | .ok (a, s₂) => .ok (.swap a, s₂)
       | .error e => .error e
     else
       match Codec.roomAction.decodeFields kind s₁ with
@@ -774,21 +753,17 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     unfold Action.encode Action.decode
     rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
     cases a <;> simp only [Governance.RoomAction.tag] at h_fields ⊢ <;>
-      rw [ite_eq_right (by decide), h_fields]
+      rw [ite_eq_right (by decide), ite_eq_right (by decide), h_fields]
   | swap a =>
     show Action.decode (Action.encode (.swap a) ++ rest) = .ok (_, rest)
+    have h_fields : Codec.swapAction.decodeFields a.tag _ = _ := Codec.swapAction.roundtrip a rest h
     unfold Action.encode Action.decode
     rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
-    cases a with
-    | order n r q m =>
-      simp only [Swaps.SwapAction.tag]
-      rw [order_fields_roundtrip _ _ _ _ _ h.1 h.2]
-    | settle n r x o =>
-      simp only [Swaps.SwapAction.tag]
-      rw [settle_fields_roundtrip _ _ _ _ _ h]
+    cases a <;> simp only [Swaps.SwapAction.tag] at h_fields ⊢ <;>
+      rw [ite_eq_right (by decide), ite_eq_left (by decide), h_fields]
   | deal a =>
     show Action.decode (Action.encode (.deal a) ++ rest) = .ok (_, rest)
-    have h_fields := dealAction_roundtrip a rest h
+    have h_fields : Codec.dealAction.decodeFields a.tag _ = _ := Codec.dealAction.roundtrip a rest h
     unfold Action.encode Action.decode
     rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
     cases a <;> simp only [Deals.DealAction.tag] at h_fields ⊢ <;>

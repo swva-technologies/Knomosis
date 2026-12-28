@@ -100,7 +100,7 @@ a deployment after the fork needs a Jaune that has it.
 
 ## 5. The two other candidates
 
-**An L1 interpreter for the Lex IR: no.**  It would spare a new proof for
+**An L1 interpreter of laws compiled to an intermediate form: no.**  It would spare a new proof for
 each new law.  But it replaces a contract that exists and is tested on
 2,000 generated steps by one that does not, an interpreted step costs
 more gas than a compiled one, and the size limit is already near.  The

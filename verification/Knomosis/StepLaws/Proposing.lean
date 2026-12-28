@@ -254,7 +254,7 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
     have hz : (c.values 0).length = 0 := room_empty.2 hroom
     steps_mem [code 307, code 31, code 32, code 30, hp0, hlen0, hz]
     refine hQ.no ?_ t.extend.extend (by omega)
-    simp only [roomLaw, RoomAction.rule, hroom]; rfl
+    simp only [roomLaw, hroom]; rfl
   | some r =>
   obtain ⟨A, B, hA, hB, -, -, hv⟩ := room_split r (hr r hroom)
   have hv0 : c.values 0 = A ++ (num r.members.toNat ++ B) := by
@@ -263,7 +263,7 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
   have hz0 : (c.values 0).length = 205 := by rw [hv0]; simp only [List.length_append, num_length, hA, hB]
   have no (g : ¬ (c.role ≠ none ∧ c.proposal = none ∧ effect.valid)) :
       roomLaw now signer c (.propose room number effect) = none := by
-    simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
+    simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
   by_cases g1 : c.role = none
   · have hz : (c.values 1).length = 0 := role_empty.2 g1
     steps_mem [code 307, code 31, code 32, code 30, hp0, hp1, hlen0, hlen1, hz0, hz]
@@ -284,7 +284,7 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
   have made (hvalid : effect.valid = true) (M : Memory) (tM : Table M f C P c.values) :=
     propose_made (ret := ret) (s := s) (Q := Q) (now := now) tM (congrArg cellBytes hroom) (hr r hroom) he h h18 (hE ▸ hxl) hf fun m' f' P' t' hf' =>
       hQ.yes (c' := { c with proposal := some ⟨effect, r.ruleFor effect, now, r.members, 0, 0, 0, .pending⟩ }) (P := P') (by
-        simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, g1, g2, hvalid, ne_eq, not_false_eq_true, and_self, guard, ite_true]; rfl)
+        simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, g1, g2, hvalid, ne_eq, not_false_eq_true, and_self, guard, ite_true]; rfl)
         (Eq.mp (congrArg (Table _ _ _ _) (funext fun i => by
           match i with
           | 2 => exact (proposal_bytes ⟨effect, r.ruleFor effect, now, r.members, 0, 0, 0, .pending⟩).symm

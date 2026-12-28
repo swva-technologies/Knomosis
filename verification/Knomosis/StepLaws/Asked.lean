@@ -125,7 +125,7 @@ theorem fits_else (hk : k < 256) (h35 : k ≠ 35) (h37 : k ≠ 37) (h : BytesIn 
 gather_of 32 312 gather312
 
 /-- **`_fits`** on a deal action. -/
-theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = DealAction.encodeFields a) (ha : InWords (.deal a))
+theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = Codec.dealAction.encodeFields a) (ha : InWords (.deal a))
     (hQ : Q (.returned ⟨yes (Holdable (.deal a)) :: s, m⟩)) :
     Enter prog ctx 209 ⟨a.tag.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have at9 {q : St} : Ends prog ctx t_07e1_c9 q Q ↔ Enter prog ctx 9 q Q := (code 9).symm

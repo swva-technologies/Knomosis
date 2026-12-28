@@ -21,10 +21,15 @@ open LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governa
 variable {now : Turn} {signer : ActorId} {g : GovernanceState} {ds : Deals.DealState}
 
 /-- What the opened cells of a room action hold in a state. -/
-def roomCellsOf (g : GovernanceState) (ds : Deals.DealState) (signer : ActorId) (a : RoomAction) : RoomCells :=
-  ⟨a.load signer g, match a with
-    | .enact room n (.deal _) => ds.deal? (treasuryOf room, n)
-    | _ => none⟩
+def roomCellsOf (g : GovernanceState) (ds : Deals.DealState) (signer : ActorId) : RoomAction → RoomCells
+  | .openRoom room .. => ⟨g.room? room, none, none, none, none⟩
+  | .setRole room actor _ => ⟨g.room? room, g.role? room actor, none, none, none⟩
+  | .propose room n _ => ⟨g.room? room, g.role? room signer, g.proposal? room n, none, none⟩
+  | .castVote room n _ => ⟨none, g.role? room signer, g.proposal? room n, g.vote? room n signer, none⟩
+  | .cancelProposal room n => ⟨g.room? room, none, g.proposal? room n, none, none⟩
+  | .enact room n (.payout ..) => ⟨none, none, g.proposal? room n, none, none⟩
+  | .enact room n (.deal ..) => ⟨none, none, g.proposal? room n, none, ds.deal? (treasuryOf room, n)⟩
+  | .enact room n _ => ⟨g.room? room, none, g.proposal? room n, none, none⟩
 
 /-- Two tests of one fact, with what follows each. -/
 theorem guard_map {α β : Type} {p q : Prop} [Decidable p] [Decidable q] {x : Option α} {y : Option β} {k : α → β} (h : p ↔ q)
@@ -47,15 +52,55 @@ theorem deal_cells (a : RoomAction) :
 /-- **The law on the opened cells** is the ledger's law of the action. -/
 theorem apply_cells (a : RoomAction) :
     (a.apply now signer g).map (roomCellsOf · ds signer a) = roomLaw now signer (roomCellsOf g ds signer a) a := by
-  rw [RoomAction.apply_eq, Option.map_map]
-  cases h : a.rule now signer (a.load signer g) with
-  | none => simp only [roomLaw, roomCellsOf, h]; rfl
-  | some c =>
-    simp only [roomLaw, roomCellsOf, h, Option.map_some, Function.comp_apply, Option.some.injEq, RoomCells.mk.injEq, and_true]
-    rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
-      simp only [RoomAction.rule, RoomAction.load, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some, Option.pure_def, Option.some.injEq] at h <;>
-      (repeat (first | subst h | obtain ⟨_, h⟩ := h)) <;>
-      simp [RoomAction.load, RoomAction.writes, Lex.Law.store, roomTables, GovernanceState.room?, GovernanceState.role?,
-        GovernanceState.proposal?, GovernanceState.vote?]
+  cases a with
+  | openRoom room reg st h x r1 r2 =>
+    refine guard_map Iff.rfl fun _ => ?_
+    simp [roomCellsOf, GovernanceState.room?]
+  | setRole room actor b =>
+    cases b <;> simp only [RoomAction.apply, roomLaw, roomCellsOf, Option.bind_eq_bind] <;> cases hr : g.room? room with
+    | none => rfl
+    | some r =>
+      refine guard_map Iff.rfl fun _ => ?_
+      simp [GovernanceState.room?, GovernanceState.role?]
+  | propose room n x =>
+    simp only [RoomAction.apply, roomLaw, roomCellsOf, Option.bind_eq_bind]
+    cases hr : g.room? room with
+    | none => rfl
+    | some r =>
+      refine guard_map Iff.rfl fun _ => ?_
+      simp only [GovernanceState.room?] at hr
+      simp [GovernanceState.room?, GovernanceState.role?, GovernanceState.proposal?, hr]
+  | castVote room n x =>
+    simp only [RoomAction.apply, roomLaw, roomCellsOf, Option.bind_eq_bind]
+    cases hr : g.role? room signer with
+    | none => rfl
+    | some r =>
+    cases hp : g.proposal? room n with
+    | none => rfl
+    | some p =>
+      refine guard_map Iff.rfl fun _ => ?_
+      simp only [GovernanceState.role?] at hr
+      simp [GovernanceState.role?, GovernanceState.proposal?, GovernanceState.vote?, hr]
+  | cancelProposal room n =>
+    simp only [RoomAction.apply, roomLaw, roomCellsOf, Option.bind_eq_bind]
+    cases hr : g.room? room with
+    | none => rfl
+    | some r =>
+    cases hp : g.proposal? room n with
+    | none => rfl
+    | some p =>
+      refine guard_map Iff.rfl fun _ => ?_
+      simp only [GovernanceState.room?] at hr
+      simp [GovernanceState.room?, GovernanceState.proposal?, hr]
+  | enact room n x =>
+    cases x <;> simp only [RoomAction.apply, roomLaw, roomCellsOf, Option.bind_eq_bind] <;> cases hp : g.proposal? room n with
+    | none => rfl
+    | some p =>
+      refine guard_map Iff.rfl fun _ => ?_
+      first
+        | (simp [GovernanceState.proposal?]; done)
+        | (cases hr : g.room? room with
+           | none => rfl
+           | some r => simp [GovernanceState.room?, GovernanceState.proposal?])
 
 end Knomosis.StepLaws

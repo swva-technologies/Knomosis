@@ -10,8 +10,7 @@
 /-!
 # LegalKernel.Runtime.HexFormat — hex text
 
-Hex text to bytes and back, for the binaries, their configuration files and
-Lex deployments.  Genesis Plan §8.7.
+Hex text to bytes and back, for the binaries and their configuration files.  Genesis Plan §8.7.
 
 This module is not part of the trusted computing base.
 -/

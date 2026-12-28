@@ -58,7 +58,7 @@ theorem room_readable {a : RoomAction} (hx : xs = Encoding.Codec.roomAction.enco
       exact go (effectTag_lt e) (fun _ => (effect_at he hx).1) (by rw [he, restText, ite_eq_left this]; rfl)
 
 /-- A deal action's are. -/
-theorem deal_readable {a : DealAction} (hx : xs = DealAction.encodeFields a) (ha : InWords (.deal a)) :
+theorem deal_readable {a : DealAction} (hx : xs = Codec.dealAction.encodeFields a) (ha : InWords (.deal a)) :
     Readable a.tag xs (Holdable (.deal a)) where
   kind := by cases a <;> simp [lawKinds, DealAction.tag]
   fits h hQ := fits_deal h hx ha hQ

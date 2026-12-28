@@ -38,7 +38,6 @@ import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Bridge.State
 import LegalKernel.Bridge.AddressBook
-import Lex.DSL.Law
 
 namespace LegalKernel
 namespace Laws
@@ -62,35 +61,6 @@ def withdraw (r : ResourceId) (sender : ActorId) (amount : Amount)
   decPre     := fun _ => inferInstance
   apply_impl := fun s =>
     setBalance s r sender (getBalance s r sender - amount)
-
-/-! ## LX-M2 (LX.26) Lex re-expression of `withdraw` -/
-
-set_option linter.missingDocs false in
-lexlaw legalkernel_withdraw where
-  lex_id              legalkernel.withdraw
-  lex_version         "1.0.0"
-  lex_action_index    14
-  lex_intent          "Bridge L2 → L1 withdrawal (Workstream C / Genesis Plan §7.4): debit `amount` units of resource `r` from `sender`'s balance and schedule an L1 redemption to `_recipientL1`.  Kernel-level effect is `burn`-shaped balance decrement (gated by sufficient-balance precondition)."
-  lex_signed_by       sender
-  lex_authorized_by   (fun _ _ => True)
-  lex_params          (r : ResourceId) (sender : ActorId)
-                      (amount : Amount) (_recipientL1 : Bridge.EthAddress)
-  lex_pre             := fun s => 0 < amount ∧ getBalance s r sender ≥ amount
-  lex_impl            :=
-    fun s => setBalance s r sender (getBalance s r sender - amount)
-  -- Per plan §19.4 LX.26: `withdraw` is `burn`-style: claims
-  -- `local`, `freeze_preserving`, `nonce_advances`,
-  -- `registry_preserving`.  NOT `conservative` AND NOT
-  -- `monotonic` (subtractive — supply decreases by `amount`).
-  lex_satisfies       := [«local», freeze_preserving,
-                          nonce_advances, registry_preserving]
-  lex_events          := []
-
-/-- LX-M2 LX.26 byte-equivalence regression for `withdraw`. -/
-example (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (recipientL1 : Bridge.EthAddress) :
-    legalkernel_withdraw_transition r sender amount recipientL1 =
-    withdraw r sender amount recipientL1 := rfl
 
 /-- Decidability sanity check. -/
 example (r : ResourceId) (sender : ActorId) (amount : Amount)
@@ -246,48 +216,6 @@ theorem withdraw_not_conservative
     -- monotonic_of_conservative is low-priority; invoke explicitly.
     exact monotonic_of_conservative
   exact withdraw_not_monotonic r sender amount recipientL1 hpos hmono
-
-/-! ## Workstream LX (LX.3) — `LocalTo` instance + freeze-preservation theorem -/
-
-/-- `withdraw r …` is `LocalTo [r]`. -/
-instance withdraw_localTo
-    (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (recipientL1 : Bridge.EthAddress) :
-    LocalTo [r] (withdraw r sender amount recipientL1) where
-  local_to := by
-    intro r' a s hr_not_in _
-    have hne : r ≠ r' := by
-      intro heq
-      apply hr_not_in
-      rw [← heq]
-      exact List.mem_singleton.mpr rfl
-    exact withdraw_does_not_touch_other_resources r r' sender amount
-            recipientL1 a s hne
-
-/-- `withdraw r …` preserves freeze for any resource set `S` not
-    containing `r`. -/
-theorem withdraw_freezePreserving
-    (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (recipientL1 : Bridge.EthAddress)
-    (S : List ResourceId) (h : r ∉ S) :
-    FreezePreserving S (withdraw r sender amount recipientL1) where
-  preserves := by
-    intro r' hr' snap s h_init _
-    have hne : r' ≠ r := by
-      intro heq
-      apply h
-      rw [← heq]
-      exact hr'
-    rw [withdraw_other_resource_untouched r r' sender amount recipientL1 s
-          (Ne.symm hne)]
-    exact h_init
-
-/-- Vacuous-case `FreezePreserving []` instance for `withdraw`. -/
-instance withdraw_freezePreserving_empty
-    (r : ResourceId) (sender : ActorId) (amount : Amount)
-    (recipientL1 : Bridge.EthAddress) :
-    FreezePreserving [] (withdraw r sender amount recipientL1) :=
-  withdraw_freezePreserving r sender amount recipientL1 [] (by simp)
 
 end Laws
 end LegalKernel

@@ -50,14 +50,14 @@ theorem cells_bounded (h : Action.fieldsBounded st.action) (hid : id < 2 ^ 64) :
     · exact h.2.2.1
   · exact absurd ht (by
       cases st.action with
-      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells, Governance.RoomAction.reads, roomCell]
+      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
       | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
       | _ => simp [Action.readCells])
   · rw [(writes_pending ht).1]; exact hid
   · exact absurd ht (by
       cases st.action with
-      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells, Governance.RoomAction.reads, roomCell]
+      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
       | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
       | _ => simp [Action.readCells])
@@ -69,7 +69,7 @@ theorem counter_cell (h : .bridgeNextWdId ∈ verifierCells st id) : kindOf st.a
     rw [e]; rfl
   · exact absurd h (by
       cases st.action with
-      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells, Governance.RoomAction.reads, roomCell]
+      | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
       | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
       | _ => simp [Action.readCells])

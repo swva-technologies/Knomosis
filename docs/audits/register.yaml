@@ -223,11 +223,10 @@
   source: docs/audits/19-findings-and-followups.md#m-6
   title: "lex_diff parameter and proof-override comparators compared names only"
   severity: major
-  status: closed
+  status: superseded
   owner: AR.7
   evidence:
-    - test: Lex/Tools/Diff.lean::AR.7 / M-6
-    - test: Lex/Tools/Diff.lean::proofOverridesDiff
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-M-7
   source: docs/audits/19-findings-and-followups.md#m-7
@@ -257,7 +256,6 @@
   owner: AR.8
   evidence:
     - file: Tools/NamingAudit.lean
-    - file: Deployments/Examples/UsdClearing.lean
 
 - id: A19-M-10
   source: docs/audits/19-findings-and-followups.md#m-10
@@ -341,59 +339,55 @@
   source: docs/audits/19-findings-and-followups.md#m-8
   title: "Lex codegen fence markers are a string convention"
   severity: minor
-  status: accepted
+  status: superseded
   owner: LX
   evidence:
-    - test: LegalKernel/Events/Extract.lean::BEGIN LEX-GENERATED
-    - note: "Documented in source; lex_codegen --check fails if the fenced region drifts"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-9
   source: docs/audits/19-findings-and-followups.md#m-9
   title: "LawDecl.toCanonicalJson emits reverse-alphabetical field order"
   severity: minor
-  status: accepted
+  status: superseded
   owner: LX
   evidence:
-    - file: Lex/Tools/Common.lean
-    - note: "Deterministic; the order is a canonicality contract with the JSON consumer"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-10
   source: docs/audits/19-findings-and-followups.md#m-10
   title: "lex_codegen emission policy is a no-op; full-body regeneration never landed"
   severity: minor
-  status: open
+  status: superseded
   owner: LX.30
   evidence:
-    - test: Lex/Tools/Codegen.lean::def requiresEmission
-    - file: docs/planning/deferred_work_index.md
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-11
   source: docs/audits/19-findings-and-followups.md#m-11
   title: "synth_* synthesizers emitted placeholder strings"
   severity: minor
-  status: closed
+  status: superseded
   owner: AR.11
   evidence:
-    - test: Lex/DSL/Property.lean::AR.11
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-12
   source: docs/audits/19-findings-and-followups.md#m-12
   title: "Shim.stmtReferencesSignedBy is a positionless substring match"
   severity: minor
-  status: open
+  status: superseded
   owner: QG.11
   evidence:
-    - test: Lex/DSL/Shim.lean::stmtReferencesSignedBy
-    - note: "Authorisation is enforced by the AuthorityPolicy; the lint is weaker than its name"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-13
   source: docs/audits/19-findings-and-followups.md#m-13
   title: "lexlaw renderSyntax := toString could drift from source bytes"
   severity: minor
-  status: closed
+  status: superseded
   owner: AR.12
   evidence:
-    - test: Lex/DSL/Law.lean::AR.12 / m-13
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-14
   source: docs/audits/19-findings-and-followups.md#m-14
@@ -438,11 +432,10 @@
   source: docs/audits/19-findings-and-followups.md#m-18
   title: "Codegen load order is non-deterministic under duplicate-index registries"
   severity: minor
-  status: open
+  status: superseded
   owner: QG.11
   evidence:
-    - test: Lex/Tools/Codegen.lean::Array.qsort
-    - note: "Tie-broken in the canonical manifest and AutoGen; not everywhere.  lex_lint rejects duplicate indices"
+    - note: "The Lex language and its tools, which this was about, were deleted on 2026-12-28"
 
 - id: A19-m-19
   source: docs/audits/19-findings-and-followups.md#m-19

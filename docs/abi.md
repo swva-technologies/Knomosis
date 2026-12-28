@@ -2289,9 +2289,6 @@ resourceId, uint256 amount)`, the first three indexed, says so.  Lean's model is
     `declareLocalPolicy` / `revokeLocalPolicy` Action ctors at
     frozen indices 15 / 16 and the matching `localPolicyDeclared` /
     `localPolicyRevoked` Event ctors at indices 11 / 12).
-  * `docs/dev_history/lex_implementation_plan.md` (Workstream LX — `lexlaw`
-    macro, `deployment` macro, `lex_diff` / `lex_format` audit
-    binaries).
   * `docs/fault_proof_design.md` — the state tree and the step contract.
 
 ## 15. Actions, claims and refutations on L1
@@ -2594,17 +2591,8 @@ this section.
 
 Constructor indices are pinned by the AR.5 regression tests
 (`LegalKernel/Test/Encoding/Action.lean` and
-`LegalKernel/Test/Authority/Action.lean`); the
-`naming_audit` + `lex_lint` gates enforce that no Lean rename
-silently re-grouping these indices.
-
-> **Two index spaces.**  `Lex/IndexRegistry.txt` is a SEPARATE,
-> gap-free Lex-registry index space (`lex_lint` L007 forbids
-> holes there; a retired law's line stays as a live tombstone),
-> NOT the frozen kernel `Action` tag space of §5: `ammSwap` sits
-> at Lex index 20 as a tombstone while the `Action` tag hole is
-> 23, `reclaimAmmReserves` at 21 while the hole is 24, and
-> `topUpActionBudget` is Lex index 18 against `Action` tag 20.
+`LegalKernel/Test/Authority/Action.lean`); no rename can
+regroup them silently.
 
 Workstream GP appends `Action` indices 19..24 (`depositWithFee`,
 `topUpActionBudget`; 21 to 25 are permanent holes); their field layouts

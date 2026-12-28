@@ -328,39 +328,33 @@ theorem cellDatum_setCell_getCellValue
     cases h : source.swaps.pool with
     | none => rfl
     | some p =>
-      have hd := pool_roundtrip p [] (h_bounds.swap_pool p h)
-      rw [List.append_nil] at hd
-      unfold writeOption entryCellValue
-      rw [ite_eq_right (byteArray_mk_size_ne_zero _ (by simp [Encodable.encode, cborHeadEncode]))]
-      simp only [hd]
+      have hd : Encodable.decode (Encodable.encode p) = .ok (p, []) :=
+        Codec.pool.decode_encode p (h_bounds.swap_pool p h)
+      have hn : ¬ (ByteArray.mk (Encodable.encode p).toArray).size = 0 :=
+        byteArray_mk_size_ne_zero _ (Codec.pool.ne_nil p)
+      simp only [writeOption, entryCellValue, hn, ite_false, hd]
   | swapRound n =>
-    exact congrArg CellDatum.round (getElem?_writeEntry_self _ _ _
-      (fun v => by simp [Encodable.encode, encodeAmount, cborAmountHeadEncode]) fun v hv => by
-      simpa using roundRecord_roundtrip v [] (h_bounds.swap_round (n, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+    exact congrArg CellDatum.round (getElem?_writeEntry_self _ _ _ Codec.roundRecord.ne_nil fun v hv =>
+      Codec.roundRecord.decode_encode v (h_bounds.swap_round (n, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | swapOrder n r a =>
-    exact congrArg CellDatum.order (getElem?_writeEntry_self _ _ _
-      (fun v => by simp [Encodable.encode, encodeAmount, cborAmountHeadEncode]) fun v hv => by
-      simpa using order_roundtrip v [] (h_bounds.swap_order (((n, r), a), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+    exact congrArg CellDatum.order (getElem?_writeEntry_self _ _ _ Codec.order.ne_nil fun v hv =>
+      Codec.order.decode_encode v (h_bounds.swap_order (((n, r), a), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | juryPool p =>
-    exact congrArg CellDatum.juryPool (getElem?_writeEntry_self _ _ _
-      (fun v => by simp [Encodable.encode, cborHeadEncode]) fun v hv => by
-      simpa using juryPool_roundtrip v [] (h_bounds.jury_pool (p, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+    exact congrArg CellDatum.juryPool (getElem?_writeEntry_self _ _ _ Codec.juryPool.ne_nil fun v hv =>
+      Codec.juryPool.decode_encode v (h_bounds.jury_pool (p, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | juryPlace p i =>
-    exact congrArg CellDatum.juryPlace (getElem?_writeEntry_self _ _ _
-      (fun v => by simp [Encodable.encode, cborHeadEncode]) fun v _ => by
-      simpa using place_roundtrip v [])
+    exact congrArg CellDatum.juryPlace (getElem?_writeEntry_self _ _ _ Codec.place.ne_nil fun v _ =>
+      Codec.place.decode_encode v ⟨⟩)
   | dealCount a =>
     exact congrArg CellDatum.dealCount (getElem?_writeEntry_self _ _ _
       (fun v => by simp [Encodable.encode, cborHeadEncode]) fun v _ => by
       simpa using uInt64_roundtrip v [])
   | deal d =>
-    exact congrArg CellDatum.deal (getElem?_writeEntry_self _ _ _
-      (fun v => by simp [Encodable.encode, cborHeadEncode]) fun v hv => by
-      simpa using deal_roundtrip v [] (h_bounds.deal_fits (d, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+    exact congrArg CellDatum.deal (getElem?_writeEntry_self _ _ _ Codec.deal.ne_nil fun v hv =>
+      Codec.deal.decode_encode v (h_bounds.deal_fits (d, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | ballot d a =>
-    exact congrArg CellDatum.ballot (getElem?_writeEntry_self _ _ _
-      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
-      simpa using side_roundtrip v [])
+    exact congrArg CellDatum.ballot (getElem?_writeEntry_self _ _ _ Codec.side.ne_nil fun v _ =>
+      Codec.side.decode_encode v ⟨⟩)
 
 /-- **`setCell` round-trips the reader's own output.**
 

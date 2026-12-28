@@ -79,7 +79,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
       Enter prog ctx 24 ⟨Nat.toU256 1 :: xs.length.toU256 :: C.toU256 :: d :: ret :: s, M⟩ Q := by
     steps_mem [code 24, code 25]
     refine hQ.no ?_ tM (by omega)
-    simp only [roomLaw, RoomAction.rule, guard, hc, ite_false]; rfl
+    simp only [roomLaw, guard, hc, ite_false]; rfl
   have first : room < firstTreasury ↔ room.toNat < 9223372036854775808 := UInt64.lt_iff_toNat_lt
   have e63 : (Nat.toU256 room.toNat).ltCheck (Nat.toU256 1 <<< 63) = yes (room.toNat < 9223372036854775808) := by
     rw [show Nat.toU256 1 <<< 63 = Nat.toU256 9223372036854775808 by decide +kernel]
@@ -136,7 +136,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
     show f + 64 + 9 + 205 - 97 + 120 - (f + 64) = 237 by omega, r237]
   refine hQ.yes (c' := { c with room := some { registrar, steward, charterHash := hash, exitAddress := exit, members := 0, charterRule := rule, payoutRule := rule' } })
     ?_ (P := fun j => if j = 0 then f + 64 else P j) (f' := f + 64 + (237 + 31) / 32 * 32) ?_ (by omega)
-  · simp only [roomLaw, RoomAction.rule, guard, show room < firstTreasury ∧ c.room = none ∧ rule.valid = true ∧ rule'.valid = true from
+  · simp only [roomLaw, guard, show room < firstTreasury ∧ c.room = none ∧ rule.valid = true ∧ rule'.valid = true from
       ⟨first.2 hr, room_empty.1 g2, g3, g4⟩]
     simp
   have hc : (RoomCells.values { c with room := some { registrar, steward, charterHash := hash, exitAddress := exit, members := 0, charterRule := rule, payoutRule := rule' } }) =

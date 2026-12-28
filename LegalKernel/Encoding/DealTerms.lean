@@ -55,34 +55,5 @@ def Codec.dealTerms : Codec DealTerms :=
 
 instance instEncodableDealTerms : Encodable DealTerms := Codec.dealTerms.toEncodable
 
-/-! ## For the codecs still written by hand (`Encoding/Swaps.lean`, `Encoding/Deals.lean`) -/
-
-/-- A hash reads back. -/
-theorem hash_roundtrip (h : ByteArray) (rest : Stream) (hs : h.size = 32) :
-    Codec.hash.decode (Encodable.encode h ++ rest) = .ok (h, rest) := Codec.hash.roundtrip h rest hs
-
-/-- A small amount reads back. -/
-theorem smallAmount_roundtrip (a : Amount) (rest : Stream) (h : a < sizeLimit) :
-    Codec.smallAmount.decode (encodeAmount a ++ rest) = .ok (a, rest) :=
-  Codec.smallAmount.roundtrip a rest h
-
-/-- Terms read back. -/
-theorem dealTerms_roundtrip (t : DealTerms) (rest : Stream) (h : DealTerms.fieldsBounded t) :
-    Encodable.decode (Encodable.encode t ++ rest) = .ok (t, rest) := Codec.dealTerms.roundtrip t rest h
-
-/-- Terms take 194 bytes. -/
-theorem dealTerms_length (t : DealTerms) (h : DealTerms.fieldsBounded t) :
-    (Encodable.encode t).length = 194 := by
-  have id (n : UInt64) : (Encodable.encode n).length = 9 := cborHeadEncode_length _ _
-  have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
-  have text : (Encodable.encode t.text).length = 41 := by
-    show (cborHeadEncode _ _ ++ t.text.data.toList).length = _
-    rw [List.length_append, cborHeadEncode_length]
-    show 9 + t.text.size = 41
-    rw [h.1]
-  simp [Encodable.encode, Codec.dealTerms, Codec.record, Codec.seq, Codec.word, Codec.hash,
-    Codec.smallAmount, Codec.only, Codec.amount] at id amount text ⊢
-  simp [id, amount, text]
-
 end Encoding
 end LegalKernel

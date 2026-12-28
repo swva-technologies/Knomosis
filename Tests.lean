@@ -68,8 +68,6 @@ import LegalKernel.Test.Property
 import LegalKernel.Test.Properties.Encoding
 import LegalKernel.Test.Properties.Bridge
 import LegalKernel.Test.Properties.LocalPolicy
-import Lex.Test.Properties
-import Lex.Test.AutoGenProperties
 import LegalKernel.Test.Encoding.CBOR
 import LegalKernel.Test.Encoding.Encodable
 import LegalKernel.Test.Encoding.Action
@@ -81,24 +79,10 @@ import LegalKernel.Test.Encoding.LocalPolicy
 import LegalKernel.Test.AxiomFootprint
 import LegalKernel.Test.Encoding.Injectivity
 import LegalKernel.Test.LocalPolicy.LawClassification
-import LegalKernel.Test.DSL.Law
-import Lex.Test.DSL.Law
-import Lex.Test.DSL.ImplLowering
-import Lex.Test.DSL.Property
-import Lex.Test.Tools.Common
 import LegalKernel.Test.Meta.RegistryFixture
 import LegalKernel.Test.Meta.VacuityFixture
 import LegalKernel.Test.Meta.Registry
-import Lex.Test.Tools.Codegen
-import Lex.Test.Tools.Lint
-import Lex.Test.Tools.Diff
-import Lex.Test.Tools.Format
-import Lex.Test.Tools.DiagnosticCoverage
-import Lex.Test.DSL.Deployment
 import LegalKernel.Test.Tools.AuditBinaries
-import LegalKernel.Test.Deployments.UsdClearing
-import Lex.Test.ExampleLex
-import Lex.Test.M2
 import LegalKernel.Test.Events.Types
 import LegalKernel.Test.Events.Extract
 import LegalKernel.Test.Runtime.Hash
@@ -204,8 +188,8 @@ open LegalKernel.Test
 
 -- The `maxRecDepth` bump is necessary because the long chain of
 -- `failed := failed + (← runAll …)` statements exceeds Lean's
--- default elaboration recursion limit when Phase 6 / Workstreams
--- LP and LX add their suites.  An alternative would be to split
+-- default elaboration recursion limit when every suite is
+-- listed.  An alternative would be to split
 -- the chain into multiple `def`s, but the linear-chain form is
 -- clearer and the bump is harmless.
 set_option maxRecDepth 2048
@@ -303,37 +287,10 @@ def runSuites : IO UInt32 := do
                                     Encoding.InjectivityTests.tests)
   failed := failed + (← runAll "localpolicy-lawclass"
                                     LocalPolicy.LawClassificationTests.tests)
-  failed := failed + (← runAll "dsl-law"            DSL.LawTests.tests)
-  failed := failed + (← runAll "dsl-lex-law"
-                                    Lex.Test.DSL.LawTests.tests)
-  failed := failed + (← runAll "dsl-lex-impl-lowering"
-                                    Lex.Test.DSL.ImplLoweringTests.tests)
-  failed := failed + (← runAll "dsl-lex-property"
-                                    Lex.Test.DSL.PropertyTests.tests)
-  failed := failed + (← runAll "tools-lex-common"
-                                    Lex.Test.Tools.CommonTests.tests)
-  failed := failed + (← runAll "tools-lex-codegen"
-                                    Lex.Test.Tools.CodegenTests.tests)
-  failed := failed + (← runAll "tools-lex-lint"
-                                    Lex.Test.Tools.Lint.tests)
-  failed := failed + (← runAll "tools-lex-diff"
-                                    Lex.Test.Tools.DiffTests.tests)
-  failed := failed + (← runAll "tools-lex-format"
-                                    Lex.Test.Tools.FormatTests.tests)
-  failed := failed + (← runAll "tools-lex-diagnostic-coverage"
-                                    Lex.Test.Tools.DiagnosticCoverage.tests)
   failed := failed + (← runAll "tools-audit-binaries"
                                     LegalKernel.Test.Tools.AuditBinaries.tests)
   failed := failed + (← runAll "replay-cli-flags"
                                     LegalKernel.Test.Integration.ReplayCliFlags.tests)
-  failed := failed + (← runAll "dsl-lex-deployment"
-                                    Lex.Test.DSL.DeploymentTests.tests)
-  failed := failed + (← runAll "deployments-usd-clearing"
-                                    Deployments.UsdClearingTests.tests)
-  failed := failed + (← runAll "laws-example-lex"
-                                    Lex.Test.ExampleLex.tests)
-  failed := failed + (← runAll "laws-lex-m2"
-                                    Lex.Test.M2.tests)
   failed := failed + (← runAll "events-types"      Events.TypesTests.tests)
   failed := failed + (← runAll "events-extract"    Events.ExtractTests.tests)
   failed := failed + (← runAll "runtime-logfile"   Runtime.LogFileTests.tests)
@@ -373,10 +330,6 @@ def runSuites : IO UInt32 := do
                                     Properties.Bridge.tests)
   failed := failed + (← runAll "property-localpolicy"
                                     Properties.LocalPolicy.tests)
-  failed := failed + (← runAll "property-lex"
-                                    Lex.Test.Properties.tests)
-  failed := failed + (← runAll "property-autogen"
-                                    Lex.Test.AutoGenProperties.tests)
   failed := failed + (← runAll "bridge-verify-adaptor"
                                     Bridge.VerifyAdaptorTests.tests)
   failed := failed + (← runAll "bridge-eip712"

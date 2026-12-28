@@ -167,11 +167,11 @@ def Event.encode : Event → Stream
   | .swap signer a =>
       Encodable.encode (T := Nat) a.tag ++
       Encodable.encode (T := Nat) signer.toNat ++
-      SwapAction.encodeFields a
+      Codec.swapAction.encodeFields a
   | .deal signer a =>
       Encodable.encode (T := Nat) a.tag ++
       Encodable.encode (T := Nat) signer.toNat ++
-      DealAction.encodeFields a
+      Codec.dealAction.encodeFields a
 
 /-! ## `Event.decode` (§8.9.2)
 
@@ -353,22 +353,18 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
     let (units, s₃) ← Action.readNatField s₂
     let (amount, s₄) ← Action.readAmountField s₃
     return (.budgetSold seller units amount, s₄)
-  | .ok (33, s₁) => do
-    let (signer, s₂) ← Action.readUInt64Field s₁
-    let (a, s₃) ← SwapAction.decodeOrder s₂
-    return (.swap signer a, s₃)
-  | .ok (34, s₁) => do
-    let (signer, s₂) ← Action.readUInt64Field s₁
-    let (a, s₃) ← SwapAction.decodeSettle s₂
-    return (.swap signer a, s₃)
   | .ok (n, s₁) =>
     if 25 ≤ n ∧ n ≤ 30 then do
       let (signer, s₂) ← Action.readUInt64Field s₁
       let (a, s₃) ← Codec.roomAction.decodeFields (n + 1) s₂
       return (.room signer a, s₃)
+    else if 33 ≤ n ∧ n ≤ 34 then do
+      let (signer, s₂) ← Action.readUInt64Field s₁
+      let (a, s₃) ← Codec.swapAction.decodeFields n s₂
+      return (.swap signer a, s₃)
     else if 35 ≤ n ∧ n ≤ 42 then do
       let (signer, s₂) ← Action.readUInt64Field s₁
-      let (a, s₃) ← DealAction.decodeFields n s₂
+      let (a, s₃) ← Codec.dealAction.decodeFields n s₂
       return (.deal signer a, s₃)
     else .error (.invalidConstructorIndex n)
 

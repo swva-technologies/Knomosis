@@ -85,7 +85,7 @@ Genesis Plan wins until amended.
   - Phase 1: Kernel Completion
   - Phase 2: Economic Invariants
   - Phase 3: Authority Layer
-  - Phase 4: DSL and Serialization
+  - Phase 4: Serialization
   - Phase 5: Runtime and Extraction
   - Phase 6: Disputes and Adjudication
   - Phase 7: Advanced Capabilities
@@ -1674,8 +1674,7 @@ prints its encoding and hash.  `DeploySepolia` takes the table as
 `KNOMOSIS_POLICY_TABLE`, decodes it (refusing a non-canonical one) and
 records the encoding and `policyTableHash` in the deployment manifest;
 `knomosis_l2_sepolia_stack.sh` refuses to start a host whose table hash
-differs.  From DG.1 the hash is also an L1 immutable.  The example
-deployment (`UsdClearing`) states its slots as tables too.
+differs.  From DG.1 the hash is also an L1 immutable.
 
 **Roadmap.** Phase 3, decomposed into work units WU 3.1 – WU 3.10
 (Section 12).
@@ -3358,7 +3357,7 @@ mechanisms (`burn`) with positive analogues (`reward`,
 `distributeOthers`, `proportionalDilute`) under a type-level firewall
 that excludes value-destroying laws.
 
-Rationale for landing this *before* Phase 4 (DSL and Serialization):
+Rationale for landing this *before* Phase 4 (Serialization):
 the Phase-4 CBOR encoder must encode every `Action` constructor by
 index.  Adding the three new positive-incentive constructors to
 `Action` *before* Phase 4 locks the constructor ordering and lets
@@ -3488,10 +3487,10 @@ value is the first excluded one.
 `FaultProof.balanceCell_absent_iff_balance_zero` still carries the
 bound as an explicit hypothesis rather than assuming it silently.
 
-### Phase 4: DSL and Serialization
+### Phase 4: Serialization
 
 Goal: a canonical CBOR encoding for every kernel-level type with
-round-trip and injectivity proofs; a thin DSL for declaring laws.
+round-trip and injectivity proofs.
 
 | WU  | Title                                                          | Est | Depends on |
 |-----|----------------------------------------------------------------|-----|-----------|
@@ -3503,7 +3502,6 @@ round-trip and injectivity proofs; a thin DSL for declaring laws.
 | 4.6 | `decode_encode_roundtrip` (per-type)                           | 1.5 | 4.5       |
 | 4.7 | `encode_injective` (per-type, follows from roundtrip)          | 0.5 | 4.6       |
 | 4.8 | Domain-separated signing inputs (`sign_input`)                 | 0.5 | 4.4       |
-| 4.9 | DSL elaborator for law declarations                            | 1.5 | 0.3       |
 
 **WU 4.1 — `Encodable` typeclass.**
 - A typeclass `class Encodable (T : Type) where encode : T → ByteArray;
@@ -3543,28 +3541,23 @@ round-trip and injectivity proofs; a thin DSL for declaring laws.
 - Acceptance: spot-checked against deployment-id-mixed test vectors;
   cross-deployment verification fails.
 
-**WU 4.9 — DSL elaborator.**
-- A Lean macro `law` that elaborates `law transfer ... where pre :=
-  ... ; impl := ...` to a `Transition` value with `decPre` filled in.
-- Acceptance: `law transfer ...` produces a `Transition` definitionally
-  equal to the hand-written form (round-trip test).
-
 **Phase 4 dependency graph.**
 
 ```
 4.1  →  4.2  →  4.3  →  4.4  →  4.6  →  4.7
         \      /                \
          →  4.5                  →  4.8
-0.3  →  4.9
 ```
 
 **Phase 4 exit criteria.** Round-trip and injectivity proved for every
 encodable type; cross-deployment signature attacks rejected by
-`sign_input`; DSL produces same `Transition` as hand-written code.
+`sign_input`.
 
-**Phase 4 status: complete (twice-audited).**  All nine work units
-(WU 4.1 – WU 4.9) land with a full canonical encoding pipeline plus
-the `law` DSL macro.  Two post-Phase-4 audit passes corrected:
+**Phase 4 status: complete (twice-audited).**  All eight work units
+(WU 4.1 – WU 4.8) land with a full canonical encoding pipeline.  A
+ninth, a macro for declaring laws, grew into the Lex language, which
+was deleted on 2026-12-28: no law of the ledger was written in it.
+Two post-Phase-4 audit passes corrected:
 
   * **Encoder/decoder type mismatch in `State.encode`** (audit 1):
     the inner `BalanceMap` was being encoded as a CBE array of
@@ -3591,10 +3584,9 @@ the `law` DSL macro.  Two post-Phase-4 audit passes corrected:
     duplicated `readUInt64Field_via_nat` helper between
     `Encoding.Action` and `Encoding.SignedAction`.
   * **Missing round-trip lemmas added** (audit 1):
-    `list_roundtrip`, `option_roundtrip`, `uInt16_roundtrip`,
-    `uInt32_roundtrip`.  `list_roundtrip` and `option_roundtrip`
-    take a per-element `ElemRoundtrip α` hypothesis to avoid
-    introducing a `LawfulEncodable` typeclass.
+    `list_roundtrip`, `uInt16_roundtrip`, `uInt32_roundtrip`.
+    `list_roundtrip` takes a per-element `ElemRoundtrip α` hypothesis
+    to avoid introducing a `LawfulEncodable` typeclass.
 
 Implementation deviations from the §8.8 sketch (documented):
 
@@ -3665,17 +3657,6 @@ Implementation deviations from the §8.8 sketch (documented):
   `Verify`'s adaptor hashes it.  Since amendment 1.45 it is EIP-712
   typed data (§8.8.5), and that one message names one deployment is the
   theorem `signingInputWith_injective`.
-* **DSL `law` macro form.**  The final macro syntax is
-  `law pre := <expr> ; impl := <expr>` (with explicit `;`
-  separator) rather than the multi-line `law transfer ... where
-  pre := ... ; impl := ...` of the §12 WU 4.9 sketch — Lean's term
-  parser does not natively support a pun-keyword-terminated form
-  for `pre`-bounded terms.  An impl-only form (`law impl := <expr>`)
-  defaults `pre` to `fun _ => True`.  Functionally identical to
-  the sketch (`decPre := fun _ => inferInstance` is filled in
-  automatically); the discipline of "elaboration FAILS if `pre` is
-  not instance-decidable" is enforced via the `[DecidablePred pre]`
-  instance argument on the underlying `Law.mk` combinator.
 
 ### Phase 5: Runtime and Extraction
 
@@ -5169,8 +5150,8 @@ deployment-side mitigation.
 ### 15D.3 Action and Event extensions
 
 Workstreams E-B / E-C extend the kernel's frozen `Action` and
-`Event` indices.  Per `tcb_audit`, `lex_lint`, and the AR.5 /
-AR.6 regression pins, **every constructor's integer index is
+`Event` indices.  Per the AR.5 / AR.6
+regression pins, **every constructor's integer index is
 frozen forever**; the table below is the canonical readout of
 the existing pins (see `LegalKernel/Encoding/Action.lean` and
 `LegalKernel/Events/Types.lean`).
@@ -6247,6 +6228,7 @@ one-line summary, and a link to the amending discussion.
 | 1.77     | 2026-12-25 | **The bridge pays everybody out of a closed chain** (unit BF.8b).  `KnomosisBridge` pays balances, budgets, swap orders and deposits against the last settled root, each once, and sells no withdrawal any more (§15D.6).  `knomosis-l1 --exit` prints an owner's calls. |
 | 1.78     | 2026-12-25 | **Whoever refutes gets its gas back, and whoever claims in time is paid** (units DG.6 and DG.8).  Burning a bond pays the caller its gas out of it at the base fee plus 2 gwei, never more than the bond; nobody else gets any of it.  Half the floor price of a place in the L1 queue and of a deposit goes to a pot, and each period that settles gives a 128th of it to the claims complete within two hours.  An action costs 1.1 times its share of the posting, all for the poster. |
 | 1.79     | 2026-12-27 | **The ledger holds the money of deals, and juries decide them** (units JL.1 to JL.4 of the remediation plan; design in `docs/planning/jury_design.md`).  New §8.13: eight laws (`Action` 35 to 42), five kinds of cell (22 to 26), an effect that opens a room's deal, and an account without a key that holds the money.  A ballot names the L1 draw that picked its juror, and L1 keeps the draws of 160 periods, up from 128.  A closed chain pays out open deals.  `KnomosisStepLaws` is deployed on its own, because it and `KnomosisStepVMRoot` no longer fit in one block together.  `contract_correct` holds for the new bytes of both step contracts, and under the gas rules of EIP-8037 too. |
+| 1.80     | 2026-12-28 | **The Lex language is deleted, and an encoding is written once.**  No law of the ledger was written in Lex, nothing compared what a Lex law claimed with what it did, and it saw balances only.  Laws stay in Lean.  The encodings of rooms, swaps and deals are codecs (`LegalKernel/Encoding/Codec.lean`): one description gives the encoder, the decoder, the round trip, injectivity and the length bound.  No byte, root or L1 contract changes. |
 
 ---
 

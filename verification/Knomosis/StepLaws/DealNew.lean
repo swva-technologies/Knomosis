@@ -77,10 +77,7 @@ theorem terms_injective {t' : DealTerms} (h1 : DealTerms.fieldsBounded t) (h2 : 
   have e : Encodable.encode t = Encodable.encode t' := by
     unfold Has at h
     rwa [List.drop_zero, l2, ← l1, List.take_length] at h
-  have r1 := dealTerms_roundtrip t [] h1
-  have r2 := dealTerms_roundtrip t' [] h2
-  rw [e, r2] at r1
-  injection r1 with r; injection r
+  exact (Codec.dealTerms.injective h1 h2 e).symm
 
 /-- **The deal is written**, unless a test failed. -/
 theorem begin_last {bad : Prop} [Decidable bad] {x : U256} (T : Table m f C P v) (h : BytesIn ctx d (Encodable.encode t)) (hf : f + 2 ^ 19 < 2 ^ 64)
@@ -120,9 +117,9 @@ theorem begin_last {bad : Prop} [Decidable bad] {x : U256} (T : Table m f C P v)
 
 /-- A deal takes bytes. -/
 theorem deal_nonempty (e : Deal) : (Encodable.encode e).length ≠ 0 := by
-  have h : Encodable.encode e = Encodable.encode e.terms ++ (Encodable.encode e.accepted ++ (encodeOffer e.byPayer ++ (encodeOffer e.byPayee ++
+  have h : Encodable.encode e = Encodable.encode e.terms ++ (Encodable.encode e.accepted ++ (Codec.offer.encode e.byPayer ++ (Codec.offer.encode e.byPayee ++
     (Encodable.encode e.offered ++ (Encodable.encode e.first ++ Encodable.encode e.appeal))))) := rfl
-  rw [h]; simp only [List.length_append, encodeOffer, amount_length]; omega
+  rw [h]; simp only [List.length_append, offer_length]; omega
 
 /-- The tests are the terms' rule. -/
 theorem terms_valid : t.valid ∧ now < t.last ↔ ¬ (((((((((t.payee.toNat = t.agent.toNat ∨ t.payee.toNat = t.payer.toNat) ∨ 2 = t.payer.toNat) ∨ 2 = t.agent.toNat) ∨
@@ -205,12 +202,12 @@ theorem begin_enter {o : Option Deal} (T : Table m f C P v) (hv : v 10 = cellByt
 gather_of 8 326 gather326
 
 /-- What the fields of an opened deal are. -/
-theorem openDeal_fields {number : UInt64} (hx : xs = DealAction.encodeFields (.openDeal number t)) (hb : DealTerms.fieldsBounded t) :
+theorem openDeal_fields {number : UInt64} (hx : xs = Codec.dealAction.encodeFields (.openDeal number t)) (hb : DealTerms.fieldsBounded t) :
     Tagged xs 0 0 8 number.toNat ∧ Tagged xs 59 0 8 t.payer.toNat ∧ xs.length = 203 ∧ xs.drop 9 = Encodable.encode t := by
   have e : xs = Encodable.encode number ++ Encodable.encode t := hx
   have l := terms_length hb.1
   have hx' := hx
-  rw [has_all, DealAction.encodeFields] at hx
+  rw [has_all, encode_deal] at hx
   simp only [has_both, number_length, Nat.zero_add] at hx
   have g := (terms_place hb.1).2 hx.1.2
   refine ⟨number_iff.2 hx.1.1, g.2.2.1, by rw [e, List.length_append, l, number_length], ?_⟩
@@ -225,7 +222,7 @@ theorem count_word {o : Option UInt64} {n : UInt64} : o.elim 0 (·.toNat) = n.to
 set_option maxRecDepth 8000 in
 /-- **`_openDeal`** is the law. -/
 theorem openDeal_enter {number : UInt64} {signer : ActorId} {O : Nat} {c : DealCells} (w : Desk m f C P v O c) (hv : v = c.values) (h : BytesIn ctx d xs)
-    (hx : xs = DealAction.encodeFields (.openDeal number t)) (hb : DealTerms.fieldsBounded t) (hf : f + 2 ^ 20 < 2 ^ 64)
+    (hx : xs = Codec.dealAction.encodeFields (.openDeal number t)) (hb : DealTerms.fieldsBounded t) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.openDeal number t))) :
     Enter prog ctx 301 ⟨C.toU256 :: O.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨x0, x1, l, e⟩ := openDeal_fields hx hb

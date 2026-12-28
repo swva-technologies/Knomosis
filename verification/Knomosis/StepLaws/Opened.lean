@@ -110,96 +110,26 @@ theorem coded_choice : Coded fun _ : Choice => True := .of Codec.vote
 /-- A proposal. -/
 theorem coded_proposal : Coded fun p : Proposal => Encoding.Effect.fieldsBounded p.effect := .of Codec.proposal
 
-/-- A round's four amounts that were read are small. -/
-theorem round_only {l r : Stream} {x : Round} (h : Encodable.decode l = .ok (x, r)) : Encoding.Round.fieldsBounded x := by
-  obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, h4, h⟩ := read_bind h
-  cases h
-  exact ⟨Codec.smallAmount.fits h1, Codec.smallAmount.fits h2, Codec.smallAmount.fits h3, Codec.smallAmount.fits h4⟩
-
 /-- The pool. -/
-theorem coded_pool : Coded Encoding.Pool.fieldsBounded where
-  ne x := by simp [Encodable.encode, cborHeadEncode]
-  back x h := by simpa using pool_roundtrip x [] h
-  only l r x h := by
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
-    cases h
-    exact ⟨round_only h1, Codec.amount.fits h2, Codec.amount.fits h3⟩
+theorem coded_pool : Coded Encoding.Pool.fieldsBounded := .of Codec.pool
 
 /-- A round's record. -/
-theorem coded_round : Coded fun r : RoundRecord => Encoding.Round.fieldsBounded r.round where
-  ne x := by simp [Encodable.encode, encodeAmount, cborAmountHeadEncode]
-  back x h := by simpa using roundRecord_roundtrip x [] h
-  only l r x h := by
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    cases h
-    exact round_only h1
+theorem coded_round : Coded fun r : RoundRecord => Encoding.Round.fieldsBounded r.round := .of Codec.roundRecord
 
 /-- An order. -/
-theorem coded_order : Coded fun o : Order => o.amount < sizeLimit where
-  ne x := by simp [Encodable.encode, encodeAmount, cborAmountHeadEncode]
-  back x h := by simpa using order_roundtrip x [] h
-  only l r x h := by
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    cases h
-    exact Codec.smallAmount.fits h1
+theorem coded_order : Coded fun o : Order => o.amount < sizeLimit := .of Codec.order
 
 /-- A jury pool. -/
-theorem coded_juryPool : Coded JuryPool.fieldsBounded where
-  ne x := by simp [Encodable.encode, cborHeadEncode]
-  back x h := by simpa using juryPool_roundtrip x [] h
-  only l r x h := by
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
-    cases h
-    exact ⟨Codec.smallAmount.fits h1, Codec.smallAmount.fits h2, Codec.smallAmount.fits h3⟩
+theorem coded_juryPool : Coded JuryPool.fieldsBounded := .of Codec.juryPool
 
 /-- A juror's place. -/
-theorem coded_place : Coded fun _ : Place => True where
-  ne x := by simp [Encodable.encode, cborHeadEncode]
-  back x _ := by simpa using place_roundtrip x []
-  only _ _ _ _ := trivial
+theorem coded_place : Coded fun _ : Place => True := .of Codec.place
 
 /-- A side. -/
-theorem coded_side : Coded fun _ : Side => True where
-  ne x := by simp [Encodable.encode, cborHeadEncode]
-  back x _ := by simpa using side_roundtrip x []
-  only _ _ _ _ := trivial
-
-/-- An offer that was read is small. -/
-theorem offer_only {l r : Stream} {x : Option Nat} (h : decodeOffer l = .ok (x, r)) : ∀ a ∈ x, a < sizeLimit := by
-  obtain ⟨⟨n, s⟩, -, h⟩ := read_bind h
-  dsimp only at h
-  split at h
-  · cases h; exact nofun
-  · split at h
-    · next h0 h1 =>
-      cases h; rintro a ⟨⟩; omega
-    · cases h
+theorem coded_side : Coded fun _ : Side => True := .of Codec.side
 
 /-- A deal. -/
-theorem coded_deal : Coded Deal.fieldsBounded where
-  ne x := by simp [Encodable.encode, cborHeadEncode]
-  back x h := by simpa using deal_roundtrip x [] h
-  only l r x h := by
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    cases h
-    exact ⟨Codec.dealTerms.fits h1, offer_only h2, offer_only h3⟩
+theorem coded_deal : Coded Deal.fieldsBounded := .of Codec.deal
 
 /-! ### A cell -/
 

@@ -69,8 +69,6 @@ open LegalKernel.Tools (kernelTcbFiles readFileSafe)
     however spelled, as `sorryAx`. -/
 def searchRoots : List String :=
   [ "LegalKernel"
-  , "Lex"
-  , "Deployments"
   , "Tools"
   , "verification/Knomosis"
   ]

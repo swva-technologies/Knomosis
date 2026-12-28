@@ -14,7 +14,7 @@ import LegalKernel.Meta.Attributes
 # Declaration registry and environment walker
 
 Remediation plan §7.2, unit QG.0.  Loads the compiled project
-environment (`LegalKernel`, `Lex`, `Deployments`) from its `.olean`
+environment (`LegalKernel`) from its `.olean`
 files and answers the questions every Phase-0 gate asks of it: which
 theorems exist, which module declares each, and which carry
 `@[headline]`, `@[witness_for]` or `@[api]`
@@ -31,7 +31,7 @@ namespace LegalKernel.Tools.DeclRegistry
 open Lean LegalKernel.Meta
 
 /-- The module roots whose declarations the registry reports. -/
-def projectRoots : List Name := [`LegalKernel, `Lex, `Deployments, `Tools]
+def projectRoots : List Name := [`LegalKernel, `Tools]
 
 /-- Is `m` a module of this project (under one of `projectRoots`)? -/
 def isProjectModule (m : Name) : Bool :=
@@ -42,7 +42,7 @@ def isTestModule (m : Name) : Bool :=
   m.components.contains `Test
 
 /-- The source directories whose modules the gates load. -/
-def sourceDirs : List String := ["LegalKernel", "Lex", "Deployments"]
+def sourceDirs : List String := ["LegalKernel"]
 
 /-- Module name of a source path relative to the repository root
     (`LegalKernel/Kernel.lean` ↦ `LegalKernel.Kernel`). -/
@@ -53,7 +53,7 @@ def moduleOfPath (rel : System.FilePath) : Name :=
 /-- Every non-test module under `sourceDirs`, found by walking the
     tree rather than by following the umbrella imports, so a module no
     umbrella imports is still judged.  Modules that define a top-level
-    `main` are executable roots (`Lex/Tools/Lint.lean`, …): importing
+    `main` are executable roots: importing
     two of them together is a name clash, and they carry no theorems,
     so they are left out. -/
 def discoverModules (root : System.FilePath := ".") : IO (Array Name) := do

@@ -35,9 +35,9 @@ def RoomLawful (Q : Res → Prop) (s : List U256) (f C : Nat) (now : Turn) (sign
 theorem roomLaw_deal (o : Option Deal) (a : RoomAction) :
     roomLaw now signer { c with deal := o } a = (roomLaw now signer c a).map fun c' => { c' with deal := o } := by
   cases a with
-  | setRole _ _ b => cases b <;> simp only [roomLaw, RoomAction.rule] <;> cases c.room <;> simp [guard]
-  | enact _ _ x => cases x <;> simp only [roomLaw, RoomAction.rule] <;> cases c.proposal <;> cases c.room <;> simp [guard]
-  | _ => simp only [roomLaw, RoomAction.rule] <;> cases c.room <;> cases c.role <;> cases c.proposal <;> simp [guard]
+  | setRole _ _ b => cases b <;> simp only [roomLaw] <;> cases c.room <;> simp [guard]
+  | enact _ _ x => cases x <;> simp only [roomLaw] <;> cases c.proposal <;> cases c.room <;> simp [guard]
+  | _ => simp only [roomLaw] <;> cases c.room <;> cases c.role <;> cases c.proposal <;> simp [guard]
 
 /-- A test and its word. -/
 theorem flag_of {p : Prop} [Decidable p] : (if p then Nat.toU256 1 else Nat.toU256 0) = StepVMRoot.yes p := by

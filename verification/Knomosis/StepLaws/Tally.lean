@@ -110,6 +110,14 @@ theorem effectTag_one {e : Effect} : effectTag e = 1 ↔ ¬ e.cancellable := by 
 theorem effect_tag (e : Effect) : Num (Encodable.encode e) 0 (effectTag e) := by
   cases e <;> exact ⟨by simp only [effectTag]; omega, (has_start (List.append_nil _).symm).left⟩
 
+/-- The length of terms. -/
+theorem terms_length {t : Deals.DealTerms} (h : t.text.size = 32) : (Encodable.encode t).length = 194 := by
+  have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
+  change (Encodable.encode t.text ++ (num t.resource.toNat ++ (num t.payer.toNat ++ (num t.agent.toNat ++
+    (num t.payee.toNat ++ (num t.pool.toNat ++ (encodeAmount t.amount ++ (encodeAmount t.fallback ++
+      (num t.last.toNat ++ encodeAmount t.minPay))))))))).length = 194
+  simp only [List.length_append, num_length, amount, bytes_length, h]
+
 /-- An effect takes a few bytes. -/
 theorem effect_length {e : Effect} (h : Effect.fieldsBounded e) : 27 ≤ (Encodable.encode e).length ∧ (Encodable.encode e).length ≤ 203 := by
   cases e with
@@ -129,7 +137,7 @@ theorem effect_length {e : Effect} (h : Effect.fieldsBounded e) : 27 ≤ (Encoda
     omega
   | deal t =>
     have : (Encodable.encode (Effect.deal t)).length = (num 3).length + (Encodable.encode t).length := List.length_append
-    simp only [num_length, dealTerms_length t h] at this
+    simp only [num_length, terms_length (show DealTerms.fieldsBounded t from h).1] at this
     omega
 
 /-- A proposal's record is not empty. -/
