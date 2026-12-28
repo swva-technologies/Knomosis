@@ -814,7 +814,7 @@ contract BenchmarkGasV1_3InboxTest is
     ISequencerSeats
 {
     /// @dev Turns the inbox remembers before it writes over the first.
-    uint256 internal constant LAP = 160 * 60;
+    uint256 internal constant LAP = 176 * 60;
     uint256 internal constant SLOTS = 1024;
     address internal constant SEQUENCER = address(0xACE);
 
@@ -830,7 +830,7 @@ contract BenchmarkGasV1_3InboxTest is
         inbox.post(60, SLOTS);
         inbox.enqueue(_transfer(), 100);
         inbox.relay(SLOTS, 100);
-        marker = 35;
+        marker = 51;
         _reach(60 + LAP);
     }
 
@@ -931,7 +931,7 @@ contract BenchmarkGasV1_3InboxTest is
 ///         the records of an earlier lap.
 /// forge-config: default.isolate = false
 contract BenchmarkGasV1_3ClaimTest is BenchmarkGasV1_3Base, InboxTestBase {
-    uint256 internal constant LAP = 160;
+    uint256 internal constant LAP = 176;
     bytes32 internal constant ROOT = bytes32(uint256(2) << 248 | 77);
 
     uint256[2] internal bonds;

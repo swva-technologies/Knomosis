@@ -34,8 +34,8 @@ import {SlotReader} from "../lib/SlotReader.sol";
 ///         round the ring it is from.  The record itself is in an event,
 ///         and whoever needs it shows it.
 ///
-///         The ring holds 160 periods.  A place is written again only for a
-///         period 160 later, and by then the old one has settled: nothing is
+///         The ring holds 176 periods.  A place is written again only for a
+///         period 176 later, and by then the old one has settled: nothing is
 ///         recorded for a period that far past the marker.  So a view either
 ///         answers for the period it is asked about or reverts.
 ///

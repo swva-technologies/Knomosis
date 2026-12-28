@@ -151,6 +151,7 @@ contract KnomosisInboxTest is InboxTestBase {
         vm.expectRevert(L1Header.WrongHeader.selector);
         inbox.draw(header);
         _goto(301);
+        _headerOf(start + 300, uint256(6) << 200 | 4);
         // The proposer of the block that draws has no say.
         vm.prevrandao(uint256(5));
         vm.expectEmit(address(inbox));
@@ -191,12 +192,12 @@ contract KnomosisInboxTest is InboxTestBase {
     /// A header as a node made it: anvil's, under the rules of Glamsterdam.
     function test_a_nodes_header() public {
         bytes memory header = vm.parseBytes(vm.readFile("test/CrossCheck/fixtures/l1_header.txt"));
-        _l1Has(start + 300, keccak256(header));
         _goto(301);
+        _l1Has(start + 300, keccak256(header));
         inbox.draw(header);
         assertEq(
             inbox.drawOf(1),
-            uint168(uint256(0x73f29b8449d411964eb67743e9368467a8eda37741fac2da7318f771f5fc487c))
+            uint168(uint256(0x8f7c24233b70993498b6e6db55d03842a31793deadb8355d5f906080dd680db5))
         );
     }
 
@@ -215,8 +216,8 @@ contract KnomosisInboxTest is InboxTestBase {
         body = bytes.concat(body, bytes1(0x80 + extra), new bytes(extra), hex"a0", bytes32(random));
         bytes memory header =
             bytes.concat(hex"f9", bytes2(uint16(body.length + 9)), body, hex"88", new bytes(8));
-        _l1Has(start + 300, keccak256(header));
         _goto(301);
+        _l1Has(start + 300, keccak256(header));
         inbox.draw(header);
         uint168 low = uint168(random);
         assertEq(inbox.drawOf(1), low == 0 ? 1 : low);
@@ -235,7 +236,7 @@ contract KnomosisInboxTest is InboxTestBase {
     }
 
     /// Nothing is written for a period 128 after the marker, and a settled one
-    /// goes 160 after it.
+    /// goes 176 after it.
     function test_no_draw_into_an_unsettled_periods_place() public {
         _drawFor(127);
         _goto(127 * PERIOD + 301);
@@ -245,9 +246,9 @@ contract KnomosisInboxTest is InboxTestBase {
         _settleEmpty(1);
         _drawFor(128);
         assertEq(inbox.drawOf(128), 2);
-        assertFalse(inbox.hasBatch(0), "kept for 32 periods after it settled");
-        _settleAndDraw(160);
-        assertEq(inbox.drawOf(160), 2);
+        assertFalse(inbox.hasBatch(0), "kept for 48 periods after it settled");
+        _settleAndDraw(176);
+        assertEq(inbox.drawOf(176), 2);
         vm.expectRevert(KnomosisInbox.Gone.selector);
         inbox.hasBatch(0);
     }
@@ -258,12 +259,12 @@ contract KnomosisInboxTest is InboxTestBase {
         _drawFor(1);
         _post(60, 37);
         _claimAndSettle(1, 1);
-        _settleAndDraw(161);
-        uint256 later = 161 * 60;
+        _settleAndDraw(177);
+        uint256 later = 177 * 60;
 
         // One lap on nothing was posted yet, and the old one is still there.
         assertEq(inbox.slots(later), 0);
-        assertFalse(inbox.hasBatch(161));
+        assertFalse(inbox.hasBatch(177));
         assertEq(inbox.slots(60), 37);
         _goto((later + 1) * 30 + 25);
         _assertBatch(inbox.batch(later, 0, _record(60)), 0, 0, 3272);
@@ -283,12 +284,12 @@ contract KnomosisInboxTest is InboxTestBase {
         _drawFor(1);
         _post(60, 5);
         _claimAndSettle(1, 1);
-        _settleAndDraw(161);
-        _goto(161 * PERIOD + 1);
+        _settleAndDraw(177);
+        _goto(177 * PERIOD + 1);
         vm.blobhashes(_blobs(2, 1));
         vm.startStateDiffRecording();
         vm.prank(even);
-        inbox.post(161 * 60, 1);
+        inbox.post(177 * 60, 1);
         Vm.AccountAccess[] memory seen = vm.stopAndReturnStateDiff();
         uint256 writes = 0;
         for (uint256 i = 0; i < seen.length; ++i) {
@@ -299,7 +300,7 @@ contract KnomosisInboxTest is InboxTestBase {
                 ++writes;
             }
         }
-        assertEq(writes, 3, "the posting, its period and the next draw");
+        assertEq(writes, 2, "the posting and its period");
     }
 
     // ------------------------------------------------- With the claim chain

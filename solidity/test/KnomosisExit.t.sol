@@ -124,6 +124,8 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             _balance(0)
         );
         bytes memory noRound = abi.encodePacked(uint8(0x04), uint64(0));
+        // Opened in turn 5, when the pool had 100 places, and accepted.
+        terms = bytes.concat(terms, CBEEncode.uintValue(5), CBEEncode.uintValue(100));
         return bytes.concat(
             terms, CBEEncode.uintValue(1), _balance(0), _balance(0), CBEEncode.uintValue(0),
             noRound, noRound

@@ -817,10 +817,12 @@ library StepWrites {
         pure
         returns (Cell[] memory out)
     {
+        // The enactment of a deal: its terms name a pool.
+        bool isDeal = actionKind == 31 && RoomFields.isDeal(fields);
         out = new Cell[](
             actionKind == 28 ? 4
                 : actionKind == 20 || actionKind == 29 || actionKind == 30 || actionKind == 33
-                    || actionKind >= 39 && actionKind <= 41 ? 3 : 2
+                    || actionKind == 37 || actionKind == 40 || isDeal ? 3 : 2
         );
         out[0] = Cell({kind: 2, keyA: signer, keyB: 0});
         out[1] = Cell({kind: 3, keyA: signer, keyB: 0});
@@ -839,13 +841,14 @@ library StepWrites {
             (uint64 room,) = CBEDecode.readUint(fields, 0);
             if (actionKind != 30) out[2] = Cell({kind: 16, keyA: room, keyB: signer});
             if (actionKind != 29) out[out.length - 1] = Cell({kind: 15, keyA: room, keyB: 0});
-        } else if (actionKind >= 39 && actionKind <= 41) {
-            // An offer and an appeal look at how many places the pool has; a
-            // ballot at its juror's.
-            uint256 pool = _cbeUint(fields, DEAL_POOL_AT);
-            out[2] = actionKind == 40
-                ? Cell({kind: CELL_DEAL + 1, keyA: pool << 64 | _cbeUint(fields, 45), keyB: 0})
-                : Cell({kind: CELL_DEAL, keyA: pool, keyB: 0});
+        } else if (actionKind == 40) {
+            // A ballot looks at its juror's place.
+            uint256 pool = _cbeUint(fields, 18);
+            out[2] = Cell({kind: CELL_DEAL + 1, keyA: pool << 64 | _cbeUint(fields, 45), keyB: 0});
+        } else if (actionKind == 37 || isDeal) {
+            // A new deal looks at the pool that its terms name.
+            uint64 pool = DealSteps.poolOf(fields[isDeal ? RoomFields.TERMS_AT : 9:]);
+            out[2] = Cell({kind: CELL_DEAL, keyA: pool, keyB: 0});
         }
     }
 
@@ -915,10 +918,6 @@ library StepWrites {
         }
     }
 
-    /// @dev Where a deal action's fields hold the deal's pool, from kind 38
-    ///      on: after the deal's payer and number.
-    uint256 private constant DEAL_POOL_AT = 18;
-
     /// @dev What a deal action writes.  Mirrors
     ///      `FaultProof.DealAction.writeCells`: the balances of its payment,
     ///      whoever pays first, and then its deal cells.  Its fields are the
@@ -952,20 +951,20 @@ library StepWrites {
         }
         uint256 deal = first << 64 | _cbeUint(fields, 9);
         if (actionKind == 38) {                         // accept
-            out = new Cell[](5);
+            out = new Cell[](4);
         } else if (actionKind == 42) {                  // close
-            out = new Cell[](9);
-            uint64 r = _cbeUint(fields, 27);
+            out = new Cell[](8);
+            uint64 r = _cbeUint(fields, 18);
             // The first field is eight bytes.
             // forge-lint: disable-next-line(unsafe-typecast)
             (out[1], out[2]) = _payment(r, COURT_ACTOR, uint64(first));
-            out[3] = Cell({kind: 0, keyA: r, keyB: _cbeUint(fields, 36)});
-            out[4] = Cell({kind: 0, keyA: r, keyB: _cbeUint(fields, 45)});
+            out[3] = Cell({kind: 0, keyA: r, keyB: _cbeUint(fields, 27)});
+            out[4] = Cell({kind: 0, keyA: r, keyB: _cbeUint(fields, 36)});
             pays = 4;
         } else {                                        // offer, ballot, appeal
             bool isBallot = actionKind == 40;
             out = new Cell[](isBallot ? 7 : 6);
-            uint64 r = _cbeUint(fields, isBallot ? 81 : actionKind == 39 ? 101 : 27);
+            uint64 r = _cbeUint(fields, isBallot ? 81 : actionKind == 39 ? 92 : 18);
             (out[1], out[2]) = isBallot
                 ? _payment(r, COURT_ACTOR, signer) : _payment(r, signer, COURT_ACTOR);
             pays = 2;
@@ -973,8 +972,6 @@ library StepWrites {
         out[pays + 1] = Cell({kind: CELL_DEAL + 3, keyA: deal, keyB: 0});
         if (actionKind == 40) {
             out[pays + 2] = Cell({kind: CELL_DEAL + 4, keyA: deal, keyB: signer});
-        } else if (actionKind == 38 || actionKind == 42) {
-            out[pays + 2] = Cell({kind: CELL_DEAL, keyA: _cbeUint(fields, DEAL_POOL_AT), keyB: 0});
         }
         _appendUniform(out, out.length - 2, signer);
     }

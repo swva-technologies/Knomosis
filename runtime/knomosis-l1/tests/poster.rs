@@ -18,7 +18,7 @@ use knomosis_action::key::signer;
 use knomosis_action::key::ActionKey;
 use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::wire::SLOT_BYTES;
-use knomosis_l1::inbox::{call_data, promise_message, word, PERIOD_TURNS, TURN_BLOCKS};
+use knomosis_l1::inbox::{call_data, promise_message, word, DRAW_BLOCK, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::transaction::{Fees, Transaction};
 
@@ -123,28 +123,36 @@ fn the_signed_form() {
     );
 }
 
-/// Nobody drew in the first half of a period, so the poster does, and again
-/// every half an hour until it lands.
+/// A turn after the block that draws the poster shows its header, and again
+/// every hour until it lands.
 #[test]
 fn a_poster_draws_for_the_next_period() {
     let chain = Arc::new(Mutex::new(Chain::default()));
     let dir = tempfile::tempdir().unwrap();
     let inbox = common::serve(&chain, dir.path()).inbox;
     let mut poster = Poster::new(seat());
-    let half = PERIOD_TURNS * TURN_BLOCKS / 2;
+    let period = PERIOD_TURNS * TURN_BLOCKS;
+    let first = DRAW_BLOCK + TURN_BLOCKS;
     let mut sent_at = |head: u64| {
+        chain.lock().unwrap().head = head;
         poster.tend(&inbox, None, head).unwrap();
         std::mem::take(&mut chain.lock().unwrap().sent)
     };
-    assert!(sent_at(half - 1).is_empty());
-    let draw = |nonce, doublings| expected(nonce, call_data("draw()", &[]), &[], doublings);
-    assert_eq!(sent_at(half), [draw(0, 0)]);
-    assert!(sent_at(half + 149).is_empty());
-    assert_eq!(sent_at(half + 150), [draw(0, 1)]);
-    assert_eq!(sent_at(2 * half - 1), [draw(0, 5)]);
+    assert!(sent_at(first - 1).is_empty());
+    let header = include_str!("../../../solidity/test/CrossCheck/fixtures/l1_header.txt");
+    let mut header = hex::decode(&header.trim()[2..]).unwrap();
+    let length = u64::try_from(header.len()).unwrap();
+    header.resize(header.len().next_multiple_of(32), 0);
+    let mut call = call_data("draw(bytes)", &[word(32), word(length)]);
+    call.extend(header);
+    let draw = |nonce, doublings| expected(nonce, call.clone(), &[], doublings);
+    assert_eq!(sent_at(first), [draw(0, 0)]);
+    assert!(sent_at(first + 299).is_empty());
+    assert_eq!(sent_at(first + 300), [draw(0, 1)]);
+    assert_eq!(sent_at(period - 1), [draw(0, 4)]);
     // The same call is due again in the next period.
     chain.lock().unwrap().nonce = 1;
-    assert_eq!(sent_at(3 * half), [draw(1, 0)]);
+    assert_eq!(sent_at(period + first), [draw(1, 0)]);
     chain.lock().unwrap().drawn = true;
-    assert!(sent_at(5 * half).is_empty());
+    assert!(sent_at(2 * period + first).is_empty());
 }

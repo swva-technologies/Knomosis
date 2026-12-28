@@ -18,7 +18,8 @@ Remediation plan §4.3 and §12.4; design note `docs/planning/jury_design.md`.
   field `deals`.
 - **2026-12-28.**  The owner chose the jury fixes on cards: the jury fixed when
   a deal is opened, the draw from a fixed block, fifteen jurors on appeal and
-  24 days.  Two new headlines and three changed ones are proposed below.  The
+  24 days.  The owner approved the two new headlines and the three
+  changed ones below.  The
   statements on the model, and the model, stay as they were approved: they
   record the laws before these fixes.
 
@@ -152,7 +153,7 @@ the court, and that no action but a deal's takes money from it; the binary's pol
 position 2^64.
 
 ### `deal_always_closes`
-status: proposed · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 Adds that the court has the money that the closing pays.  24 days, not 18: a jury has ten days to decide, not seven, so that the jurors drawn first have a whole week alone.
 
@@ -171,7 +172,7 @@ theorem deal_always_closes (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cf
 ```
 
 ### `close_pays_what_is_held`
-status: proposed · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 Also names the resource.  A closing no longer names the pool, which it does not touch.
 
@@ -222,7 +223,7 @@ theorem result_final {d : Deal} {now later : Turn} {res : Result}
 ```
 
 ### `juror_is_drawn`
-status: proposed · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 The juror joined 28 days before the deal was opened, not before its jury was called, and the draw is among the places that the pool had when the deal was opened.  The ballot names L1's randomness: `ballot_names_l1_draw` (`Runtime/ActionList.lean`) proves that it is the number of the block that draws for that period.
 
@@ -242,7 +243,7 @@ theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat
 ```
 
 ### `jury_fixed_at_opening`
-status: proposed · proved: `LegalKernel/Runtime/DealReachable.lean`
+status: approved · proved: `LegalKernel/Runtime/DealReachable.lean`
 
 New.  Whatever a pool's keeper does after a deal is open, nobody who could not judge it becomes able to, and nobody who could stops, except by their own action.
 
@@ -264,7 +265,7 @@ theorem jury_fixed_at_opening (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy
 ```
 
 ### `draw_from_fixed_block`
-status: proposed · proved: `LegalKernel/Runtime/ActionList.lean`
+status: approved · proved: `LegalKernel/Runtime/ActionList.lean`
 
 New.  The number that draws a period's jurors and sequencers is the randomness of one fixed block of the period before, block 300 of its 1,800.  Any caller can show that block to the contract, and none can choose another.
 

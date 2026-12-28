@@ -1170,7 +1170,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.L1Inbox.draw_from_fixed_block
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.InboxRules) (x1 : List LegalKernel.Runtime.L1Call) {x2 x3 : Nat},
   (x2, x3) ∈ (LegalKernel.Runtime.L1Inbox.ofCalls x0 x1).draws →
@@ -1475,7 +1475,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.deal_always_closes
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
   LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
@@ -1504,7 +1504,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.close_pays_what_is_held
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
   LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
@@ -1525,7 +1525,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.jury_fixed_at_opening
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig),
   LegalKernel.Runtime.CourtGuardedPolicy x0.policy →
@@ -1565,7 +1565,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.juror_is_drawn
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 x2 : LegalKernel.Authority.ExtendedState) (x3 : Nat)
   (x4 : LegalKernel.Authority.LedgerAction) {x5 : LegalKernel.Deals.DealId}

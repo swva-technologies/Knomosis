@@ -30,7 +30,7 @@ use knomosis_kernel_process::wire::{
 };
 use knomosis_l1::follower::follow;
 use knomosis_l1::inbox::{
-    follow_request, word, Draws, Entry, Posting, Relay, Word, PERIOD_TURNS, POSTED, RELAYED,
+    follow_request, word, Draws, Entry, Posting, Relay, Word, DRAWN, PERIOD_TURNS, POSTED, RELAYED,
     TOPICS, TURN_BLOCKS,
 };
 use knomosis_l1::poster::Poster;
@@ -41,9 +41,8 @@ use sha3::{Digest, Keccak256};
 /// The logs of every call, and the request for each turn.
 struct Corpus {
     logs: Vec<Log>,
-    /// The logs of the draws.
-    drawn: Vec<Log>,
-    /// What each call sent along: an action, or a batch's field elements.
+    /// What each call sent along: an action, a batch's field elements, or
+    /// nothing.
     sent: Vec<Vec<u8>>,
     requests: Vec<Vec<u8>>,
 }
@@ -52,7 +51,7 @@ fn corpus() -> Corpus {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../solidity/test/CrossCheck/fixtures/inbox_log.json");
     let json: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    assert_eq!(json["identifier"], "knomosis-inbox/log/v2");
+    assert_eq!(json["identifier"], "knomosis-inbox/log/v3");
     let column = |name: &str| -> Vec<Vec<u8>> {
         let rows = json[name].as_array().unwrap().iter();
         rows.map(|row| hex::decode(row.as_str().unwrap().trim_start_matches("0x")).unwrap())
@@ -62,18 +61,6 @@ fn corpus() -> Corpus {
         let topics = topics.chunks(32);
         topics.map(|topic| topic.try_into().unwrap()).collect()
     };
-    let drawn = column("drawTopics")
-        .into_iter()
-        .map(topics_of)
-        .zip(column("drawData"))
-        .map(|(topics, data)| Log {
-            emitter: ADDRESS,
-            // Some block of the period before.
-            block: (low(&topics[1]) - 1) * PERIOD_BLOCKS + 7,
-            topics,
-            data,
-        })
-        .collect();
     let logs = column("calls")
         .iter()
         .zip(column("topics"))
@@ -87,7 +74,6 @@ fn corpus() -> Corpus {
         .collect();
     Corpus {
         logs,
-        drawn,
         sent: column("actions"),
         requests: column("requests"),
     }
@@ -97,9 +83,6 @@ fn corpus() -> Corpus {
 fn low(word: &[u8]) -> u64 {
     u64::from_be_bytes(word[24..].try_into().unwrap())
 }
-
-/// The blocks of a period.
-const PERIOD_BLOCKS: u64 = PERIOD_TURNS * TURN_BLOCKS;
 
 /// A turn's entries, and its batches with their field elements.
 type OfTurn = (Vec<Entry>, Vec<(Relay, Vec<u8>)>);
@@ -111,7 +94,7 @@ impl Corpus {
         for (log, sent) in self.logs.iter().zip(&self.sent) {
             if let Some(entry) = Entry::decode(&log.topics, &log.data) {
                 entries.push(entry);
-            } else {
+            } else if log.topics[0] != *DRAWN {
                 let relay = Relay::decode(&log.topics, &log.data).unwrap();
                 // In the corpus this hash stands in for the blob's.
                 assert_eq!(relay.blob, <Word>::from(Keccak256::digest(sent)));
@@ -123,22 +106,25 @@ impl Corpus {
         (entries, relays)
     }
 
+    /// The logs of the draws.
+    fn drawn(&self) -> impl Iterator<Item = &Log> {
+        self.logs.iter().filter(|log| log.topics[0] == *DRAWN)
+    }
+
     /// The draws that a ballot in a turn may name.
     fn draws_of(&self, turn: u64) -> Vec<(u64, u64)> {
         let period = turn / PERIOD_TURNS;
         let draws = self
-            .drawn
-            .iter()
+            .drawn()
             .map(|log| (low(&log.topics[1]), low(&log.data)));
         draws
-            .filter(|(p, _)| (p + 1..p + 33).contains(&(period + 1)))
+            .filter(|(p, _)| (p + 1..p + 49).contains(&(period + 1)))
             .collect()
     }
 
     /// The logs with the hashes of real blobs, and those with their blocks.
     fn with_blobs(self) -> (Vec<Log>, Vec<(u64, Vec<u8>)>) {
         let (mut logs, mut blobs) = (self.logs, Vec::new());
-        let drawn = self.drawn;
         for (log, sent) in logs.iter_mut().zip(self.sent) {
             if log.topics[0] == *RELAYED {
                 let mut blob = sent;
@@ -147,7 +133,6 @@ impl Corpus {
                 blobs.push((log.block, blob));
             }
         }
-        logs.extend(drawn);
         (logs, blobs)
     }
 }
@@ -213,16 +198,16 @@ fn logs_make_leans_requests() {
 fn logs_say_what_was_drawn() {
     let corpus = corpus();
     let turns = u64::try_from(corpus.requests.len()).unwrap();
-    let last = corpus.drawn.iter().map(|log| log.block).max().unwrap() / TURN_BLOCKS;
+    let last = corpus.drawn().map(|log| log.block).max().unwrap() / TURN_BLOCKS;
     let chain = Arc::new(Mutex::new(Chain {
         head: (last + 100 * PERIOD_TURNS) * TURN_BLOCKS,
-        logs: corpus.drawn.clone(),
+        logs: corpus.drawn().cloned().collect(),
         ..Chain::default()
     }));
     let dir = tempfile::tempdir().unwrap();
     let inbox = common::serve(&chain, dir.path()).inbox;
     let mut draws = Draws::default();
-    let later = (0..40).map(|periods| turns + periods * PERIOD_TURNS);
+    let later = (0..60).map(|periods| turns + periods * PERIOD_TURNS);
     let forth: Vec<u64> = (0..turns).step_by(20).chain(later).collect();
     let mut seen = 0;
     for turn in forth.iter().chain(forth.iter().rev()) {

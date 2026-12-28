@@ -69,7 +69,7 @@ contract KnomosisStepLaws {
     /// @dev Whether a pool or a deal can hold the amounts of an action.  Lean's
     ///      `DealAction.fieldsBounded` and `Effect.fieldsBounded`.
     function _fits(uint8 kind, bytes calldata fields) private pure returns (bool) {
-        if (kind == 35) return DealSteps.limitsFit(fields);
+        if (kind == 35) return DealSteps.limitFits(fields);
         if (kind == 37) return DealSteps.termsFit(fields[9:]);
         return !RoomFields.hasEffect(kind) || !RoomFields.isDeal(fields)
             || DealSteps.termsFit(fields[RoomFields.TERMS_AT:]);

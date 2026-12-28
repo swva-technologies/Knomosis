@@ -331,8 +331,8 @@ fn demo_deals() -> impl Iterator<Item = Vec<Event>> {
     [
         DealAction::OpenPool {
             pool: 1,
+            resource: 0,
             max_deal: 1000,
-            max_open: 10_000,
         },
         DealAction::SetPlace {
             pool: 1,

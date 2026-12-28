@@ -12,25 +12,30 @@
 //! blocks more.  What is posted is what was promised ([`crate::promises`]):
 //! this program commits to the blobs that hold it and sends them ([`crate::sender`]).
 //!
-//! The next period's turns have holders only if an inbox transaction records
-//! L1's randomness in this one.  A posting does that.  If there was none in
-//! the first half of a period, the poster sends the call that does nothing
-//! else.
+//! The next period's turns have holders only if somebody shows the inbox, in
+//! this one, the block whose randomness is drawn for it.  The poster does, once
+//! that block is a turn old and L1 no longer replaces it.
 
 use knomosis_action::key::ActionKey;
 use knomosis_blob::BlobProver;
 use knomosis_kernel_process::peers::Promise;
 use knomosis_kernel_process::wire::SLOT_BYTES;
 
-use crate::inbox::{call_data, word, Address, Inbox, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS};
+use crate::inbox::{
+    call_data, word, Address, Inbox, CLOSING_BLOCKS, DRAW_BLOCK, PERIOD_TURNS, TURN_BLOCKS,
+};
 use crate::promises::Kept;
 use crate::relayer::Relayer;
 use crate::sender::{blobs_of, Call, SendError, Sender, PATIENCE_BLOCKS};
 
 /// How many blocks a draw gets before it is sent again with twice the fees,
-/// in case the node has dropped it: half an hour.  It has three hours to land,
-/// so its fees grow by 32 at most.
-const DRAW_PATIENCE_BLOCKS: u64 = 5 * TURN_BLOCKS;
+/// in case the node has dropped it: an hour.  It has five hours to land, so its
+/// fees grow by 16 at most.
+const DRAW_PATIENCE_BLOCKS: u64 = 10 * TURN_BLOCKS;
+
+/// The block of a period that the draw for the next one is sent at.  The block
+/// that draws is a turn old then, and L1 does not replace it.
+const DRAW_FROM: u64 = DRAW_BLOCK + TURN_BLOCKS;
 
 /// More gas than a draw, a posting or a relayed batch uses.  In its first 32
 /// days the inbox fills its rings, and every record is a new storage slot, for
@@ -145,9 +150,9 @@ impl Poster {
         let period_blocks = PERIOD_TURNS * TURN_BLOCKS;
         let next = head / period_blocks + 1;
         let late = head % period_blocks;
-        if late >= period_blocks / 2 && inbox.draw(next)? == [0; 32] {
-            let doublings = (late - period_blocks / 2) / DRAW_PATIENCE_BLOCKS;
-            let call = call_data("draw()", &[]);
+        if late >= DRAW_FROM && inbox.draw(next)? == [0; 32] {
+            let doublings = (late - DRAW_FROM) / DRAW_PATIENCE_BLOCKS;
+            let call = inbox.drawing(next - 1)?;
             self.send(inbox, Due::Draw(next), call, 0, &[], doublings)?;
             return Ok(false);
         }

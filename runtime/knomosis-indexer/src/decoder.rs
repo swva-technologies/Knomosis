@@ -498,7 +498,6 @@ impl<'a> Cursor<'a> {
     fn read_jury_round(&mut self) -> Result<JuryRound, DecodeError> {
         Ok(JuryRound {
             start: self.read_uint()?,
-            places: self.read_uint()?,
             for_payer: self.read_uint()?,
             for_payee: self.read_uint()?,
             decided: self.read_option(|c| Ok((c.read_uint()?, c.read_side()?)))?,
@@ -511,8 +510,8 @@ impl<'a> Cursor<'a> {
         let action = match tag {
             35 => DealAction::OpenPool {
                 pool: self.read_uint()?,
+                resource: self.read_uint()?,
                 max_deal: self.read_small()?,
-                max_open: self.read_small()?,
             },
             36 => DealAction::SetPlace {
                 pool: self.read_uint()?,
@@ -525,11 +524,9 @@ impl<'a> Cursor<'a> {
             },
             38 => DealAction::Accept {
                 deal: self.read_deal_id()?,
-                pool: self.read_uint()?,
             },
             39 => DealAction::Offer {
                 deal: self.read_deal_id()?,
-                pool: self.read_uint()?,
                 share: self.read_amount()?,
                 file: self.read_hash()?,
                 resource: self.read_uint()?,
@@ -549,13 +546,11 @@ impl<'a> Cursor<'a> {
             },
             41 => DealAction::Appeal {
                 deal: self.read_deal_id()?,
-                pool: self.read_uint()?,
                 resource: self.read_uint()?,
                 bond: self.read_amount()?,
             },
             _ => DealAction::Close {
                 deal: self.read_deal_id()?,
-                pool: self.read_uint()?,
                 resource: self.read_uint()?,
                 payee: self.read_uint()?,
                 appellant: self.read_uint()?,
@@ -676,9 +671,8 @@ pub fn decode_jury_pool(bytes: &[u8]) -> Result<JuryPool, DecodeError> {
         Ok(JuryPool {
             keeper: c.read_uint()?,
             places: c.read_uint()?,
+            resource: c.read_uint()?,
             max_deal: c.read_small()?,
-            max_open: c.read_small()?,
-            opened: c.read_small()?,
         })
     })
 }
@@ -694,6 +688,7 @@ pub fn decode_place(bytes: &[u8]) -> Result<Place, DecodeError> {
             actor: c.read_uint()?,
             since: c.read_uint()?,
             left: c.read_option(Cursor::read_uint)?,
+            removed: c.read_option(Cursor::read_uint)?,
         })
     })
 }
@@ -725,6 +720,8 @@ pub fn decode_deal(bytes: &[u8]) -> Result<Deal, DecodeError> {
     decode_all(bytes, |c| {
         Ok(Deal {
             terms: c.read_terms()?,
+            opened: c.read_uint()?,
+            places: c.read_uint()?,
             accepted: c.read_case(&[false, true])?,
             by_payer: c.read_offer()?,
             by_payee: c.read_offer()?,
@@ -958,7 +955,7 @@ fn write_terms(out: &mut Vec<u8>, terms: &Terms) {
 }
 
 fn write_jury_round(out: &mut Vec<u8>, round: &JuryRound) {
-    for n in [round.start, round.places, round.for_payer, round.for_payee] {
+    for n in [round.start, round.for_payer, round.for_payee] {
         write_uint(out, n);
     }
     write_option(out, round.decided, |out, (turn, side)| {
@@ -971,12 +968,12 @@ fn write_deal_action(out: &mut Vec<u8>, action: &DealAction) {
     match *action {
         DealAction::OpenPool {
             pool,
+            resource,
             max_deal,
-            max_open,
         } => {
             write_uint(out, pool);
+            write_uint(out, resource);
             write_amount(out, max_deal.into());
-            write_amount(out, max_open.into());
         }
         DealAction::SetPlace { pool, place, juror } => {
             write_uint(out, pool);
@@ -987,20 +984,15 @@ fn write_deal_action(out: &mut Vec<u8>, action: &DealAction) {
             write_uint(out, number);
             write_terms(out, terms);
         }
-        DealAction::Accept { deal, pool } => {
-            write_deal_id(out, deal);
-            write_uint(out, pool);
-        }
+        DealAction::Accept { deal } => write_deal_id(out, deal),
         DealAction::Offer {
             deal,
-            pool,
             share,
             ref file,
             resource,
             deposit,
         } => {
             write_deal_id(out, deal);
-            write_uint(out, pool);
             write_amount(out, share);
             write_byte_string(out, file);
             write_uint(out, resource);
@@ -1035,18 +1027,15 @@ fn write_deal_action(out: &mut Vec<u8>, action: &DealAction) {
         }
         DealAction::Appeal {
             deal,
-            pool,
             resource,
             bond,
         } => {
             write_deal_id(out, deal);
-            write_uint(out, pool);
             write_uint(out, resource);
             write_amount(out, bond);
         }
         DealAction::Close {
             deal,
-            pool,
             resource,
             payee,
             appellant,
@@ -1055,7 +1044,7 @@ fn write_deal_action(out: &mut Vec<u8>, action: &DealAction) {
             to_appellant,
         } => {
             write_deal_id(out, deal);
-            for n in [pool, resource, payee, appellant] {
+            for n in [resource, payee, appellant] {
                 write_uint(out, n);
             }
             for amount in [to_payer, to_payee, to_appellant] {
@@ -1197,9 +1186,8 @@ pub fn encode_jury_pool(pool: &JuryPool) -> Vec<u8> {
     let mut out = Vec::new();
     write_uint(&mut out, pool.keeper);
     write_uint(&mut out, pool.places);
-    for amount in [pool.max_deal, pool.max_open, pool.opened] {
-        write_amount(&mut out, amount.into());
-    }
+    write_uint(&mut out, pool.resource);
+    write_amount(&mut out, pool.max_deal.into());
     out
 }
 
@@ -1210,6 +1198,7 @@ pub fn encode_place(place: &Place) -> Vec<u8> {
     write_uint(&mut out, place.actor);
     write_uint(&mut out, place.since);
     write_option(&mut out, place.left, write_uint);
+    write_option(&mut out, place.removed, write_uint);
     out
 }
 
@@ -1232,7 +1221,9 @@ pub fn encode_side(side: Side) -> Vec<u8> {
 pub fn encode_deal(deal: &Deal) -> Vec<u8> {
     let mut out = Vec::new();
     write_terms(&mut out, &deal.terms);
-    write_uint(&mut out, u64::from(deal.accepted));
+    for n in [deal.opened, deal.places, u64::from(deal.accepted)] {
+        write_uint(&mut out, n);
+    }
     for offer in [deal.by_payer, deal.by_payee] {
         write_amount(&mut out, offer.map_or(0, |x| x + 1).into());
     }
