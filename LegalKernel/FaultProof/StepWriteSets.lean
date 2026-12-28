@@ -414,23 +414,25 @@ theorem productionApplyBudget_getBalance_of_not_written
     case enact room n e =>
       cases e
       case deal t =>
-        simp only [Action.writeCells, RoomAction.writeCells, Action.stateWriteCells,
+        simp only [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.payment?,
+          Action.stateWriteCells,
           List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
           not_or] at h
         show LegalKernel.getBalance ((Laws.transfer t.resource (Governance.treasuryOf room)
           Bridge.courtActor (t.amount + t.deposit)).apply_impl es.base) r a = _
         simp only [Laws.transfer]
-        rw [getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.2.1)]
-        exact getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.1)
+        rw [getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.1.1.2)]
+        exact getBalance_setBalance_of_ne _ _ _ _ r a (balance_pair_ne h.1.1.1.1)
       case payout r' recipient amount =>
-        simp only [Action.writeCells, RoomAction.writeCells, Action.stateWriteCells,
+        simp only [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.payment?,
+          Action.stateWriteCells,
           List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
           not_or] at h
         show LegalKernel.getBalance ((Laws.transfer r' (Governance.treasuryOf room) recipient
           amount).apply_impl es.base) r a = _
         simp only [Laws.transfer]
-        rw [getBalance_setBalance_of_ne _ r' recipient _ r a (balance_pair_ne h.1.2.1)]
-        exact getBalance_setBalance_of_ne _ r' _ _ r a (balance_pair_ne h.1.1)
+        rw [getBalance_setBalance_of_ne _ r' recipient _ r a (balance_pair_ne h.1.1.2)]
+        exact getBalance_setBalance_of_ne _ r' _ _ r a (balance_pair_ne h.1.1.1)
       all_goals rfl
     all_goals rfl
   | deal da =>

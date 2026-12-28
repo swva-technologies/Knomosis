@@ -215,7 +215,7 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
   show (Action.encode a).length ≤ _
   cases a with
   | room a =>
-    have := roomAction_length_le a hbounded
+    have : _ ≤ 221 := Codec.roomAction.length_le a hbounded
     simp only [Action.encode, List.length_append, nat_encode_length,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega

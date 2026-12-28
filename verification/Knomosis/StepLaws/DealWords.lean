@@ -158,8 +158,10 @@ theorem terms_length {t : DealTerms} (h : t.text.size = 32) : (Encodable.encode 
   have ht : (Encodable.encode t.text).length = 41 := by
     show (cborHeadEncode _ _ ++ t.text.data.toList).length = _
     rw [List.length_append, cborHeadEncode_length]; show 9 + t.text.size = 41; rw [h]
-  rw [Encodable.encode]
-  simp [instEncodableDealTerms, number_length, amount_length, ht]
+  change (Encodable.encode t.text ++ (Encodable.encode t.resource ++ (Encodable.encode t.payer ++ (Encodable.encode t.agent ++
+    (Encodable.encode t.payee ++ (Encodable.encode t.pool ++ (encodeAmount t.amount ++ (encodeAmount t.fallback ++
+      (Encodable.encode t.last ++ encodeAmount t.minPay))))))))).length = 194
+  simp only [List.length_append, number_length, amount_length, ht]
 
 /-- The terms' fields in their places. -/
 theorem terms_place {t : DealTerms} (h : t.text.size = 32) : Has xs o (Encodable.encode t.text) ∧ Tagged xs (o + 41) 0 8 t.resource.toNat ∧

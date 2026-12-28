@@ -117,10 +117,15 @@ theorem encode_terms (t : Deals.DealTerms) : Encodable.encode t = Encodable.enco
 theorem encode_opening (t : Deals.DealTerms) :
     Encodable.encode (Governance.Effect.deal t) = Encodable.encode (T := Nat) 3 ++ Encodable.encode t := rfl
 
+/-- What an enacted proposal's action holds, in order. -/
+theorem encode_enact (room : Governance.RoomId) (n : Governance.ProposalId) (e : Governance.Effect) :
+    Encoding.Codec.roomAction.encodeFields (.enact room n e) =
+      Encodable.encode room ++ (Encodable.encode n ++ Encodable.encode e) := rfl
+
 /-- Finds a field of an action. -/
 macro "has" : tactic => `(tactic| (
   simp only [fieldsOf, actionFieldsForL1, ByteArray.data_append, Array.toList_append, List.append_assoc,
-    Encoding.RoomAction.encodeFields, Encoding.DealAction.encodeFields, encode_u64, encode_payout, encode_bool,
+    encode_enact, Encoding.DealAction.encodeFields, encode_u64, encode_payout, encode_bool,
     encode_side, encode_dealId, encode_terms, encode_opening]
   repeat first
     | with_reducible exact has_self _

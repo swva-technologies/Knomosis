@@ -123,8 +123,7 @@ private theorem apply_proposal {now : Turn} {signer : ActorId} {g g' : Governanc
   rcases a with _ | ⟨_, _, _ | _⟩ | ⟨room', n', _⟩ | ⟨room', n', c'⟩ | ⟨room', n'⟩
     | ⟨room', n', _ | _ | _ | _⟩
   all_goals
-    simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
-      Option.pure_def, Option.some.injEq] at h
+    room_action at h
   case openRoom => obtain ⟨_, _, rfl⟩ := h; exact ⟨fun _ => rfl, fun _ h _ => h, fun _ h _ => .inl h⟩
   case setRole.false | setRole.true =>
     obtain ⟨_, _, _, _, rfl⟩ := h; exact ⟨fun _ => rfl, fun _ h _ => h, fun _ h _ => .inl h⟩
@@ -206,8 +205,7 @@ private theorem runtimeStep_vote {cfg : RuntimeConfig} {es es' : ExtendedState}
     replace hg : a.apply _ signer _ = _ := hg
     rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩
     all_goals
-      simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
-        Option.pure_def, Option.some.injEq] at hg
+      room_action at hg
     case castVote room n c =>
       obtain ⟨_, _, _, _, _, ⟨_, _, _, hnone, _⟩, hg⟩ := hg
       rw [← hg]
@@ -336,8 +334,7 @@ theorem runtimeStep_numbered {cfg : RuntimeConfig} {es es' : ExtendedState}
       · exact h.proposals k p hp
     rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩
     all_goals
-      simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
-        Option.pure_def, Option.some.injEq] at hg
+      room_action at hg
     case openRoom =>
       obtain ⟨_, ⟨h₀, _⟩, hg⟩ := hg; rw [← hg]; exact ⟨hroom h₀, h.proposals⟩
     case setRole.false | setRole.true =>
@@ -365,8 +362,7 @@ theorem runtimeStep_payout {cfg : RuntimeConfig} {es es' : ExtendedState}
   replace hg : (RoomAction.enact room n effect).apply _ signer _ = _ := hg
   cases effect
   all_goals
-    simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
-      Option.pure_def, Option.some.injEq] at hg
+    room_action at hg
   case payout | deal =>
     obtain ⟨pr, hp, _, ⟨_, hpend, _⟩, hg⟩ := hg
     exact ⟨pr, hp, hpend, by rw [← hg, proposal?_insert, ite_eq_left rfl]⟩

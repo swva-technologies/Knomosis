@@ -30,7 +30,7 @@ local macro "sort_cells" h:ident : tactic => `(tactic| (
   unfold tailCells at $h:ident
   cases e : st.action with
   | room a => rw [e] at $h:ident; rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
-      simp [Action.writeCells, RoomAction.writeCells] at $h:ident <;> try exact $h
+      simp [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, Governance.RoomAction.payment?, roomCell] at $h:ident <;> try exact $h
   | deal a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
       Deals.DealAction.payment?, DealAction.dealCells] at $h:ident <;> try exact $h
   | swap a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, SwapAction.writeCells] at $h:ident <;> try exact $h
@@ -70,7 +70,7 @@ theorem no_late_balance {a : Action} {signer : ActorId} {r : ResourceId} {u : Ac
   unfold tailCells at h
   cases a with
   | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
-      simp [Action.writeCells, RoomAction.writeCells] at h
+      simp [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, Governance.RoomAction.payment?, roomCell] at h
   | deal a => cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
       Deals.DealAction.payment?, DealAction.dealCells] at h
   | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells] at h
@@ -100,7 +100,7 @@ theorem early_balance {j : Nat} {r : ResourceId} {u : ActorId} (hj : j < 4)
     | room a =>
       rw [e] at h hl
       rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> rcases hj' with rfl | rfl | rfl | rfl <;>
-        simp [Action.writeCells, RoomAction.writeCells, Action.readCells, RoomAction.readCells] at h hl
+        simp [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, Governance.RoomAction.payment?, roomCell, Action.readCells, RoomAction.readCells, Governance.RoomAction.reads, roomCell] at h hl
     | swap a =>
       rw [e] at h hl
       cases a <;> simp [Action.writeCells, SwapAction.writeCells] at hl <;> omega

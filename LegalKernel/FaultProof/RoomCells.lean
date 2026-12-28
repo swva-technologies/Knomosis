@@ -54,55 +54,55 @@ theorem roomDatum_of_cellDatum {es es' : ExtendedState} {t : CellTag}
     roomDatum es.governance t = roomDatum es'.governance t := by
   cases t <;> first | rfl | exact h
 
+/-- States have the same room at a cell if they have the same record there. -/
+theorem roomDatum_eq_iff {g g' : GovernanceState} (k : Sigma roomTables.Key) :
+    roomDatum g (roomCell k) = roomDatum g' (roomCell k) ↔
+      roomTables.get g k.1 k.2 = roomTables.get g' k.1 k.2 := by
+  rcases k with ⟨_ | _ | _ | _, k⟩
+  · exact CellDatum.room.injEq .. ▸ Iff.rfl
+  · exact CellDatum.role.injEq .. ▸ Iff.rfl
+  · exact CellDatum.proposal.injEq .. ▸ Iff.rfl
+  · exact CellDatum.vote.injEq .. ▸ Iff.rfl
+
+/-- What holds of the cells of records, and wherever there is no room, holds
+    of every cell. -/
+theorem roomCell_cases {P : CellTag → Prop} (h : ∀ k, P (roomCell k))
+    (h' : ∀ t : CellTag, t.isRoom = false → P t) (t : CellTag) : P t := by
+  cases t <;> first
+    | exact h' _ rfl
+    | exact h ⟨.room, _⟩
+    | exact h ⟨.role, _, _⟩
+    | exact h ⟨.proposal, _, _⟩
+    | exact h ⟨.vote, (_, _), _⟩
+
+/-- Every state has the same at a cell that holds no room. -/
+theorem roomDatum_other (g g' : GovernanceState) {t : CellTag} (h : t.isRoom = false) :
+    roomDatum g t = roomDatum g' t := by
+  cases t <;> first | rfl | cases h
+
 /-- A room action writes room cells and balances, and a deal it opens. -/
 theorem not_mem_roomAction_writeCells {t : CellTag} (signer : ActorId) (a : RoomAction)
     (h_room : t.isRoom = false) (h_balance : ∀ r x, t ≠ .balance r x)
     (h_deal : ∀ d, t ≠ .deal d) : t ∉ RoomAction.writeCells signer a := by
-  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
-    cases t <;> simp_all [RoomAction.writeCells, CellTag.isRoom]
+  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> cases t <;>
+    simp_all [RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell, CellTag.isRoom]
 
 /-- And it reads room cells only. -/
 theorem not_mem_roomAction_readCells {t : CellTag} (signer : ActorId) (a : RoomAction)
     (h_room : t.isRoom = false) : t ∉ RoomAction.readCells signer a := by
-  cases a <;> cases t <;> simp_all [RoomAction.readCells, CellTag.isRoom]
+  cases a <;> cases t <;>
+    simp_all [RoomAction.readCells, RoomAction.reads, roomCell, CellTag.isRoom]
 
-/-- **A room action leaves the cells it does not declare alone.** -/
+/-- **A room action leaves the cells it does not declare alone**, as every
+    law does (`Lex.Law.get_run`). -/
 theorem roomDatum_apply_of_not_written {now : Turn} {signer : ActorId} {g g' : GovernanceState}
     {a : RoomAction} (h : a.apply now signer g = some g') {t : CellTag}
     (ht : t ∉ RoomAction.writeCells signer a) : roomDatum g' t = roomDatum g t := by
-  have insert_ne {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp] [Std.LawfulEqCmp cmp]
-      (m : Std.TreeMap κ α cmp) {k k' : κ} (v : α) (hk : k' ≠ k) : (m.insert k v)[k']? = m[k']? := by
-    rw [Std.TreeMap.getElem?_insert, ite_eq_right fun he => hk (Std.LawfulEqCmp.eq_of_compare he).symm]
-  have erase_ne {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp] [Std.LawfulEqCmp cmp]
-      (m : Std.TreeMap κ α cmp) {k k' : κ} (hk : k' ≠ k) : (m.erase k)[k']? = m[k']? := by
-    rw [Std.TreeMap.getElem?_erase, ite_eq_right fun he => hk (Std.LawfulEqCmp.eq_of_compare he).symm]
-  rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩
-  all_goals
-    simp only [RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff, guard,
-      Option.pure_def, Option.some.injEq] at h
-    simp only [RoomAction.writeCells, List.mem_cons, List.not_mem_nil, or_false, not_or] at ht
-    repeat (first | subst h | obtain ⟨_, h⟩ := h)
-    cases t <;> first
-      | rfl
-      | exact congrArg _ (insert_ne _ _ (by simpa using ht))
-      | exact congrArg _ (erase_ne _ (by simpa using ht))
-
-/-- **A room action is a function of the cells it declares**: two states
-    that agree on them take it or refuse it together, and agree on them
-    afterwards. -/
-theorem roomDatum_apply_congr (now : Turn) (signer : ActorId) {g g' : GovernanceState}
-    (a : RoomAction)
-    (h : ∀ t ∈ RoomAction.writeCells signer a ++ RoomAction.readCells signer a,
-      roomDatum g t = roomDatum g' t) :
-    ∀ t ∈ RoomAction.writeCells signer a ++ RoomAction.readCells signer a,
-      (a.apply now signer g).map (roomDatum · t) = (a.apply now signer g').map (roomDatum · t) := by
-  rcases a with _ | ⟨_, _, _ | _⟩ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
-    simp only [RoomAction.writeCells, RoomAction.readCells, roomDatum, List.cons_append,
-      List.nil_append, List.append_nil, List.mem_cons, List.not_mem_nil, or_false,
-      forall_eq_or_imp, forall_eq, CellDatum.room.injEq, CellDatum.role.injEq,
-      CellDatum.proposal.injEq, CellDatum.vote.injEq, true_and] at h ⊢ <;>
-    simp [RoomAction.apply, GovernanceState.room?, GovernanceState.role?,
-      GovernanceState.proposal?, GovernanceState.vote?, h, Option.map_bind, Function.comp_def]
+  induction t using roomCell_cases with
+  | h' t hr => exact roomDatum_other _ _ hr
+  | h k =>
+    exact (roomDatum_eq_iff k).mpr (Lex.Law.get_run h fun hk =>
+      ht (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem hk))))
 
 /-! ## The rooms after any action -/
 
@@ -119,7 +119,8 @@ theorem roomDatum_nextGovernance_of_not_written (now : Turn) (a : Action) (signe
       exact roomDatum_apply_of_not_written h fun hm => ht (List.mem_append_left _ hm)
   | _ => simp only [nextGovernance]; split <;> rfl
 
-/-- **The rooms after a step are a function of the cells it opens**: from
+/-- **The rooms after a step are a function of the cells it opens**, as every
+    law's outcome is of the records it names (`Lex.Law.run_congr`): from
     two states that agree on them it is taken or refused together, and
     the cells it writes come out the same. -/
 theorem nextGovernance_congr (now : Turn) (a : Action) (signer : ActorId)
@@ -131,27 +132,18 @@ theorem nextGovernance_congr (now : Turn) (a : Action) (signer : ActorId)
           = roomDatum ((nextGovernance now a signer g').getD g') t := by
   cases a with
   | room ra =>
-    have key := roomDatum_apply_congr now signer ra (g := g) (g' := g') fun t ht => h t (by
-      simp only [Action.writeCells, Action.readCells, List.mem_append, List.mem_cons] at ht ⊢
-      rcases ht with ht | ht
-      · exact .inl (.inl ht)
-      · exact .inr (.inr (.inr ht)))
-    have h_some : (ra.apply now signer g).isSome = (ra.apply now signer g').isSome := by
-      obtain ⟨t, ht⟩ : ∃ t, t ∈ RoomAction.writeCells signer ra := by
-        rcases ra with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> exact ⟨_, List.mem_cons_self⟩
-      simpa using congrArg Option.isSome (key t (List.mem_append_left _ ht))
+    obtain ⟨h_some, h_same⟩ := (ra.law now signer).run_congr (s := g) (s' := g') fun k hk =>
+      (roomDatum_eq_iff k).mp (h _ (by
+        simp only [Action.writeCells, Action.readCells, RoomAction.writeCells,
+          RoomAction.readCells, List.mem_append, List.mem_cons] at hk ⊢
+        exact hk.imp (fun hk => .inl (.inl (.inr (List.mem_map_of_mem hk))))
+          fun hk => .inr (.inr (List.mem_map_of_mem hk))))
     refine ⟨h_some, fun t ht => ?_⟩
-    simp only [nextGovernance]
-    by_cases hw : t ∈ RoomAction.writeCells signer ra
-    · have := key t (List.mem_append_left _ hw)
-      cases h₁ : ra.apply now signer g <;> cases h₂ : ra.apply now signer g' <;>
-        simp only [h₁, h₂, Option.map_some, Option.map_none, Option.some.injEq, reduceCtorEq,
-          Option.getD_none, Option.getD_some] at this ⊢
-      · exact h t (List.mem_append_left _ ht)
-      · exact this
-    · simp only [Action.writeCells, List.mem_append, hw, false_or, List.mem_cons,
-        List.not_mem_nil, or_false] at ht
-      rcases ht with rfl | rfl <;> rfl
+    replace h := h t (List.mem_append_left _ ht)
+    clear ht
+    induction t using roomCell_cases with
+    | h' t hr => exact roomDatum_other _ _ hr
+    | h k => exact (roomDatum_eq_iff k).mpr (h_same _ _ ((roomDatum_eq_iff k).mp h))
   | _ =>
     simp only [nextGovernance]
     split

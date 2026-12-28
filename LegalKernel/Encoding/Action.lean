@@ -234,7 +234,7 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) units
   | .sellBudget units =>
       Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
-  | .room a => Encodable.encode (T := Nat) a.tag ++ RoomAction.encodeFields a
+  | .room a => Encodable.encode (T := Nat) a.tag ++ Codec.roomAction.encodeFields a
   | .swap a => Encodable.encode (T := Nat) a.tag ++ SwapAction.encodeFields a
   | .deal a => Encodable.encode (T := Nat) a.tag ++ DealAction.encodeFields a
   -- Workstream-LX (LX.18): codegen-managed Lex `encode` arms land
@@ -460,7 +460,7 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
       | .ok (a, s₂) => .ok (.deal a, s₂)
       | .error e => .error e
     else
-      match RoomAction.decodeFields kind s₁ with
+      match Codec.roomAction.decodeFields kind s₁ with
       | .ok (a, s₂) => .ok (.room a, s₂)
       | .error e => .error e
   | .error e => .error e
@@ -770,7 +770,7 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readNatField_roundtrip units rest h2]
   | room a =>
     show Action.decode (Action.encode (.room a) ++ rest) = .ok (_, rest)
-    have h_fields := roomAction_roundtrip a rest h
+    have h_fields : Codec.roomAction.decodeFields a.tag _ = _ := Codec.roomAction.roundtrip a rest h
     unfold Action.encode Action.decode
     rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
     cases a <;> simp only [Governance.RoomAction.tag] at h_fields ⊢ <;>

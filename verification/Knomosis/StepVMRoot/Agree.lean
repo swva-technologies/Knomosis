@@ -381,7 +381,7 @@ theorem plan_of {a : Action} {signer : ActorId} {id : Nat} {b : Nat → Nat} (ha
     · cases a with
       | deal d => exact absurd rfl (hd d)
       | room a => cases a with
-        | enact r n f => cases f <;> simp [tailCells, Action.writeCells, RoomAction.writeCells] at hc
+        | enact r n f => cases f <;> simp [tailCells, Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, Governance.RoomAction.payment?, roomCell] at hc
         | _ => exact nomatch hc
       | swap a => cases a <;> exact nomatch hc
       | _ => exact nomatch hc

@@ -62,9 +62,9 @@ instance instEncodableJuryPool : Encodable JuryPool where
   decode s := do
     let (keeper, s) ← Encodable.decode s
     let (places, s) ← Encodable.decode s
-    let (maxDeal, s) ← decodeSmallAmount s
-    let (maxOpen, s) ← decodeSmallAmount s
-    let (opened, s) ← decodeSmallAmount s
+    let (maxDeal, s) ← Codec.smallAmount.decode s
+    let (maxOpen, s) ← Codec.smallAmount.decode s
+    let (opened, s) ← Codec.smallAmount.decode s
     .ok ({ keeper, places, maxDeal, maxOpen, opened }, s)
 
 instance instEncodablePlace : Encodable Place where
@@ -228,8 +228,8 @@ def DealAction.decodeFields (kind : Nat) (s : Stream) :
   match kind with
   | 35 =>
     let (pool, s) ← Encodable.decode s
-    let (maxDeal, s) ← decodeSmallAmount s
-    let (maxOpen, s) ← decodeSmallAmount s
+    let (maxDeal, s) ← Codec.smallAmount.decode s
+    let (maxOpen, s) ← Codec.smallAmount.decode s
     return (.openPool pool maxDeal maxOpen, s)
   | 36 =>
     let (pool, s) ← Encodable.decode s
@@ -248,7 +248,7 @@ def DealAction.decodeFields (kind : Nat) (s : Stream) :
     let (deal, s) ← Encodable.decode s
     let (pool, s) ← Encodable.decode s
     let (share, s) ← decodeAmount s
-    let (file, s) ← decodeHash s
+    let (file, s) ← Codec.hash.decode s
     let (resource, s) ← Encodable.decode s
     let (deposit, s) ← decodeAmount s
     return (.offer deal pool share file resource deposit, s)

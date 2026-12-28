@@ -35,9 +35,9 @@ def RoomLawful (Q : Res → Prop) (s : List U256) (f C : Nat) (now : Turn) (sign
 theorem roomLaw_deal (o : Option Deal) (a : RoomAction) :
     roomLaw now signer { c with deal := o } a = (roomLaw now signer c a).map fun c' => { c' with deal := o } := by
   cases a with
-  | setRole _ _ b => cases b <;> simp only [roomLaw] <;> cases c.room <;> simp [guard]
-  | enact _ _ x => cases x <;> simp only [roomLaw] <;> cases c.proposal <;> cases c.room <;> simp [guard]
-  | _ => simp only [roomLaw] <;> cases c.room <;> cases c.role <;> cases c.proposal <;> simp [guard]
+  | setRole _ _ b => cases b <;> simp only [roomLaw, RoomAction.rule] <;> cases c.room <;> simp [guard]
+  | enact _ _ x => cases x <;> simp only [roomLaw, RoomAction.rule] <;> cases c.proposal <;> cases c.room <;> simp [guard]
+  | _ => simp only [roomLaw, RoomAction.rule] <;> cases c.room <;> cases c.role <;> cases c.proposal <;> simp [guard]
 
 /-- A test and its word. -/
 theorem flag_of {p : Prop} [Decidable p] : (if p then Nat.toU256 1 else Nat.toU256 0) = StepVMRoot.yes p := by
@@ -82,7 +82,7 @@ theorem gather329 {w n x4 x6 x7 x8 x9 x10 x11 x12 x13 x14 : U256} (k : Nat) : �
 set_option maxRecDepth 8000 in
 /-- **`_enact`** decides both laws. -/
 theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.enact room number effect)) (he : Effect.fieldsBounded effect)
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.enact room number effect)) (he : Effect.fieldsBounded effect)
     (hr : ∀ r, c.room = some r → r.charterHash.size = 32) (hp : ∀ p, c.proposal = some p → Effect.fieldsBounded p.effect) (h : BytesIn ctx d xs)
     (hK : ∀ p, c.proposal = some p → keccakBytes (Encodable.encode p.effect) = keccakBytes (Encodable.encode effect) →
       Encodable.encode p.effect = Encodable.encode effect)

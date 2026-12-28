@@ -26,7 +26,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret :
 set_option maxRecDepth 4000 in
 /-- **`_castVote`** is the law. -/
 theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.castVote room proposal choice))
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.castVote room proposal choice))
     (hp : ∀ p, c.proposal = some p → Effect.fieldsBounded p.effect) (h : BytesIn ctx d xs)
     (hf : f + 2 ^ 20 < 2 ^ 64) (hQ : Lawful Q s f C c (roomLaw now signer c (.castVote room proposal choice))) :
     Enter prog ctx 306 ⟨C.toU256 :: d :: xs.length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
@@ -53,7 +53,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
     have hz : (c.values 1).length = 0 := role_empty.2 hrole
     steps_mem [code 306, code 37, code 38, code 35, hp1, hp2, hlen1, hz]
     refine hQ.no ?_ t.extend.extend.extend (by omega)
-    simp only [roomLaw, hrole]; rfl
+    simp only [roomLaw, RoomAction.rule, hrole]; rfl
   | some joined =>
   have hv1 : c.values 1 = num joined.toNat := congrArg cellBytes hrole
   have hz1 : (c.values 1).length = 9 := by rw [hv1, num_length]
@@ -62,7 +62,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
     have hz2 : (c.values 2).length = 0 := proposal_empty.2 hprop
     steps_mem [code 306, code 37, code 38, code 35, hp1, hp2, hlen1, hlen2, hz1, hz2]
     refine hQ.no ?_ t.extend.extend.extend.extend (by omega)
-    simp only [roomLaw, hrole, hprop]; rfl
+    simp only [roomLaw, RoomAction.rule, hrole, hprop]; rfl
   | some p =>
   have hv2 : c.values 2 = cellBytes (some p) := congrArg cellBytes hprop
   obtain ⟨e1, e2⟩ := effect_length (hp p hprop)
@@ -75,7 +75,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
     steps_mem [code 306, code 37, code 38, code 35, hp1, hp2, hp3, hlen1, hlen2, hlen3, hz1, hz2, hz, hz3, zero_test hl3, yes_eq_zero, yes_not]
     simp only [not_false_eq_true, not_true_eq_false, ite_false]
     refine hQ.no ?_ t.extend.extend.extend.extend.extend.extend (by omega)
-    simp only [roomLaw, hrole, hprop, Option.bind_eq_bind, Option.bind_some, hvote, false_and, and_false, guard, ite_false]; rfl
+    simp only [roomLaw, RoomAction.rule, hrole, hprop, Option.bind_eq_bind, Option.bind_some, hvote, false_and, and_false, guard, ite_false]; rfl
   have hz3 : (c.values 3).length = 0 := vote_empty.2 hvote
   have at25 {q : St} : Ends prog ctx t_17b2_c38 q Q ↔ Enter prog ctx 38 q Q := (code 38).symm
   steps_mem [code 306, code 37, ↓at25, hp1, hp2, hp3, hlen1, hlen2, hlen3, hz1, hz2, hz, hz3, zero_test, yes_eq_zero, yes_not,
@@ -103,7 +103,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   have lv : p.count choice < 2 ^ 64 := by rw [← wc]; omega
   have no (g : ¬ (joined < p.opened ∧ p.outcome = .pending ∧ now.toNat < p.closes ∧ c.vote = none ∧ p.count choice + 1 < 2 ^ 64)) :
       roomLaw now signer c (.castVote room proposal choice) = none := by
-    simp only [roomLaw, hrole, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
+    simp only [roomLaw, RoomAction.rule, hrole, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
   have at26 {q : St} : Ends prog ctx t_185d_c39 q Q ↔ Enter prog ctx 39 q Q := (code 39).symm
   steps_mem [code 38, ↓at26, hp1', hlen2', hz2, sub_lit, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', e18, low64 (show choice.ctorIdx < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt (show 9 * choice.ctorIdx < 2 ^ 64 by omega), m9, m9', wp, w1, wo, wc, sum_enter, zero_test,
@@ -155,7 +155,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   steps_mem []
   refine hQ.yes (c' := { c with proposal := some (p.addVote choice), vote := some choice }) (P := fun j => if j = 3 then f else P j)
     (f' := f + 32 + (9 + 31) / 32 * 32) ?_ ?_ (by omega)
-  · simp only [roomLaw, hrole, hprop, Option.bind_eq_bind, Option.bind_some, UInt64.lt_iff_toNat_lt.2 g1, outcome_zero.1 g2,
+  · simp only [roomLaw, RoomAction.rule, hrole, hprop, Option.bind_eq_bind, Option.bind_some, UInt64.lt_iff_toNat_lt.2 g1, outcome_zero.1 g2,
       show now.toNat < p.closes from g3, hvote, lc', and_self, guard, ite_true]; rfl
   refine Eq.mp (congrArg (Table _ _ _ _) (funext fun i => ?_)) t4
   match i with

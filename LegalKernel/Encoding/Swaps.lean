@@ -47,10 +47,10 @@ def Pool.fieldsBounded (p : Pool) : Prop :=
 instance instEncodableRound : Encodable Round where
   encode r := encodeAmount r.x ++ (encodeAmount r.y ++ (encodeAmount r.tx ++ encodeAmount r.ty))
   decode s := do
-    let (x, s) ← decodeSmallAmount s
-    let (y, s) ← decodeSmallAmount s
-    let (tx, s) ← decodeSmallAmount s
-    let (ty, s) ← decodeSmallAmount s
+    let (x, s) ← Codec.smallAmount.decode s
+    let (y, s) ← Codec.smallAmount.decode s
+    let (tx, s) ← Codec.smallAmount.decode s
+    let (ty, s) ← Codec.smallAmount.decode s
     .ok ({ x, y, tx, ty }, s)
 
 instance instEncodablePool : Encodable Pool where
@@ -73,7 +73,7 @@ instance instEncodableRoundRecord : Encodable RoundRecord where
 instance instEncodableOrder : Encodable Order where
   encode o := encodeAmount o.amount
   decode s := do
-    let (amount, s) ← decodeSmallAmount s
+    let (amount, s) ← Codec.smallAmount.decode s
     .ok ({ amount }, s)
 
 /-- The pool as a list of at most one entry, then the two maps. -/

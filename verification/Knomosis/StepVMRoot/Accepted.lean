@@ -65,7 +65,7 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
   unfold plannedBalances at h
   cases a with
   | room a =>
-    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells] at hm
+    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, Governance.RoomAction.payment?, roomCell] at hm
     all_goals
       have h := transfer_needs h
       rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩

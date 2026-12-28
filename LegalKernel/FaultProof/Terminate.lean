@@ -496,8 +496,7 @@ theorem payment_cells {a : Governance.RoomAction} {r : ResourceId}
     (h : a.payment? = some (r, treasury, recipient, amount)) (signer : ActorId) :
     CellTag.balance r treasury ∈ RoomAction.writeCells signer a ∧
       CellTag.balance r recipient ∈ RoomAction.writeCells signer a := by
-  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
-    simp_all [Governance.RoomAction.payment?, RoomAction.writeCells]
+  simp [RoomAction.writeCells, h]
 
 /-- Every cell the action declares it writes is a cell the frontier
     opens. -/
@@ -677,7 +676,8 @@ private theorem balance_mem_room_writeCells {a : Governance.RoomAction} {signer 
     ∃ treasury recipient amount, a.payment? = some (r, treasury, recipient, amount) ∧
       (x = treasury ∨ x = recipient) := by
   rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | _ | _⟩ <;>
-    simp [Action.writeCells, RoomAction.writeCells] at h <;>
+    simp [Action.writeCells, RoomAction.writeCells, Governance.RoomAction.writes, roomCell,
+      Governance.RoomAction.payment?] at h <;>
     rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
     first | exact ⟨_, _, _, rfl, .inl rfl⟩ | exact ⟨_, _, _, rfl, .inr rfl⟩
 

@@ -99,7 +99,7 @@ theorem effect_bytes {e : Governance.Effect} (h : Encoding.Effect.fieldsBounded 
 
 /-- The action's encoding. -/
 theorem room_bytes {a : Governance.RoomAction} (h : Encoding.RoomAction.fieldsBounded a) :
-    RoomAction.encodeFields a = (roomFields a).flatMap Field.bytes := by
+    Codec.roomAction.encodeFields a = (roomFields a).flatMap Field.bytes := by
   cases a with
   | openRoom =>
     simp only [roomFields, List.flatMap_cons, List.flatMap_append, ← rule_bytes, ← address_bytes, ← hash_bytes h]; rfl

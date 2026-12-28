@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.Governance.State
+import LegalKernel.Lex.Tables
 
 /-!
 # The six room actions, and what each does to the rooms
@@ -155,57 +156,160 @@ def Proposal.addVote (p : Proposal) : Choice → Proposal
   | .reject  => { p with reject := p.reject + 1 }
   | .abstain => { p with abstain := p.abstain + 1 }
 
+/-! ## The tables -/
+
+/-- The four tables of `GovernanceState`. -/
+inductive RoomTable
+  /-- The rooms. -/
+  | room
+  /-- The members. -/
+  | role
+  /-- The proposals. -/
+  | proposal
+  /-- The votes. -/
+  | vote
+  deriving DecidableEq
+
+/-- What the records of one room action hold. -/
+structure RoomRow where
+  /-- The room. -/
+  room : Option Room
+  /-- When the account in question joined. -/
+  role : Option Turn
+  /-- The proposal. -/
+  proposal : Option Proposal
+  /-- The signer's vote. -/
+  vote : Option Choice
+
+/-- The rooms, as tables. -/
+def roomTables : Lex.Tables GovernanceState RoomTable RoomRow where
+  Key
+    | .room => RoomId
+    | .role => RoomId × ActorId
+    | .proposal => RoomId × ProposalId
+    | .vote => (RoomId × ProposalId) × ActorId
+  Val
+    | .room => Room
+    | .role => Turn
+    | .proposal => Proposal
+    | .vote => Choice
+  get g
+    | .room, k => g.rooms[k]?
+    | .role, k => g.roles[k]?
+    | .proposal, k => g.proposals[k]?
+    | .vote, k => g.votes[k]?
+  put g
+    | .room, k, v => { g with rooms := v.elim (g.rooms.erase k) (g.rooms.insert k) }
+    | .role, k, v => { g with roles := v.elim (g.roles.erase k) (g.roles.insert k) }
+    | .proposal, k, v => { g with proposals := v.elim (g.proposals.erase k) (g.proposals.insert k) }
+    | .vote, k, v => { g with votes := v.elim (g.votes.erase k) (g.votes.insert k) }
+  col c
+    | .room => c.room
+    | .role => c.role
+    | .proposal => c.proposal
+    | .vote => c.vote
+  row c := ⟨c .room, c .role, c .proposal, c .vote⟩
+  get_put s i k v := by cases i <;> simp only [Lex.getElem?_put, Std.ReflCmp.compare_self, ite_true]
+  get_put_ne s i k v j k' h := by
+    cases i <;> cases j <;> first
+      | rfl
+      | (simp only [Lex.getElem?_put]
+         rw [ite_eq_right fun he => h (by rw [Std.LawfulEqCmp.eq_of_compare he])])
+
 /-! ## The laws -/
 
-/-- **The rooms after `signer` does this in turn `now`**, or `none` where
-    the action does not apply.  A counter that is full refuses the step
-    that would wrap it. -/
-def RoomAction.apply (now : Turn) (signer : ActorId) (g : GovernanceState) :
-    RoomAction → Option GovernanceState
+/-- The records a room action writes. -/
+def RoomAction.writes (signer : ActorId) : RoomAction → List (Sigma roomTables.Key)
+  | .openRoom room .. => [⟨.room, room⟩]
+  | .setRole room actor _ => [⟨.room, room⟩, ⟨.role, room, actor⟩]
+  | .propose room n _ | .cancelProposal room n | .enact room n (.payout ..) | .enact room n (.deal _) =>
+    [⟨.proposal, room, n⟩]
+  | .castVote room n _ => [⟨.proposal, room, n⟩, ⟨.vote, (room, n), signer⟩]
+  | .enact room n _ => [⟨.room, room⟩, ⟨.proposal, room, n⟩]
+
+/-- Those it reads and does not write. -/
+def RoomAction.reads (signer : ActorId) : RoomAction → List (Sigma roomTables.Key)
+  | .propose room _ _ => [⟨.role, room, signer⟩, ⟨.room, room⟩]
+  | .castVote room _ _ => [⟨.role, room, signer⟩]
+  | .cancelProposal room _ => [⟨.room, room⟩]
+  | .openRoom .. | .setRole .. | .enact .. => []
+
+/-- **What a room action does to its records** in turn `now`, or `none`
+    where it does not apply.  A counter that is full refuses the step that
+    would wrap it. -/
+def RoomAction.rule (now : Turn) (signer : ActorId) (c : RoomRow) : RoomAction → Option RoomRow
   | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule => do
-    guard (room < firstTreasury ∧ g.room? room = none ∧ charterRule.valid ∧ payoutRule.valid)
-    let r := { registrar, steward, charterHash, exitAddress, members := 0, charterRule, payoutRule }
-    return { g with rooms := g.rooms.insert room r }
-  | .setRole room actor true => do
-    let r ← g.room? room
-    guard (signer = r.registrar ∧ g.role? room actor = none ∧ r.members.toNat + 1 < 2 ^ 64)
-    return { g with
-      rooms := g.rooms.insert room { r with members := r.members + 1 }
-      roles := g.roles.insert (room, actor) now }
-  | .setRole room actor false => do
-    let r ← g.room? room
-    guard (signer = r.registrar ∧ g.role? room actor ≠ none)
-    return { g with
-      rooms := g.rooms.insert room { r with members := r.members - 1 }
-      roles := g.roles.erase (room, actor) }
-  | .propose room number effect => do
-    let r ← g.room? room
-    guard (g.role? room signer ≠ none ∧ g.proposal? room number = none ∧ effect.valid)
-    let p := { effect, rule := r.ruleFor effect, opened := now, electorate := r.members,
-               approve := 0, reject := 0, abstain := 0, outcome := .pending }
-    return { g with proposals := g.proposals.insert (room, number) p }
-  | .castVote room number choice => do
-    let joined ← g.role? room signer
-    let p ← g.proposal? room number
+    guard (room < firstTreasury ∧ c.room = none ∧ charterRule.valid ∧ payoutRule.valid)
+    return { c with room := some { registrar, steward, charterHash, exitAddress, members := 0,
+                                   charterRule, payoutRule } }
+  | .setRole _ _ true => do
+    let r ← c.room
+    guard (signer = r.registrar ∧ c.role = none ∧ r.members.toNat + 1 < 2 ^ 64)
+    return { c with room := some { r with members := r.members + 1 }, role := some now }
+  | .setRole _ _ false => do
+    let r ← c.room
+    guard (signer = r.registrar ∧ c.role ≠ none)
+    return { c with room := some { r with members := r.members - 1 }, role := none }
+  | .propose _ _ effect => do
+    let r ← c.room
+    guard (c.role ≠ none ∧ c.proposal = none ∧ effect.valid)
+    return { c with proposal := some { effect, rule := r.ruleFor effect, opened := now,
+                                       electorate := r.members, approve := 0, reject := 0,
+                                       abstain := 0, outcome := .pending } }
+  | .castVote _ _ choice => do
+    let joined ← c.role
+    let p ← c.proposal
     guard (joined < p.opened ∧ p.outcome = .pending ∧ now.toNat < p.closes ∧
-      g.vote? room number signer = none ∧ p.count choice + 1 < 2 ^ 64)
-    return { g with
-      proposals := g.proposals.insert (room, number) (p.addVote choice)
-      votes := g.votes.insert ((room, number), signer) choice }
-  | .cancelProposal room number => do
-    let r ← g.room? room
-    let p ← g.proposal? room number
+      c.vote = none ∧ p.count choice + 1 < 2 ^ 64)
+    return { c with proposal := some (p.addVote choice), vote := some choice }
+  | .cancelProposal _ _ => do
+    let r ← c.room
+    let p ← c.proposal
     guard (signer = r.steward ∧ p.outcome = .pending ∧ p.effect.cancellable)
-    return { g with proposals := g.proposals.insert (room, number) { p with outcome := .cancelled } }
-  | .enact room number effect => do
-    let p ← g.proposal? room number
+    return { c with proposal := some { p with outcome := .cancelled } }
+  | .enact _ _ effect => do
+    let p ← c.proposal
     guard (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)
-    let proposals := g.proposals.insert (room, number) { p with outcome := .enacted }
+    let c := { c with proposal := some { p with outcome := .enacted } }
     match effect with
-    | .payout _ _ _ | .deal _ => return { g with proposals }
+    | .payout _ _ _ | .deal _ => return c
     | _ =>
-      let r ← g.room? room
-      return { g with proposals, rooms := g.rooms.insert room (r.enact effect) }
+      let r ← c.room
+      return { c with room := some (r.enact effect) }
+
+/-- A room action, as a law over the four tables. -/
+def RoomAction.law (now : Turn) (signer : ActorId) (a : RoomAction) : Lex.Law roomTables :=
+  ⟨a.writes signer, a.reads signer, a.rule now signer⟩
+
+/-- **The rooms after `signer` does this in turn `now`**, or `none` where
+    the action does not apply. -/
+def RoomAction.apply (now : Turn) (signer : ActorId) (g : GovernanceState) (a : RoomAction) :
+    Option GovernanceState :=
+  (a.law now signer).run g
+
+/-- What the records of a room action hold in a state. -/
+def RoomAction.load (signer : ActorId) (g : GovernanceState) : RoomAction → RoomRow
+  | .openRoom room .. => ⟨g.room? room, none, none, none⟩
+  | .setRole room actor _ => ⟨g.room? room, g.role? room actor, none, none⟩
+  | .propose room n _ => ⟨g.room? room, g.role? room signer, g.proposal? room n, none⟩
+  | .castVote room n _ => ⟨none, g.role? room signer, g.proposal? room n, g.vote? room n signer⟩
+  | .cancelProposal room n => ⟨g.room? room, none, g.proposal? room n, none⟩
+  | .enact room n (.payout ..) | .enact room n (.deal _) => ⟨none, none, g.proposal? room n, none⟩
+  | .enact room n _ => ⟨g.room? room, none, g.proposal? room n, none⟩
+
+/-- A room action applies where its rule does, and writes what it says. -/
+theorem RoomAction.apply_eq (now : Turn) (signer : ActorId) (g : GovernanceState) (a : RoomAction) :
+    a.apply now signer g = (a.rule now signer (a.load signer g)).map
+      (Lex.Law.store (T := roomTables) g · (a.writes signer)) := by
+  rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> rfl
+
+/-- Take a hypothesis that a room action applies to what it checked and wrote. -/
+macro "room_action" " at " h:ident : tactic => `(tactic|
+  (simp only [RoomAction.apply_eq, RoomAction.rule, Option.bind_eq_bind, Option.map_bind,
+    Function.comp_def, Option.pure_def, Option.map_some, Option.bind_eq_some_iff, guard_eq_some,
+    Option.some.injEq] at $h:ident
+   simp only [RoomAction.load, RoomAction.writes, Lex.Law.store, roomTables, List.foldl_cons,
+    List.foldl_nil, Option.elim] at $h:ident))
 
 end Governance
 end LegalKernel

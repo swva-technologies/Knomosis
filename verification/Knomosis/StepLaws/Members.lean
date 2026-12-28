@@ -25,7 +25,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret :
 set_option maxRecDepth 4000 in
 /-- **`_setRole`** is the law. -/
 theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c.values)
-    (hx : xs = Encoding.RoomAction.encodeFields (.setRole room actor member))
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.setRole room actor member))
     (hr : ∀ r, c.room = some r → r.charterHash.size = 32) (h : BytesIn ctx d xs) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : Lawful Q s f C c (roomLaw now signer c (.setRole room actor member))) :
     Enter prog ctx 308 ⟨C.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
@@ -46,7 +46,7 @@ theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c
     have hz : (c.values 0).length = 0 := room_empty.2 hroom
     steps_mem [code 308, code 27, code 30, hp, hlen, hz]
     refine hQ.no ?_ t.extend.extend (by omega)
-    cases member <;> simp only [roomLaw, hroom] <;> rfl
+    cases member <;> simp only [roomLaw, RoomAction.rule, hroom] <;> rfl
   | some r =>
     obtain ⟨A, B, hA, hB, h1, -, hv⟩ := room_split r (hr r hroom)
     have hv0 : c.values 0 = A ++ (num r.members.toNat ++ B) := by
@@ -65,7 +65,7 @@ theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c
       steps_mem [code 27, code 30]
       refine hQ.no ?_ t.extend.extend.extend (by omega)
       have g1 : signer ≠ r.registrar := fun e => g1 (by rw [e])
-      cases member <;> simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, g1, false_and, guard, ite_false] <;> rfl
+      cases member <;> simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, g1, false_and, guard, ite_false] <;> rfl
     simp only [g1, not_true_eq_false, yes_false]
     have t1 := ((t.extend (a := C) (n := 32)).extend (a := P 0) (n := 32)).extend (a := P 0 + 33) (n := 32)
     revert t1
@@ -88,14 +88,14 @@ theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c
         simp only [g2, show 1 % 2 ^ 64 = 1 by omega, yes_false, ite_true, ite_false]
         steps_mem [code 29]
         refine hQ.no ?_ t2 (by omega)
-        simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, mt role.2 g2, false_and, and_false, guard, ite_false]; rfl
+        simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, mt role.2 g2, false_and, and_false, guard, ite_false]; rfl
       have one : ¬ Nat.toU256 1 = 0 := by decide +kernel
       simp only [g2, show 1 % 2 ^ 64 = 1 by omega, yes_true, one, ite_true, ite_false]
       by_cases g3 : r.members.toNat = 2 ^ 64 - 1
       · simp only [g3, yes_true]
         steps_mem [code 28, code 29]
         refine hQ.no ?_ t2 (by omega)
-        simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, show ¬ r.members.toNat + 1 < 2 ^ 64 by omega, and_false, guard, ite_false]; rfl
+        simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, show ¬ r.members.toNat + 1 < 2 ^ 64 by omega, and_false, guard, ite_false]; rfl
       simp only [g3, yes_false]
       steps_mem [code 28, low64 ln]
       refine made_enter t2.free (by omega) ln fun M2 gr hm => ?_
@@ -108,7 +108,7 @@ theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c
       refine hQ.yes (c' := { c with room := some { r with members := r.members + 1 }, role := some now })
         (P := fun j => if j = 1 then f else P j) (f' := f + 64) ?_ (Eq.mp ?_ t4) (by omega)
       · have g1 := UInt64.toNat_inj.1 g1
-        simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, g1, role.1 g2, show r.members.toNat + 1 < 2 ^ 64 by omega,
+        simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, g1, role.1 g2, show r.members.toNat + 1 < 2 ^ 64 by omega,
           and_self, guard, ite_true]; rfl
       · congr 1
         funext i
@@ -122,7 +122,7 @@ theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c
       · simp only [g2, ite_true, yes_true]
         steps_mem [code 25]
         refine hQ.no ?_ t2' (by omega)
-        simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, role.1 g2, ne_eq, not_true_eq_false, and_false, guard, ite_false]; rfl
+        simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, role.1 g2, ne_eq, not_true_eq_false, and_false, guard, ite_false]; rfl
       simp only [g2, show ¬ 0 % 2 ^ 64 = 1 by omega, yes_false, ite_true, ite_false]
       have r32 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
         room_enter (ctx := ctx) (m := M) (n := 32) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
@@ -138,7 +138,7 @@ theorem setRole_enter {room actor : UInt64} {member : Bool} (t : Table m f C P c
       refine hQ.yes (c' := { c with room := some { r with members := r.members - 1 }, role := none })
         (P := fun j => if j = 1 then f else P j) (f' := f + 32) ?_ (Eq.mp ?_ t4) (by omega)
       · have g1 := UInt64.toNat_inj.1 g1
-        simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, g1, ne_eq, mt role.2 g2, not_false_eq_true,
+        simp only [roomLaw, RoomAction.rule, hroom, Option.bind_eq_bind, Option.bind_some, g1, ne_eq, mt role.2 g2, not_false_eq_true,
           and_self, guard, ite_true]; rfl
       · congr 1
         funext i

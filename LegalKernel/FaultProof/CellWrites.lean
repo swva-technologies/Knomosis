@@ -310,21 +310,18 @@ theorem cellDatum_setCell_getCellValue
     simp only [setCell, getCellValue_budget, cellDatum, nat (h_bounds.budget_val a),
       BudgetState.balance_insert, ite_true]
   | room r =>
-    exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _
-      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v hv => by
-      simpa using room_roundtrip v [] (h_bounds.gov_room (r, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+    exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _ Codec.room.ne_nil fun v hv =>
+      Codec.room.decode_encode v (h_bounds.gov_room (r, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | role r a =>
     exact congrArg CellDatum.role (getElem?_writeEntry_self _ _ _
       (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
       simpa using uInt64_roundtrip v [])
   | proposal r n =>
-    exact congrArg CellDatum.proposal (getElem?_writeEntry_self _ _ _
-      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v hv => by
-      simpa using proposal_roundtrip v [] (h_bounds.gov_effect ((r, n), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
+    exact congrArg CellDatum.proposal (getElem?_writeEntry_self _ _ _ Codec.proposal.ne_nil fun v hv =>
+      Codec.proposal.decode_encode v (h_bounds.gov_effect ((r, n), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | vote r n a =>
-    exact congrArg CellDatum.vote (getElem?_writeEntry_self _ _ _
-      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
-      simpa using choice_roundtrip v [])
+    exact congrArg CellDatum.vote (getElem?_writeEntry_self _ _ _ Codec.vote.ne_nil fun v _ =>
+      Codec.vote.decode_encode v ⟨⟩)
   | swapPool =>
     refine congrArg CellDatum.pool ?_
     show writeOption _ (entryCellValue source.swaps.pool) = _

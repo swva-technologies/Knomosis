@@ -397,7 +397,7 @@ def encodeShortAction : Action → Stream
       (encodeShort ua ++ (encodeShort pa ++ (encodeShort d ++ encodeShort seed))))
   | .topUpActionBudget recipient units =>
       20 :: (encodeShort recipient.toNat ++ encodeShort units)
-  | .room a => UInt8.ofNat a.tag :: RoomAction.encodeFields a
+  | .room a => UInt8.ofNat a.tag :: Codec.roomAction.encodeFields a
   | .deal a => UInt8.ofNat a.tag :: encodeShortDeal a
   | .sellBudget units => 32 :: encodeShort units
   | .swap (.order number r amount minOut) => 33 :: (encodeShort number.toNat ++
@@ -488,7 +488,7 @@ def readShortAction : Stream → Option (Action × Stream)
         let (a, s) ← readShortDeal kind s
         return (.deal a, s)
       else
-        let (a, s) ← (RoomAction.decodeFields kind s).toOption
+        let (a, s) ← (Codec.roomAction.decodeFields kind s).toOption
         return (.room a, s)
 
 /-- Read back an action, whatever follows it. -/
@@ -497,7 +497,7 @@ theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsB
     readShortAction (encodeShortAction a ++ rest) = some (a, rest) := by
   cases a with
   | room a =>
-    have h := roomAction_roundtrip a rest hb
+    have h : Codec.roomAction.decodeFields a.tag _ = _ := Codec.roomAction.roundtrip a rest hb
     cases a <;>
       simp only [Governance.RoomAction.tag] at h <;>
       simp [encodeShortAction, readShortAction, Governance.RoomAction.tag, h, Except.toOption]
@@ -542,7 +542,7 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
     fun x => encodeShort_length_le x.toNat 8 x.toNat_lt
   cases a with
   | room a =>
-    have := roomAction_length_le a hb
+    have : _ ≤ 221 := Codec.roomAction.length_le a hb
     simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
   | declareLocalPolicy p =>

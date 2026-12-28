@@ -89,52 +89,14 @@ end Entry
 
 /-! ### The encodings of rooms, swaps and deals -/
 
-/-- The parts of a reading that succeeded. -/
-theorem read_bind {α β : Type} {x : Except DecodeError α} {f : α → Except DecodeError β} {y : β} (h : x.bind f = .ok y) :
-    ∃ a, x = .ok a ∧ f a = .ok y := by
-  cases x with
-  | error => cases h
-  | ok a => exact ⟨a, rfl, h⟩
+export Encoding.Codec (read_bind)
 
-/-- A hash that was read is a hash. -/
-theorem hash_only {l r : Stream} {x : ByteArray} (h : decodeHash l = .ok (x, r)) : x.size = 32 := by
-  obtain ⟨⟨b, s⟩, -, h⟩ := read_bind h
-  dsimp only at h
-  split at h
-  · cases h; assumption
-  · cases h
-
-/-- An amount that was read is one. -/
-theorem amount_only {l r : Stream} {x : Nat} (h : decodeAmount l = .ok (x, r)) : x < 256 ^ 32 := by
-  unfold decodeAmount cborAmountHeadDecode at h
-  split at h
-  · cases h
-  · split at h
-    · cases h
-    · exact natFromBytesLE_lt 32 _ _ _ h
-
-/-- A small amount that was read is one. -/
-theorem small_only {l r : Stream} {x : Nat} (h : decodeSmallAmount l = .ok (x, r)) : x < sizeLimit := by
-  obtain ⟨⟨b, s⟩, -, h⟩ := read_bind h
-  dsimp only at h
-  split at h
-  · cases h; assumption
-  · cases h
+/-- What a codec has to satisfy is what it was built with. -/
+theorem Coded.of {α : Type} (c : Codec α) : @Coded α c.toEncodable c.Fits :=
+  @Coded.mk α c.toEncodable _ c.ne_nil c.decode_encode fun _ _ _ => c.fits
 
 /-- A room. -/
-theorem coded_room : Coded Encoding.Room.fieldsBounded where
-  ne x := by simp [Encodable.encode, cborHeadEncode]
-  back x h := by simpa using room_roundtrip x [] h
-  only l r x h := by
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    cases h
-    exact hash_only h1
+theorem coded_room : Coded Encoding.Room.fieldsBounded := .of Codec.room
 
 /-- A turn. -/
 theorem coded_turn : Coded fun _ : Turn => True where
@@ -143,66 +105,10 @@ theorem coded_turn : Coded fun _ : Turn => True where
   only _ _ _ _ := trivial
 
 /-- A choice. -/
-theorem coded_choice : Coded fun _ : Choice => True where
-  ne x := by simp [Encodable.encode, cborHeadEncode]
-  back x _ := by simpa using choice_roundtrip x []
-  only _ _ _ _ := trivial
-
-/-- Terms that were read are ones. -/
-theorem terms_only {l r : Stream} {x : DealTerms} (h : Encodable.decode l = .ok (x, r)) : DealTerms.fieldsBounded x := by
-  obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-  obtain ⟨⟨_, _⟩, h4, h⟩ := read_bind h
-  cases h
-  exact ⟨hash_only h1, small_only h2, small_only h3, small_only h4⟩
-
-/-- An effect that was read is one. -/
-theorem effect_only {l r : Stream} {x : Effect} (h : Encodable.decode l = .ok (x, r)) : Encoding.Effect.fieldsBounded x := by
-  obtain ⟨⟨n, _⟩, -, h⟩ := read_bind h
-  dsimp only at h
-  split at h
-  · obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    cases h
-    exact hash_only h1
-  · obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    cases h
-    trivial
-  · obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    cases h
-    exact amount_only h1
-  · obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    cases h
-    exact terms_only h1
-  · cases h
+theorem coded_choice : Coded fun _ : Choice => True := .of Codec.vote
 
 /-- A proposal. -/
-theorem coded_proposal : Coded fun p : Proposal => Encoding.Effect.fieldsBounded p.effect where
-  ne x := by cases x with | mk e => cases e <;> simp [Encodable.encode, cborHeadEncode]
-  back x h := by simpa using proposal_roundtrip x [] h
-  only l r x h := by
-    obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
-    cases h
-    exact effect_only h1
+theorem coded_proposal : Coded fun p : Proposal => Encoding.Effect.fieldsBounded p.effect := .of Codec.proposal
 
 /-- A round's four amounts that were read are small. -/
 theorem round_only {l r : Stream} {x : Round} (h : Encodable.decode l = .ok (x, r)) : Encoding.Round.fieldsBounded x := by
@@ -211,7 +117,7 @@ theorem round_only {l r : Stream} {x : Round} (h : Encodable.decode l = .ok (x, 
   obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
   obtain ⟨⟨_, _⟩, h4, h⟩ := read_bind h
   cases h
-  exact ⟨small_only h1, small_only h2, small_only h3, small_only h4⟩
+  exact ⟨Codec.smallAmount.fits h1, Codec.smallAmount.fits h2, Codec.smallAmount.fits h3, Codec.smallAmount.fits h4⟩
 
 /-- The pool. -/
 theorem coded_pool : Coded Encoding.Pool.fieldsBounded where
@@ -223,7 +129,7 @@ theorem coded_pool : Coded Encoding.Pool.fieldsBounded where
     obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
     obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
     cases h
-    exact ⟨round_only h1, amount_only h2, amount_only h3⟩
+    exact ⟨round_only h1, Codec.amount.fits h2, Codec.amount.fits h3⟩
 
 /-- A round's record. -/
 theorem coded_round : Coded fun r : RoundRecord => Encoding.Round.fieldsBounded r.round where
@@ -242,7 +148,7 @@ theorem coded_order : Coded fun o : Order => o.amount < sizeLimit where
   only l r x h := by
     obtain ⟨⟨_, _⟩, h1, h⟩ := read_bind h
     cases h
-    exact small_only h1
+    exact Codec.smallAmount.fits h1
 
 /-- A jury pool. -/
 theorem coded_juryPool : Coded JuryPool.fieldsBounded where
@@ -255,7 +161,7 @@ theorem coded_juryPool : Coded JuryPool.fieldsBounded where
     obtain ⟨⟨_, _⟩, h2, h⟩ := read_bind h
     obtain ⟨⟨_, _⟩, h3, h⟩ := read_bind h
     cases h
-    exact ⟨small_only h1, small_only h2, small_only h3⟩
+    exact ⟨Codec.smallAmount.fits h1, Codec.smallAmount.fits h2, Codec.smallAmount.fits h3⟩
 
 /-- A juror's place. -/
 theorem coded_place : Coded fun _ : Place => True where
@@ -293,7 +199,7 @@ theorem coded_deal : Coded Deal.fieldsBounded where
     obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
     obtain ⟨⟨_, _⟩, -, h⟩ := read_bind h
     cases h
-    exact ⟨terms_only h1, offer_only h2, offer_only h3⟩
+    exact ⟨Codec.dealTerms.fits h1, offer_only h2, offer_only h3⟩
 
 /-! ### A cell -/
 
@@ -373,7 +279,7 @@ theorem Sound.set {es : ExtendedState} (h : ∀ t, Sound es t) (t : CellTag) (v 
     | balance r a =>
       simp only [setCell]
       split
-      · next n _ hd => simp only [Sound, LegalKernel.getBalance_setBalance_same]; exact amount_only hd
+      · next n _ hd => simp only [Sound, LegalKernel.getBalance_setBalance_same]; exact Codec.amount.fits hd
       · exact hc
     | room => exact coded_room.entry_holds _ _ _ hc
     | proposal => exact coded_proposal.entry_holds _ _ _ hc

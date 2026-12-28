@@ -154,7 +154,7 @@ def Event.encode : Event → Stream
   | .room signer a =>
       Encodable.encode (T := Nat) (a.tag - 1) ++
       Encodable.encode (T := Nat) signer.toNat ++
-      RoomAction.encodeFields a
+      Codec.roomAction.encodeFields a
   | .posterPaid poster units =>
       Encodable.encode (T := Nat) 31 ++
       Encodable.encode (T := Nat) poster.toNat ++
@@ -364,7 +364,7 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
   | .ok (n, s₁) =>
     if 25 ≤ n ∧ n ≤ 30 then do
       let (signer, s₂) ← Action.readUInt64Field s₁
-      let (a, s₃) ← RoomAction.decodeFields (n + 1) s₂
+      let (a, s₃) ← Codec.roomAction.decodeFields (n + 1) s₂
       return (.room signer a, s₃)
     else if 35 ≤ n ∧ n ≤ 42 then do
       let (signer, s₂) ← Action.readUInt64Field s₁

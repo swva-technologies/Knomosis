@@ -65,7 +65,7 @@ theorem balance_written {id : Nat} {r : ResourceId} {x : ActorId} (ha : (∃ a, 
     obtain ⟨a, h⟩ | ⟨a, h⟩ := ha <;> rw [h] <;> cases a <;> exact of_decide_eq_true rfl
   refine (List.mem_append.1 (law_cells (id := id) hk ▸ hb)).resolve_right fun hr => ?_
   obtain ⟨a, h⟩ | ⟨a, h⟩ := ha <;> rw [h] at hr
-  · cases a <;> simp [Action.readCells, RoomAction.readCells] at hr
+  · cases a <;> simp [Action.readCells, RoomAction.readCells, Governance.RoomAction.reads, roomCell] at hr
   · cases a <;> simp [Action.readCells, DealAction.readCells] at hr
 
 /-- So where those that it writes have values, it holds an amount. -/
@@ -126,7 +126,7 @@ theorem laws_reply {env : Env} {cs : Nat → Raw × Bytes} {n : Nat} {tag : Nat 
   cases h : st.action with
   | room a =>
     have hkind : kindOf st.action = a.tag := by rw [h]; cases a <;> rfl
-    have hfields : fieldsOf st.action = Encoding.RoomAction.encodeFields a := by rw [h]; rfl
+    have hfields : fieldsOf st.action = Encoding.Codec.roomAction.encodeFields a := by rw [h]; rfl
     rw [hkind, hfields] at Q
     refine StepLaws.room_answers h Q hv hn hpos (by rwa [h] at hw) O hsize
       (balance_amount (.inl ⟨a, h⟩)) fun room k x e p hp => effects room k x (h.trans (congrArg _ e)) p hp

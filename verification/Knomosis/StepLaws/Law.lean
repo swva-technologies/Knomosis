@@ -90,12 +90,12 @@ theorem room_values {st : LedgerAction} {a : RoomAction} (ha : st.action = .room
   simp only [admissionCells, ha, Action.writeCells, Action.readCells] at ht
   cases a with
   | enact room k x =>
-    cases x <;> simp only [RoomAction.writeCells, RoomAction.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht <;>
+    cases x <;> simp only [RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell, RoomAction.readCells, RoomAction.reads, List.map_cons, List.map_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, false_or] at ht <;>
       casesm* _ ∨ _ <;> subst_vars <;> first
         | exact ⟨by simp [CellTag.kindIndex, RoomAction.tag], entry_bytes _⟩
         | exact absurd hk (by simp [CellTag.kindIndex])
   | _ =>
-    simp only [RoomAction.writeCells, RoomAction.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht
+    simp only [RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell, RoomAction.readCells, RoomAction.reads, List.map_cons, List.map_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, false_or] at ht
     casesm* _ ∨ _ <;> subst_vars <;> first
       | exact ⟨by simp [CellTag.kindIndex], entry_bytes _⟩
       | exact absurd hk (by simp [CellTag.kindIndex])
@@ -108,15 +108,15 @@ theorem room_unnamed {st : LedgerAction} {a : RoomAction} (ha : st.action = .roo
   | 0 | 1 | 2 | 3 =>
     cases a with
     | enact room k x =>
-      cases x <;> simp [RoomAction.writeCells, RoomAction.readCells, CellTag.kindIndex, roomCellsOf, RoomCells.values, cellBytes] at h ⊢
-    | _ => simp [RoomAction.writeCells, RoomAction.readCells, CellTag.kindIndex, roomCellsOf, RoomCells.values, cellBytes] at h ⊢
+      cases x <;> simp [RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell, RoomAction.readCells, RoomAction.reads, CellTag.kindIndex, roomCellsOf, RoomCells.values, cellBytes] at h ⊢ <;> rfl
+    | _ => simp [RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell, RoomAction.readCells, RoomAction.reads, CellTag.kindIndex, roomCellsOf, RoomCells.values, cellBytes] at h ⊢ <;> rfl
   | m + 4 =>
     simp only [RoomCells.values]
     split
     · next hm =>
       subst hm
       cases a with
-      | enact room k x => cases x <;> first | rfl | exact absurd rfl (h (.deal (treasuryOf room, k)) (by simp [RoomAction.writeCells]))
+      | enact room k x => cases x <;> first | rfl | exact absurd rfl (h (.deal (treasuryOf room, k)) (by simp [RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell]))
       | _ => rfl
     · rfl
 
@@ -164,7 +164,7 @@ theorem deals_once {st : LedgerAction} (hs : (∃ a, st.action = .room a) ∨ �
   obtain ⟨a, ha⟩ | ⟨a, ha⟩ := hs
   · simp only [admissionCells, ha, Action.writeCells, Action.readCells] at h h'
     rcases a with _ | _ | _ | _ | _ | ⟨room, k, _ | _ | _ | _⟩ <;>
-      simp only [RoomAction.writeCells, RoomAction.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h h' <;>
+      simp only [RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell, RoomAction.readCells, RoomAction.reads, List.map_cons, List.map_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, false_or] at h h' <;>
       casesm* _ ∨ _ <;> subst_vars <;> first | rfl | (simp [CellTag.kindIndex] at hk e)
   · replace h := deal_cell ha h (by omega)
     replace h' := deal_cell ha h' (by omega)
@@ -218,7 +218,7 @@ theorem balance_canon {v : List UInt8} {x : Nat} (h : amountOf v = some x) : ∃
   unfold amountOf at h
   split at h
   · next k e =>
-    have hk := amount_only e
+    have hk := Codec.amount.fits e
     refine ⟨k, hk, ?_⟩
     unfold decodeAmount cborAmountHeadDecode at e
     split at e
@@ -496,7 +496,7 @@ theorem kept_unfit {V B : Prop} {st : LedgerAction} {position : Nat} (h : ¬ (V 
 
 /-- **A room action, from the call to the answer.** -/
 theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} {a : RoomAction} {position : Nat} (ha : st.action = .room a)
-    (h : Question ctx.toCallContext a.tag (Encoding.RoomAction.encodeFields a) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
+    (h : Question ctx.toCallContext a.tag (Encoding.Codec.roomAction.encodeFields a) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
     (hpos : position < 2 ^ 64) (hf : RoomAction.fieldsBounded a) (O : Opens cs n read (admissionCells st) u)
     (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (hb : B → ∀ r x, .balance r x ∈ admissionCells st → ∀ v, read (.balance r x) = some v → Canon (.balance r x) v)
@@ -535,7 +535,7 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
       room_fits sound _ _ ?_, ?_⟩
     · intro room k x hx p hp
       have hm : CellTag.proposal room k ∈ admissionCells st := by
-        rw [admissionCells, ha, hx]; cases x <;> simp [Action.writeCells, RoomAction.writeCells]
+        rw [admissionCells, ha, hx]; cases x <;> simp [Action.writeCells, RoomAction.writeCells, RoomAction.writes, RoomAction.payment?, roomCell]
       obtain ⟨i, hi, e⟩ := O.all _ hm
       have h1 := hv i hi (by rw [e]; simp [CellTag.kindIndex])
       rw [e] at h1

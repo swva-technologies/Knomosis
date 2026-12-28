@@ -41,7 +41,7 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
     have hz : (c.values 0).length = 0 := room_empty.2 hroom
     steps_mem [code 305, code 42, code 25, hp0, hp2, hlen0, hz]
     refine hQ.no ?_ t.extend.extend.extend (by omega)
-    simp only [roomLaw, hroom]; rfl
+    simp only [roomLaw, RoomAction.rule, hroom]; rfl
   | some r =>
   cases hprop : c.proposal with
   | none =>
@@ -49,7 +49,7 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
     have hz2 : (c.values 2).length = 0 := proposal_empty.2 hprop
     steps_mem [code 305, code 42, code 25, hp0, hp2, hlen0, hlen2, hz, hz2, zero_test hl0]
     refine hQ.no ?_ t.extend.extend.extend.extend (by omega)
-    simp only [roomLaw, hroom, hprop]; rfl
+    simp only [roomLaw, RoomAction.rule, hroom, hprop]; rfl
   | some p =>
     obtain ⟨A, B, hA, -, -, h9, hv⟩ := room_split r (hr r hroom)
     have hv0 : c.values 0 = A ++ (num r.members.toNat ++ B) := by
@@ -76,7 +76,7 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
       show ¬ e + 108 < e + 108 - 108 by omega, show ¬ e + 108 - 9 < e + 108 - 108 by omega, not_false_eq_true, yes_not, wo, zero_test]
     have no (g : ¬ (signer = r.steward ∧ p.outcome = .pending ∧ p.effect.cancellable)) :
         roomLaw now signer c (.cancelProposal room proposal) = none := by
-      simp only [roomLaw, hroom, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
+      simp only [roomLaw, RoomAction.rule, hroom, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
     by_cases g1 : signer.toNat = r.steward.toNat
     on_goal 2 =>
       simp only [g1, not_false_eq_true, not_true_eq_false, ite_true, ite_false]
@@ -100,7 +100,7 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
     simp only [g3, not_false_eq_true, ite_true]
     have g3 : p.effect.cancellable := by simpa using mt effectTag_one.2 g3
     refine hQ.yes (c' := { c with proposal := some { p with outcome := .cancelled } }) (P := P) (f' := f) ?_ ?_ (by omega)
-    · simp only [roomLaw, hroom, hprop, Option.bind_eq_bind, Option.bind_some, g1, outcome_zero.1 g2, g3, and_self, guard, ite_true]; rfl
+    · simp only [roomLaw, RoomAction.rule, hroom, hprop, Option.bind_eq_bind, Option.bind_some, g1, outcome_zero.1 g2, g3, and_self, guard, ite_true]; rfl
     rw [show RoomCells.values _ = upd c.values 2 (Encodable.encode p.effect ++ nums ((tally p).set 11 2)) from funext fun i => by
       match i with
       | 2 => exact proposal_bytes _
