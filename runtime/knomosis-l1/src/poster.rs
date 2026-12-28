@@ -14,12 +14,14 @@
 //!
 //! The next period's turns have holders only if somebody shows the inbox, in
 //! this one, the block whose randomness is drawn for it.  The poster does, once
-//! that block is a turn old and L1 no longer replaces it.
+//! that block is a turn old and L1 no longer replaces it, unless another seat
+//! was first.
 
 use knomosis_action::key::ActionKey;
 use knomosis_blob::BlobProver;
 use knomosis_kernel_process::peers::Promise;
 use knomosis_kernel_process::wire::SLOT_BYTES;
+use sha3::{Digest, Keccak256};
 
 use crate::inbox::{
     call_data, word, Address, Inbox, CLOSING_BLOCKS, DRAW_BLOCK, PERIOD_TURNS, TURN_BLOCKS,
@@ -36,6 +38,10 @@ const DRAW_PATIENCE_BLOCKS: u64 = 10 * TURN_BLOCKS;
 /// The block of a period that the draw for the next one is sent at.  The block
 /// that draws is a turn old then, and L1 does not replace it.
 const DRAW_FROM: u64 = DRAW_BLOCK + TURN_BLOCKS;
+
+/// Over how many turns the seats spread their draws.  The first one is
+/// enough, and every other in the same block pays for nothing.
+const DRAW_TURNS: u8 = 16;
 
 /// More gas than a draw, a posting or a relayed batch uses.  In its first 32
 /// days the inbox fills its rings, and every record is a new storage slot, for
@@ -122,6 +128,17 @@ impl Poster {
         promises
     }
 
+    /// The block of the period before `period` in which this seat draws for
+    /// it, if nobody has.  Another seat goes first each time.
+    #[must_use]
+    pub fn draws_at(&self, period: u64) -> u64 {
+        let lot = Keccak256::new()
+            .chain_update(self.address())
+            .chain_update(period.to_be_bytes())
+            .finalize();
+        DRAW_FROM + u64::from(lot[0] % DRAW_TURNS) * TURN_BLOCKS
+    }
+
     /// Do what is due at the block `head`: post what was promised in the turn
     /// before the open one, if that is not on L1, or draw for the next
     /// period.  Returns whether nothing is left to do.
@@ -149,12 +166,14 @@ impl Poster {
         }
         let period_blocks = PERIOD_TURNS * TURN_BLOCKS;
         let next = head / period_blocks + 1;
-        let late = head % period_blocks;
-        if late >= DRAW_FROM && inbox.draw(next)? == [0; 32] {
-            let doublings = (late - DRAW_FROM) / DRAW_PATIENCE_BLOCKS;
-            let call = inbox.drawing(next - 1)?;
-            self.send(inbox, Due::Draw(next), call, 0, &[], doublings)?;
-            return Ok(false);
+        let late = (head % period_blocks).checked_sub(self.draws_at(next));
+        if let Some(late) = late {
+            if inbox.draw(next)? == [0; 32] {
+                let doublings = late / DRAW_PATIENCE_BLOCKS;
+                let call = inbox.drawing(next - 1)?;
+                self.send(inbox, Due::Draw(next), call, 0, &[], doublings)?;
+                return Ok(false);
+            }
         }
         Ok(true)
     }

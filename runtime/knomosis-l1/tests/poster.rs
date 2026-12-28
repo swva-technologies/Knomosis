@@ -11,6 +11,7 @@
 
 mod common;
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use common::{Chain, ADDRESS};
@@ -132,7 +133,17 @@ fn a_poster_draws_for_the_next_period() {
     let inbox = common::serve(&chain, dir.path()).inbox;
     let mut poster = Poster::new(seat());
     let period = PERIOD_TURNS * TURN_BLOCKS;
-    let first = DRAW_BLOCK + TURN_BLOCKS;
+    let [first, second] = [1, 2].map(|next| poster.draws_at(next));
+    // The seats do not all draw at once, and nobody before L1 has settled on
+    // the block.
+    let at = |key: u8| {
+        let key = ActionKey::from_private_bytes(&[key; 32]).unwrap();
+        Poster::new(key).draws_at(1)
+    };
+    let all: BTreeSet<_> = (1..100).map(at).collect();
+    let turns = (1..17).map(|turn| DRAW_BLOCK + turn * TURN_BLOCKS);
+    assert_eq!(all, turns.collect());
+    let doublings = |late: u64| u32::try_from(late / 300).unwrap();
     let mut sent_at = |head: u64| {
         chain.lock().unwrap().head = head;
         poster.tend(&inbox, None, head).unwrap();
@@ -149,10 +160,16 @@ fn a_poster_draws_for_the_next_period() {
     assert_eq!(sent_at(first), [draw(0, 0)]);
     assert!(sent_at(first + 299).is_empty());
     assert_eq!(sent_at(first + 300), [draw(0, 1)]);
-    assert_eq!(sent_at(period - 1), [draw(0, 4)]);
+    assert_eq!(
+        sent_at(period - 1),
+        [draw(0, doublings(period - 1 - first))]
+    );
     // The same call is due again in the next period.
     chain.lock().unwrap().nonce = 1;
-    assert_eq!(sent_at(period + first), [draw(1, 0)]);
+    assert_eq!(
+        sent_at(2 * period - 1),
+        [draw(1, doublings(period - 1 - second))]
+    );
     chain.lock().unwrap().drawn = true;
-    assert!(sent_at(2 * period + first).is_empty());
+    assert!(sent_at(3 * period - 1).is_empty());
 }
