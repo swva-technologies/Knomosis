@@ -984,6 +984,7 @@ the client must drain.
 | `14` withdrawal | a withdrawal's number (u64) | the call of `withdrawWithProof` (§13.3) that has L1 pay it, in hex |
 | `15` made | a withdrawal's number (u64) | the withdrawals from that one on whose turns are settled, at most 256: each the six words of the bridge's `PendingWithdrawal` (§13.3), in hex |
 | `16` owed | an account (u64, 0 for none), how many payments to leave out (u64), the account's owner (20 bytes), then deposits, each a turn (u64), its slot there (u64), and the action, a length (u32) and its bytes in the short form | the root of the last settled state in hex, then a line for each of the next 32 payments of the exit (§13.4), or none if there are no more; those for deposits come last: `balance`, `budget`, `order`, `deal` or `deposit`, the resource, the amount, and the bridge's whole call in hex, with spaces between |
+| `17` outlook | CBE `SignedAction`, whose signature may be 65 zero bytes | whether it would run now, as JSON (below) |
 
 A reply is one status byte, then UTF-8 text: `0` success, `1` refused,
 `2` malformed request, `3` not now: no action can be placed, or the events
@@ -991,6 +992,21 @@ asked for are still being worked out.  A refused submission's text is
 `NonceSpent`, `InsufficientBudget`, `PastLimits` (§10.2.2), `FalseDraw` (§5.1) or `NotAdmissible`, or, with
 status `3`, `NoTurnOpen`, `TurnFull` or `RelayOnly`.  A request frame longer
 than 512 KiB ends the process with exit 1.
+
+**Whether an action would run.**  `outlook` runs nothing and logs nothing
+(`LegalKernel/Runtime/Question.lean`).  Its answer is
+`{"runs", "turn", "charge", "conditions"}`: whether every condition holds, the
+open turn, and what the action would be charged, in budget units.  A condition is `{"name", "text", "holds", "values", "change"}`: the name of
+one check of the ledger, its sentence in English, whether it holds, the values
+that it compares, each `{"label", "value"}` with a decimal string or `null` for
+something that never happened, and the values with which it would hold, empty if
+it does or if no single value does it.  `question_right` proves that `runs`, for
+an action whose signature is good, says what running it then does.  While no turn is open to the action, the reply is that of a submission: status
+`3` with `NoTurnOpen` or `TurnFull`.  An action that has to be relayed needs no
+open turn, and is answered as if a relayer had sent it.  Of a kind that the
+ledger does not take, the only condition given is `takesIt`.  The signature is not
+judged, so whoever is about to sign can ask first, with 65 zero bytes in its
+place.
 
 **Following L1.**  `follow` gives the process everything L1 has of a turn
 before a slot (`LegalKernel/Runtime/Follow.lean`).  When a turn opens that
@@ -1675,8 +1691,10 @@ offset  size  field
 ```
 
 With 2 in the first byte the other 8 are a withdrawal's number: the host then
-sends one `WITHDRAWAL` frame and closes the connection.  Everybody else gets
-frames until they leave:
+sends one `WITHDRAWAL` frame and closes the connection.  With 3 they are the
+length of a CBE `SignedAction`, at most 2,048, whose bytes follow; its signature
+may be 65 zero bytes.  The host then sends one `OUTLOOK` frame and closes the
+connection.  Everybody else gets frames until they leave:
 
 ```text
 offset  size  field
@@ -1694,6 +1712,7 @@ offset  size  field
 | `2` | `BACK` | forget everything after it; what replaces it follows | empty |
 | `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes), 0 if nobody can post in it.  Live streams alone have it: at their start and whenever it changes |
 | `4` | `WITHDRAWAL` | the withdrawal's number, in place of an entry | the call that has L1 pay it (§13.3); empty while no settled period has it |
+| `5` | `OUTLOOK` | 0, in place of an entry | whether the action would run now, as JSON (§8.2); empty if the bytes are no action |
 
 An event is a CBE uint head with its constructor tag, then its fields in
 declaration order (`LegalKernel/Encoding/Event.lean`; tags in §5.3).  Tag 11

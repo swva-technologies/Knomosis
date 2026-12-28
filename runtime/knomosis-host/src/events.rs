@@ -52,6 +52,7 @@ trait Log: Send + Sync {
     fn changes(&self) -> u64;
     fn wait_change(&self, seen: u64, timeout: Duration) -> bool;
     fn withdrawal(&self, id: u64) -> Result<Option<Vec<u8>>, KernelProcessError>;
+    fn outlook(&self, action: &[u8]) -> Result<Option<String>, KernelProcessError>;
 }
 
 /// The kernel is shared with the host's other threads.
@@ -67,6 +68,9 @@ impl Log for Arc<KernelProcess> {
     }
     fn withdrawal(&self, id: u64) -> Result<Option<Vec<u8>>, KernelProcessError> {
         KernelProcess::withdrawal(self, id)
+    }
+    fn outlook(&self, action: &[u8]) -> Result<Option<String>, KernelProcessError> {
+        KernelProcess::outlook(self, action)
     }
 }
 
@@ -367,6 +371,10 @@ fn subscriber<L: Log>(source: &Source<L>, peer: &TcpStream) -> Result<(), ServeE
             let call = source.log.withdrawal(id)?.unwrap_or_default();
             Ok(Frame::Withdrawal { id, call }.write(&mut &*peer)?)
         }
+        Opening::Outlook { action } => {
+            let answer = source.log.outlook(&action)?.unwrap_or_default();
+            Ok(Frame::Outlook { answer }.write(&mut &*peer)?)
+        }
     }
 }
 
@@ -376,7 +384,7 @@ mod tests {
         subscriber, Events, EventsRequest, Frame, KernelProcessError, Log, LogPoint, LoggedEvents,
         Scope, Source, Subscribe, TcpListener, MAX_EVENT_ENTRIES,
     };
-    use knomosis_event_stream::withdrawal_call;
+    use knomosis_event_stream::{outlook, withdrawal_call};
     use knomosis_kernel_process::peers::HolderRequest;
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
@@ -458,21 +466,27 @@ mod tests {
         fn withdrawal(&self, id: u64) -> Result<Option<Vec<u8>>, KernelProcessError> {
             Ok((id == 7).then(|| vec![5, 6]))
         }
+
+        fn outlook(&self, action: &[u8]) -> Result<Option<String>, KernelProcessError> {
+            Ok((action == [7]).then(|| "{}".to_owned()))
+        }
     }
 
-    /// Whoever asks about a withdrawal gets one frame.
+    /// Whoever asks about a withdrawal or an action gets one frame.
     #[test]
-    fn a_withdrawal_is_asked_for() {
+    fn questions_get_one_frame() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let host = listener.local_addr().unwrap();
         let answers = std::thread::spawn(move || {
             let source = source(&[(&[], 0)]);
-            for _ in 0..2 {
+            for _ in 0..4 {
                 subscriber(&source, &listener.accept().unwrap().0).unwrap();
             }
         });
         assert_eq!(withdrawal_call(host, 7).unwrap(), Some(vec![5, 6]));
         assert_eq!(withdrawal_call(host, 8).unwrap(), None);
+        assert_eq!(outlook(host, &[7]).unwrap().as_deref(), Some("{}"));
+        assert_eq!(outlook(host, &[8]).unwrap(), None);
         answers.join().unwrap();
     }
 

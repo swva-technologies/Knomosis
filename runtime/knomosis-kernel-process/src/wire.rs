@@ -267,6 +267,10 @@ impl ConfirmedRequest {
     }
 }
 
+/// The kind of request that asks whether the action behind it would run now.  The
+/// text of an [`Status::Ok`] is its conditions as JSON.
+pub const OUTLOOK: u8 = 17;
+
 /// The question which call has L1 pay a withdrawal.  The text of an
 /// [`Status::Ok`] is the call in hex; the question is refused while no settled
 /// period has the withdrawal.

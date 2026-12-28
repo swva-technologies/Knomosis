@@ -153,6 +153,7 @@ import LegalKernel.Test.FaultProof.Cell
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Governance.State
 import LegalKernel.Test.Deals.Laws
+import LegalKernel.Test.Checks.Sentences
 import LegalKernel.Test.Swaps.Rounds
 import LegalKernel.Test.FaultProof.Smt
 import LegalKernel.Test.FaultProof.StateRoot

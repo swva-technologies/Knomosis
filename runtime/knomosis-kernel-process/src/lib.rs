@@ -38,7 +38,7 @@ use std::time::Duration;
 use wire::{
     ConfirmedRequest, Events, EventsRequest, FollowRequest, Followed, MadeRequest, OwedRequest,
     PostingRequest, RelayRequest, Reply, RootsRequest, SettleRequest, Status, StepsRequest,
-    WireError, WithdrawalRequest, MAX_REQUEST_BYTES, SUBMIT,
+    WireError, WithdrawalRequest, MAX_REQUEST_BYTES, OUTLOOK, SUBMIT,
 };
 
 /// How long the child may take over one request.
@@ -436,6 +436,26 @@ impl KernelProcess {
             Status::Malformed | Status::Busy => {
                 Err(KernelProcessError::Protocol("no answer about a withdrawal"))
             }
+        }
+    }
+
+    /// Ask what the ledger asks of an action, whose signature may be 65 zero
+    /// bytes: its conditions as JSON, or `None` if the bytes are no action.
+    ///
+    /// # Errors
+    ///
+    /// No turn is open to the action now, or the child failed; the next question
+    /// starts another.
+    pub fn outlook(&self, action: &[u8]) -> Result<Option<String>, KernelProcessError> {
+        let payload = [&[OUTLOOK], action].concat();
+        let reply = self.with_state(|state| self.exchange(state, &payload))?;
+        match reply.status {
+            Status::Ok => Ok(Some(reply.text)),
+            Status::Malformed => Ok(None),
+            Status::Busy => Err(KernelProcessError::Protocol(
+                "no turn is open to the action",
+            )),
+            Status::Refused => Err(KernelProcessError::Protocol("no answer about an action")),
         }
     }
 

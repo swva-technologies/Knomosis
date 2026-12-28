@@ -195,6 +195,7 @@ import LegalKernel.Runtime.History
 import LegalKernel.Runtime.Follow
 import LegalKernel.Runtime.Disputed
 import LegalKernel.Runtime.LogQuery
+import LegalKernel.Runtime.Question
 import LegalKernel.Runtime.Serve
 import LegalKernel.Runtime.CommittedState
 import LegalKernel.Runtime.Withdrawal
@@ -292,6 +293,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.70"
+def kernelVersion : String := "0.14.71"
 
 end LegalKernel

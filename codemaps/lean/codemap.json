@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "8fe2f7a633b6b51b32627e23ecb85c84a26626a4e0f0ede344391d73f017de8e"
+    "source_digest": "48474995a880153c1918eff8e20bb4c92c7c519bf01e110d09b1173bfb174c62"
   },
   "summary": {
-    "module_count": 485,
-    "declaration_count": 7928
+    "module_count": 492,
+    "declaration_count": 8031
   },
   "modules": [
     {
@@ -172,13 +172,13 @@
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 278,
+          "line": 279,
           "called": []
         },
         {
           "kind": "def",
           "name": "kernelVersion",
-          "line": 294,
+          "line": 295,
           "called": [
             "LegalKernel"
           ]
@@ -7130,6 +7130,1095 @@
             "isLowS",
             "secp256k1HalfOrder",
             "secp256k1Order"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Checks.Action",
+      "path": "LegalKernel/Checks/Action.lean",
+      "declaration_count": 25,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 27,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Checks",
+          "line": 28,
+          "called": [
+            "BridgeAdmissibleWith",
+            "LegalKernel.Authority",
+            "LegalKernel.Bridge",
+            "LegalKernel.Runtime",
+            "RuntimeConfig",
+            "Turn",
+            "apply_bridge_admissible_with_budget_eq_some_iff",
+            "runtimeStep",
+            "treasuryOf"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "ActionCheck",
+          "line": 36,
+          "called": [
+            "ActorId",
+            "Amount",
+            "Nonce",
+            "ResourceId",
+            "Turn",
+            "bytes",
+            "keyLength",
+            "next",
+            "payee",
+            "room",
+            "trueDraw",
+            "yes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ActionCheck.holds",
+          "line": 80,
+          "called": [
+            "ActionCheck",
+            "bytes",
+            "compressedKeySize",
+            "keyLength",
+            "next",
+            "room",
+            "trueDraw",
+            "yes"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ActionCheck.said",
+          "line": 95,
+          "called": [
+            "ActionCheck",
+            "Said",
+            "keyLength",
+            "trueDraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ActionCheck.near",
+          "line": 140,
+          "called": [
+            "ActionCheck",
+            "next",
+            "room"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ActionCheck.answer",
+          "line": 151,
+          "called": [
+            "ActionCheck",
+            "Answer"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "payChecks",
+          "line": 156,
+          "called": [
+            "ActionCheck",
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "State",
+            "amount",
+            "getBalance",
+            "payee",
+            "setBalance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "creditChecks",
+          "line": 161,
+          "called": [
+            "ActionCheck",
+            "ResourceId",
+            "State",
+            "getBalance",
+            "setBalance"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "moneyChecks",
+          "line": 167,
+          "called": [
+            "Action",
+            "ActionCheck",
+            "ActorId",
+            "State",
+            "amount",
+            "creditChecks",
+            "credits",
+            "freezeResource",
+            "getBalance",
+            "payChecks",
+            "payee",
+            "room",
+            "transfer",
+            "units",
+            "weiPerBudgetUnit",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "gateChecks",
+          "line": 187,
+          "called": [
+            "ActionCheck",
+            "ExtendedState",
+            "LedgerAction",
+            "balance",
+            "budgetCreditFits",
+            "budgetSold",
+            "creditBudgets",
+            "keyLength",
+            "topUpGate",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "kindCheck",
+          "line": 199,
+          "called": [
+            "ActionCheck",
+            "LedgerAction",
+            "RuntimeConfig",
+            "bulkTags",
+            "cfg"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "consentChecks",
+          "line": 204,
+          "called": [
+            "ActionCheck",
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "Turn",
+            "cfg",
+            "expectsNonce",
+            "kindCheck",
+            "limits",
+            "localPolicyPermits",
+            "signed",
+            "terms"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "lawAnswers",
+          "line": 216,
+          "called": [
+            "Action",
+            "ActorId",
+            "Answer",
+            "DealCheck.answer",
+            "ExtendedState",
+            "RoomCheck.answer",
+            "SwapCheck.answer",
+            "Turn",
+            "answer",
+            "dealChecks",
+            "openDealChecks",
+            "reserveOf",
+            "room",
+            "roomChecks",
+            "swapChecks",
+            "terms",
+            "treasuryOf"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "takenAnswers",
+          "line": 232,
+          "called": [
+            "ActionCheck.answer",
+            "Answer",
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "cfg",
+            "consentChecks",
+            "gateChecks",
+            "lawAnswers",
+            "moneyChecks"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "actionAnswers",
+          "line": 241,
+          "called": [
+            "Answer",
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "answer",
+            "cfg",
+            "kindCheck",
+            "takenAnswers"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "payChecks_iff",
+          "line": 248,
+          "called": [
+            "ActionCheck.holds",
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "State",
+            "amount",
+            "payChecks",
+            "payee"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "creditChecks_iff",
+          "line": 253,
+          "called": [
+            "ActionCheck.holds",
+            "ResourceId",
+            "State",
+            "creditChecks",
+            "only"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "moneyChecks_iff",
+          "line": 262,
+          "called": [
+            "Action",
+            "Action.toTransition",
+            "ActionCheck.holds",
+            "ActorId",
+            "State",
+            "burn",
+            "cases",
+            "creditChecks_iff",
+            "deposit",
+            "depositWithFee",
+            "distributeOthers",
+            "freezeResource",
+            "mint",
+            "moneyChecks",
+            "next",
+            "only",
+            "payChecks_iff",
+            "proportionalDilute",
+            "reward",
+            "room",
+            "split",
+            "transfer",
+            "withdraw"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "gateChecks_iff",
+          "line": 286,
+          "called": [
+            "ActionCheck.holds",
+            "ExtendedState",
+            "LedgerAction",
+            "balance",
+            "budgetSold",
+            "cases",
+            "creditBudgets",
+            "gateChecks",
+            "nextBudgets",
+            "registeredKeyFits",
+            "split",
+            "topUpGate",
+            "widthGate",
+            "widthGateAt",
+            "withdrawalIdFits"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "lawAnswers_iff",
+          "line": 301,
+          "called": [
+            "Action",
+            "ActionCheck.answer",
+            "ActionCheck.holds",
+            "ActorId",
+            "Answer.of",
+            "DealCheck.answer",
+            "ExtendedState",
+            "RoomCheck.answer",
+            "SwapCheck.answer",
+            "Turn",
+            "cases",
+            "dealChecks_iff",
+            "lawAnswers",
+            "nextDeals",
+            "nextGovernance",
+            "nextSwaps",
+            "only",
+            "openDealChecks_iff",
+            "room",
+            "roomChecks_iff",
+            "split",
+            "swapChecks_iff"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SignatureGood",
+          "line": 326,
+          "called": [
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "cfg",
+            "limits",
+            "signed",
+            "signingInput"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "consentChecks_iff",
+          "line": 334,
+          "called": [
+            "ActionCheck.holds",
+            "AdmissibleWith",
+            "Authentic",
+            "BridgeAdmissibleWith",
+            "ExtendedState",
+            "LedgerAction",
+            "LedgerAction.depositId?",
+            "RuntimeConfig",
+            "SignatureGood",
+            "Turn",
+            "cases",
+            "cfg",
+            "consentChecks",
+            "deposited",
+            "kindCheck",
+            "limits",
+            "limitsGate",
+            "signed",
+            "terms"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "actionAnswers_iff",
+          "line": 348,
+          "called": [
+            "ExtendedState",
+            "LedgerAction",
+            "RuntimeConfig",
+            "actionAnswers",
+            "answer",
+            "cfg",
+            "consentChecks",
+            "kindCheck",
+            "next",
+            "only",
+            "split",
+            "takenAnswers"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runs_iff_answers",
+          "line": 361,
+          "called": [
+            "ActionCheck.answer",
+            "Answer.of",
+            "Checks",
+            "ExtendedState",
+            "LedgerAction",
+            "LegalKernel",
+            "RuntimeConfig",
+            "SignatureGood",
+            "actionAnswers",
+            "actionAnswers_iff",
+            "apply_bridge_admissible_with_budget_eq_some_iff",
+            "cfg",
+            "consentChecks_iff",
+            "gateChecks_iff",
+            "lawAnswers_iff",
+            "moneyChecks_iff",
+            "only",
+            "runtimeStep",
+            "signed",
+            "takenAnswers"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Checks.Deals",
+      "path": "LegalKernel/Checks/Deals.lean",
+      "declaration_count": 12,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Checks",
+          "line": 22,
+          "called": [
+            "LegalKernel.Bridge",
+            "Turn",
+            "courtActor"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "DealCheck",
+          "line": 29,
+          "called": [
+            "ActorId",
+            "Amount",
+            "PoolId",
+            "ResourceId",
+            "Turn",
+            "accepted",
+            "amount",
+            "appealed",
+            "appellant",
+            "drawn",
+            "due",
+            "next",
+            "opened",
+            "pay",
+            "payee",
+            "place",
+            "places",
+            "pool",
+            "result",
+            "seats",
+            "side",
+            "start",
+            "taken"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "DealCheck.holds",
+          "line": 139,
+          "called": [
+            "DealCheck",
+            "accepted",
+            "amount",
+            "appealed",
+            "appellant",
+            "courtActor",
+            "dayTurns",
+            "drawn",
+            "due",
+            "holder",
+            "juryTurns",
+            "next",
+            "opened",
+            "pay",
+            "payee",
+            "place",
+            "places",
+            "pool",
+            "result",
+            "seats",
+            "side",
+            "standingTurns",
+            "start",
+            "taken"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "DealCheck.said",
+          "line": 192,
+          "called": [
+            "DealCheck",
+            "Said",
+            "accepted",
+            "drawn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "DealCheck.near",
+          "line": 314,
+          "called": [
+            "DealCheck",
+            "amount",
+            "appellant",
+            "dayTurns",
+            "drawn",
+            "due",
+            "juryTurns",
+            "next",
+            "pay",
+            "payee",
+            "place",
+            "pool"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "DealCheck.answer",
+          "line": 337,
+          "called": [
+            "Answer",
+            "DealCheck"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "openDealChecks",
+          "line": 340,
+          "called": [
+            "DealCheck",
+            "DealState",
+            "DealTerms",
+            "Turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ballotChecks",
+          "line": 346,
+          "called": [
+            "ActorId",
+            "Amount",
+            "Deal",
+            "DealCheck",
+            "DealId",
+            "JuryRound",
+            "Place",
+            "PoolId",
+            "ResourceId",
+            "Turn",
+            "drawTurns",
+            "drawn",
+            "jurySize",
+            "pay",
+            "pick",
+            "place",
+            "pool",
+            "random"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "dealChecks",
+          "line": 359,
+          "called": [
+            "ActorId",
+            "DealAction",
+            "DealCheck",
+            "DealState",
+            "Turn",
+            "accept",
+            "accepted",
+            "appellant",
+            "ballot",
+            "ballotChecks",
+            "bond",
+            "deposit",
+            "offer",
+            "openDealChecks",
+            "pay",
+            "payee",
+            "place",
+            "pool",
+            "random",
+            "side"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "openDealChecks_iff",
+          "line": 423,
+          "called": [
+            "DealCheck.holds",
+            "DealState",
+            "DealState.openDeal",
+            "DealTerms",
+            "DealTerms.valid",
+            "Turn",
+            "guard_isSome",
+            "openDealChecks"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "dealChecks_iff",
+          "line": 430,
+          "called": [
+            "ActorId",
+            "Checks",
+            "DealAction",
+            "DealAction.apply",
+            "DealCheck.holds",
+            "DealState",
+            "DealState.pool?",
+            "LegalKernel",
+            "Place.free",
+            "Place.sits",
+            "Turn",
+            "accept",
+            "appellant",
+            "ballot",
+            "ballotChecks",
+            "bind_some_isSome",
+            "bond",
+            "cases",
+            "choice",
+            "dealChecks",
+            "deposit",
+            "guard_isSome",
+            "offer",
+            "openDealChecks_iff",
+            "pay",
+            "payee",
+            "place",
+            "pool",
+            "random"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Checks.Rooms",
+      "path": "LegalKernel/Checks/Rooms.lean",
+      "declaration_count": 13,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Checks",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "inductive",
+          "name": "RuleOf",
+          "line": 28,
+          "called": [
+            "charter",
+            "payout"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "RuleOf.text",
+          "line": 36,
+          "called": [
+            "RuleOf",
+            "charter",
+            "payout"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "RoomCheck",
+          "line": 41,
+          "called": [
+            "ActorId",
+            "Outcome",
+            "RoomId",
+            "RuleOf",
+            "Turn",
+            "least",
+            "opened",
+            "outcome",
+            "registrar",
+            "room",
+            "rule",
+            "same",
+            "steward",
+            "taken"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "RoomCheck.holds",
+          "line": 95,
+          "called": [
+            "RoomCheck",
+            "firstTreasury",
+            "holder",
+            "least",
+            "opened",
+            "outcome",
+            "registrar",
+            "room",
+            "same",
+            "steward",
+            "taken"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "RoomCheck.said",
+          "line": 121,
+          "called": [
+            "RoomCheck",
+            "Said",
+            "registrar",
+            "room",
+            "steward"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "RoomCheck.near",
+          "line": 177,
+          "called": [
+            "RoomCheck",
+            "firstTreasury",
+            "least",
+            "rule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "RoomCheck.answer",
+          "line": 189,
+          "called": [
+            "Answer",
+            "RoomCheck"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "ruleChecks",
+          "line": 192,
+          "called": [
+            "RoomCheck",
+            "RuleOf",
+            "VoteRule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "enactChecks",
+          "line": 196,
+          "called": [
+            "Proposal",
+            "RoomCheck",
+            "Turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomChecks",
+          "line": 206,
+          "called": [
+            "ActorId",
+            "GovernanceState",
+            "RoomAction",
+            "RoomCheck",
+            "Turn",
+            "charter",
+            "choice",
+            "effect",
+            "enactChecks",
+            "payout",
+            "registrar",
+            "room",
+            "ruleChecks",
+            "steward"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "roomChecks_iff",
+          "line": 248,
+          "called": [
+            "ActorId",
+            "Checks",
+            "Effect.valid",
+            "GovernanceState",
+            "LegalKernel",
+            "Proposal.enactable",
+            "Proposal.passes",
+            "RoomAction",
+            "RoomAction.apply",
+            "RoomCheck.holds",
+            "Turn",
+            "VoteRule.valid",
+            "cases",
+            "choice",
+            "effect",
+            "enactChecks",
+            "guard_isSome",
+            "room",
+            "roomChecks",
+            "ruleChecks"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Checks.Said",
+      "path": "LegalKernel/Checks/Said.lean",
+      "declaration_count": 7,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Checks",
+          "line": 22,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Said",
+          "line": 25,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Answer",
+          "line": 37,
+          "called": [
+            "Said"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Answer.of",
+          "line": 47,
+          "called": [
+            "Answer",
+            "Said"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "guard_isSome",
+          "line": 56,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "bind_some_isSome",
+          "line": 61,
+          "called": [
+            "Checks",
+            "LegalKernel",
+            "cases"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Checks.Swaps",
+      "path": "LegalKernel/Checks/Swaps.lean",
+      "declaration_count": 12,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 21,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Checks",
+          "line": 22,
+          "called": [
+            "LegalKernel.Bridge",
+            "Turn",
+            "ammReserveActor"
+          ]
+        },
+        {
+          "kind": "inductive",
+          "name": "SwapCheck",
+          "line": 29,
+          "called": [
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "RoundId",
+            "asked",
+            "due",
+            "least",
+            "owed",
+            "total"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SwapCheck.holds",
+          "line": 63,
+          "called": [
+            "SwapCheck",
+            "ammReserveActor",
+            "asked",
+            "due",
+            "least",
+            "minimumLiquidity",
+            "num",
+            "owed",
+            "sizeLimit",
+            "total"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SwapCheck.said",
+          "line": 82,
+          "called": [
+            "Said",
+            "SwapCheck"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SwapCheck.near",
+          "line": 128,
+          "called": [
+            "SwapCheck",
+            "due",
+            "least",
+            "sizeLimit"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "SwapCheck.answer",
+          "line": 137,
+          "called": [
+            "Answer",
+            "SwapCheck"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roundChecks",
+          "line": 141,
+          "called": [
+            "Amount",
+            "Pool",
+            "ResourceId",
+            "SwapCheck",
+            "amount"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "swapChecks",
+          "line": 148,
+          "called": [
+            "ActorId",
+            "Amount",
+            "ResourceId",
+            "SwapAction",
+            "SwapCheck",
+            "SwapState",
+            "Turn",
+            "amount",
+            "order",
+            "roundChecks",
+            "roundOf",
+            "settle"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "runRound_isSome",
+          "line": 171,
+          "called": [
+            "Amount",
+            "ResourceId",
+            "RoundId",
+            "SwapState",
+            "SwapState.runRound",
+            "cases",
+            "next",
+            "only",
+            "split"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pay_isSome",
+          "line": 183,
+          "called": [
+            "Amount",
+            "Pool",
+            "Pool.pay",
+            "ResourceId",
+            "split"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "swapChecks_iff",
+          "line": 191,
+          "called": [
+            "ActorId",
+            "Amount",
+            "Checks",
+            "LegalKernel",
+            "Pool.fits",
+            "ResourceId",
+            "Round.inBand",
+            "Round.sound",
+            "SwapAction",
+            "SwapAction.apply",
+            "SwapCheck.holds",
+            "SwapState",
+            "Turn",
+            "amount",
+            "bind_some_isSome",
+            "cases",
+            "guard_isSome",
+            "only",
+            "order",
+            "pay_isSome",
+            "roundChecks",
+            "runRound_isSome",
+            "settle",
+            "swapChecks"
           ]
         }
       ]
@@ -35353,12 +36442,12 @@
     {
       "module": "LegalKernel.Meta.Witnesses",
       "path": "LegalKernel/Meta/Witnesses.lean",
-      "declaration_count": 113,
+      "declaration_count": 114,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel.Meta.Witnesses",
-          "line": 56,
+          "line": 57,
           "called": [
             "LegalKernel",
             "LegalKernel.Authority",
@@ -35369,7 +36458,7 @@
         {
           "kind": "def",
           "name": "tenUnits",
-          "line": 70,
+          "line": 71,
           "called": [
             "State",
             "balances",
@@ -35380,7 +36469,7 @@
         {
           "kind": "theorem",
           "name": "transfer_conserves_witness",
-          "line": 74,
+          "line": 75,
           "called": [
             "tenUnits",
             "transfer_conserves"
@@ -35389,7 +36478,7 @@
         {
           "kind": "def",
           "name": "sampleAction",
-          "line": 78,
+          "line": 79,
           "called": [
             "Action",
             "action_roundtrip",
@@ -35399,7 +36488,7 @@
         {
           "kind": "theorem",
           "name": "action_roundtrip_witness",
-          "line": 82,
+          "line": 83,
           "called": [
             "action_encode_injective",
             "action_roundtrip",
@@ -35409,7 +36498,7 @@
         {
           "kind": "theorem",
           "name": "action_encode_injective_witness",
-          "line": 88,
+          "line": 89,
           "called": [
             "action_encode_injective",
             "sampleAction"
@@ -35418,7 +36507,7 @@
         {
           "kind": "def",
           "name": "witnessKey",
-          "line": 92,
+          "line": 93,
           "called": [
             "PublicKey"
           ]
@@ -35426,7 +36515,7 @@
         {
           "kind": "def",
           "name": "sampleSigned",
-          "line": 95,
+          "line": 96,
           "called": [
             "SignedAction",
             "action",
@@ -35438,7 +36527,7 @@
         {
           "kind": "theorem",
           "name": "signedAction_roundtrip_witness",
-          "line": 100,
+          "line": 101,
           "called": [
             "sampleSigned",
             "signedAction_encode_injective",
@@ -35448,7 +36537,7 @@
         {
           "kind": "theorem",
           "name": "signedAction_encode_injective_witness",
-          "line": 105,
+          "line": 106,
           "called": [
             "sampleSigned",
             "signedAction_encode_injective"
@@ -35457,19 +36546,19 @@
         {
           "kind": "def",
           "name": "keyA",
-          "line": 111,
+          "line": 112,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyB",
-          "line": 113,
+          "line": 114,
           "called": []
         },
         {
           "kind": "def",
           "name": "keyC",
-          "line": 115,
+          "line": 116,
           "called": [
             "pathLess_trans"
           ]
@@ -35477,7 +36566,7 @@
         {
           "kind": "theorem",
           "name": "pathLess_trans_witness",
-          "line": 120,
+          "line": 121,
           "called": [
             "keyA",
             "keyB",
@@ -35489,7 +36578,7 @@
         {
           "kind": "theorem",
           "name": "pathLess_total_witness",
-          "line": 126,
+          "line": 127,
           "called": [
             "expandMultiProof_buildMultiProof",
             "keyA",
@@ -35500,7 +36589,7 @@
         {
           "kind": "theorem",
           "name": "expandMultiProof_buildMultiProof_witness",
-          "line": 131,
+          "line": 132,
           "called": [
             "expandMultiProof_buildMultiProof",
             "isWellFormedFor_buildMultiProof"
@@ -35509,7 +36598,7 @@
         {
           "kind": "theorem",
           "name": "isWellFormedFor_buildMultiProof_witness",
-          "line": 137,
+          "line": 138,
           "called": [
             "getCellValue_setCell_ne",
             "isWellFormedFor_buildMultiProof"
@@ -35518,7 +36607,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_ne_witness",
-          "line": 147,
+          "line": 148,
           "called": [
             "balances",
             "base",
@@ -35530,7 +36619,7 @@
         {
           "kind": "theorem",
           "name": "total_supply_global_witness",
-          "line": 154,
+          "line": 155,
           "called": [
             "TotalSupplyEquals",
             "base",
@@ -35547,7 +36636,7 @@
         {
           "kind": "theorem",
           "name": "localPolicy_meta_action_independent_witness",
-          "line": 164,
+          "line": 165,
           "called": [
             "BalanceMap.encode_injective",
             "ExtendedState.empty",
@@ -35557,7 +36646,7 @@
         {
           "kind": "theorem",
           "name": "balanceMap_encode_injective_witness",
-          "line": 170,
+          "line": 171,
           "called": [
             "BalanceMap.encode_injective",
             "State.encode_injective"
@@ -35566,7 +36655,7 @@
         {
           "kind": "theorem",
           "name": "state_encode_injective_witness",
-          "line": 175,
+          "line": 176,
           "called": [
             "NonceState.encode_injective",
             "State.encode_injective",
@@ -35576,7 +36665,7 @@
         {
           "kind": "theorem",
           "name": "nonceState_encode_injective_witness",
-          "line": 180,
+          "line": 181,
           "called": [
             "NonceState.encode_injective"
           ]
@@ -35584,7 +36673,7 @@
         {
           "kind": "def",
           "name": "sampleDeposit",
-          "line": 184,
+          "line": 185,
           "called": [
             "DepositRecord"
           ]
@@ -35592,7 +36681,7 @@
         {
           "kind": "theorem",
           "name": "depositRecord_encode_injective_witness",
-          "line": 188,
+          "line": 189,
           "called": [
             "sampleDeposit"
           ]
@@ -35600,7 +36689,7 @@
         {
           "kind": "def",
           "name": "sampleWithdrawal",
-          "line": 193,
+          "line": 194,
           "called": [
             "EthAddress.zero",
             "PendingWithdrawal"
@@ -35609,7 +36698,7 @@
         {
           "kind": "theorem",
           "name": "pendingWithdrawal_encode_injective_witness",
-          "line": 197,
+          "line": 198,
           "called": [
             "sampleWithdrawal"
           ]
@@ -35617,7 +36706,7 @@
         {
           "kind": "theorem",
           "name": "bridgeState_encode_injective_witness",
-          "line": 203,
+          "line": 204,
           "called": [
             "SmtMultiProof.root_proveCells"
           ]
@@ -35625,7 +36714,7 @@
         {
           "kind": "theorem",
           "name": "root_proveCells_witness",
-          "line": 209,
+          "line": 210,
           "called": [
             "Opens",
             "SmtMultiProof.root_proveCells",
@@ -35637,7 +36726,7 @@
         {
           "kind": "theorem",
           "name": "smtRoot_perm_witness",
-          "line": 215,
+          "line": 216,
           "called": [
             "keysSeparated_cellTags",
             "smtRoot_perm"
@@ -35646,7 +36735,7 @@
         {
           "kind": "theorem",
           "name": "keysSeparated_cellTags_witness",
-          "line": 220,
+          "line": 221,
           "called": [
             "balance",
             "keysSeparated_cellTags",
@@ -35656,7 +36745,7 @@
         {
           "kind": "theorem",
           "name": "pathSorted_frontierOf_witness",
-          "line": 225,
+          "line": 226,
           "called": [
             "balance",
             "frontierOf_keys_nodup",
@@ -35666,7 +36755,7 @@
         {
           "kind": "theorem",
           "name": "frontierOf_keys_nodup_witness",
-          "line": 230,
+          "line": 231,
           "called": [
             "balance",
             "frontierOf_keys_nodup",
@@ -35676,7 +36765,7 @@
         {
           "kind": "theorem",
           "name": "getCellValue_setCell_getCellValue_witness",
-          "line": 235,
+          "line": 236,
           "called": [
             "ExtendedState.empty",
             "adjacent_divBelow_ne",
@@ -35686,7 +36775,7 @@
         {
           "kind": "theorem",
           "name": "adjacent_divBelow_ne_witness",
-          "line": 249,
+          "line": 250,
           "called": [
             "adjacent_divBelow_ne",
             "keyA",
@@ -35698,7 +36787,7 @@
         {
           "kind": "theorem",
           "name": "multiSiblings_key_congr_witness",
-          "line": 254,
+          "line": 255,
           "called": [
             "multiSiblings_key_congr",
             "plannedBalances_alias_consistent"
@@ -35707,7 +36796,7 @@
         {
           "kind": "theorem",
           "name": "plannedBalances_alias_consistent_witness",
-          "line": 259,
+          "line": 260,
           "called": [
             "plannedBalances_alias_consistent",
             "transfer"
@@ -35716,7 +36805,7 @@
         {
           "kind": "theorem",
           "name": "emptyBalancesBounded",
-          "line": 265,
+          "line": 266,
           "called": [
             "BalancesBounded",
             "ExtendedState.empty",
@@ -35727,7 +36816,7 @@
         {
           "kind": "theorem",
           "name": "balancesBounded_apply_impl_witness",
-          "line": 270,
+          "line": 271,
           "called": [
             "balancesBounded_apply_impl",
             "emptyBalancesBounded",
@@ -35738,7 +36827,7 @@
         {
           "kind": "def",
           "name": "mintedState",
-          "line": 275,
+          "line": 276,
           "called": [
             "Action.toTransition",
             "ExtendedState",
@@ -35751,7 +36840,7 @@
         {
           "kind": "theorem",
           "name": "mintedBalancesBounded",
-          "line": 280,
+          "line": 281,
           "called": [
             "BalancesBounded",
             "balancesBounded_apply_impl",
@@ -35765,7 +36854,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_base_amt_of_reachable_witness",
-          "line": 285,
+          "line": 286,
           "called": [
             "AuthorityPolicy.unrestricted",
             "canonicalBounds_base_amt_of_reachable",
@@ -35777,7 +36866,7 @@
         {
           "kind": "def",
           "name": "denyAllTable",
-          "line": 294,
+          "line": 295,
           "called": [
             "PolicyTable",
             "rows"
@@ -35786,7 +36875,7 @@
         {
           "kind": "def",
           "name": "denyAllCfg",
-          "line": 297,
+          "line": 298,
           "called": [
             "deploymentId",
             "policy",
@@ -35796,7 +36885,7 @@
         {
           "kind": "theorem",
           "name": "emptyBridgeGenesisOk",
-          "line": 301,
+          "line": 302,
           "called": [
             "ExtendedState.empty"
           ]
@@ -35804,7 +36893,7 @@
         {
           "kind": "def",
           "name": "chainWitnessLog",
-          "line": 305,
+          "line": 306,
           "called": [
             "LedgerAction",
             "action",
@@ -35817,7 +36906,7 @@
         {
           "kind": "theorem",
           "name": "chain_conserves_witness",
-          "line": 313,
+          "line": 314,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -35829,7 +36918,7 @@
         {
           "kind": "theorem",
           "name": "chain_solvent_witness",
-          "line": 320,
+          "line": 321,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -35841,7 +36930,7 @@
         {
           "kind": "theorem",
           "name": "chain_accounting_equation_witness",
-          "line": 326,
+          "line": 327,
           "called": [
             "ExtendedState.empty",
             "chainWitnessLog",
@@ -35853,7 +36942,7 @@
         {
           "kind": "def",
           "name": "binaryCfg",
-          "line": 338,
+          "line": 339,
           "called": [
             "deploymentId",
             "policy",
@@ -35863,7 +36952,7 @@
         {
           "kind": "def",
           "name": "witnessGenesis",
-          "line": 343,
+          "line": 344,
           "called": [
             "ExtendedState",
             "NonceState.empty",
@@ -35878,7 +36967,7 @@
         {
           "kind": "def",
           "name": "witnessTerms",
-          "line": 351,
+          "line": 352,
           "called": [
             "Terms",
             "charge",
@@ -35889,7 +36978,7 @@
         {
           "kind": "def",
           "name": "witnessSend",
-          "line": 354,
+          "line": 355,
           "called": [
             "Amount",
             "LedgerAction",
@@ -35904,7 +36993,7 @@
         {
           "kind": "def",
           "name": "poolWitnessLog",
-          "line": 359,
+          "line": 360,
           "called": [
             "LedgerAction",
             "action",
@@ -35918,7 +37007,7 @@
         {
           "kind": "theorem",
           "name": "pool_covers_unspent_budget_witness",
-          "line": 369,
+          "line": 370,
           "called": [
             "binaryCfg",
             "binaryTable_poolGuarded",
@@ -35929,7 +37018,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisCanonical",
-          "line": 380,
+          "line": 381,
           "called": [
             "ExtendedState.CanonicalBounds",
             "witnessGenesis"
@@ -35938,7 +37027,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisHeadRoom",
-          "line": 400,
+          "line": 401,
           "called": [
             "NonceState.empty",
             "expectsNonce",
@@ -35948,7 +37037,7 @@
         {
           "kind": "theorem",
           "name": "canonicalBounds_of_runtimeReachable_witness",
-          "line": 411,
+          "line": 412,
           "called": [
             "binaryCfg",
             "poolWitnessLog",
@@ -35959,7 +37048,7 @@
         {
           "kind": "theorem",
           "name": "witnessGenesisCells",
-          "line": 421,
+          "line": 422,
           "called": [
             "CellTag.KeyBounded",
             "StateCellsWellFormed",
@@ -35969,7 +37058,7 @@
         {
           "kind": "theorem",
           "name": "stateCellsWellFormed_of_runtimeReachable_witness",
-          "line": 427,
+          "line": 428,
           "called": [
             "binaryCfg",
             "poolWitnessLog",
@@ -35980,7 +37069,7 @@
         {
           "kind": "def",
           "name": "replayWitnessLog",
-          "line": 433,
+          "line": 434,
           "called": [
             "LedgerAction",
             "witnessSend"
@@ -35989,7 +37078,7 @@
         {
           "kind": "def",
           "name": "depositReplayWitnessLog",
-          "line": 438,
+          "line": 439,
           "called": [
             "LedgerAction",
             "action",
@@ -36002,7 +37091,7 @@
         {
           "kind": "theorem",
           "name": "nonce_never_reused_witness",
-          "line": 446,
+          "line": 447,
           "called": [
             "binaryCfg",
             "replayWitnessLog",
@@ -36012,7 +37101,7 @@
         {
           "kind": "theorem",
           "name": "deposit_never_reapplied_witness",
-          "line": 451,
+          "line": 452,
           "called": [
             "binaryCfg",
             "depositReplayWitnessLog",
@@ -36022,7 +37111,7 @@
         {
           "kind": "def",
           "name": "inboxWitnessCalls",
-          "line": 457,
+          "line": 458,
           "called": [
             "InboxCall",
             "empty",
@@ -36033,7 +37122,7 @@
         {
           "kind": "theorem",
           "name": "batch_slots_disjoint_witness",
-          "line": 464,
+          "line": 465,
           "called": [
             "InboxCall.entry",
             "queueLane"
@@ -36042,7 +37131,7 @@
         {
           "kind": "theorem",
           "name": "forced_included_witness",
-          "line": 469,
+          "line": 470,
           "called": [
             "InboxCall.entry",
             "queueLane"
@@ -36051,7 +37140,7 @@
         {
           "kind": "theorem",
           "name": "queued_acts_only_as_caller_witness",
-          "line": 474,
+          "line": 475,
           "called": [
             "inboxWitnessCalls",
             "queueLane"
@@ -36060,13 +37149,13 @@
         {
           "kind": "def",
           "name": "listWitnessRules",
-          "line": 482,
+          "line": 483,
           "called": []
         },
         {
           "kind": "def",
           "name": "listWitnessCalls",
-          "line": 486,
+          "line": 487,
           "called": [
             "deposit",
             "draw",
@@ -36077,7 +37166,7 @@
         {
           "kind": "theorem",
           "name": "order_from_l1_witness",
-          "line": 496,
+          "line": 497,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -36086,7 +37175,7 @@
         {
           "kind": "theorem",
           "name": "entries_ignore_sequencers_witness",
-          "line": 502,
+          "line": 503,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -36095,7 +37184,7 @@
         {
           "kind": "theorem",
           "name": "queued_runs_witness",
-          "line": 508,
+          "line": 509,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -36104,7 +37193,7 @@
         {
           "kind": "theorem",
           "name": "deposit_runs_witness",
-          "line": 516,
+          "line": 517,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -36113,7 +37202,7 @@
         {
           "kind": "theorem",
           "name": "relayed_included_witness",
-          "line": 521,
+          "line": 522,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -36122,7 +37211,7 @@
         {
           "kind": "theorem",
           "name": "posted_by_holder_witness",
-          "line": 528,
+          "line": 529,
           "called": [
             "listWitnessCalls",
             "listWitnessRules"
@@ -36131,7 +37220,7 @@
         {
           "kind": "theorem",
           "name": "poster_pay_le_charges_witness",
-          "line": 533,
+          "line": 534,
           "called": [
             "listWitnessCalls",
             "listWitnessRules",
@@ -36141,7 +37230,7 @@
         {
           "kind": "theorem",
           "name": "poster_pay_le_cost_plus_margin_witness",
-          "line": 542,
+          "line": 543,
           "called": [
             "holder_fixed",
             "listWitnessCalls",
@@ -36151,7 +37240,7 @@
         {
           "kind": "theorem",
           "name": "holder_fixed_witness",
-          "line": 549,
+          "line": 550,
           "called": [
             "enter",
             "holder_fixed"
@@ -36160,7 +37249,7 @@
         {
           "kind": "theorem",
           "name": "queuedWitness_runs",
-          "line": 555,
+          "line": 556,
           "called": [
             "binaryCfg",
             "witnessGenesis"
@@ -36169,7 +37258,7 @@
         {
           "kind": "theorem",
           "name": "queued_ignores_nonce_witness",
-          "line": 561,
+          "line": 562,
           "called": [
             "advanceNonce",
             "binaryCfg",
@@ -36179,7 +37268,7 @@
         {
           "kind": "theorem",
           "name": "queued_needs_no_budget_witness",
-          "line": 567,
+          "line": 568,
           "called": [
             "binaryCfg",
             "queuedWitness_runs"
@@ -36188,7 +37277,7 @@
         {
           "kind": "theorem",
           "name": "disabled_key_never_signs_witness",
-          "line": 573,
+          "line": 574,
           "called": [
             "action",
             "binaryCfg",
@@ -36201,7 +37290,7 @@
         {
           "kind": "theorem",
           "name": "firstKey_runs",
-          "line": 581,
+          "line": 582,
           "called": [
             "ActorId",
             "KeyRegistry.empty",
@@ -36212,7 +37301,7 @@
         {
           "kind": "theorem",
           "name": "key_changes_only_by_owner_witness",
-          "line": 590,
+          "line": 591,
           "called": [
             "binaryCfg",
             "firstKey_runs"
@@ -36221,7 +37310,7 @@
         {
           "kind": "def",
           "name": "limitedSend",
-          "line": 597,
+          "line": 598,
           "called": [
             "SignedAction",
             "action",
@@ -36233,7 +37322,7 @@
         {
           "kind": "theorem",
           "name": "limitedSend_runs",
-          "line": 602,
+          "line": 603,
           "called": [
             "binaryCfg",
             "witnessGenesis",
@@ -36243,7 +37332,7 @@
         {
           "kind": "theorem",
           "name": "charge_le_signed_max_witness",
-          "line": 607,
+          "line": 608,
           "called": [
             "binaryCfg",
             "limitedSend",
@@ -36255,7 +37344,7 @@
         {
           "kind": "theorem",
           "name": "past_limits_is_noop_witness",
-          "line": 613,
+          "line": 614,
           "called": [
             "binaryCfg",
             "charge",
@@ -36264,9 +37353,23 @@
           ]
         },
         {
+          "kind": "theorem",
+          "name": "question_right_witness",
+          "line": 619,
+          "called": [
+            "AuthorityPolicy.unrestricted",
+            "deploymentId",
+            "empty",
+            "limitedSend",
+            "next",
+            "policy",
+            "witnessGenesis"
+          ]
+        },
+        {
           "kind": "abbrev",
           "name": "acceptAll",
-          "line": 619,
+          "line": 629,
           "called": [
             "PublicKey",
             "Signature"
@@ -36275,7 +37378,7 @@
         {
           "kind": "def",
           "name": "nonceWitnessGenesis",
-          "line": 623,
+          "line": 633,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -36285,13 +37388,13 @@
         {
           "kind": "def",
           "name": "l1WitnessRecord",
-          "line": 634,
+          "line": 644,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "l1WitnessRecord_accepted",
-          "line": 638,
+          "line": 648,
           "called": [
             "DepositRecord.amountAt",
             "bridgedResources",
@@ -36303,7 +37406,7 @@
         {
           "kind": "theorem",
           "name": "l1Witness_deployment",
-          "line": 652,
+          "line": 662,
           "called": [
             "ExtendedState.empty",
             "binaryCfg",
@@ -36316,7 +37419,7 @@
         {
           "kind": "def",
           "name": "l1WitnessList",
-          "line": 659,
+          "line": 669,
           "called": [
             "deposit"
           ]
@@ -36324,7 +37427,7 @@
         {
           "kind": "theorem",
           "name": "only_recorded_deposits_credited_witness",
-          "line": 664,
+          "line": 674,
           "called": [
             "binaryCfg",
             "l1WitnessList",
@@ -36336,7 +37439,7 @@
         {
           "kind": "theorem",
           "name": "deposit_always_applies_witness",
-          "line": 671,
+          "line": 681,
           "called": [
             "binaryCfg",
             "l1WitnessList",
@@ -36348,7 +37451,7 @@
         {
           "kind": "def",
           "name": "freezeAt",
-          "line": 678,
+          "line": 688,
           "called": [
             "LedgerAction",
             "action",
@@ -36359,7 +37462,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm0",
-          "line": 682,
+          "line": 692,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -36371,7 +37474,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness1",
-          "line": 687,
+          "line": 697,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -36385,7 +37488,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm1",
-          "line": 692,
+          "line": 702,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -36397,7 +37500,7 @@
         {
           "kind": "abbrev",
           "name": "nonceWitness2",
-          "line": 697,
+          "line": 707,
           "called": [
             "AuthorityPolicy.unrestricted",
             "ExtendedState",
@@ -36411,7 +37514,7 @@
         {
           "kind": "theorem",
           "name": "nonceWitness_adm2",
-          "line": 702,
+          "line": 712,
           "called": [
             "AuthorityPolicy.unrestricted",
             "BridgeAdmissibleWith",
@@ -36424,7 +37527,7 @@
         {
           "kind": "theorem",
           "name": "expectsNonce_le_of_reachableIn_witness",
-          "line": 708,
+          "line": 718,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -36441,19 +37544,19 @@
         {
           "kind": "def",
           "name": "refusedExt",
-          "line": 718,
+          "line": 728,
           "called": []
         },
         {
           "kind": "def",
           "name": "acceptedExt",
-          "line": 721,
+          "line": 731,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "ext_impl_noop_if_not_pre_witness",
-          "line": 725,
+          "line": 735,
           "called": [
             "ExtendedState.empty",
             "refusedExt"
@@ -36462,7 +37565,7 @@
         {
           "kind": "theorem",
           "name": "ext_impl_refines_spec_witness",
-          "line": 731,
+          "line": 741,
           "called": [
             "ExtendedState.empty",
             "acceptedExt"
@@ -36471,7 +37574,7 @@
         {
           "kind": "def",
           "name": "acceptAllCfg",
-          "line": 736,
+          "line": 746,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -36483,7 +37586,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeAdmitted",
-          "line": 740,
+          "line": 750,
           "called": [
             "acceptAllCfg",
             "freezeAt",
@@ -36494,7 +37597,7 @@
         {
           "kind": "theorem",
           "name": "ext_invariant_preservation_witness",
-          "line": 747,
+          "line": 757,
           "called": [
             "BalancesBounded",
             "acceptAllCfg",
@@ -36509,7 +37612,7 @@
         {
           "kind": "theorem",
           "name": "firstFreezeBudgeted",
-          "line": 756,
+          "line": 766,
           "called": [
             "AuthorityPolicy.unrestricted",
             "acceptAll",
@@ -36522,7 +37625,7 @@
         {
           "kind": "theorem",
           "name": "runtimeStep_ext_witness",
-          "line": 762,
+          "line": 772,
           "called": [
             "LegalKernel.Meta.Witnesses",
             "acceptAllCfg",
@@ -43973,6 +45076,118 @@
       ]
     },
     {
+      "module": "LegalKernel.Runtime.Question",
+      "path": "LegalKernel/Runtime/Question.lean",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel",
+          "line": 28,
+          "called": []
+        },
+        {
+          "kind": "namespace",
+          "name": "Runtime",
+          "line": 29,
+          "called": [
+            "LegalKernel.Authority"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Outlook",
+          "line": 35,
+          "called": [
+            "Answer",
+            "charge",
+            "turn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Outlook.runs",
+          "line": 45,
+          "called": [
+            "Outlook"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "RuntimeState.outlook",
+          "line": 50,
+          "called": [
+            "Outlook",
+            "RuntimeState",
+            "SignedAction",
+            "actionAnswers",
+            "answer",
+            "charge",
+            "draw",
+            "namedDraw?",
+            "relayed",
+            "terms",
+            "trueDraw",
+            "turn"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "question_right",
+          "line": 67,
+          "called": [
+            "ActionCheck.answer",
+            "ActionCheck.holds",
+            "Answer.of",
+            "Outlook.runs",
+            "PublicKey",
+            "RuntimeState",
+            "RuntimeState.outlook",
+            "Signature",
+            "SignatureGood",
+            "SignedAction",
+            "actionAnswers",
+            "cases",
+            "deploymentId",
+            "ledger",
+            "namedDraw?",
+            "only",
+            "processPureWith",
+            "result",
+            "runs_iff_answers",
+            "runtimeStep",
+            "trueDraw",
+            "verify"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "jsonList",
+          "line": 94,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "jsonValue",
+          "line": 98,
+          "called": [
+            "jsonList"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Outlook.json",
+          "line": 108,
+          "called": [
+            "LegalKernel",
+            "Outlook",
+            "Runtime",
+            "jsonList"
+          ]
+        }
+      ]
+    },
+    {
       "module": "LegalKernel.Runtime.QueuedAction",
       "path": "LegalKernel/Runtime/QueuedAction.lean",
       "declaration_count": 4,
@@ -45097,42 +46312,42 @@
     {
       "module": "LegalKernel.Runtime.Serve",
       "path": "LegalKernel/Runtime/Serve.lean",
-      "declaration_count": 46,
+      "declaration_count": 48,
       "declarations": [
         {
           "kind": "namespace",
           "name": "LegalKernel",
-          "line": 53,
+          "line": 54,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Runtime",
-          "line": 54,
+          "line": 55,
           "called": []
         },
         {
           "kind": "def",
           "name": "beU64",
-          "line": 57,
+          "line": 58,
           "called": []
         },
         {
           "kind": "def",
           "name": "beU32",
-          "line": 61,
+          "line": 62,
           "called": []
         },
         {
           "kind": "def",
           "name": "beToNat",
-          "line": 66,
+          "line": 67,
           "called": []
         },
         {
           "kind": "namespace",
           "name": "Serve",
-          "line": 69,
+          "line": 70,
           "called": [
             "LegalKernel.Authority",
             "LegalKernel.FaultProof",
@@ -45142,13 +46357,13 @@
         {
           "kind": "def",
           "name": "maxRequestBytes",
-          "line": 84,
+          "line": 85,
           "called": []
         },
         {
           "kind": "inductive",
           "name": "Request",
-          "line": 87,
+          "line": 88,
           "called": [
             "Action",
             "ActorId",
@@ -45161,6 +46376,7 @@
             "fees",
             "follow",
             "lease",
+            "outlook",
             "owed",
             "settle",
             "steps",
@@ -45171,13 +46387,13 @@
         {
           "kind": "def",
           "name": "slotLength",
-          "line": 136,
+          "line": 140,
           "called": []
         },
         {
           "kind": "def",
           "name": "readSlot",
-          "line": 139,
+          "line": 143,
           "called": [
             "Stream",
             "slotOfElements"
@@ -45186,7 +46402,7 @@
         {
           "kind": "def",
           "name": "readList",
-          "line": 158,
+          "line": 162,
           "called": [
             "PostingFees",
             "ReadEntry",
@@ -45208,7 +46424,7 @@
         {
           "kind": "def",
           "name": "readDraws",
-          "line": 210,
+          "line": 214,
           "called": [
             "beToNat"
           ]
@@ -45216,7 +46432,7 @@
         {
           "kind": "def",
           "name": "readActions",
-          "line": 217,
+          "line": 221,
           "called": [
             "Relayable",
             "SignedAction",
@@ -45226,7 +46442,7 @@
         {
           "kind": "def",
           "name": "readDeposits",
-          "line": 233,
+          "line": 237,
           "called": [
             "Action",
             "action",
@@ -45237,7 +46453,7 @@
         {
           "kind": "def",
           "name": "priced",
-          "line": 250,
+          "line": 254,
           "called": [
             "ReadEntry",
             "SlotRates",
@@ -45251,7 +46467,7 @@
         {
           "kind": "def",
           "name": "Request.decode",
-          "line": 261,
+          "line": 265,
           "called": [
             "PostingFees",
             "Request",
@@ -45259,6 +46475,7 @@
             "drawn",
             "fees",
             "follow",
+            "outlook",
             "owed",
             "poster",
             "priced",
@@ -45275,7 +46492,7 @@
         {
           "kind": "inductive",
           "name": "Status",
-          "line": 304,
+          "line": 309,
           "called": [
             "busy",
             "malformed"
@@ -45284,7 +46501,7 @@
         {
           "kind": "def",
           "name": "Status.byte",
-          "line": 319,
+          "line": 324,
           "called": [
             "Status",
             "busy",
@@ -45294,7 +46511,7 @@
         {
           "kind": "structure",
           "name": "Reply",
-          "line": 326,
+          "line": 331,
           "called": [
             "Status"
           ]
@@ -45302,7 +46519,7 @@
         {
           "kind": "def",
           "name": "Reply.text",
-          "line": 333,
+          "line": 338,
           "called": [
             "Reply",
             "Status"
@@ -45311,7 +46528,7 @@
         {
           "kind": "def",
           "name": "Reply.frame",
-          "line": 336,
+          "line": 341,
           "called": [
             "Reply",
             "beU32"
@@ -45320,7 +46537,7 @@
         {
           "kind": "def",
           "name": "readExactOrEof",
-          "line": 342,
+          "line": 347,
           "called": [
             "empty"
           ]
@@ -45328,25 +46545,25 @@
         {
           "kind": "def",
           "name": "keptInterval",
-          "line": 356,
+          "line": 361,
           "called": []
         },
         {
           "kind": "def",
           "name": "snapshotPath",
-          "line": 359,
+          "line": 364,
           "called": []
         },
         {
           "kind": "def",
           "name": "confirmedPath",
-          "line": 363,
+          "line": 368,
           "called": []
         },
         {
           "kind": "def",
           "name": "replaceSnapshot",
-          "line": 368,
+          "line": 373,
           "called": [
             "CommittedState",
             "ContentHash",
@@ -45357,7 +46574,7 @@
         {
           "kind": "def",
           "name": "usableSnapshot",
-          "line": 377,
+          "line": 382,
           "called": [
             "CommittedState",
             "LogEntry",
@@ -45372,7 +46589,7 @@
         {
           "kind": "def",
           "name": "loadHistory",
-          "line": 396,
+          "line": 401,
           "called": [
             "ExtendedState",
             "History",
@@ -45389,13 +46606,13 @@
         {
           "kind": "def",
           "name": "settledPath",
-          "line": 410,
+          "line": 415,
           "called": []
         },
         {
           "kind": "def",
           "name": "settledText",
-          "line": 415,
+          "line": 420,
           "called": [
             "History",
             "RuntimeConfig",
@@ -45406,7 +46623,7 @@
         {
           "kind": "def",
           "name": "loadSettled",
-          "line": 421,
+          "line": 426,
           "called": [
             "History",
             "RuntimeConfig",
@@ -45419,7 +46636,7 @@
         {
           "kind": "structure",
           "name": "Server",
-          "line": 433,
+          "line": 438,
           "called": [
             "CommittedState",
             "EventReader",
@@ -45435,7 +46652,7 @@
         {
           "kind": "def",
           "name": "openLog",
-          "line": 469,
+          "line": 474,
           "called": [
             "ExtendedState",
             "RuntimeConfig",
@@ -45460,7 +46677,7 @@
         {
           "kind": "def",
           "name": "startSave",
-          "line": 494,
+          "line": 499,
           "called": [
             "CommittedState",
             "Server",
@@ -45471,7 +46688,7 @@
         {
           "kind": "def",
           "name": "saveKept",
-          "line": 508,
+          "line": 513,
           "called": [
             "Server",
             "snapshotPath",
@@ -45481,33 +46698,56 @@
         {
           "kind": "def",
           "name": "lastSeq",
-          "line": 517,
+          "line": 522,
           "called": [
             "Server"
           ]
         },
         {
           "kind": "def",
-          "name": "submit",
-          "line": 524,
+          "name": "closed?",
+          "line": 526,
+          "called": [
+            "Server",
+            "SignedAction"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "outlook",
+          "line": 532,
           "called": [
             "Reply",
             "Server",
             "SignedAction",
             "action",
             "busy",
+            "closed?",
+            "malformed"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "submit",
+          "line": 544,
+          "called": [
+            "Reply",
+            "Server",
+            "SignedAction",
+            "action",
+            "busy",
+            "closed?",
             "expectsNonce",
             "malformed",
             "processSignedActionWith",
             "saveKept",
-            "trueDraw",
-            "turn"
+            "trueDraw"
           ]
         },
         {
           "kind": "def",
           "name": "agree",
-          "line": 549,
+          "line": 567,
           "called": [
             "LogEntry",
             "LogEntry.hash"
@@ -45516,7 +46756,7 @@
         {
           "kind": "def",
           "name": "standing",
-          "line": 558,
+          "line": 576,
           "called": [
             "Reply",
             "Server"
@@ -45525,7 +46765,7 @@
         {
           "kind": "def",
           "name": "settle",
-          "line": 562,
+          "line": 580,
           "called": [
             "Reply",
             "Server",
@@ -45539,7 +46779,7 @@
         {
           "kind": "def",
           "name": "confirm",
-          "line": 575,
+          "line": 593,
           "called": [
             "Reply",
             "Server",
@@ -45552,7 +46792,7 @@
         {
           "kind": "def",
           "name": "renew",
-          "line": 591,
+          "line": 609,
           "called": [
             "Server",
             "lease",
@@ -45562,7 +46802,7 @@
         {
           "kind": "def",
           "name": "follow",
-          "line": 604,
+          "line": 622,
           "called": [
             "PostingFees",
             "ReadEntry",
@@ -45586,7 +46826,7 @@
         {
           "kind": "def",
           "name": "handle",
-          "line": 635,
+          "line": 653,
           "called": [
             "CommittedState",
             "History",
@@ -45606,6 +46846,7 @@
             "follow",
             "lease",
             "malformed",
+            "outlook",
             "owed",
             "owedAt",
             "owedAtOnce",
@@ -45632,7 +46873,7 @@
         {
           "kind": "def",
           "name": "loop",
-          "line": 713,
+          "line": 732,
           "called": [
             "Server",
             "beToNat",
@@ -45647,7 +46888,7 @@
         {
           "kind": "def",
           "name": "run",
-          "line": 734,
+          "line": 753,
           "called": [
             "LegalKernel",
             "Reply.frame",
@@ -55581,6 +56822,241 @@
             "orderBytesSizeAPI",
             "productionVerifyRejectsAtLeanLevel",
             "signatureSize"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "LegalKernel.Test.Checks.Sentences",
+      "path": "LegalKernel/Test/Checks/Sentences.lean",
+      "declaration_count": 21,
+      "declarations": [
+        {
+          "kind": "namespace",
+          "name": "LegalKernel.Test.Checks.Sentences",
+          "line": 33,
+          "called": [
+            "LegalKernel.Test"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Row",
+          "line": 39,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "Row.ok",
+          "line": 48,
+          "called": [
+            "Row",
+            "Said"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readRoom",
+          "line": 53,
+          "called": [
+            "RoomCheck",
+            "registrar",
+            "steward"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readSwap",
+          "line": 72,
+          "called": [
+            "SwapCheck"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readDeal",
+          "line": 90,
+          "called": [
+            "DealCheck",
+            "accepted",
+            "drawn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readAction",
+          "line": 119,
+          "called": [
+            "ActionCheck",
+            "keyLength",
+            "trueDraw"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "rooms_read",
+          "line": 134,
+          "called": [
+            "RoomCheck",
+            "RoomCheck.holds",
+            "cases",
+            "readRoom"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "swaps_read",
+          "line": 144,
+          "called": [
+            "SwapCheck",
+            "SwapCheck.holds",
+            "cases",
+            "readSwap"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "deals_read",
+          "line": 154,
+          "called": [
+            "DealCheck",
+            "DealCheck.holds",
+            "cases",
+            "readDeal"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "actions_read",
+          "line": 165,
+          "called": [
+            "ActionCheck",
+            "ActionCheck.holds",
+            "cases",
+            "keyLength",
+            "readAction"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "canEnd_read",
+          "line": 176,
+          "called": [
+            "cases",
+            "giveUp",
+            "result",
+            "side"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "roomRows",
+          "line": 183,
+          "called": [
+            "RoomCheck",
+            "Row",
+            "charter",
+            "payout",
+            "registrar",
+            "steward"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "swapRows",
+          "line": 240,
+          "called": [
+            "Row",
+            "SwapCheck"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "dealRows",
+          "line": 273,
+          "called": [
+            "DealCheck",
+            "Row",
+            "accepted",
+            "drawn"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "actionRows",
+          "line": 382,
+          "called": [
+            "ActionCheck",
+            "Row",
+            "keyLength",
+            "trueDraw"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "rooms_covered",
+          "line": 425,
+          "called": [
+            "RoomCheck",
+            "cases",
+            "only"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "swaps_covered",
+          "line": 430,
+          "called": [
+            "SwapCheck",
+            "cases",
+            "only"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "deals_covered",
+          "line": 435,
+          "called": [
+            "DealCheck",
+            "cases",
+            "only"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "actions_covered",
+          "line": 440,
+          "called": [
+            "ActionCheck",
+            "cases",
+            "only"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "Row.near",
+          "line": 446,
+          "called": [
+            "ActionCheck.answer",
+            "ActionCheck.holds",
+            "ActionCheck.near",
+            "ActionCheck.said",
+            "Answer",
+            "DealCheck.answer",
+            "DealCheck.holds",
+            "DealCheck.near",
+            "DealCheck.said",
+            "LegalKernel.Test.Checks.Sentences",
+            "RoomCheck.answer",
+            "RoomCheck.holds",
+            "RoomCheck.near",
+            "RoomCheck.said",
+            "Row",
+            "SwapCheck.answer",
+            "SwapCheck.holds",
+            "SwapCheck.near",
+            "SwapCheck.said",
+            "answer"
           ]
         }
       ]
@@ -72536,7 +74012,7 @@
     {
       "module": "LegalKernel.Test.Runtime.Serve",
       "path": "LegalKernel/Test/Runtime/Serve.lean",
-      "declaration_count": 51,
+      "declaration_count": 52,
       "declarations": [
         {
           "kind": "namespace",
@@ -72839,6 +74315,7 @@
             "least",
             "listed",
             "noFees",
+            "outlook",
             "owed",
             "posted",
             "question",
@@ -72858,7 +74335,7 @@
         {
           "kind": "def",
           "name": "sessionMatchesColdReplay",
-          "line": 247,
+          "line": 248,
           "called": [
             "TestCase",
             "accepted",
@@ -72882,7 +74359,7 @@
         {
           "kind": "def",
           "name": "keptStates",
-          "line": 272,
+          "line": 273,
           "called": [
             "History",
             "TestCase",
@@ -72902,7 +74379,7 @@
         {
           "kind": "def",
           "name": "restartFromSnapshot",
-          "line": 296,
+          "line": 297,
           "called": [
             "ExtendedState",
             "TestCase",
@@ -72934,7 +74411,7 @@
         {
           "kind": "def",
           "name": "snapshotIsChecked",
-          "line": 327,
+          "line": 328,
           "called": [
             "TestCase",
             "assertEq",
@@ -72953,7 +74430,7 @@
         {
           "kind": "def",
           "name": "oneWriter",
-          "line": 339,
+          "line": 340,
           "called": [
             "TestCase",
             "assertThat",
@@ -72969,7 +74446,7 @@
         {
           "kind": "def",
           "name": "posted",
-          "line": 348,
+          "line": 349,
           "called": [
             "Action",
             "ActorId",
@@ -72986,7 +74463,7 @@
         {
           "kind": "def",
           "name": "followsL1",
-          "line": 355,
+          "line": 356,
           "called": [
             "Action",
             "CommittedState.of",
@@ -73020,7 +74497,7 @@
         {
           "kind": "def",
           "name": "followsPrices",
-          "line": 396,
+          "line": 397,
           "called": [
             "PostingFees",
             "TestCase",
@@ -73042,7 +74519,7 @@
         {
           "kind": "def",
           "name": "refusesFalseDraws",
-          "line": 418,
+          "line": 419,
           "called": [
             "Action",
             "SignedAction",
@@ -73067,7 +74544,7 @@
         {
           "kind": "def",
           "name": "refusesPastLimits",
-          "line": 434,
+          "line": 435,
           "called": [
             "TestCase",
             "assertEq",
@@ -73085,7 +74562,7 @@
         {
           "kind": "def",
           "name": "choosesForRelayers",
-          "line": 446,
+          "line": 447,
           "called": [
             "PostingFees",
             "SignedAction",
@@ -73110,7 +74587,7 @@
         {
           "kind": "def",
           "name": "answersWatchers",
-          "line": 477,
+          "line": 478,
           "called": [
             "ExtendedState",
             "ListEntry",
@@ -73149,7 +74626,7 @@
         {
           "kind": "def",
           "name": "laterTurnsRunAgain",
-          "line": 510,
+          "line": 511,
           "called": [
             "Action",
             "SignedAction",
@@ -73176,7 +74653,7 @@
         {
           "kind": "def",
           "name": "settledTurnsStay",
-          "line": 541,
+          "line": 542,
           "called": [
             "TestCase",
             "assertEq",
@@ -73192,7 +74669,7 @@
         {
           "kind": "def",
           "name": "provesWithdrawals",
-          "line": 559,
+          "line": 560,
           "called": [
             "Action",
             "TestCase",
@@ -73231,8 +74708,30 @@
         },
         {
           "kind": "def",
+          "name": "tellsWhatWouldRun",
+          "line": 602,
+          "called": [
+            "SignedAction",
+            "TestCase",
+            "action",
+            "assertEq",
+            "assertThat",
+            "bytesOf",
+            "distributeOthers",
+            "policy",
+            "request",
+            "serverOn",
+            "talk",
+            "transfer",
+            "transfers",
+            "wireSignatureSize",
+            "withLog"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "tellsWhatIsOwed",
-          "line": 601,
+          "line": 631,
           "called": [
             "TestCase",
             "assertEq",
@@ -73263,7 +74762,7 @@
         {
           "kind": "def",
           "name": "eventsFrom",
-          "line": 636,
+          "line": 666,
           "called": [
             "ExtendedState",
             "ExtendedState.empty",
@@ -73281,7 +74780,7 @@
         {
           "kind": "def",
           "name": "readersGetEvents",
-          "line": 652,
+          "line": 682,
           "called": [
             "TestCase",
             "assertEq",
@@ -73306,7 +74805,7 @@
         {
           "kind": "def",
           "name": "readersGoBack",
-          "line": 672,
+          "line": 702,
           "called": [
             "TestCase",
             "after",
@@ -73329,7 +74828,7 @@
         {
           "kind": "def",
           "name": "farReadersWait",
-          "line": 692,
+          "line": 722,
           "called": [
             "TestCase",
             "assertEq",
@@ -73348,12 +74847,13 @@
         {
           "kind": "def",
           "name": "submissionsNeedAnOpenTurn",
-          "line": 708,
+          "line": 738,
           "called": [
             "Action",
             "LedgerAction",
             "SignedAction",
             "TestCase",
+            "asked",
             "assertEq",
             "assertThat",
             "before",
@@ -73382,7 +74882,7 @@
         {
           "kind": "def",
           "name": "postedBy",
-          "line": 749,
+          "line": 780,
           "called": [
             "Server",
             "Stream",
@@ -73399,7 +74899,7 @@
         {
           "kind": "def",
           "name": "postsWhatItRan",
-          "line": 761,
+          "line": 792,
           "called": [
             "Action",
             "LedgerAction",
@@ -73436,7 +74936,7 @@
         {
           "kind": "def",
           "name": "badFrames",
-          "line": 801,
+          "line": 832,
           "called": [
             "TestCase",
             "assertEq",
@@ -73452,7 +74952,7 @@
         {
           "kind": "def",
           "name": "apiStable",
-          "line": 813,
+          "line": 844,
           "called": [
             "CommittedState",
             "CommittedState.of",
@@ -73501,7 +75001,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 861,
+          "line": 892,
           "called": [
             "LegalKernel.Test.Runtime",
             "Serve",
@@ -73528,7 +75028,8 @@
             "settledTurnsStay",
             "snapshotIsChecked",
             "submissionsNeedAnOpenTurn",
-            "tellsWhatIsOwed"
+            "tellsWhatIsOwed",
+            "tellsWhatWouldRun"
           ]
         }
       ]
@@ -74928,7 +76429,7 @@
         {
           "kind": "def",
           "name": "runHashSuites",
-          "line": 199,
+          "line": 200,
           "called": [
             "failed",
             "runAll"
@@ -74937,7 +76438,7 @@
         {
           "kind": "def",
           "name": "report",
-          "line": 235,
+          "line": 236,
           "called": [
             "failed"
           ]
@@ -74945,7 +76446,7 @@
         {
           "kind": "def",
           "name": "runSuites",
-          "line": 245,
+          "line": 246,
           "called": [
             "failed",
             "report",
@@ -74956,7 +76457,7 @@
         {
           "kind": "def",
           "name": "main",
-          "line": 418,
+          "line": 419,
           "called": [
             "corpus",
             "report",
@@ -93674,6 +95175,7 @@
           "name": "three_values",
           "line": 380,
           "called": [
+            "Answer",
             "Env",
             "LedgerAction",
             "Order",
@@ -93806,6 +95308,7 @@
           "name": "swap_answers",
           "line": 496,
           "called": [
+            "Answer",
             "Answers",
             "Enter",
             "Knomosis.StepLaws",

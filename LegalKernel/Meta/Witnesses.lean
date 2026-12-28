@@ -25,6 +25,7 @@ import LegalKernel.FaultProof.Terminate
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.Bridge.RuntimeAccounting
 import LegalKernel.Runtime.LogFile
+import LegalKernel.Runtime.Question
 import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Bridge.PolicyTables
 import LegalKernel.Bridge.Inbox
@@ -613,6 +614,15 @@ theorem charge_le_signed_max_witness : witness_type% Runtime.charge_le_signed_ma
 @[witness_for Runtime.past_limits_is_noop]
 theorem past_limits_is_noop_witness : witness_type% Runtime.past_limits_is_noop :=
   ⟨binaryCfg, witnessGenesis, 0, limitedSend, { charge := 4 }, .inl (by decide), trivial⟩
+
+/-- The same action, asked about before it is signed. -/
+@[witness_for Runtime.question_right]
+theorem question_right_witness : witness_type% Runtime.question_right :=
+  ⟨fun _ _ _ => true,
+    { Runtime.CommittedState.of witnessGenesis with
+      policy := AuthorityPolicy.unrestricted, prevHash := default, logIndex := 0, next := 0
+      logPath := "", deploymentId := .empty },
+    fun _ => none, limitedSend, rfl, trivial⟩
 
 /-! ## C-3: the trace-length bound on the nonce head -/
 

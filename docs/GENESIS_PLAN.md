@@ -5441,6 +5441,16 @@ What a user signs to act on the ledger is the typed data of §8.8.5.
 `LegalKernel/Bridge/Eip712.lean` holds what every such digest is built
 from.  No contract takes another kind of signature.
 
+**The question before the signature.**  An app asks the ledger whether an
+action would run before a wallet opens (`docs/abi.md` §8.2).  Every check that
+the ledger makes of an action has a name, the values it compares and one
+English sentence (`LegalKernel/Checks/`).  `runs_iff_answers` proves that the
+list of them is everything the ledger asks besides a good signature, and
+`question_right` that the answer is what a submission then does.  What the
+sentences mean is tested, not proved: `LegalKernel/Test/Checks/Sentences.lean`
+has each one written again as a formula from its words alone, proved equal to
+the check, and values that pass and that fail.
+
 **Signature normalisation.**  Production deployments link the
 Workstream-RH-A.1 secp256k1 verifier which enforces low-s
 canonical signatures via `k256`'s `IsHigh` filter.  This
@@ -6229,6 +6239,7 @@ one-line summary, and a link to the amending discussion.
 | 1.78     | 2026-12-25 | **Whoever refutes gets its gas back, and whoever claims in time is paid** (units DG.6 and DG.8).  Burning a bond pays the caller its gas out of it at the base fee plus 2 gwei, never more than the bond; nobody else gets any of it.  Half the floor price of a place in the L1 queue and of a deposit goes to a pot, and each period that settles gives a 128th of it to the claims complete within two hours.  An action costs 1.1 times its share of the posting, all for the poster. |
 | 1.79     | 2026-12-27 | **The ledger holds the money of deals, and juries decide them** (units JL.1 to JL.4 of the remediation plan; design in `docs/planning/jury_design.md`).  New §8.13: eight laws (`Action` 35 to 42), five kinds of cell (22 to 26), an effect that opens a room's deal, and an account without a key that holds the money.  A ballot names the L1 draw that picked its juror, and L1 keeps the draws of 160 periods, up from 128.  A closed chain pays out open deals.  `KnomosisStepLaws` is deployed on its own, because it and `KnomosisStepVMRoot` no longer fit in one block together.  `contract_correct` holds for the new bytes of both step contracts, and under the gas rules of EIP-8037 too. |
 | 1.80     | 2026-12-28 | **The Lex language is deleted, and an encoding is written once.**  No law of the ledger was written in Lex, nothing compared what a Lex law claimed with what it did, and it saw balances only.  Laws stay in Lean.  The encodings of rooms, swaps and deals are codecs (`LegalKernel/Encoding/Codec.lean`): one description gives the encoder, the decoder, the round trip, injectivity and the length bound.  No byte, root or L1 contract changes. |
+| 1.81     | 2026-12-28 | **The ledger says in English what it asks of an action** (unit LI.7 of the remediation plan).  Every check of an action has a name, the values it compares and one sentence, and `question_right` proves that the answer to "would this run now?" is what then happens (§15D.7).  The host's event listener and the gateway's `POST /v1/actions/check` pass the question on.  No law, byte, root or L1 contract changes. |
 
 ---
 

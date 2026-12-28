@@ -30,6 +30,8 @@ struct Log {
     turn: Option<(u64, u64)>,
     /// What L1 pays a withdrawal for, by its number.
     withdrawals: BTreeMap<u64, Vec<u8>>,
+    /// What the ledger answers about an action; nothing if it is none.
+    outlook: String,
     /// How often entries were taken back.
     backs: u64,
     /// Counts the changes.
@@ -62,6 +64,10 @@ impl Shared {
                 let call = self.lock().withdrawals.get(&id).cloned();
                 let call = call.unwrap_or_default();
                 return Ok(Frame::Withdrawal { id, call }.write(&mut peer)?);
+            }
+            Opening::Outlook { .. } => {
+                let answer = self.lock().outlook.clone();
+                return Ok(Frame::Outlook { answer }.write(&mut peer)?);
             }
         };
         let mut log = self.lock();
@@ -167,6 +173,13 @@ impl MockEvents {
     pub fn withdrawal(&self, id: u64, call: &[u8]) -> &Self {
         self.shared
             .change(|log| _ = log.withdrawals.insert(id, call.to_vec()));
+        self
+    }
+
+    /// The ledger answers this about every action.
+    pub fn outlook(&self, answer: &str) -> &Self {
+        self.shared
+            .change(|log| answer.clone_into(&mut log.outlook));
         self
     }
 

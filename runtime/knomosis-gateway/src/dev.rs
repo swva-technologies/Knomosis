@@ -101,6 +101,9 @@ impl Drop for DevProfile {
     }
 }
 
+/// What the `--dev` ledger says of every action, since its host accepts them all.
+const DEMO_OUTLOOK: &str = r#"{"runs":true,"turn":"1","charge":"57600","conditions":[{"name":"paysSomething","text":"The amount must be more than 0.","holds":true,"values":[{"label":"the amount","value":"3"}],"change":[]}]}"#;
+
 /// Errors standing up the `--dev` mock upstreams.
 #[derive(Debug, thiserror::Error)]
 pub enum DevError {
@@ -152,7 +155,8 @@ pub fn start(mut config: Config) -> Result<(Config, DevProfile), DevError> {
     events
         .open(1, 57_600)
         .settle(last)
-        .entry(last + 1, &demo_live_entry());
+        .entry(last + 1, &demo_live_entry())
+        .outlook(DEMO_OUTLOOK);
     config.events_addr = Some(events.addr());
 
     // 4) The mock L1 node.

@@ -196,6 +196,7 @@ def requestsDecode : TestCase := {
     let owner := ByteArray.mk (Array.replicate 19 0 ++ #[9])
     let nine : Bridge.EthAddress := ⟨9, by decide⟩
     ok (question 16 [7, 3] ++ owner) (.owed 7 3 nine []) "all that is owed"
+    ok (request 17 owner) (.outlook owner) "would it run"
     let credit : Action := .deposit 1 7 300 2
     let short := encodeShortAction credit
     let deposit := beU64 5 ++ beU64 3 ++ beU32 short.length ++ ByteArray.mk short.toArray
@@ -597,6 +598,35 @@ def provesWithdrawals : TestCase := {
     assertEq 384 (shown wd).length "six words"
 }
 
+/-- An app hears before it asks for a signature whether an action would run, why
+    not, and what would change that.  What is answered is what then happens. -/
+def tellsWhatWouldRun : TestCase := {
+  name := "an unsigned action is told what the ledger asks of it"
+  body := withLog fun log => do
+    let ask (st : SignedAction) := request 17 (bytesOf { st with sig := ⟨Array.replicate wireSignatureSize 0⟩ })
+    let some first := (transfers 1)[0]? | throw <| IO.userError "one transfer"
+    let much := { first with action := .transfer 1 10 20 (10 ^ 30) }
+    let sv ← serverOn log
+    let (_, count, replies) ← talk sv [ask first, ask much, request 0 (bytesOf first), ask first, request 17 ⟨#[9]⟩]
+    assertEq 0 count "nothing is logged by a question"
+    let says (n : Nat) (part : String) : IO Unit := do
+      let some (_, text) := replies[n]? | throw <| IO.userError s!"no reply {n}"
+      assertThat ((text.splitOn part).length = 2) s!"reply {n} says {part}: {text}"
+    assertEq [(0 : UInt8), 0, 0, 0, 2] (replies.map Prod.fst) "statuses"
+    says 0 "{\"runs\":true,\"turn\":\"0\",\"charge\":\"1\",\"conditions\":[{\"name\":\"notARoomsMoney\""
+    says 1 "\"runs\":false"
+    says 1 "\"name\":\"enoughMoney\""
+    says 1 "\"change\":[{\"label\":\"what it has\",\"value\":\"1000000000000000000000000000000\"}]"
+    says 3 "\"runs\":false"
+    -- Of a retired kind it says only that, whatever its law would read.
+    let bulk := { first with action := .distributeOthers 1 10 5 }
+    let (_, _, replies) ← talk { sv with rs := { sv.rs with policy := Bridge.binaryTable.toPolicy } } [ask bulk]
+    let some (_, text) := replies[0]? | throw <| IO.userError "no reply"
+    assertThat ((text.splitOn "\"name\":").length = 2) s!"one condition: {text}"
+    assertThat ((text.splitOn "\"name\":\"takesIt\"").length = 2) s!"that one: {text}"
+    says 3 "\"holds\":false,\"values\":[{\"label\":\"the action's number\",\"value\":\"0\"},{\"label\":\"your next number\",\"value\":\"1\"}],\"change\":[{\"label\":\"the action's number\",\"value\":\"1\"}]"
+}
+
 /-- What a closed chain pays an account is worked out in the last settled state,
     and before one is settled in the first. -/
 def tellsWhatIsOwed : TestCase := {
@@ -710,17 +740,18 @@ def submissionsNeedAnOpenTurn : TestCase := {
   name := "an action goes into the open turn, behind its entries, or nowhere"
   body := withLog fun log => do
     let submitted (l : List SignedAction) := l.map (request 0 ∘ bytesOf)
+    let asked (l : List SignedAction) := l.map (request 17 ∘ bytesOf)
     let sts := transfers 4
     let .ok closed ← openLog cfg es0 log interval | throw <| IO.userError "log refused"
     let entries := [(0, .inr (20, .transfer 1 20 10 2)), (1, .inr (20, .transfer 1 20 10 99999999))]
     let (_, _, replies) ← talk closed
-      (submitted (sts.take 1) ++ [turnFrame 1 [] 8 60] ++ submitted (sts.take 1) ++
+      (asked (sts.take 1) ++ submitted (sts.take 1) ++ [turnFrame 1 [] 8 60] ++ submitted (sts.take 1) ++
         [turnFrame 0 entries 8 60, turnFrame 0 entries 8 60] ++ submitted (sts.take 1) ++
         [turnFrame 1 entries 8 0] ++ submitted ((sts.drop 1).take 1) ++
         [turnFrame 1 entries 8 60, turnFrame 0 entries 8 60] ++ submitted ((sts.drop 1).take 1))
     let ok (text : String) : UInt8 × String := (0, text)
     assertEq
-      [ (3, "NoTurnOpen"), ok "0 0 0", (3, "NoTurnOpen")  -- turn 0 has to come first
+      [ (3, "NoTurnOpen"), (3, "NoTurnOpen"), ok "0 0 0", (3, "NoTurnOpen")  -- turn 0 has to come first
       , ok "1 0 1", ok "1 0 1", ok "9"
       , ok "2 0 3", (3, "NoTurnOpen")                       -- a lease of nothing
       , ok "2 0 3", ok "2 0 3", ok "3281" ] replies "replies"
@@ -740,8 +771,8 @@ def submissionsNeedAnOpenTurn : TestCase := {
     assertThat (1 < (wide : LedgerAction).slots) "it is that long"
     let sv ← serverOn log
     let (_, _, replies) ← talk { sv with rs := { sv.rs with next := 2 * 3272 - 1 } }
-      (submitted [wide] ++ [opened 2] ++ submitted [wide])
-    assertEq [(3, "TurnFull"), ok "3 0 4", ok "6545"] replies "a full turn"
+      (asked [wide] ++ submitted [wide] ++ [opened 2] ++ submitted [wide])
+    assertEq [(3, "TurnFull"), (3, "TurnFull"), ok "3 0 4", ok "6545"] replies "a full turn"
     assertEq (some 6544) ((← entriesOf log).back?.map (·.position)) "in the next turn"
 }
 
@@ -862,7 +893,7 @@ def apiStable : TestCase := {
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
    oneWriter, followsL1, followsPrices, refusesPastLimits, refusesFalseDraws, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay,
-   provesWithdrawals, tellsWhatIsOwed, readersGetEvents, readersGoBack, farReadersWait,
+   provesWithdrawals, tellsWhatWouldRun, tellsWhatIsOwed, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

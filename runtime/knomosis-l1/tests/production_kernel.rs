@@ -95,7 +95,10 @@ impl Reader {
                     self.entries.retain(|entry| entry <= seq);
                     self.backs += 1;
                 }
-                Frame::Final { .. } | Frame::Turn { .. } | Frame::Withdrawal { .. } => {}
+                Frame::Final { .. }
+                | Frame::Turn { .. }
+                | Frame::Withdrawal { .. }
+                | Frame::Outlook { .. } => {}
             }
             if done(&frame, &self.entries) {
                 return;
