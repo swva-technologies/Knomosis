@@ -8,7 +8,7 @@
 
 # Statement packet SP5: deals and juries
 
-Remediation plan §4.3 and §12.5; design note `docs/planning/jury_design.md`.
+Remediation plan §4.3 and §12.4; design note `docs/planning/jury_design.md`.
 
 ## Review record
 
