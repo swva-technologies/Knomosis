@@ -30,6 +30,8 @@ library L1Header {
     function blockHash(uint256 number) internal view returns (bytes32) {
         // forge-lint: disable-next-line(low-level-calls)
         (bool ok, bytes memory found) = HISTORY.staticcall(abi.encode(number));
+        // Its length is 32.
+        // forge-lint: disable-next-line(unsafe-typecast)
         return !ok || found.length != 32 ? bytes32(0) : bytes32(found);
     }
 

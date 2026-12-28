@@ -174,8 +174,9 @@ def genAimedAction (es : ExtendedState) (draws : Nat → Option UInt64) (turn : 
         -- A draw of around the oldest that counts, of the next period, or one
         -- that L1 never made.
         let now := turn / periodTurns
-        let period ← pick 0 ((List.range' (now - min 34 now) 36).filter fun period =>
-          period + 34 < now + 5 || now < period || (draws period).isNone)
+        let period ← pick 0 ((List.range' (now - min (drawPeriods + 2) now)
+          (drawPeriods + 4)).filter fun period =>
+          period + (drawPeriods + 2) < now + 5 || now < period || (draws period).isNone)
         let random := (draws period).getD 0
         pure (signer, .deal (.ballot deal pool onAppeal seat place (UInt64.ofNat period) random choice r pay))
     | _ => pure step
@@ -267,7 +268,8 @@ def genSegment : Gen GenSegment := do
   let turn ← weighted (range 0 9) [(2, range 0 9), (1, genDealTurn es.deals)]
   -- L1 draws for a period in the one before, and keeps the last ones.
   let now := turn / periodTurns
-  let draws ← (List.range' (now + 2 - min 34 (now + 2)) (min 34 (now + 2))).flatMapM fun period => do
+  let kept := min (drawPeriods + 2) (now + 2)
+  let draws ← (List.range' (now + 2 - kept) kept).flatMapM fun period => do
     if ← chance 9 10 then pure [(period, ← word)] else pure []
   let drawOf (period : Nat) := draws.lookup period
   let segment ← range 0 30

@@ -605,6 +605,8 @@ library DealSteps {
     ///      and from the seventh day on a few more each half day.
     function _seats(bool onAppeal, uint256 since) private pure returns (uint256) {
         uint256 opened = _less(since + SPARE_TURNS, FIRST_SET_TURNS) / SPARE_TURNS;
+        // Whole half days count.
+        // forge-lint: disable-next-line(divide-before-multiply)
         return onAppeal ? APPEAL_SIZE + 3 * opened : 3 + opened;
     }
 
