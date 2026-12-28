@@ -15,11 +15,11 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "843b43de6ba0b3c7d1c351eb639a60d7adff2d524861d8873aaf1e9cfe052d8b"
+    "source_digest": "4b3cdc8025091186df17349a0cb9cbc6a10348033811a78924f73311e1e513ed"
   },
   "summary": {
-    "module_count": 199,
-    "declaration_count": 4553
+    "module_count": 200,
+    "declaration_count": 4570
   },
   "modules": [
     {
@@ -10722,7 +10722,7 @@
         {
           "kind": "fn",
           "name": "swap_action",
-          "line": 503,
+          "line": 500,
           "called": [
             "SwapAction",
             "Value",
@@ -10737,7 +10737,7 @@
         {
           "kind": "fn",
           "name": "room_action",
-          "line": 531,
+          "line": 528,
           "called": [
             "RoomAction",
             "Value",
@@ -10751,7 +10751,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 566,
+          "line": 563,
           "called": [
             "Charter",
             "Choice",
@@ -10771,7 +10771,7 @@
         {
           "kind": "fn",
           "name": "render",
-          "line": 577,
+          "line": 574,
           "called": [
             "Event",
             "EventJson",
@@ -10784,7 +10784,7 @@
         {
           "kind": "fn",
           "name": "balance_changed_matches_the_contract_example",
-          "line": 583,
+          "line": 580,
           "called": [
             "actor",
             "index",
@@ -10798,7 +10798,7 @@
         {
           "kind": "fn",
           "name": "bigints_render_as_decimal_strings",
-          "line": 602,
+          "line": 599,
           "called": [
             "actor",
             "amount",
@@ -10811,7 +10811,7 @@
         {
           "kind": "fn",
           "name": "byte_fields_render_as_0x_hex",
-          "line": 626,
+          "line": 623,
           "called": [
             "actor",
             "amount",
@@ -10826,7 +10826,7 @@
         {
           "kind": "fn",
           "name": "every_tag_pins_the_full_v62_envelope",
-          "line": 661,
+          "line": 658,
           "called": [
             "actor",
             "event",
@@ -10844,7 +10844,7 @@
         {
           "kind": "fn",
           "name": "an_entry_renders_whole_or_filtered",
-          "line": 676,
+          "line": 673,
           "called": [
             "DecodeError",
             "_",
@@ -10861,7 +10861,7 @@
         {
           "kind": "fn",
           "name": "expected_envelopes",
-          "line": 695,
+          "line": 692,
           "called": [
             "Value",
             "json"
@@ -10870,7 +10870,7 @@
         {
           "kind": "fn",
           "name": "sample_events",
-          "line": 842,
+          "line": 839,
           "called": [
             "Event",
             "account",
@@ -10892,7 +10892,7 @@
         {
           "kind": "fn",
           "name": "sample_deal_events",
-          "line": 944,
+          "line": 941,
           "called": [
             "Event",
             "Terms",
@@ -10919,7 +10919,7 @@
         {
           "kind": "fn",
           "name": "sample_room_events",
-          "line": 1016,
+          "line": 1010,
           "called": [
             "Charter",
             "Event",
@@ -15857,12 +15857,12 @@
             "index",
             "json",
             "juror",
+            "juror_pay",
             "jury",
             "jury_size",
             "marks",
             "open_turn",
             "outcome",
-            "pay",
             "period",
             "place",
             "pool",
@@ -15894,17 +15894,17 @@
             "index",
             "json",
             "jury_pool_key",
-            "opened",
             "places",
             "pool",
             "read_failed",
+            "resource",
             "view"
           ]
         },
         {
           "kind": "fn",
           "name": "place_view",
-          "line": 153,
+          "line": 152,
           "called": [
             "Index",
             "RouteOutcome",
@@ -15968,6 +15968,7 @@
             "bytes",
             "cell",
             "decode_place",
+            "opened",
             "place",
             "place_key",
             "pool",
@@ -15998,9 +15999,11 @@
             "json",
             "offer",
             "offered",
+            "opened",
             "outcome",
             "pay",
             "payout",
+            "places",
             "round",
             "round_json",
             "share",
@@ -16012,12 +16015,11 @@
         {
           "kind": "fn",
           "name": "round_json",
-          "line": 250,
+          "line": 252,
           "called": [
             "JuryRound",
             "Value",
             "json",
-            "places",
             "round",
             "side",
             "start",
@@ -16027,7 +16029,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 263,
+          "line": 264,
           "called": [
             "Deal",
             "JuryPool",
@@ -16059,7 +16061,7 @@
         {
           "kind": "const",
           "name": "TERMS",
-          "line": 278,
+          "line": 279,
           "called": [
             "Terms",
             "amount",
@@ -16071,7 +16073,7 @@
         {
           "kind": "const",
           "name": "PLACE",
-          "line": 292,
+          "line": 293,
           "called": [
             "Place",
             "actor",
@@ -16081,7 +16083,7 @@
         {
           "kind": "fn",
           "name": "disputed",
-          "line": 299,
+          "line": 302,
           "called": [
             "Deal",
             "TERMS",
@@ -16092,7 +16094,7 @@
         {
           "kind": "fn",
           "name": "a_final_result_is_the_only_way_to_close_a_deal",
-          "line": 311,
+          "line": 314,
           "called": [
             "Deal",
             "TERMS",
@@ -16109,7 +16111,7 @@
         {
           "kind": "fn",
           "name": "a_deal_renders_what_each_way_to_close_it_pays",
-          "line": 328,
+          "line": 331,
           "called": [
             "Deal",
             "TERMS",
@@ -16136,7 +16138,7 @@
         {
           "kind": "fn",
           "name": "a_jury_has_the_places_that_l1_drew",
-          "line": 385,
+          "line": 388,
           "called": [
             "CURSOR_KEY",
             "PLACE",
@@ -16172,7 +16174,7 @@
         {
           "kind": "fn",
           "name": "a_pool_and_a_place_render_the_contract_shapes",
-          "line": 438,
+          "line": 443,
           "called": [
             "JuryPool",
             "PLACE",
@@ -16183,12 +16185,12 @@
             "json",
             "jury_pool_key",
             "jury_pool_view",
-            "opened",
             "place_key",
             "place_view",
             "places",
             "pool",
-            "reads"
+            "reads",
+            "resource"
           ]
         }
       ]
@@ -31744,7 +31746,7 @@
     {
       "module": "runtime::knomosis-indexer::src::deal",
       "path": "runtime/knomosis-indexer/src/deal.rs",
-      "declaration_count": 48,
+      "declaration_count": 51,
       "declarations": [
         {
           "kind": "type",
@@ -31788,7 +31790,7 @@
         },
         {
           "kind": "const",
-          "name": "JURY_TURNS",
+          "name": "FIRST_SET_TURNS",
           "line": 39,
           "called": [
             "DAY_TURNS"
@@ -31796,8 +31798,24 @@
         },
         {
           "kind": "const",
-          "name": "STANDING_TURNS",
+          "name": "SPARE_TURNS",
           "line": 42,
+          "called": [
+            "DAY_TURNS"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "JURY_TURNS",
+          "line": 45,
+          "called": [
+            "DAY_TURNS"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "STANDING_TURNS",
+          "line": 48,
           "called": [
             "DAY_TURNS"
           ]
@@ -31805,31 +31823,31 @@
         {
           "kind": "fn",
           "name": "jury_size",
-          "line": 46,
+          "line": 52,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Side",
-          "line": 56,
+          "line": 62,
           "called": []
         },
         {
           "kind": "impl",
           "name": "Side",
-          "line": 63,
+          "line": 69,
           "called": []
         },
         {
           "kind": "fn",
           "name": "other",
-          "line": 66,
+          "line": 72,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Terms",
-          "line": 76,
+          "line": 82,
           "called": [
             "ActorId",
             "PoolId",
@@ -31843,13 +31861,13 @@
         {
           "kind": "impl",
           "name": "Terms",
-          "line": 99,
+          "line": 105,
           "called": []
         },
         {
           "kind": "fn",
           "name": "deposit",
-          "line": 102,
+          "line": 108,
           "called": [
             "amount",
             "max"
@@ -31858,17 +31876,18 @@
         {
           "kind": "struct",
           "name": "JuryPool",
-          "line": 109,
+          "line": 115,
           "called": [
             "ActorId",
-            "opened",
-            "places"
+            "ResourceId",
+            "places",
+            "resource"
           ]
         },
         {
           "kind": "struct",
           "name": "Place",
-          "line": 124,
+          "line": 128,
           "called": [
             "ActorId",
             "actor",
@@ -31878,16 +31897,17 @@
         {
           "kind": "impl",
           "name": "Place",
-          "line": 133,
+          "line": 139,
           "called": []
         },
         {
           "kind": "fn",
           "name": "sits",
-          "line": 136,
+          "line": 143,
           "called": [
             "STANDING_TURNS",
             "left",
+            "opened",
             "saturating_add",
             "start"
           ]
@@ -31895,32 +31915,30 @@
         {
           "kind": "struct",
           "name": "JuryRound",
-          "line": 143,
+          "line": 152,
           "called": [
             "Side",
-            "places",
             "start"
           ]
         },
         {
           "kind": "impl",
           "name": "JuryRound",
-          "line": 156,
+          "line": 163,
           "called": []
         },
         {
           "kind": "fn",
           "name": "begin",
-          "line": 159,
+          "line": 166,
           "called": [
-            "places",
             "start"
           ]
         },
         {
           "kind": "fn",
           "name": "cast",
-          "line": 171,
+          "line": 177,
           "called": [
             "saturating_add"
           ]
@@ -31928,7 +31946,7 @@
         {
           "kind": "fn",
           "name": "draw_period",
-          "line": 177,
+          "line": 183,
           "called": [
             "DRAW_TURNS",
             "start"
@@ -31937,34 +31955,21 @@
         {
           "kind": "fn",
           "name": "seats",
-          "line": 184,
+          "line": 190,
           "called": [
-            "DAY_TURNS",
             "DRAW_TURNS",
+            "FIRST_SET_TURNS",
+            "SPARE_TURNS",
             "draw_period",
             "jury_size",
+            "saturating_add",
             "saturating_sub"
           ]
         },
         {
           "kind": "fn",
-          "name": "place",
-          "line": 192,
-          "called": [
-            "DealId",
-            "deal",
-            "finalize",
-            "hash",
-            "ok",
-            "places",
-            "seat",
-            "to_le_bytes"
-          ]
-        },
-        {
-          "kind": "fn",
           "name": "vote",
-          "line": 209,
+          "line": 198,
           "called": [
             "Side",
             "jury_size",
@@ -31975,7 +31980,7 @@
         {
           "kind": "struct",
           "name": "Outcome",
-          "line": 224,
+          "line": 213,
           "called": [
             "Side",
             "share"
@@ -31984,43 +31989,47 @@
         {
           "kind": "struct",
           "name": "Payout",
-          "line": 233,
+          "line": 222,
           "called": []
         },
         {
           "kind": "struct",
           "name": "Deal",
-          "line": 244,
+          "line": 233,
           "called": [
             "ActorId",
             "JuryRound",
             "Terms",
             "accepted",
             "offered",
+            "opened",
+            "places",
             "terms"
           ]
         },
         {
           "kind": "impl",
           "name": "Deal",
-          "line": 261,
+          "line": 254,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 264,
+          "line": 257,
           "called": [
             "Terms",
             "accepted",
             "offered",
+            "opened",
+            "places",
             "terms"
           ]
         },
         {
           "kind": "fn",
           "name": "offer",
-          "line": 278,
+          "line": 273,
           "called": [
             "Side",
             "side"
@@ -32029,7 +32038,7 @@
         {
           "kind": "fn",
           "name": "side_of",
-          "line": 287,
+          "line": 282,
           "called": [
             "ActorId",
             "Side",
@@ -32040,7 +32049,7 @@
         {
           "kind": "fn",
           "name": "jury",
-          "line": 299,
+          "line": 294,
           "called": [
             "JuryRound",
             "_",
@@ -32049,8 +32058,23 @@
         },
         {
           "kind": "fn",
+          "name": "drawn",
+          "line": 303,
+          "called": [
+            "finalize",
+            "hash",
+            "number",
+            "ok",
+            "places",
+            "seat",
+            "terms",
+            "to_le_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "gap",
-          "line": 305,
+          "line": 319,
           "called": [
             "asked",
             "offered",
@@ -32060,7 +32084,7 @@
         {
           "kind": "fn",
           "name": "pay",
-          "line": 312,
+          "line": 327,
           "called": [
             "gap",
             "max",
@@ -32070,15 +32094,25 @@
         {
           "kind": "fn",
           "name": "bond",
-          "line": 318,
+          "line": 333,
           "called": [
             "pay"
           ]
         },
         {
           "kind": "fn",
+          "name": "juror_pay",
+          "line": 339,
+          "called": [
+            "bond",
+            "jury_size",
+            "pay"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "rule",
-          "line": 323,
+          "line": 348,
           "called": [
             "Outcome",
             "Side",
@@ -32090,7 +32124,7 @@
         {
           "kind": "fn",
           "name": "outcome",
-          "line": 332,
+          "line": 357,
           "called": [
             "ANSWER_TURNS",
             "DAY_TURNS",
@@ -32098,6 +32132,8 @@
             "Outcome",
             "_",
             "accepted",
+            "cast",
+            "jury_size",
             "last",
             "offered",
             "rule",
@@ -32113,7 +32149,7 @@
         {
           "kind": "fn",
           "name": "give_up",
-          "line": 365,
+          "line": 394,
           "called": [
             "Outcome",
             "Side",
@@ -32127,7 +32163,7 @@
         {
           "kind": "fn",
           "name": "appellant",
-          "line": 377,
+          "line": 406,
           "called": [
             "ActorId",
             "_",
@@ -32138,7 +32174,7 @@
         {
           "kind": "fn",
           "name": "payout",
-          "line": 383,
+          "line": 412,
           "called": [
             "Outcome",
             "Payout",
@@ -32148,6 +32184,7 @@
             "cast",
             "deposit",
             "fee",
+            "juror_pay",
             "outcome",
             "pay",
             "r",
@@ -32161,14 +32198,13 @@
         {
           "kind": "fn",
           "name": "after_offer",
-          "line": 407,
+          "line": 436,
           "called": [
             "Side",
             "gap",
             "offer",
             "offered",
             "other",
-            "places",
             "share",
             "side",
             "terms"
@@ -32177,7 +32213,7 @@
         {
           "kind": "enum",
           "name": "DealAction",
-          "line": 423,
+          "line": 452,
           "called": [
             "ActorId",
             "Amount",
@@ -32206,19 +32242,19 @@
         {
           "kind": "impl",
           "name": "DealAction",
-          "line": 526,
+          "line": 547,
           "called": []
         },
         {
           "kind": "fn",
           "name": "event_tag",
-          "line": 529,
+          "line": 550,
           "called": []
         },
         {
           "kind": "fn",
           "name": "resource",
-          "line": 544,
+          "line": 565,
           "called": [
             "ResourceId",
             "terms"
@@ -32229,7 +32265,7 @@
     {
       "module": "runtime::knomosis-indexer::src::deal_view",
       "path": "runtime/knomosis-indexer/src/deal_view.rs",
-      "declaration_count": 25,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "enum",
@@ -32376,7 +32412,6 @@
             "accepted",
             "action",
             "after_offer",
-            "amount",
             "ballot_key",
             "checked_add",
             "close",
@@ -32386,19 +32421,18 @@
             "encode_count",
             "encode_side",
             "get_deal",
-            "get_pool",
             "held",
             "juror",
             "no_deal",
             "number",
             "open",
-            "opened",
             "place",
             "places",
             "pool",
             "put",
             "put_deal",
             "put_pool",
+            "resource",
             "round",
             "set_place",
             "share",
@@ -32412,10 +32446,11 @@
         {
           "kind": "fn",
           "name": "set_place",
-          "line": 223,
+          "line": 215,
           "called": [
             "ActorId",
             "DealError",
+            "JuryPool",
             "Place",
             "PoolId",
             "StorageTransaction",
@@ -32428,27 +32463,30 @@
             "get_pool",
             "juror",
             "left",
-            "max",
             "place",
             "place_key",
             "places",
             "pool",
             "put",
-            "put_pool"
+            "put_pool",
+            "signer"
           ]
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 249,
+          "line": 250,
           "called": [
             "DealError",
             "StorageTransaction",
             "Terms",
             "account",
             "deal",
+            "get_pool",
             "number",
             "party_key",
+            "places",
+            "pool",
             "put",
             "put_deal",
             "terms"
@@ -32457,26 +32495,18 @@
         {
           "kind": "fn",
           "name": "close",
-          "line": 258,
+          "line": 265,
           "called": [
             "Deal",
             "DealError",
             "DealId",
-            "PoolId",
             "StorageTransaction",
-            "accepted",
             "account",
-            "amount",
-            "checked_sub",
             "deal",
             "deal_key",
             "delete",
             "get_deal",
-            "get_pool",
-            "opened",
             "party_key",
-            "pool",
-            "put_pool",
             "terms"
           ]
         },
@@ -32593,9 +32623,19 @@
           ]
         },
         {
+          "kind": "const",
+          "name": "POOL",
+          "line": 327,
+          "called": [
+            "DealAction",
+            "pool",
+            "resource"
+          ]
+        },
+        {
           "kind": "fn",
           "name": "an_event_about_a_missing_record_is_refused",
-          "line": 328,
+          "line": 334,
           "called": [
             "Err",
             "TERMS",
@@ -32605,6 +32645,7 @@
             "deal",
             "juror",
             "number",
+            "open",
             "place",
             "pool",
             "signer",
@@ -32616,8 +32657,9 @@
         {
           "kind": "fn",
           "name": "a_deal_is_listed_for_its_parties_while_it_is_open",
-          "line": 348,
+          "line": 353,
           "called": [
+            "POOL",
             "TERMS",
             "account",
             "action",
@@ -33039,7 +33081,6 @@
           "called": [
             "DecodeError",
             "JuryRound",
-            "places",
             "read_option",
             "read_side",
             "read_uint",
@@ -33049,7 +33090,7 @@
         {
           "kind": "fn",
           "name": "read_deal_event",
-          "line": 508,
+          "line": 507,
           "called": [
             "DecodeError",
             "Event",
@@ -33084,7 +33125,7 @@
         {
           "kind": "fn",
           "name": "decode_all",
-          "line": 571,
+          "line": 566,
           "called": [
             "Cursor",
             "DecodeError",
@@ -33098,7 +33139,7 @@
         {
           "kind": "fn",
           "name": "decode_room",
-          "line": 588,
+          "line": 583,
           "called": [
             "Charter",
             "DecodeError",
@@ -33116,7 +33157,7 @@
         {
           "kind": "fn",
           "name": "decode_proposal",
-          "line": 614,
+          "line": 609,
           "called": [
             "DecodeError",
             "Proposal",
@@ -33136,7 +33177,7 @@
         {
           "kind": "fn",
           "name": "decode_pool",
-          "line": 634,
+          "line": 629,
           "called": [
             "DecodeError",
             "Pool",
@@ -33152,7 +33193,7 @@
         {
           "kind": "fn",
           "name": "decode_round",
-          "line": 650,
+          "line": 645,
           "called": [
             "DecodeError",
             "RoundRecord",
@@ -33166,7 +33207,7 @@
         {
           "kind": "fn",
           "name": "decode_order",
-          "line": 664,
+          "line": 659,
           "called": [
             "Amount",
             "DecodeError",
@@ -33178,22 +33219,22 @@
         {
           "kind": "fn",
           "name": "decode_jury_pool",
-          "line": 673,
+          "line": 668,
           "called": [
             "DecodeError",
             "JuryPool",
             "bytes",
             "decode_all",
-            "opened",
             "places",
             "read_small",
-            "read_uint"
+            "read_uint",
+            "resource"
           ]
         },
         {
           "kind": "fn",
           "name": "decode_place",
-          "line": 690,
+          "line": 684,
           "called": [
             "DecodeError",
             "Place",
@@ -33208,7 +33249,7 @@
         {
           "kind": "fn",
           "name": "decode_count",
-          "line": 705,
+          "line": 700,
           "called": [
             "DecodeError",
             "bytes",
@@ -33219,7 +33260,7 @@
         {
           "kind": "fn",
           "name": "decode_side",
-          "line": 714,
+          "line": 709,
           "called": [
             "DecodeError",
             "Side",
@@ -33232,7 +33273,7 @@
         {
           "kind": "fn",
           "name": "decode_deal",
-          "line": 723,
+          "line": 718,
           "called": [
             "Deal",
             "DecodeError",
@@ -33240,6 +33281,8 @@
             "bytes",
             "decode_all",
             "offered",
+            "opened",
+            "places",
             "read_case",
             "read_jury_round",
             "read_offer",
@@ -33252,7 +33295,7 @@
         {
           "kind": "fn",
           "name": "decode_event",
-          "line": 743,
+          "line": 740,
           "called": [
             "DecodeError",
             "Err",
@@ -33282,7 +33325,7 @@
         {
           "kind": "fn",
           "name": "write_uint",
-          "line": 842,
+          "line": 839,
           "called": [
             "CBE_TAG_UINT",
             "out",
@@ -33293,7 +33336,7 @@
         {
           "kind": "fn",
           "name": "write_amount_head",
-          "line": 854,
+          "line": 851,
           "called": [
             "Amount",
             "CBE_TAG_AMOUNT",
@@ -33305,7 +33348,7 @@
         {
           "kind": "fn",
           "name": "write_byte_string",
-          "line": 860,
+          "line": 857,
           "called": [
             "CBE_TAG_BYTES",
             "len",
@@ -33318,7 +33361,7 @@
         {
           "kind": "fn",
           "name": "write_amount",
-          "line": 872,
+          "line": 869,
           "called": [
             "Amount",
             "amount",
@@ -33329,7 +33372,7 @@
         {
           "kind": "fn",
           "name": "write_eth_address",
-          "line": 877,
+          "line": 874,
           "called": [
             "EthAddress",
             "addr",
@@ -33340,7 +33383,7 @@
         {
           "kind": "fn",
           "name": "write_vote_rule",
-          "line": 881,
+          "line": 878,
           "called": [
             "VoteRule",
             "out",
@@ -33351,7 +33394,7 @@
         {
           "kind": "fn",
           "name": "write_charter",
-          "line": 894,
+          "line": 891,
           "called": [
             "Charter",
             "charter",
@@ -33364,7 +33407,7 @@
         {
           "kind": "fn",
           "name": "write_effect",
-          "line": 901,
+          "line": 898,
           "called": [
             "Effect",
             "amount",
@@ -33382,7 +33425,7 @@
         {
           "kind": "fn",
           "name": "write_option",
-          "line": 929,
+          "line": 926,
           "called": [
             "CBE_TAG_ARRAY",
             "out",
@@ -33394,7 +33437,7 @@
         {
           "kind": "fn",
           "name": "write_deal_id",
-          "line": 937,
+          "line": 934,
           "called": [
             "DealId",
             "number",
@@ -33405,7 +33448,7 @@
         {
           "kind": "fn",
           "name": "write_terms",
-          "line": 942,
+          "line": 939,
           "called": [
             "Terms",
             "amount",
@@ -33422,11 +33465,10 @@
         {
           "kind": "fn",
           "name": "write_jury_round",
-          "line": 959,
+          "line": 956,
           "called": [
             "JuryRound",
             "out",
-            "places",
             "round",
             "side",
             "start",
@@ -33438,7 +33480,7 @@
         {
           "kind": "fn",
           "name": "write_deal_action",
-          "line": 969,
+          "line": 966,
           "called": [
             "DealAction",
             "action",
@@ -33468,7 +33510,7 @@
         {
           "kind": "fn",
           "name": "write_room_action",
-          "line": 1067,
+          "line": 1056,
           "called": [
             "RoomAction",
             "action",
@@ -33484,7 +33526,7 @@
         {
           "kind": "fn",
           "name": "write_round",
-          "line": 1094,
+          "line": 1083,
           "called": [
             "Round",
             "amount",
@@ -33496,7 +33538,7 @@
         {
           "kind": "fn",
           "name": "write_swap_action",
-          "line": 1105,
+          "line": 1094,
           "called": [
             "SwapAction",
             "account",
@@ -33512,7 +33554,7 @@
         {
           "kind": "fn",
           "name": "encode_pool",
-          "line": 1134,
+          "line": 1123,
           "called": [
             "Pool",
             "number",
@@ -33527,7 +33569,7 @@
         {
           "kind": "fn",
           "name": "encode_round",
-          "line": 1145,
+          "line": 1134,
           "called": [
             "RoundRecord",
             "out",
@@ -33540,7 +33582,7 @@
         {
           "kind": "fn",
           "name": "encode_order",
-          "line": 1154,
+          "line": 1143,
           "called": [
             "Amount",
             "amount",
@@ -33551,7 +33593,7 @@
         {
           "kind": "fn",
           "name": "encode_room",
-          "line": 1162,
+          "line": 1151,
           "called": [
             "Room",
             "charter",
@@ -33567,7 +33609,7 @@
         {
           "kind": "fn",
           "name": "encode_proposal",
-          "line": 1176,
+          "line": 1165,
           "called": [
             "Proposal",
             "effect",
@@ -33584,14 +33626,13 @@
         {
           "kind": "fn",
           "name": "encode_jury_pool",
-          "line": 1195,
+          "line": 1184,
           "called": [
             "JuryPool",
-            "amount",
-            "opened",
             "out",
             "places",
             "pool",
+            "resource",
             "write_amount",
             "write_uint"
           ]
@@ -33599,7 +33640,7 @@
         {
           "kind": "fn",
           "name": "encode_place",
-          "line": 1207,
+          "line": 1195,
           "called": [
             "Place",
             "actor",
@@ -33613,7 +33654,7 @@
         {
           "kind": "fn",
           "name": "encode_count",
-          "line": 1217,
+          "line": 1206,
           "called": [
             "count",
             "out",
@@ -33623,7 +33664,7 @@
         {
           "kind": "fn",
           "name": "encode_side",
-          "line": 1225,
+          "line": 1214,
           "called": [
             "Side",
             "encode_count",
@@ -33633,7 +33674,7 @@
         {
           "kind": "fn",
           "name": "encode_deal",
-          "line": 1231,
+          "line": 1220,
           "called": [
             "Deal",
             "accepted",
@@ -33641,7 +33682,9 @@
             "deal",
             "offer",
             "offered",
+            "opened",
             "out",
+            "places",
             "round",
             "terms",
             "write_amount",
@@ -33654,7 +33697,7 @@
         {
           "kind": "fn",
           "name": "encode_event",
-          "line": 1261,
+          "line": 1252,
           "called": [
             "Event",
             "action",
@@ -33681,7 +33724,7 @@
         {
           "kind": "fn",
           "name": "amount_to_be_bytes",
-          "line": 1411,
+          "line": 1402,
           "called": [
             "AMOUNT_BYTES",
             "Amount",
@@ -33692,7 +33735,7 @@
         {
           "kind": "fn",
           "name": "amount_from_be_bytes",
-          "line": 1419,
+          "line": 1410,
           "called": [
             "AMOUNT_BYTES",
             "Amount",
@@ -33702,7 +33745,7 @@
         {
           "kind": "mod",
           "name": "tests",
-          "line": 1424,
+          "line": 1415,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -33717,7 +33760,7 @@
         {
           "kind": "fn",
           "name": "constants",
-          "line": 1434,
+          "line": 1425,
           "called": [
             "ETH_ADDRESS_BYTES",
             "HARD_MAX_BYTE_STRING_LEN",
@@ -33727,7 +33770,7 @@
         {
           "kind": "fn",
           "name": "round_trip_balance_changed",
-          "line": 1442,
+          "line": 1433,
           "called": [
             "actor",
             "bytes",
@@ -33739,7 +33782,7 @@
         {
           "kind": "fn",
           "name": "round_trip_nonce_advanced",
-          "line": 1455,
+          "line": 1446,
           "called": [
             "actor",
             "bytes",
@@ -33750,7 +33793,7 @@
         {
           "kind": "fn",
           "name": "round_trip_identity_registered",
-          "line": 1466,
+          "line": 1457,
           "called": [
             "actor",
             "bytes",
@@ -33762,7 +33805,7 @@
         {
           "kind": "fn",
           "name": "round_trip_identity_revoked",
-          "line": 1476,
+          "line": 1467,
           "called": [
             "actor",
             "bytes",
@@ -33773,7 +33816,7 @@
         {
           "kind": "fn",
           "name": "round_trip_time_recorded",
-          "line": 1483,
+          "line": 1474,
           "called": [
             "bytes",
             "decode_event",
@@ -33783,7 +33826,7 @@
         {
           "kind": "fn",
           "name": "round_trip_reward_issued",
-          "line": 1492,
+          "line": 1483,
           "called": [
             "amount",
             "bytes",
@@ -33795,7 +33838,7 @@
         {
           "kind": "fn",
           "name": "round_trip_withdrawal_requested",
-          "line": 1503,
+          "line": 1494,
           "called": [
             "amount",
             "bytes",
@@ -33808,7 +33851,7 @@
         {
           "kind": "fn",
           "name": "round_trip_deposit_credited",
-          "line": 1516,
+          "line": 1507,
           "called": [
             "amount",
             "bytes",
@@ -33820,7 +33863,7 @@
         {
           "kind": "fn",
           "name": "round_trip_local_policy_declared",
-          "line": 1528,
+          "line": 1519,
           "called": [
             "actor",
             "bytes",
@@ -33831,7 +33874,7 @@
         {
           "kind": "fn",
           "name": "round_trip_local_policy_revoked",
-          "line": 1538,
+          "line": 1529,
           "called": [
             "actor",
             "bytes",
@@ -33842,7 +33885,7 @@
         {
           "kind": "fn",
           "name": "round_trip_deposit_with_fee_credited",
-          "line": 1546,
+          "line": 1537,
           "called": [
             "decode_event",
             "encode_event"
@@ -33851,7 +33894,7 @@
         {
           "kind": "fn",
           "name": "round_trip_action_budget_top_up",
-          "line": 1559,
+          "line": 1550,
           "called": [
             "amount",
             "decode_event",
@@ -33862,7 +33905,7 @@
         {
           "kind": "fn",
           "name": "round_trip_poster_paid_and_budget_sold",
-          "line": 1571,
+          "line": 1562,
           "called": [
             "amount",
             "decode_event",
@@ -33873,7 +33916,7 @@
         {
           "kind": "fn",
           "name": "round_trip_budget_consumed",
-          "line": 1589,
+          "line": 1580,
           "called": [
             "actor",
             "amount",
@@ -33885,7 +33928,7 @@
         {
           "kind": "fn",
           "name": "round_trip_reserve_seeded",
-          "line": 1600,
+          "line": 1591,
           "called": [
             "amount",
             "bytes",
@@ -33897,7 +33940,7 @@
         {
           "kind": "fn",
           "name": "budget_consumed_byte_layout",
-          "line": 1615,
+          "line": 1606,
           "called": [
             "actor",
             "amount",
@@ -33910,7 +33953,7 @@
         {
           "kind": "fn",
           "name": "deposit_with_fee_credited_byte_layout",
-          "line": 1636,
+          "line": 1627,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -33923,7 +33966,7 @@
         {
           "kind": "fn",
           "name": "action_budget_top_up_byte_layout",
-          "line": 1660,
+          "line": 1651,
           "called": [
             "CBE_TAG_AMOUNT",
             "amount",
@@ -33937,7 +33980,7 @@
         {
           "kind": "fn",
           "name": "retired_tags_rejected",
-          "line": 1678,
+          "line": 1669,
           "called": [
             "CBE_TAG_UINT",
             "Err",
@@ -33950,7 +33993,7 @@
         {
           "kind": "fn",
           "name": "empty_payload_truncated",
-          "line": 1691,
+          "line": 1682,
           "called": [
             "Err",
             "decode_event",
@@ -33960,7 +34003,7 @@
         {
           "kind": "fn",
           "name": "trailing_bytes_rejected",
-          "line": 1700,
+          "line": 1691,
           "called": [
             "Err",
             "actor",
@@ -33974,7 +34017,7 @@
         {
           "kind": "fn",
           "name": "unknown_tag_rejected",
-          "line": 1713,
+          "line": 1704,
           "called": [
             "Err",
             "bytes",
@@ -33988,7 +34031,7 @@
         {
           "kind": "fn",
           "name": "bad_head_tag_rejected",
-          "line": 1727,
+          "line": 1718,
           "called": [
             "Err",
             "bytes",
@@ -34002,7 +34045,7 @@
         {
           "kind": "fn",
           "name": "truncated_mid_payload",
-          "line": 1747,
+          "line": 1738,
           "called": [
             "Err",
             "actor",
@@ -34017,7 +34060,7 @@
         {
           "kind": "fn",
           "name": "byte_string_too_long_rejected",
-          "line": 1765,
+          "line": 1756,
           "called": [
             "Err",
             "HARD_MAX_BYTE_STRING_LEN",
@@ -34031,7 +34074,7 @@
         {
           "kind": "fn",
           "name": "eth_address_wrong_length_rejected",
-          "line": 1788,
+          "line": 1779,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -34047,7 +34090,7 @@
         {
           "kind": "fn",
           "name": "encode_event_deterministic",
-          "line": 1824,
+          "line": 1815,
           "called": [
             "amount",
             "encode_event",
@@ -34057,7 +34100,7 @@
         {
           "kind": "fn",
           "name": "balance_changed_byte_layout",
-          "line": 1839,
+          "line": 1830,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -34072,7 +34115,7 @@
         {
           "kind": "fn",
           "name": "balance_above_narrow_bound_round_trips",
-          "line": 1874,
+          "line": 1865,
           "called": [
             "actor",
             "bytes",
@@ -34084,7 +34127,7 @@
         {
           "kind": "fn",
           "name": "balance_on_narrow_head_is_rejected",
-          "line": 1888,
+          "line": 1879,
           "called": [
             "CBE_TAG_AMOUNT",
             "CBE_TAG_UINT",
@@ -34102,7 +34145,7 @@
         {
           "kind": "fn",
           "name": "decoder_does_not_panic_on_random_input",
-          "line": 1918,
+          "line": 1909,
           "called": [
             "_",
             "decode_event"
@@ -36573,9 +36616,11 @@
             "deal_key",
             "decode_deal",
             "draw_period",
+            "drawn",
             "get",
             "give_up",
             "held",
+            "juror_pay",
             "jury",
             "outcome",
             "pay",
@@ -39958,6 +40003,7 @@
             "RISE_BLOCKS",
             "TURN_BLOCKS",
             "amount",
+            "block",
             "ends",
             "min",
             "share",
@@ -40436,6 +40482,7 @@
           "name": "the_fee_over_a_sale",
           "line": 545,
           "called": [
+            "block",
             "ends",
             "fee",
             "highest_fee",
@@ -40591,6 +40638,7 @@
             "FINALITY_BLOCKS",
             "Found",
             "STALE_SECONDS",
+            "block",
             "call",
             "finalised",
             "head",
@@ -40637,6 +40685,7 @@
             "_",
             "blobs",
             "blobs_of",
+            "block",
             "bond",
             "claim",
             "claimed",
@@ -41109,6 +41158,7 @@
           "called": [
             "Claim",
             "Word",
+            "block",
             "claim",
             "transaction"
           ]
@@ -41304,6 +41354,7 @@
             "Word",
             "_",
             "address",
+            "block",
             "block_of",
             "claim",
             "inbox",
@@ -42089,6 +42140,7 @@
             "beacon_root",
             "blob",
             "blobs",
+            "block",
             "hash",
             "inbox",
             "root",
@@ -42110,6 +42162,7 @@
             "TURN_SLOTS",
             "_",
             "blobs",
+            "block",
             "draws",
             "elements",
             "entries",
@@ -42479,6 +42532,7 @@
             "Seen",
             "Told",
             "blob",
+            "block",
             "elements",
             "fees",
             "follow",
@@ -42535,74 +42589,140 @@
       ]
     },
     {
+      "module": "runtime::knomosis-l1::src::header",
+      "path": "runtime/knomosis-l1/src/header.rs",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "const",
+          "name": "FIELDS",
+          "line": 18,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "NUMBERS",
+          "line": 45,
+          "called": []
+        },
+        {
+          "kind": "fn",
+          "name": "header",
+          "line": 59,
+          "called": [
+            "FIELDS",
+            "NUMBERS",
+            "Value",
+            "_",
+            "as_str",
+            "block",
+            "bytes",
+            "collect",
+            "len",
+            "list",
+            "name",
+            "ok",
+            "string",
+            "trimmed"
+          ]
+        },
+        {
+          "kind": "mod",
+          "name": "tests",
+          "line": 79,
+          "called": [
+            "Value",
+            "json"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "a_nodes_header",
+          "line": 86,
+          "called": [
+            "Value",
+            "block",
+            "header",
+            "json"
+          ]
+        }
+      ]
+    },
+    {
       "module": "runtime::knomosis-l1::src::inbox",
       "path": "runtime/knomosis-l1/src/inbox.rs",
-      "declaration_count": 77,
+      "declaration_count": 80,
       "declarations": [
         {
           "kind": "const",
           "name": "TURN_BLOCKS",
-          "line": 27,
+          "line": 29,
           "called": []
         },
         {
           "kind": "const",
           "name": "DELAY_BLOCKS",
-          "line": 31,
+          "line": 33,
           "called": []
         },
         {
           "kind": "const",
           "name": "HORIZON_TURNS",
-          "line": 35,
+          "line": 37,
           "called": []
         },
         {
           "kind": "const",
           "name": "CLOSING_BLOCKS",
-          "line": 39,
+          "line": 41,
           "called": []
         },
         {
           "kind": "const",
           "name": "TURN_SLOTS",
-          "line": 42,
+          "line": 44,
           "called": []
         },
         {
           "kind": "const",
           "name": "SEGMENT_SLOTS",
-          "line": 46,
+          "line": 48,
           "called": []
         },
         {
           "kind": "const",
           "name": "PERIOD_TURNS",
-          "line": 50,
+          "line": 52,
           "called": []
         },
         {
           "kind": "const",
           "name": "DRAW_PERIODS",
-          "line": 54,
+          "line": 56,
+          "called": []
+        },
+        {
+          "kind": "const",
+          "name": "DRAW_BLOCK",
+          "line": 60,
           "called": []
         },
         {
           "kind": "type",
           "name": "Word",
-          "line": 57,
+          "line": 63,
           "called": []
         },
         {
           "kind": "type",
           "name": "Address",
-          "line": 60,
+          "line": 66,
           "called": []
         },
         {
           "kind": "fn",
           "name": "keccak",
-          "line": 62,
+          "line": 68,
           "called": [
             "Word",
             "as_bytes",
@@ -42612,7 +42732,7 @@
         {
           "kind": "fn",
           "name": "word",
-          "line": 68,
+          "line": 74,
           "called": [
             "Word",
             "to_be_bytes"
@@ -42621,7 +42741,7 @@
         {
           "kind": "fn",
           "name": "call_data",
-          "line": 76,
+          "line": 82,
           "called": [
             "Word",
             "extend",
@@ -42631,7 +42751,7 @@
         {
           "kind": "static",
           "name": "TOPICS",
-          "line": 84,
+          "line": 90,
           "called": [
             "Word",
             "event",
@@ -42641,7 +42761,7 @@
         {
           "kind": "static",
           "name": "POSTED",
-          "line": 93,
+          "line": 99,
           "called": [
             "Word",
             "keccak"
@@ -42650,7 +42770,7 @@
         {
           "kind": "static",
           "name": "RELAYED",
-          "line": 98,
+          "line": 104,
           "called": [
             "Word",
             "keccak"
@@ -42659,7 +42779,7 @@
         {
           "kind": "static",
           "name": "DRAWN",
-          "line": 103,
+          "line": 109,
           "called": [
             "Word",
             "keccak"
@@ -42668,7 +42788,7 @@
         {
           "kind": "struct",
           "name": "Relay",
-          "line": 107,
+          "line": 113,
           "called": [
             "PostingFees",
             "Word",
@@ -42681,13 +42801,13 @@
         {
           "kind": "impl",
           "name": "Relay",
-          "line": 122,
+          "line": 128,
           "called": []
         },
         {
           "kind": "fn",
           "name": "decode",
-          "line": 125,
+          "line": 131,
           "called": [
             "PostingFees",
             "RELAYED",
@@ -42711,7 +42831,7 @@
         {
           "kind": "struct",
           "name": "Posting",
-          "line": 152,
+          "line": 158,
           "called": [
             "PostingFees",
             "Word",
@@ -42724,13 +42844,13 @@
         {
           "kind": "impl",
           "name": "Posting",
-          "line": 165,
+          "line": 171,
           "called": []
         },
         {
           "kind": "fn",
           "name": "decode",
-          "line": 168,
+          "line": 174,
           "called": [
             "POSTED",
             "PostingFees",
@@ -42756,7 +42876,7 @@
         {
           "kind": "struct",
           "name": "Entry",
-          "line": 200,
+          "line": 206,
           "called": [
             "account",
             "action",
@@ -42768,7 +42888,7 @@
         {
           "kind": "fn",
           "name": "number",
-          "line": 219,
+          "line": 225,
           "called": [
             "low",
             "ok",
@@ -42778,13 +42898,13 @@
         {
           "kind": "impl",
           "name": "Entry",
-          "line": 227,
+          "line": 233,
           "called": []
         },
         {
           "kind": "fn",
           "name": "decode",
-          "line": 230,
+          "line": 236,
           "called": [
             "TOPICS",
             "Word",
@@ -42806,7 +42926,7 @@
         {
           "kind": "fn",
           "name": "whole_segments",
-          "line": 253,
+          "line": 259,
           "called": [
             "SEGMENT_SLOTS",
             "slots"
@@ -42815,7 +42935,7 @@
         {
           "kind": "struct",
           "name": "Layout",
-          "line": 259,
+          "line": 265,
           "called": [
             "Entry",
             "Relay",
@@ -42827,7 +42947,7 @@
         {
           "kind": "fn",
           "name": "place",
-          "line": 271,
+          "line": 277,
           "called": [
             "Entry",
             "Err",
@@ -42846,7 +42966,7 @@
         {
           "kind": "impl",
           "name": "Layout<B>",
-          "line": 291,
+          "line": 297,
           "called": [
             "Layout"
           ]
@@ -42854,7 +42974,7 @@
         {
           "kind": "fn",
           "name": "new",
-          "line": 294,
+          "line": 300,
           "called": [
             "Entry",
             "Err",
@@ -42884,7 +43004,7 @@
         {
           "kind": "fn",
           "name": "follow_request",
-          "line": 337,
+          "line": 343,
           "called": [
             "Entry",
             "FollowRequest",
@@ -42914,7 +43034,7 @@
         {
           "kind": "struct",
           "name": "Draws",
-          "line": 371,
+          "line": 377,
           "called": [
             "read"
           ]
@@ -42922,13 +43042,13 @@
         {
           "kind": "impl",
           "name": "Draws",
-          "line": 378,
+          "line": 384,
           "called": []
         },
         {
           "kind": "fn",
           "name": "of_turn",
-          "line": 386,
+          "line": 392,
           "called": [
             "Inbox",
             "L1Error",
@@ -42940,12 +43060,13 @@
         {
           "kind": "const",
           "name": "PERIOD_BLOCKS",
-          "line": 392,
+          "line": 398,
           "called": [
             "DRAW_PERIODS",
             "PERIOD_TURNS",
             "TURN_BLOCKS",
             "_",
+            "block",
             "collect",
             "draws",
             "end",
@@ -42963,7 +43084,7 @@
         {
           "kind": "struct",
           "name": "Inbox",
-          "line": 422,
+          "line": 428,
           "called": [
             "Address",
             "Rpc",
@@ -42977,7 +43098,7 @@
         {
           "kind": "fn",
           "name": "view_bytes",
-          "line": 436,
+          "line": 442,
           "called": [
             "Address",
             "L1Error",
@@ -42991,7 +43112,7 @@
         {
           "kind": "fn",
           "name": "view",
-          "line": 446,
+          "line": 452,
           "called": [
             "Address",
             "L1Error",
@@ -43005,7 +43126,7 @@
         {
           "kind": "fn",
           "name": "amount",
-          "line": 458,
+          "line": 464,
           "called": [
             "all",
             "low",
@@ -43016,7 +43137,7 @@
         {
           "kind": "fn",
           "name": "address_word",
-          "line": 466,
+          "line": 472,
           "called": [
             "Address",
             "Word",
@@ -43027,7 +43148,7 @@
         {
           "kind": "fn",
           "name": "promise_message",
-          "line": 475,
+          "line": 481,
           "called": [
             "Address",
             "Promise",
@@ -43049,7 +43170,7 @@
         {
           "kind": "fn",
           "name": "address",
-          "line": 498,
+          "line": 504,
           "called": [
             "Address",
             "Word",
@@ -43062,7 +43183,7 @@
         {
           "kind": "fn",
           "name": "read_address",
-          "line": 507,
+          "line": 513,
           "called": [
             "Address",
             "ok",
@@ -43072,7 +43193,7 @@
         {
           "kind": "struct",
           "name": "InboxReader",
-          "line": 518,
+          "line": 524,
           "called": [
             "Address",
             "Rpc",
@@ -43083,13 +43204,13 @@
         {
           "kind": "impl",
           "name": "InboxReader",
-          "line": 525,
+          "line": 531,
           "called": []
         },
         {
           "kind": "fn",
           "name": "of",
-          "line": 531,
+          "line": 537,
           "called": [
             "Address",
             "L1Error",
@@ -43104,7 +43225,7 @@
         {
           "kind": "fn",
           "name": "draw",
-          "line": 544,
+          "line": 550,
           "called": [
             "L1Error",
             "inbox",
@@ -43118,7 +43239,7 @@
         {
           "kind": "fn",
           "name": "lowest",
-          "line": 551,
+          "line": 557,
           "called": [
             "Word",
             "draw"
@@ -43127,13 +43248,13 @@
         {
           "kind": "impl",
           "name": "Inbox",
-          "line": 555,
+          "line": 561,
           "called": []
         },
         {
           "kind": "fn",
           "name": "open",
-          "line": 561,
+          "line": 567,
           "called": [
             "Address",
             "L1Error",
@@ -43153,7 +43274,7 @@
         {
           "kind": "fn",
           "name": "bridge",
-          "line": 580,
+          "line": 586,
           "called": [
             "Address",
             "L1Error",
@@ -43165,7 +43286,7 @@
         {
           "kind": "fn",
           "name": "head",
-          "line": 590,
+          "line": 596,
           "called": [
             "L1Error",
             "number",
@@ -43177,9 +43298,10 @@
         {
           "kind": "fn",
           "name": "finalised",
-          "line": 602,
+          "line": 608,
           "called": [
             "L1Error",
+            "block",
             "call",
             "json",
             "number",
@@ -43192,7 +43314,7 @@
         {
           "kind": "fn",
           "name": "marker",
-          "line": 615,
+          "line": 621,
           "called": [
             "L1Error",
             "claims",
@@ -43204,7 +43326,7 @@
         {
           "kind": "fn",
           "name": "final_marker",
-          "line": 621,
+          "line": 627,
           "called": [
             "L1Error",
             "call_data",
@@ -43218,7 +43340,7 @@
         {
           "kind": "fn",
           "name": "draw",
-          "line": 634,
+          "line": 640,
           "called": [
             "L1Error",
             "Word",
@@ -43232,7 +43354,7 @@
         {
           "kind": "fn",
           "name": "holder",
-          "line": 643,
+          "line": 649,
           "called": [
             "Address",
             "L1Error",
@@ -43250,7 +43372,7 @@
         {
           "kind": "fn",
           "name": "node",
-          "line": 663,
+          "line": 669,
           "called": [
             "Address",
             "L1Error",
@@ -43270,7 +43392,7 @@
         {
           "kind": "fn",
           "name": "promise_message",
-          "line": 677,
+          "line": 683,
           "called": [
             "Promise",
             "promise",
@@ -43281,7 +43403,7 @@
         {
           "kind": "fn",
           "name": "opening",
-          "line": 686,
+          "line": 692,
           "called": [
             "L1Error",
             "TURN_BLOCKS",
@@ -43292,25 +43414,52 @@
         },
         {
           "kind": "fn",
-          "name": "block_hash",
-          "line": 691,
+          "name": "drawing",
+          "line": 702,
+          "called": [
+            "DRAW_BLOCK",
+            "L1Error",
+            "PERIOD_TURNS",
+            "TURN_BLOCKS",
+            "block",
+            "call_data",
+            "extend",
+            "header",
+            "period"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "block",
+          "line": 711,
           "called": [
             "L1Error",
-            "Word",
-            "bytes",
+            "Value",
             "call",
-            "hash",
             "json",
             "number",
-            "ok",
             "rpc",
             "start"
           ]
         },
         {
           "kind": "fn",
+          "name": "block_hash",
+          "line": 718,
+          "called": [
+            "L1Error",
+            "Word",
+            "block",
+            "bytes",
+            "hash",
+            "number",
+            "ok"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "account",
-          "line": 706,
+          "line": 729,
           "called": [
             "Address",
             "InboxReader",
@@ -43325,7 +43474,7 @@
         {
           "kind": "fn",
           "name": "fees_at",
-          "line": 720,
+          "line": 743,
           "called": [
             "Address",
             "Err",
@@ -43333,6 +43482,7 @@
             "PostingFees",
             "account",
             "base_fee",
+            "block",
             "call",
             "fee",
             "json",
@@ -43347,7 +43497,7 @@
         {
           "kind": "fn",
           "name": "slots",
-          "line": 744,
+          "line": 767,
           "called": [
             "L1Error",
             "address",
@@ -43361,7 +43511,7 @@
         {
           "kind": "fn",
           "name": "logs",
-          "line": 756,
+          "line": 779,
           "called": [
             "L1Error",
             "Value",
@@ -43379,7 +43529,7 @@
         {
           "kind": "fn",
           "name": "draws",
-          "line": 771,
+          "line": 794,
           "called": [
             "DRAWN",
             "L1Error",
@@ -43403,7 +43553,7 @@
         {
           "kind": "fn",
           "name": "entries",
-          "line": 786,
+          "line": 809,
           "called": [
             "Entry",
             "L1Error",
@@ -43416,7 +43566,7 @@
         {
           "kind": "fn",
           "name": "deposits_from",
-          "line": 793,
+          "line": 816,
           "called": [
             "Entry",
             "HORIZON_TURNS",
@@ -43438,7 +43588,7 @@
         {
           "kind": "fn",
           "name": "relays",
-          "line": 811,
+          "line": 834,
           "called": [
             "L1Error",
             "RELAYED",
@@ -43452,7 +43602,7 @@
         {
           "kind": "fn",
           "name": "placed",
-          "line": 818,
+          "line": 841,
           "called": [
             "DELAY_BLOCKS",
             "HORIZON_TURNS",
@@ -43472,7 +43622,7 @@
         {
           "kind": "fn",
           "name": "block_of",
-          "line": 832,
+          "line": 855,
           "called": [
             "Value",
             "checked_sub",
@@ -43484,7 +43634,7 @@
         {
           "kind": "fn",
           "name": "has_any",
-          "line": 841,
+          "line": 864,
           "called": [
             "Err",
             "L1Error",
@@ -43499,7 +43649,7 @@
         {
           "kind": "fn",
           "name": "relay_place",
-          "line": 859,
+          "line": 882,
           "called": [
             "DELAY_BLOCKS",
             "L1Error",
@@ -43527,7 +43677,7 @@
         {
           "kind": "fn",
           "name": "posting",
-          "line": 887,
+          "line": 910,
           "called": [
             "CLOSING_BLOCKS",
             "Err",
@@ -43554,10 +43704,11 @@
         {
           "kind": "fn",
           "name": "beacon_root",
-          "line": 911,
+          "line": 934,
           "called": [
             "L1Error",
             "Word",
+            "block",
             "bytes",
             "call",
             "json",
@@ -43574,7 +43725,7 @@
     {
       "module": "runtime::knomosis-l1::src::lib",
       "path": "runtime/knomosis-l1/src/lib.rs",
-      "declaration_count": 18,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "mod",
@@ -43620,20 +43771,26 @@
         },
         {
           "kind": "mod",
-          "name": "inbox",
+          "name": "header",
           "line": 57,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "rpc",
+          "name": "inbox",
           "line": 58,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "transaction",
+          "name": "rpc",
           "line": 59,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "transaction",
+          "line": 60,
           "called": [
             "unix"
           ]
@@ -43641,7 +43798,7 @@
         {
           "kind": "mod",
           "name": "feed",
-          "line": 62,
+          "line": 63,
           "called": [
             "unix"
           ]
@@ -43649,7 +43806,7 @@
         {
           "kind": "mod",
           "name": "follower",
-          "line": 64,
+          "line": 65,
           "called": [
             "unix"
           ]
@@ -43657,7 +43814,7 @@
         {
           "kind": "mod",
           "name": "poster",
-          "line": 66,
+          "line": 67,
           "called": [
             "unix"
           ]
@@ -43665,13 +43822,13 @@
         {
           "kind": "mod",
           "name": "promises",
-          "line": 68,
+          "line": 69,
           "called": []
         },
         {
           "kind": "mod",
           "name": "refutation",
-          "line": 69,
+          "line": 70,
           "called": [
             "unix"
           ]
@@ -43679,19 +43836,19 @@
         {
           "kind": "mod",
           "name": "relayer",
-          "line": 71,
-          "called": []
-        },
-        {
-          "kind": "mod",
-          "name": "sender",
           "line": 72,
           "called": []
         },
         {
           "kind": "mod",
-          "name": "terms",
+          "name": "sender",
           "line": 73,
+          "called": []
+        },
+        {
+          "kind": "mod",
+          "name": "terms",
+          "line": 74,
           "called": [
             "unix"
           ]
@@ -43699,7 +43856,7 @@
         {
           "kind": "mod",
           "name": "watcher",
-          "line": 75,
+          "line": 76,
           "called": []
         }
       ]
@@ -44171,26 +44328,41 @@
     {
       "module": "runtime::knomosis-l1::src::poster",
       "path": "runtime/knomosis-l1/src/poster.rs",
-      "declaration_count": 12,
+      "declaration_count": 15,
       "declarations": [
         {
           "kind": "const",
           "name": "DRAW_PATIENCE_BLOCKS",
-          "line": 32,
+          "line": 35,
           "called": [
             "TURN_BLOCKS"
           ]
         },
         {
           "kind": "const",
+          "name": "DRAW_FROM",
+          "line": 39,
+          "called": [
+            "DRAW_BLOCK",
+            "TURN_BLOCKS"
+          ]
+        },
+        {
+          "kind": "const",
+          "name": "DRAW_TURNS",
+          "line": 43,
+          "called": []
+        },
+        {
+          "kind": "const",
           "name": "GAS_LIMIT",
-          "line": 38,
+          "line": 49,
           "called": []
         },
         {
           "kind": "enum",
           "name": "Due",
-          "line": 42,
+          "line": 53,
           "called": [
             "Posting",
             "Relay"
@@ -44199,7 +44371,7 @@
         {
           "kind": "struct",
           "name": "Poster",
-          "line": 53,
+          "line": 64,
           "called": [
             "Due",
             "Relayer",
@@ -44211,13 +44383,13 @@
         {
           "kind": "impl",
           "name": "Poster",
-          "line": 59,
+          "line": 70,
           "called": []
         },
         {
           "kind": "fn",
           "name": "new",
-          "line": 62,
+          "line": 73,
           "called": [
             "ActionKey",
             "key",
@@ -44228,7 +44400,7 @@
         {
           "kind": "fn",
           "name": "relaying",
-          "line": 71,
+          "line": 82,
           "called": [
             "relayer"
           ]
@@ -44236,7 +44408,7 @@
         {
           "kind": "fn",
           "name": "address",
-          "line": 78,
+          "line": 89,
           "called": [
             "Address",
             "sender"
@@ -44245,7 +44417,7 @@
         {
           "kind": "fn",
           "name": "promises",
-          "line": 85,
+          "line": 96,
           "called": [
             "Inbox",
             "Promise",
@@ -44270,8 +44442,22 @@
         },
         {
           "kind": "fn",
+          "name": "draws_at",
+          "line": 133,
+          "called": [
+            "DRAW_FROM",
+            "DRAW_TURNS",
+            "TURN_BLOCKS",
+            "address",
+            "finalize",
+            "period",
+            "to_be_bytes"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "tend",
-          "line": 126,
+          "line": 148,
           "called": [
             "CLOSING_BLOCKS",
             "DRAW_PATIENCE_BLOCKS",
@@ -44283,9 +44469,10 @@
             "TURN_BLOCKS",
             "_",
             "call",
-            "call_data",
             "checked_sub",
             "draw",
+            "drawing",
+            "draws_at",
             "elements",
             "head",
             "inbox",
@@ -44301,7 +44488,7 @@
         {
           "kind": "fn",
           "name": "post",
-          "line": 157,
+          "line": 181,
           "called": [
             "Inbox",
             "SLOT_BYTES",
@@ -44322,7 +44509,7 @@
         {
           "kind": "fn",
           "name": "send",
-          "line": 175,
+          "line": 199,
           "called": [
             "BlobProver",
             "Call",
@@ -44641,6 +44828,7 @@
             "beacon_root",
             "blob",
             "blobs",
+            "block",
             "collect",
             "draws",
             "entries",
@@ -45339,6 +45527,7 @@
           "line": 251,
           "called": [
             "L1Error",
+            "block",
             "bytes",
             "call",
             "json",
@@ -45560,6 +45749,7 @@
             "Fees",
             "L1Error",
             "Rpc",
+            "block",
             "call",
             "fee",
             "json",
@@ -46321,6 +46511,7 @@
             "blob",
             "blobs",
             "blobs_with",
+            "block",
             "bond",
             "claim",
             "claims",
@@ -46388,6 +46579,7 @@
             "L1Error",
             "beacon_root",
             "blobs",
+            "block",
             "claim",
             "claims",
             "get",
@@ -46915,6 +47107,7 @@
             "Value",
             "as_bytes",
             "as_str",
+            "block",
             "call",
             "find",
             "hex",
@@ -47011,6 +47204,7 @@
           "called": [
             "Word",
             "as_str",
+            "block",
             "hash",
             "newest",
             "quantity",
@@ -47241,7 +47435,7 @@
     {
       "module": "runtime::knomosis-l1::tests::common::mod",
       "path": "runtime/knomosis-l1/tests/common/mod.rs",
-      "declaration_count": 13,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "const",
@@ -47277,14 +47471,17 @@
           "kind": "fn",
           "name": "base_fee",
           "line": 39,
-          "called": []
+          "called": [
+            "block"
+          ]
         },
         {
           "kind": "struct",
           "name": "Log",
           "line": 45,
           "called": [
-            "Word"
+            "Word",
+            "block"
           ]
         },
         {
@@ -47320,8 +47517,27 @@
         },
         {
           "kind": "fn",
-          "name": "answer",
+          "name": "block",
           "line": 87,
+          "called": [
+            "DRAW_BLOCK",
+            "PERIOD_TURNS",
+            "START",
+            "TURN_BLOCKS",
+            "Value",
+            "finalised",
+            "head",
+            "hex",
+            "json",
+            "name",
+            "number",
+            "word"
+          ]
+        },
+        {
+          "kind": "fn",
+          "name": "answer",
+          "line": 108,
           "called": [
             "ACCOUNT",
             "ADDRESS",
@@ -47333,12 +47549,12 @@
             "as_str",
             "asked",
             "base_fee",
+            "block",
             "bytes",
             "collect",
             "drawn",
             "fee",
             "fees",
-            "finalised",
             "find",
             "head",
             "hex",
@@ -47365,12 +47581,13 @@
         {
           "kind": "fn",
           "name": "blobs",
-          "line": 192,
+          "line": 198,
           "called": [
             "START",
             "Value",
             "_",
             "blob",
+            "block",
             "collect",
             "hex",
             "json",
@@ -47383,7 +47600,7 @@
         {
           "kind": "fn",
           "name": "serve",
-          "line": 203,
+          "line": 209,
           "called": [
             "ADDRESS",
             "Chain",
@@ -47536,6 +47753,7 @@
             "BlobProver",
             "Chain",
             "ConfirmedRequest",
+            "DRAWN",
             "Draws",
             "Entry",
             "Log",
@@ -47565,7 +47783,6 @@
           "line": 41,
           "called": [
             "Log",
-            "drawn",
             "logs",
             "requests",
             "sent"
@@ -47574,22 +47791,20 @@
         {
           "kind": "fn",
           "name": "corpus",
-          "line": 50,
+          "line": 49,
           "called": [
             "ADDRESS",
             "Corpus",
             "Log",
-            "PERIOD_BLOCKS",
             "Value",
             "Word",
             "as_str",
+            "block",
             "call",
             "collect",
-            "drawn",
             "join",
             "json",
             "logs",
-            "low",
             "name",
             "path",
             "requests",
@@ -47599,24 +47814,15 @@
         {
           "kind": "fn",
           "name": "low",
-          "line": 96,
+          "line": 82,
           "called": [
             "word"
           ]
         },
         {
-          "kind": "const",
-          "name": "PERIOD_BLOCKS",
-          "line": 101,
-          "called": [
-            "PERIOD_TURNS",
-            "TURN_BLOCKS"
-          ]
-        },
-        {
           "kind": "type",
           "name": "OfTurn",
-          "line": 104,
+          "line": 87,
           "called": [
             "Entry",
             "Relay"
@@ -47625,14 +47831,15 @@
         {
           "kind": "impl",
           "name": "Corpus",
-          "line": 106,
+          "line": 89,
           "called": []
         },
         {
           "kind": "fn",
           "name": "of_turn",
-          "line": 108,
+          "line": 91,
           "called": [
+            "DRAWN",
             "OfTurn",
             "Word",
             "_",
@@ -47651,8 +47858,19 @@
         },
         {
           "kind": "fn",
+          "name": "drawn",
+          "line": 109,
+          "called": [
+            "DRAWN",
+            "Log",
+            "log",
+            "logs"
+          ]
+        },
+        {
+          "kind": "fn",
           "name": "draws_of",
-          "line": 126,
+          "line": 114,
           "called": [
             "PERIOD_TURNS",
             "_",
@@ -47668,15 +47886,14 @@
         {
           "kind": "fn",
           "name": "with_blobs",
-          "line": 138,
+          "line": 125,
           "called": [
             "BLOB_BYTES",
             "Log",
             "RELAYED",
             "blob",
             "blobs",
-            "drawn",
-            "extend",
+            "block",
             "log",
             "logs",
             "push",
@@ -47687,13 +47904,13 @@
         {
           "kind": "const",
           "name": "LEASE",
-          "line": 155,
+          "line": 140,
           "called": []
         },
         {
           "kind": "const",
           "name": "FEES",
-          "line": 158,
+          "line": 143,
           "called": [
             "PostingFees",
             "base_fee",
@@ -47704,7 +47921,7 @@
         {
           "kind": "fn",
           "name": "logs_make_leans_requests",
-          "line": 167,
+          "line": 152,
           "called": [
             "Entry",
             "FEES",
@@ -47734,11 +47951,12 @@
         {
           "kind": "fn",
           "name": "logs_say_what_was_drawn",
-          "line": 212,
+          "line": 197,
           "called": [
             "Chain",
             "PERIOD_TURNS",
             "TURN_BLOCKS",
+            "block",
             "collect",
             "corpus",
             "drawn",
@@ -47765,7 +47983,7 @@
         {
           "kind": "fn",
           "name": "posted",
-          "line": 244,
+          "line": 229,
           "called": [
             "ADDRESS",
             "Log",
@@ -47773,6 +47991,7 @@
             "Posting",
             "base_fee",
             "blobs",
+            "block",
             "count",
             "extend",
             "fees",
@@ -47788,7 +48007,7 @@
         {
           "kind": "fn",
           "name": "versioned_hash",
-          "line": 268,
+          "line": 253,
           "called": [
             "Word",
             "blob"
@@ -47797,13 +48016,13 @@
         {
           "kind": "enum",
           "name": "Told",
-          "line": 274,
+          "line": 259,
           "called": []
         },
         {
           "kind": "fn",
           "name": "header",
-          "line": 283,
+          "line": 268,
           "called": [
             "PostingFees",
             "base_fee",
@@ -47818,7 +48037,7 @@
         {
           "kind": "fn",
           "name": "opened",
-          "line": 293,
+          "line": 278,
           "called": [
             "PostingFees",
             "TURN_BLOCKS",
@@ -47832,7 +48051,7 @@
         {
           "kind": "fn",
           "name": "play_host",
-          "line": 305,
+          "line": 290,
           "called": [
             "MAX_REQUEST_BYTES",
             "Reply",
@@ -47859,7 +48078,7 @@
         {
           "kind": "fn",
           "name": "the_follower_keeps_the_log_a_copy",
-          "line": 364,
+          "line": 349,
           "called": [
             "BLOB_BYTES",
             "Chain",
@@ -47872,6 +48091,7 @@
             "address",
             "blob",
             "blobs",
+            "block",
             "collect",
             "corpus",
             "drawn",
@@ -47919,7 +48139,7 @@
         {
           "kind": "fn",
           "name": "a_blob_is_checked_against_l1",
-          "line": 489,
+          "line": 474,
           "called": [
             "BLOB_BYTES",
             "Chain",
@@ -47939,7 +48159,7 @@
         {
           "kind": "fn",
           "name": "logs_of_another_contract_are_refused",
-          "line": 512,
+          "line": 497,
           "called": [
             "Chain",
             "Corpus",
@@ -47961,7 +48181,7 @@
         {
           "kind": "fn",
           "name": "any_log_is_read_or_refused",
-          "line": 535,
+          "line": 520,
           "called": [
             "FEES",
             "LEASE",
@@ -48181,6 +48401,7 @@
           "line": 183,
           "called": [
             "TURN_BLOCKS",
+            "block",
             "head",
             "inbox",
             "json",
@@ -48821,6 +49042,7 @@
             "address",
             "call_data",
             "draw",
+            "drawing",
             "enrich",
             "inbox",
             "mine_to",
@@ -48836,7 +49058,7 @@
         {
           "kind": "fn",
           "name": "only_true_roots_settle",
-          "line": 117,
+          "line": 122,
           "called": [
             "BUSY",
             "FINAL",
@@ -48904,7 +49126,7 @@
         {
           "kind": "fn",
           "name": "collects",
-          "line": 237,
+          "line": 242,
           "called": [
             "L1",
             "PERIOD_BLOCKS",
@@ -48920,7 +49142,7 @@
         {
           "kind": "fn",
           "name": "withdraw_more",
-          "line": 249,
+          "line": 254,
           "called": [
             "L1",
             "OWNER",
@@ -48933,7 +49155,7 @@
         {
           "kind": "fn",
           "name": "buy_by_hand",
-          "line": 258,
+          "line": 263,
           "called": [
             "HOLDER",
             "MadeRequest",
@@ -48959,7 +49181,7 @@
         {
           "kind": "fn",
           "name": "everybody_leaves",
-          "line": 277,
+          "line": 282,
           "called": [
             "Err",
             "HOLDER",
@@ -49153,6 +49375,7 @@
             "ActionKey",
             "Address",
             "CLOSING_BLOCKS",
+            "DRAW_BLOCK",
             "ETHER",
             "L1",
             "Limits",
@@ -49431,6 +49654,7 @@
             "CLOSING_BLOCKS",
             "DEPLOYER",
             "DRAW",
+            "DRAW_BLOCK",
             "ETHER",
             "KIND",
             "Node",
@@ -49452,13 +49676,14 @@
             "before",
             "binary",
             "buyer",
-            "call_data",
             "collect",
             "count",
             "deposit",
             "deposit_bold",
             "did",
             "draw",
+            "drawing",
+            "draws",
             "elements",
             "enter",
             "ether",
@@ -50152,6 +50377,7 @@
             "BLOB_BYTES",
             "BlobProver",
             "Chain",
+            "DRAW_BLOCK",
             "Fees",
             "PERIOD_TURNS",
             "TURN_BLOCKS",
@@ -50164,7 +50390,7 @@
         {
           "kind": "fn",
           "name": "seat",
-          "line": 25,
+          "line": 26,
           "called": [
             "ActionKey"
           ]
@@ -50172,7 +50398,7 @@
         {
           "kind": "fn",
           "name": "expected",
-          "line": 31,
+          "line": 32,
           "called": [
             "ADDRESS",
             "BlobProver",
@@ -50188,7 +50414,7 @@
         {
           "kind": "fn",
           "name": "a_turn_is_posted_until_it_lands",
-          "line": 55,
+          "line": 56,
           "called": [
             "BLOB_BYTES",
             "Chain",
@@ -50228,7 +50454,7 @@
         {
           "kind": "fn",
           "name": "the_signed_form",
-          "line": 109,
+          "line": 110,
           "called": [
             "SLOT_BYTES",
             "address",
@@ -50245,23 +50471,40 @@
         {
           "kind": "fn",
           "name": "a_poster_draws_for_the_next_period",
-          "line": 128,
+          "line": 129,
           "called": [
+            "DRAW_BLOCK",
             "PERIOD_TURNS",
             "TURN_BLOCKS",
+            "_",
+            "all",
+            "at",
+            "call",
             "call_data",
+            "collect",
             "draw",
             "drawn",
+            "draws_at",
             "expected",
+            "extend",
             "head",
+            "header",
             "inbox",
             "is_empty",
+            "key",
+            "len",
+            "length",
             "lock",
+            "next",
             "path",
+            "period",
             "poster",
             "seat",
             "sent",
-            "tend"
+            "tend",
+            "turn",
+            "turns",
+            "word"
           ]
         }
       ]
@@ -50318,6 +50561,7 @@
             "TOPICS",
             "account",
             "action",
+            "block",
             "head",
             "len",
             "length",
@@ -50451,10 +50695,10 @@
             "BlobProver",
             "Chain",
             "ConfirmedRequest",
+            "DRAW_BLOCK",
             "Fees",
             "FollowRequest",
             "MAX_REQUEST_BYTES",
-            "PERIOD_TURNS",
             "PostingFees",
             "RelayRequest",
             "Reply",
@@ -50476,7 +50720,8 @@
           "name": "TURN",
           "line": 34,
           "called": [
-            "PERIOD_TURNS"
+            "DRAW_BLOCK",
+            "TURN_BLOCKS"
           ]
         },
         {

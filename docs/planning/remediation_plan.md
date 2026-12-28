@@ -21,12 +21,12 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 26 workstreams in five phases, broken into 241 units of work.  No
+as 26 workstreams in five phases, broken into 243 units of work.  No
 unit is larger than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 125 effort-weeks for one person working with agents.
+The total is about 127 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: the testnet
@@ -227,6 +227,7 @@ as history; this section replaces them.
 | 229 to 227 units, 27 to 26 workstreams, about 119 to about 118 effort-weeks (2026-12-28) | The six action kinds nobody can use are deleted (new unit GL.9g) instead of kept or rebuilt, so workstream BA goes: `mint`, `burn`, `reward` and the bulk pair are refused for every resource, and `freezeResource` freezes nothing. GL.9a also proposes how a room pays all its members | GL.9d and GL.9e wait for GL.9g, so one contract change carries both; no milestone moves by more than the rounding |
 | 227 to 237 units, about 118 to about 123 effort-weeks (2026-12-28) | An architecture review of v0.14.68: the watcher asks the deployed refuter about its own roots (DG.9), and the contract changes it proposed land with GL.9's, which redoes the step proofs and redeploys in any case (SQ.9, SQ.10, DG.10, BF.9, BF.10, RX.11a, RX.11b), as does the indexer's (CK.8). Nine units are new; the tenth is a correction, because appendix B counted 10 units of BF and listed 11 | OP.4 is unchanged. OP.6 waits for DG.9, and OP.7, MV.2 and MV.3 for the contract changes; M5 moves from about week 84 to about 87 |
 | 237 to 241 units, about 123 to about 125 effort-weeks (2026-12-28) | The Lex language is deleted: no law of the ledger was written in it, nothing checked what it claimed, and its laws saw balances only. A trial of a smaller core kept one half, which writes each encoding once, for the room, swap and deal actions; the half that wrote the laws as tables cost more code than it saved. Four new units say in plain English why an action would be refused: LI.7 and LI.8 now, LI.9 with GL.9's contract change, and LI.10, which has people read the sentences | Findings m-6, m-8 to m-13 and m-18 of audit 19 go with the code; no milestone moves by more than the rounding |
+| New units JL.6a and JL.6b (2026-12-28); 241 to 243 units, about 125 to about 127 effort-weeks | A review showed that a stranger could choose the draw of a jury, that a pool's keeper could change a jury after both sides had signed, and that quick bought jurors could overtake honest ones. The owner chose to mend all of it before the testnet | The deployment of OP.4 waits for both, and for the proofs of the changed step contracts |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -329,7 +330,7 @@ These are settled and are not re-opened by this plan.
 | Refutation, open sequencing and swap rounds (2026-12-23) | The three design notes as written.  Of them: a batch's slots share its cost in place of a fixed gas per slot, a sequencer's bond is 4 ETH, poster and watchers each get a tenth of the cost, joining a claim has the 10-day limit too, an unused `advance` is not refunded, and the exit pays open swap orders | RF, SQ, SR; BF.8a |
 | Rooms where N of M must approve (2026-12-23) | A voting rule names the least number of approvals, beside its quorum and its threshold. Abstentions count toward the quorum, so a quorum alone lets one approval and two abstentions pass in a 2 of 3 room | GL.8 |
 | What a room's agent may do with money (2026-12-23) | It may spend within a budget the members voted and trade between the treasury's own assets within limits they voted, each a kernel law; planned now and built after the testnet | GL.9a to GL.9f |
-| Deals and juries (2026-12-27) | The ledger holds the money of a deal between any two people. If they disagree, each files one split and three drawn jurors pick one of the two; the side they reject pays them 10% of the gap; one appeal goes to seven others, on the appellant's bond. Licio opens it with room grants. Rejected: jurors who set the split themselves, stakes in tokens, and an AI as the first judge | JL, before the deployment of OP.4 |
+| Deals and juries (2026-12-27) | The ledger holds the money of a deal between any two people. If they disagree, each files one split and three drawn jurors pick one of the two; the side they reject pays them 10% of the gap; one appeal goes to fifteen others (seven until 2026-12-28), on the appellant's bond. Who can be drawn is fixed when the deal is opened. Licio opens it with room grants. Rejected: jurors who set the split themselves, stakes in tokens, and an AI as the first judge | JL, before the deployment of OP.4 |
 | Roots checked on L1 before a claim (2026-12-28) | The watcher asks the deployed refuter, by a free call, about each segment it is about to claim | DG.9 |
 | Contract changes after the testnet starts (2026-12-28) | One change and one new deployment, with GL.9 and before the audit: the seat list cannot fill with empty places, a batch pays for the L1 gas it used, a safety window ends when both its blocks and its time have passed, each deployment has a last day for deposits, the bridge's unread deposit receipts go, and one counter replaces the record of each credited deposit | SQ.9, SQ.10, DG.10, BF.9, BF.10, RX.11a, RX.11b |
 | The indexer's copy of the ledger's rules (2026-12-28) | Delete it: the kernel sends the values an action changed | CK.8 |
@@ -481,7 +482,7 @@ entries in the phase sections.
 | CK | Kernel process and throughput | 3 | RX.1 | 4.3 | Persistent kernel process with batch snapshots and an incremental root; published throughput measured with the Lean kernel, beside the blob-space ceiling |
 | MV | Verify the L1 refutation path | 3, 4 | VS.6, MX.2 | 13 | MV.1: one component proved equal to its Lean specification (M4). MV.2: the whole refutation path, total on every input and inside the gas limit (M5). MV.3: the other contracts that hold or release funds (M5) |
 | LI | Licio integration | 4 | LI.0: none | 2 | Licio CI runs a contract test against a pinned `knomosis-gateway` and passes |
-| JL | Deals and juries | 2 | SR.3, BF.8b | 6.6 | Two people can hold money in a deal, a drawn jury decides a dispute and an appeal, every deal ends by theorem, and Licio runs room grants on it |
+| JL | Deals and juries | 2 | SR.3, BF.8b | 8.1 | Two people can hold money in a deal, a drawn jury decides a dispute and an appeal, every deal ends by theorem, and Licio runs room grants on it |
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
 
 Total: about 123 weeks, of which about 30 are proof work gated on human
@@ -576,7 +577,7 @@ flowchart LR
     VS6 --> GL4
     GL4 --> GL5[GL.5 mirrors] --> GL7[GL.7 Licio ratifies on-ledger]
     GL7 --> OP3
-    SR --> JL[JL.1 to JL.5 deals and juries]
+    SR --> JL[JL.1 to JL.6 deals and juries]
   end
   subgraph P4[Phase 4]
     OP4 --> OP6[OP.6 soak] --> OP8[OP.8 readiness review, M5]
@@ -650,7 +651,7 @@ run while proof units wait.
 | Mirrors | RX.8b, RX.8c, MX, AD.6, BD.2b, BD.4b, DA.3, DG.1, BF.6, BF.8b, GL.5, WD.2, WD.3, SQ.2, SQ.3, SR.2, JL.4 | Review of generated-corpus coverage reports |
 | Protocol infrastructure | DA.4, DA.5, DA.8, DG.4, SQ.4, SQ.5, WD.4, OP.2 | Review |
 | Documents | TR, PB.1, LI.0, GL.0, OP.8; PB.2 to PB.5 after M5 | Writing and approval |
-| Licio | LI.1 to LI.3, LI.5, GL.7, JL.5 | Review in the Licio repository |
+| Licio | LI.1 to LI.3, LI.5, GL.7, JL.5, JL.6b | Review in the Licio repository |
 
 Fillers, ordered by value, for any week where the proof lane is
 blocked on review: RX.3, MX.1, MX.2, CK.1, PT.1, MX.4, TR.8a, LI.2.
@@ -1571,7 +1572,7 @@ alone, and BF.2 removed the attestor.
 | OP.1b | M | DA.5 | Done (2026-12-24). The kernel process gives the events itself (`Runtime/EventStream.lean`), so the program that tailed the log and replayed it a second time is gone. `knomosis-host --events-listen` streams them with `FINAL` and `BACK` marks; the indexer stores what is final; the gateway keeps the rest in memory over it and answers with `seq` and `finalSeq`, and its SSE stream has the same marks. The fixed "admission stage" of a deployment is gone with it. Licio shows what is still confirming | `index.rs::a_changed_list_leaves_what_is_stored`: after a turn's list changes, the live part equals the one a fresh start builds, and the stored part has not changed |
 | OP.2 | L | OP.1, DG.4b, DA.5, CK.2 | Done (2026-12-24): `scripts/e2e.sh`, whose `live_stack` test runs the operator's own launcher, a watcher that claims included. End-to-end harness on anvil with the real `knomosis` binary linked against keccak and secp256k1, plus host, `knomosis-l1`, watcher and gateway | `make e2e` runs locally in under 15 minutes |
 | OP.3 | L | OP.2, BF.6a, BF.8b, AD.8, DA.6d, SQ.5, WD.3, SR.3 | Done (2026-12-25) but for the closed chain, which waits for BF.8b: `scripts/e2e.sh`, in the tests `live_stack`, `live_claims`, `live_sequencers` and `live_postings`. `ci-verify-secp256k1.yml` runs it. Scenarios: honest run to withdrawal; false claim deleted by one watcher; five colluding rival claims; censored user exits through forced inclusion; every seat hostile and a user with only an L2 key relayed in by a stranger; every sequencer halted and the chain carried by relayed batches; a chain that cannot settle closed by a stranger, with every user paid; inadmissible and malformed slots; a withdrawal sold and then collected by its buyer; a swap round across two sequencers | A nightly lane and a path-triggered lane on protocol files |
-| OP.4 | M | OP.3 | Sepolia: dry run, then broadcast with verified sources after an explicit go-ahead from the owner; `solidity/deployments/sepolia.json` committed; `docs/testnet_readiness.md` boxes ticked from evidence | First tagged release, so the release gate runs for real |
+| OP.4 | M | OP.3, JL.6b | Sepolia: dry run, then broadcast with verified sources after an explicit go-ahead from the owner; `solidity/deployments/sepolia.json` committed; `docs/testnet_readiness.md` boxes ticked from evidence | First tagged release, so the release gate runs for real |
 | OP.5 | M | OP.2 | Done (2026-12-24): `knomosis-l1 --check` and `docs/operations_runbook.md`. Minimum operations: monitoring of posting and claim events, alert on any false or rival claim, key-custody procedure for poster and watcher keys | `testnet_readiness.md` §4 item 3 closed |
 | OP.6 | M | OP.4, DG.9 | Testnet soak: the Sepolia stack runs for 30 consecutive days with the OP.3 scenarios and the DG.5 attack suite replayed against it nightly, a second watcher, a second blob archive and at least two sequencers operated independently of each other, and every OP.5 alert triaged in the audit register | 30 days with no unexplained root divergence, no missed batch or forced-inclusion deadline and no open high-severity alert; soak report committed |
 | OP.7 | L+ | OP.4, GL.9e, LI.9, RX.11b, SQ.9, SQ.10, DG.10, BF.9, BF.10; auditor engaged by the owner | Independent external security audit of the claim chain, refuter, step verifier, inbox, sequencer bond, bridge, withdrawal-sale, exit and blob action source contracts, the watcher and the batch poster.  Every finding enters `docs/audits/register.yaml` (TR.3a) with an owner unit; the fixes are split into units when the report arrives | No critical or high finding open; each medium finding closed or accepted in writing by the owner; the auditor's re-review recorded |
@@ -1623,9 +1624,9 @@ until they win.  The turn's number fixes its place in the order, not the
 moment its data arrives, so sequencers need no consensus among
 themselves.  A turn has a slot limit and the poster pays for every slot
 it uses, useless ones included.  One party with many seats can hold
-several turns in a row; forced inclusion bounds the harm.  The first
-inbox transaction of a period records L1's randomness for the draw of a
-later one; whoever keeps that transaction out of a block gets one new
+several turns in a row; forced inclusion bounds the harm.  The randomness
+of one fixed block of a period draws for the next one, whoever shows the
+inbox that block; whoever leaves out a block just before it gets one new
 draw, but one draw covers 60 turns, so choosing the best of three gives
 a holder of a third of the seats about 3 turns more than its 20.  A
 period without a draw, or a network without seats, has no holders.
@@ -1915,8 +1916,8 @@ decide it.
 **Design (approved 2026-12-27, `jury_design.md`).**  A deal holds the payer's
 money in an account without a key.  Both sides sign its terms: the jury pool,
 the last turn, and the split if nobody decides.  In a dispute each side files
-one split.  Three jurors, drawn from L1 randomness recorded after both are
-in, pick one.  A deal ends at most 18 days after its last turn, whatever
+one split.  Three jurors, drawn from the randomness of a fixed L1 block after
+both are in, pick one.  A deal ends at most 24 days after its last turn, whatever
 anybody does.
 
 The owner lifted the §3.3 freeze for these laws on 2026-12-27.  They land before
@@ -1935,7 +1936,9 @@ before OP.7 looks at the laws and MV.2 closes over their bytes.
 | JL.3c | M | JL.1c | Done (2026-12-27): the exit pays open deals | `exit_claim_sound`, `exit_claim_complete` and `exit_covered` hold with deals |
 | JL.4a | L | JL.3a, JL.3c | Done (2026-12-27): solidity: the laws in a contract of their own, draws kept for 40 days instead of 32, the exit's claims; gas measured: the dearest segment, four closing deals, costs 8.3 million | Every law accepted and refused in the generated corpus; the dearest segment inside DG.7's bound |
 | JL.4b | L | JL.3a | Done (2026-12-27): Rust encoders, event decoders, indexer views and gateway pages | Cross-stack corpora green |
-| JL.5 | M | JL.4a, JL.4b | In the Licio repository: terms, offers, files and the juror's page, for room grants first | A dispute and an appeal run end to end against `knomosis-gateway` |
+| JL.5 | M | JL.4a, JL.4b | Done (2026-12-27, Licio 0.10.48): in the Licio repository: terms, offers, files and the juror's page, for room grants first | A dispute and an appeal run end to end against `knomosis-gateway` |
+| JL.6a | L | JL.4b | Built (2026-12-28, approved by the owner with five statements; the proofs about the step contracts' bytes are owed again): the jury is fixed when the deal is opened, the draw is that of a fixed block, fifteen jurors on appeal, seven days for those drawn first, one resource for each pool and no limit on its open deals (`jury_design.md` section 12) | `jury_fixed_at_opening` and `draw_from_fixed_block` merged with witnesses; cross-stack corpora green; the bytes of the step contracts proved again |
+| JL.6b | L | JL.6a | In the Licio repository: a weekly duty day with practice on closed cases, and a public points rule that ends a juror's place | A juror who is often wrong loses the place without a person deciding it, and may ask for one |
 
 ## 13. Milestones and schedule
 
@@ -1951,7 +1954,7 @@ Each milestone is a version and a fact that can be checked.
 | M1 Verifier core | 12 | HP, RX.8, VS, GM.3; RX.3, RX.4 | 0.14.x | `verifierPostRootMulti_sound` merged; exporter divergence test green |
 | M2 Phase 1 exit | 24 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; GL.0 to GL.3 | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release; the governance laws and their theorems merged in Lean |
 | M3 Protocol proved | 40 | RF.0 to RF.3, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1a, DG.1b and DG.3 green; SQ.0, SQ.1, WD.1, SR.0, SR.1; GL.4a, GL.4b | 0.16.0 | `settled_root_true` merged; a blob-sourced refutation passes the generated corpus; verifier soundness covers the governance actions |
-| M4 Testnet | 56 | RF.4, the rest of DG, BF, DA and AD; WD, SQ, SR; OP.1 to OP.5; MV.1; GL.5a to GL.8; JL.1a to JL.5 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance, multi-sequencer and withdrawal-sale scenarios included; no privileged role on L1; a stuck chain pays out; Sepolia manifest committed; first tagged release |
+| M4 Testnet | 56 | RF.4, the rest of DG, BF, DA and AD; WD, SQ, SR; OP.1 to OP.5; MV.1; GL.5a to GL.8; JL.1a to JL.6b | 0.17.0 | Attack suite and end-to-end scenarios green, the governance, multi-sequencer and withdrawal-sale scenarios included; no privileged role on L1; a stuck chain pays out; Sepolia manifest committed; first tagged release |
 | M5 Production-ready L2 | about 87 | LI.4; OP.6 to OP.8; GL.9a to GL.9g; DG.9, DG.10, SQ.9, SQ.10, BF.9, BF.10, RX.11a, RX.11b, CK.8; LI.7 to LI.10; MV.2, MV.3 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; the refutation path and the other fund contracts proved; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
 | M6 Publication | after M5 | PB.2 to PB.5 | none | Paper A submitted with its artefact; papers A2 and B drafted |
 
@@ -2004,7 +2007,7 @@ statements need review before the audit and MV.2 can start.
 | 12 to 20 | KR.1, KR.3 to KR.6, CB, BD.3, GL.2a, GL.2b | BD.2a, BD.2b, BD.4a, BD.4b, AD.5, GL.1a to GL.1c, GL.3, CK.6, CK.7, BF.5 | DA.0, RF.0 design notes; LI.1 |
 | 20 to 24 | prepare SP3 | BF.3 | LI.3; SQ.0, SR.0 design notes |
 | 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare the rest of SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
-| 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a, JL.2, JL.3b | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.1b, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, JL.1a to JL.1c, JL.3a, JL.3c, JL.4a, JL.4b, OP.1, OP.1b, OP.2 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, JL.5, trust-model updates |
+| 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a, JL.2, JL.3b | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.1b, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, JL.1a to JL.1c, JL.3a, JL.3c, JL.4a, JL.4b, JL.6a, OP.1, OP.1b, OP.2 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, JL.5, JL.6b, trust-model updates |
 | 56 to 87 | GL.9b to GL.9d, RX.11a, SQ.9, SQ.10, DG.10; MV.2, MV.3 | DG.9, then OP.6; BF.9, BF.10, CK.8; GL.9e with RX.11b, GL.9f, GL.9g; OP.7 fixes as the report arrives | LI.4, LI.7 to LI.10, OP.8 |
 | after M5 | | | PB.2 to PB.5 |
 
@@ -2167,5 +2170,5 @@ above uses the corrected fact.
 | CK | CK.1 (L), CK.2 (M), CK.3 (S), CK.4 (M), CK.5 (L), CK.6 (M), CK.7 (M), CK.8 (L) | 8 |
 | MV | MV.0 (M), MV.1a (L), MV.1b (L), MV.1c (L), MV.1d (L), MV.1e (L), MV.2 (L+), MV.3 (L+) | 8 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S), LI.6 (L), LI.7 (L), LI.8 (M), LI.9 (L), LI.10 (S) | 11 |
-| JL | JL.0 (S), JL.1a (L), JL.1b (L), JL.1c (M), JL.2 (L), JL.3a (L), JL.3b (M), JL.3c (M), JL.4a (L), JL.4b (L), JL.5 (M) | 11 |
-| Total | | 241 |
+| JL | JL.0 (S), JL.1a (L), JL.1b (L), JL.1c (M), JL.2 (L), JL.3a (L), JL.3b (M), JL.3c (M), JL.4a (L), JL.4b (L), JL.5 (M), JL.6a (L), JL.6b (L) | 13 |
+| Total | | 243 |

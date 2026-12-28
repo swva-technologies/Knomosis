@@ -391,25 +391,25 @@ settle round fromResource account out       →  CBE-uint(34) ++ CBE-uint(round)
                                                CBE-uint(fromResource) ++
                                                CBE-uint(account) ++ CBE-amount(out)
 
-openPool pool maxDeal maxOpen       →  CBE-uint(35) ++ CBE-uint(pool) ++
-                                       CBE-amount(maxDeal) ++ CBE-amount(maxOpen)
+openPool pool resource maxDeal      →  CBE-uint(35) ++ CBE-uint(pool) ++
+                                       CBE-uint(resource) ++ CBE-amount(maxDeal)
 setPlace pool place juror           →  CBE-uint(36) ++ CBE-uint(pool) ++
                                        CBE-uint(place) ++ CBE-uint(juror; 0 for nobody)
 openDeal number terms               →  CBE-uint(37) ++ CBE-uint(number) ++ terms
-accept deal pool                    →  CBE-uint(38) ++ deal ++ CBE-uint(pool)
-offer deal pool share file resource deposit  →
-  CBE-uint(39) ++ deal ++ CBE-uint(pool) ++ CBE-amount(share) ++
-  CBE-bstr(file) ++ CBE-uint(resource) ++ CBE-amount(deposit)
+accept deal                         →  CBE-uint(38) ++ deal
+offer deal share file resource deposit  →
+  CBE-uint(39) ++ deal ++ CBE-amount(share) ++ CBE-bstr(file) ++
+  CBE-uint(resource) ++ CBE-amount(deposit)
 ballot deal pool onAppeal seat place period random choice resource pay  →
   CBE-uint(40) ++ deal ++ CBE-uint(pool) ++ CBE-uint(onAppeal: 0 or 1) ++
   CBE-uint(seat) ++ CBE-uint(place) ++ CBE-uint(period) ++ CBE-uint(random) ++
   CBE-uint(choice: 0 payer, 1 payee) ++ CBE-uint(resource) ++ CBE-amount(pay)
-appeal deal pool resource bond      →  CBE-uint(41) ++ deal ++ CBE-uint(pool) ++
-                                       CBE-uint(resource) ++ CBE-amount(bond)
-close deal pool resource payee appellant toPayer toPayee toAppellant  →
-  CBE-uint(42) ++ deal ++ CBE-uint(pool) ++ CBE-uint(resource) ++
-  CBE-uint(payee) ++ CBE-uint(appellant) ++ CBE-amount(toPayer) ++
-  CBE-amount(toPayee) ++ CBE-amount(toAppellant)
+appeal deal resource bond           →  CBE-uint(41) ++ deal ++ CBE-uint(resource) ++
+                                       CBE-amount(bond)
+close deal resource payee appellant toPayer toPayee toAppellant  →
+  CBE-uint(42) ++ deal ++ CBE-uint(resource) ++ CBE-uint(payee) ++
+  CBE-uint(appellant) ++ CBE-amount(toPayer) ++ CBE-amount(toPayee) ++
+  CBE-amount(toAppellant)
 
 deal    →  CBE-uint(payer) ++ CBE-uint(number)
 terms   →  CBE-bstr(text) ++ CBE-uint(resource) ++ CBE-uint(payer) ++
@@ -454,7 +454,7 @@ A deal is named by its payer's account and that account's number for it.
 `text` and `file` are hashes of 32 bytes, and nothing on the ledger reads
 what they are of.  `fallback` is the payee's part if nobody decides, `last`
 the turn from which the deal ends without a case, and `minPay` the least that a
-juror gets for a ballot.  An `openDeal` holds the amount and the dearest
+juror of the first jury gets for a ballot.  An `openDeal` holds the amount and the dearest
 first jury in the court, whose account is 2.  A deal that a room pays for is
 opened by enacting a proposal with effect 3, and its payer is the room's
 treasury.  Every amount a deal action moves is one of its fields, and has to
@@ -465,7 +465,7 @@ blob slot and in its fault-proof leaf, where `DealSteps.sol` reads them.
 A `ballot` names what L1 drew for the period that its jury is drawn by:
 `random` is the lowest 8 bytes of `KnomosisInbox.drawOf(period)`.  An entry
 of L1's list whose ballot names another number, a period without a draw or
-one 32 or more periods before the entry's own holds no action.
+one 48 or more periods before the entry's own holds no action.
 
 The `Action.withdraw` `recipientL1` field is encoded as a
 **lossless 20-byte CBE bytestring** (the big-endian byte form of
@@ -774,14 +774,14 @@ defines.
 | 32 | `SellBudget(uint64 units` |
 | 33 | `SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut` |
 | 34 | `SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut` |
-| 35 | `OpenPool(uint64 pool,uint256 largestDeal,uint256 mostOpen` |
+| 35 | `OpenPool(uint64 pool,uint64 resource,uint256 largestDeal` |
 | 36 | `SetPlace(uint64 pool,uint64 place,uint64 juror` |
 | 37 | `OpenDeal(uint64 deal,` *terms* |
-| 38 | `AcceptDeal(uint64 payer,uint64 deal,uint64 pool` |
-| 39 | `OfferSplit(uint64 payer,uint64 deal,uint64 pool,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit` |
+| 38 | `AcceptDeal(uint64 payer,uint64 deal` |
+| 39 | `OfferSplit(uint64 payer,uint64 deal,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit` |
 | 40 | `CastBallot(uint64 payer,uint64 deal,uint64 pool,bool onAppeal,uint64 seat,uint64 place,uint64 period,uint64 random,string choice,uint64 resource,uint256 pay` (`payer` or `payee`) |
-| 41 | `AppealRuling(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint256 bond` |
-| 42 | `CloseDeal(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant` |
+| 41 | `AppealRuling(uint64 payer,uint64 deal,uint64 resource,uint256 bond` |
+| 42 | `CloseDeal(uint64 payer,uint64 deal,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant` |
 
 *rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64
@@ -2337,8 +2337,9 @@ the name says otherwise.
 | `RELEASE_BLOCKS` | 7,200 | how long after a close a bond stays locked, 1 day |
 | `PAID_BLOCKS` | 600 | a claim that is complete so soon after its period closed is paid, 2 hours |
 | `OPEN_PERIODS` | 128 | a period this far past the oldest unsettled one records nothing |
-| `DRAW_PERIODS` | 32 | the draws a ballot may name: of its own period and the 31 before |
-| `RING_PERIODS` | 160 | periods whose records L1 keeps, the sum of those two |
+| `DRAW_BLOCK` | 300 | the block of a period whose randomness draws for the next one |
+| `DRAW_PERIODS` | 48 | the draws a ballot may name: of its own period and the 47 before |
+| `RING_PERIODS` | 176 | periods whose records L1 keeps, the sum of those two |
 | `SEGMENT_SLOTS` | 4 | slots one refutation runs |
 | `TURN_SLOTS` | 3,272 | slots of a turn |
 
@@ -2402,8 +2403,11 @@ corpus.
     block's base fee: a node runs a call without a gas price at zero),
     `accountOf(address) view returns (uint64)`,
     `hasDeposit(uint256 turn, uint256 first, Deposit) view returns (bool)` (§13.4)
-  * `draw()` — draws the holders of the next period from L1's randomness,
-    if no posting has.
+  * `draw(bytes header)` — draws for the next period: `header` is the RLP
+    header of block 300 of this one, whose `prevrandao` is the draw.  Anybody
+    may call it once that block is there; it reverts with `WrongHeader` for
+    any other block (L1 keeps block hashes for it, EIP-2935) and with
+    `NothingToDraw` where the draw is made.
   * `repost(uint256 period, bool restart, Relay[] relays, Posting[] postings)` — proves the
     blobs of the transaction are the ones a period posted, so that it can
     be claimed again after its blobs expired.
@@ -2779,8 +2783,9 @@ ledger the turn as soon as it is posted, or without a posting when it closes.
 Until L1's finalised block is past a turn's closing it reads the turn again
 with every new block, so a reorganisation of L1 is followed too.
 
-If no inbox call has drawn for the next period by the middle of one, it calls
-`draw()`, because turns of a period without a draw have no holder.
+Between a turn and 16 turns after block 300 of a period, so that not every
+seat pays for it, it calls `draw` with that block's header,
+if nobody has, because turns of a period without a draw have no holder.
 
 An account's number is handed out by the inbox to an L1 address.  The
 account sets, replaces or disables its key by queueing a `replaceKey` from

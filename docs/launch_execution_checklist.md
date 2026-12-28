@@ -105,8 +105,8 @@ the manifest in the same run, or `--dry-run` to stop before broadcasting.
 ## 4. Ongoing operations (the launch is not "done" at broadcast)
 
 ### 4.1 Watchtower liveness (IC-3 — load-bearing, no constructor substitutes)
-- [ ] **`draw()` called once** on the inbox, or no turn of the first
-      periods has a holder. See `docs/fault_proof_runbook.md` §3.
+- [ ] **A node with a seat runs** from the deployment on and has drawn for
+      the next period (`drawOf`), or no turn of the first periods has a holder. See `docs/fault_proof_runbook.md` §3.
 - [ ] **≥ 1 independent, funded watcher** that replays the L2 and compares
       every claimed root (`knomosis-l1 --watch`, `docs/fault_proof_runbook.md`
       §6).

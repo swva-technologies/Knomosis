@@ -62,11 +62,12 @@ Three periods are involved:
 | Period | What happens |
 |---|---|
 | P − 2 | At its end the list of seats for P is fixed, with its length `n` |
-| P − 1 | The first inbox transaction records `prevrandao` of its block as the randomness `R` of P |
+| P − 1 | The `prevrandao` of its block 300 becomes the randomness `R` of P, once somebody shows the inbox that block |
 | P | Turn `t` belongs to seat `H(R, t, i) mod n`, for the first `i` below 32 whose place is active |
 
-- Any call to the inbox records the draw, and there is one that does
-  nothing else.  A sequencer that wants its turns will send it.
+- `draw` records it, from the block's header, which the inbox checks against
+  the hash that L1 keeps (EIP-2935).  It does not matter who calls it or when,
+  because the block is fixed.  A sequencer that wants its turns will send it.
 - If nobody did, P has no holders.  It carries the queue, the deposits
   and the relayed batches.
 - With half of the places vacant, a turn finds no seat in 1 case of 4
@@ -74,8 +75,9 @@ Three periods are involved:
 - A turn drawn for a seat that has been slashed since has no holder.
 - An operator knows its turns between 0 and 6 hours before P starts.
 
-**What an L1 proposer can do.**  Whoever keeps the recording transaction
-out of one block gets another draw.  One draw covers 60 turns, so there
+**What an L1 proposer can do.**  Whoever proposes the last blocks before the
+one that draws can leave one of them out and gets another draw, for the price
+of a block's rewards.  One draw covers 60 turns, so there
 is little to choose.  With a third of the seats and the best of three
 draws, an operator holds 23 turns in place of 20.
 
@@ -130,7 +132,9 @@ prices of the Glamsterdam fork: 76,900 for the dearest posting, the first
 of its period, and 3,200.  Today they take 54,485 and 2,700 (measured, DG.7), so
 until the fork a poster gets back about a third more than it pays.  At
 today's prices the number would be 57,000, and after the fork every quiet
-turn would cost its poster money.  Of the 1.1, 1 pays the poster's cost
+turn would cost its poster money.  Since the draw is a transaction of its own
+(JL.6a) a posting takes 61,400 after the fork, and the rest helps to pay for
+that transaction; SQ.10 measures these figures instead of fixing them.  Of the 1.1, 1 pays the poster's cost
 and 0.1 is its margin.  Watchers are paid from other fees
 (`watcher_pay_design.md` §4).
 
