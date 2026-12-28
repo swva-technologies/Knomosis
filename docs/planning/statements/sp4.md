@@ -35,6 +35,7 @@ AD.2a's admission check is written once over the final budget rule.
 - **2026-12-24.**  The owner approved the three headline statements that name
   the field `swaps` (`headlines.md`).
 - **2026-12-24.**  The owner approved the five theorems of BF.8a as written.
+- **2026-12-28.**  The owner approved LI.7's `question_right` as written.
 
 ## RX.9 and RX.10: prepaid budgets
 
@@ -1162,7 +1163,7 @@ def Attended (R : Refuter Root) (bond : Nat) :
 ## LI.7: what an app is told before a wallet opens
 
 ### `question_right`
-status: proposed · unit: LI.7
+status: approved · unit: LI.7 · headline
 
 ```lean
 theorem question_right (verify : PublicKey → ByteArray → Signature → Bool) (rs : RuntimeState)

@@ -1639,7 +1639,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.question_right
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
   (x1 : LegalKernel.Runtime.RuntimeState) (x2 : Nat → Option UInt64)
