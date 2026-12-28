@@ -34,7 +34,7 @@ second landing order.
 | LX2 / LX3 — Lex v2 and v3 | `lex_v2_v3_roadmap_plan.md` | ~22 wks | M4 reached |
 | PA — parameterised laws | `parameterized_laws_plan.md`, `parameterized_laws_landing_plan.md` | ~5 wks | M4 reached |
 | G2.1c — gateway submit pipelining | `gateway_integration_plan.md` | ~days | M4 reached |
-| New laws of any kind, **except** those the owner lifted the freeze for: governance (GL, remediation plan §9.6), swap rounds (SR, §10.9), deals and juries (JL, §12.5) | — | — | M4 reached |
+| New laws of any kind, **except** those the owner lifted the freeze for: governance (GL, remediation plan §9.6), swap rounds (SR, §10.9), deals and juries (JL, §12.4) | — | — | M4 reached |
 | GP.10 ratification beyond what the §13.6 two-reviewer pass needs | `unified_gas_pool_plan.md` §GP.10 | — | M4 reached |
 
 ## Open work not frozen
