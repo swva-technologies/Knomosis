@@ -48,6 +48,7 @@ import LegalKernel.Runtime.Follow
 import LegalKernel.Runtime.LogQuery
 import LegalKernel.Runtime.Loop
 import LegalKernel.Runtime.Posting
+import LegalKernel.Runtime.Question
 import LegalKernel.Runtime.Relay
 import LegalKernel.Runtime.ExitCalls
 
@@ -131,6 +132,9 @@ inductive Request where
       the resource, the amount and the call, in hex. -/
   | owed (account : ActorId) (skipped : Nat) (owner : Bridge.EthAddress)
     (deposits : List (Nat × Nat × Action))
+  /-- Kind 17: would this CBE-encoded `SignedAction` run now?  Its signature is
+      not looked at, and nothing is logged.  The answer is `Outlook.json`. -/
+  | outlook (action : ByteArray)
   deriving DecidableEq
 
 /-- The bytes of a posted slot's field elements. -/
@@ -298,6 +302,7 @@ def Request.decode (frame : ByteArray) : Option Request :=
         some (.owed (UInt64.ofNat (arg 0)) (arg 1)
           (← Bridge.EthAddress.ofBytes (frame.extract 17 37))
           (← readDeposits frame frame.size 37))
+    | 17, _ => some (.outlook (frame.extract 1 frame.size))
     | _, _ => none
 
 /-- What a request came to.  The status bytes of a submission are the
@@ -641,6 +646,10 @@ def handle (sv : Server) (frame : ByteArray) : IO (Server × Reply) := do
   match Request.decode frame with
   | none => return (sv, .text .malformed "unknown request")
   | some (.submit action) => submit sv action
+  | some (.outlook action) =>
+    return (sv, match Encodable.decodeAllBytes (T := SignedAction) action with
+      | .error e => .text .malformed s!"{repr e}"
+      | .ok st => .text .ok (sv.rs.outlook (sv.draws.lookup ·) st).json)
   | some (.follow turn stop lease fees draws list) =>
     follow sv turn stop lease fees draws list said
   | some (.settle turn) => settle sv turn

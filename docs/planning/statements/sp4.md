@@ -1158,3 +1158,23 @@ def Attended (R : Refuter Root) (bond : Nat) :
       (c.step R t.1 (.settle (some bond))).isNone = true) ∧
     Attended R bond (c.next R t) ts
 ```
+
+## LI.7: what an app is told before a wallet opens
+
+### `question_right`
+status: proposed · unit: LI.7
+
+```lean
+theorem question_right (verify : PublicKey → ByteArray → Signature → Bool) (rs : RuntimeState)
+    (draws : Nat → Option UInt64) (st : SignedAction) (h_direct : st.limits.relayOnly = false) :
+    (trueDraw draws (rs.placeOf st / Governance.slotsPerTurn) st.action = true ∧
+        ∃ result, processPureWith verify rs.deploymentId rs st = .ok result) ↔
+      (rs.outlook draws st).runs = true ∧ SignatureGood (rs.config verify) rs.state st
+```
+
+- **In words.**  Somebody asks about an action.  If the answer is that it would
+  run, and it is then signed well and sent with nothing in between, it runs.  If
+  the answer is no, it does not run, whoever signs it.
+- **Not said.**  That the sentences mean what the checks do.  That is tested
+  (`LegalKernel/Test/Checks/Sentences.lean`).  An action that has to be relayed
+  is answered as if it had been, and the theorem leaves it out.

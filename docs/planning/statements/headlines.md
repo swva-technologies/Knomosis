@@ -1638,6 +1638,21 @@ status: approved
                     else LegalKernel.FaultProof.Verdict.refuted
 ```
 
+## LegalKernel.Runtime.question_right
+status: proposed
+```lean
+∀ (x0 : LegalKernel.Authority.PublicKey → ByteArray → LegalKernel.Authority.Signature → Bool)
+  (x1 : LegalKernel.Runtime.RuntimeState) (x2 : Nat → Option UInt64)
+  (x3 : LegalKernel.Authority.SignedAction),
+  x3.limits.relayOnly = Bool.false →
+    ((LegalKernel.Runtime.trueDraw x2 (x1.placeOf ↑x3 / LegalKernel.Governance.slotsPerTurn)
+            x3.action =
+          Bool.true ∧
+        ∃ x5, LegalKernel.Runtime.processPureWith x0 x1.deploymentId x1 x3 = Except.ok x5) ↔
+      (x1.outlook x2 x3).runs = Bool.true ∧
+        LegalKernel.Checks.SignatureGood (x1.config x0) x1.state ↑x3)
+```
+
 ## LegalKernel.FaultProof.withdrawal_claim_sound
 status: approved
 ```lean

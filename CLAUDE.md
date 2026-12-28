@@ -407,6 +407,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
 | RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
 | RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |
+| LI | The answer before signing is what then happens | `Runtime.question_right` | `Runtime/Question.lean` |
 | BF | L1 pays only withdrawals of the ledger | `FaultProof.withdrawal_claim_sound` | `FaultProof/WithdrawalClaim.lean` |
 | BF | Every pending withdrawal can be paid | `FaultProof.withdrawal_claim_complete` | `FaultProof/WithdrawalClaim.lean` |
 | WD | Each withdrawal is paid once, to its owner | `FaultProof.PayoutBook.withdrawal_paid_once` | `FaultProof/WithdrawalSale.lean` |
@@ -469,7 +470,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.70`) is the single build identifier,
+`lakefile.lean`, currently `0.14.71`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

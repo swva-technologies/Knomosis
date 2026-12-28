@@ -58,7 +58,7 @@ fn take_frame(
         Frame::Final { .. } => Ok(()),
         // Only a live stream goes back.
         Frame::Back { .. } => Err(StreamError::Protocol("a final entry taken back").into()),
-        Frame::Turn { .. } | Frame::Withdrawal { .. } => {
+        Frame::Turn { .. } | Frame::Withdrawal { .. } | Frame::Outlook { .. } => {
             Err(StreamError::Protocol("not for final entries").into())
         }
     }

@@ -196,6 +196,7 @@ def requestsDecode : TestCase := {
     let owner := ByteArray.mk (Array.replicate 19 0 ++ #[9])
     let nine : Bridge.EthAddress := ⟨9, by decide⟩
     ok (question 16 [7, 3] ++ owner) (.owed 7 3 nine []) "all that is owed"
+    ok (request 17 owner) (.outlook owner) "would it run"
     let credit : Action := .deposit 1 7 300 2
     let short := encodeShortAction credit
     let deposit := beU64 5 ++ beU64 3 ++ beU32 short.length ++ ByteArray.mk short.toArray
@@ -597,6 +598,29 @@ def provesWithdrawals : TestCase := {
     assertEq 384 (shown wd).length "six words"
 }
 
+/-- An app hears before it asks for a signature whether an action would run, why
+    not, and what would change that.  What is answered is what then happens. -/
+def tellsWhatWouldRun : TestCase := {
+  name := "an unsigned action is told what the ledger asks of it"
+  body := withLog fun log => do
+    let ask (st : SignedAction) := request 17 (bytesOf { st with sig := ⟨Array.replicate wireSignatureSize 0⟩ })
+    let some first := (transfers 1)[0]? | throw <| IO.userError "one transfer"
+    let much := { first with action := .transfer 1 10 20 (10 ^ 30) }
+    let sv ← serverOn log
+    let (_, count, replies) ← talk sv [ask first, ask much, request 0 (bytesOf first), ask first, request 17 ⟨#[9]⟩]
+    assertEq 0 count "nothing is logged by a question"
+    let says (n : Nat) (part : String) : IO Unit := do
+      let some (_, text) := replies[n]? | throw <| IO.userError s!"no reply {n}"
+      assertThat ((text.splitOn part).length = 2) s!"reply {n} says {part}: {text}"
+    assertEq [(0 : UInt8), 0, 0, 0, 2] (replies.map Prod.fst) "statuses"
+    says 0 "{\"runs\":true,\"turn\":\"0\",\"charge\":\"1\",\"conditions\":[{\"name\":\"notARoomsMoney\""
+    says 1 "\"runs\":false"
+    says 1 "\"name\":\"enoughMoney\""
+    says 1 "\"change\":[{\"label\":\"what it has\",\"value\":\"1000000000000000000000000000000\"}]"
+    says 3 "\"runs\":false"
+    says 3 "\"holds\":false,\"values\":[{\"label\":\"the action's number\",\"value\":\"0\"},{\"label\":\"your next number\",\"value\":\"1\"}],\"change\":[{\"label\":\"the action's number\",\"value\":\"1\"}]"
+}
+
 /-- What a closed chain pays an account is worked out in the last settled state,
     and before one is settled in the first. -/
 def tellsWhatIsOwed : TestCase := {
@@ -862,7 +886,7 @@ def apiStable : TestCase := {
 def tests : List TestCase :=
   [requestsDecode, sessionMatchesColdReplay, keptStates, restartFromSnapshot, snapshotIsChecked,
    oneWriter, followsL1, followsPrices, refusesPastLimits, refusesFalseDraws, choosesForRelayers, answersWatchers, laterTurnsRunAgain, settledTurnsStay,
-   provesWithdrawals, tellsWhatIsOwed, readersGetEvents, readersGoBack, farReadersWait,
+   provesWithdrawals, tellsWhatWouldRun, tellsWhatIsOwed, readersGetEvents, readersGoBack, farReadersWait,
    submissionsNeedAnOpenTurn, postsWhatItRan, badFrames, apiStable]
 
 end Serve

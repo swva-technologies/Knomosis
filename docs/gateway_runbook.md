@@ -73,6 +73,7 @@ says up to which entry it goes (`seq`) and up to which it is final
 | `GET /v1/actors/{id}/budget` | The actor's prepaid action budget. | required |
 | `GET /v1/pools/{pool}?resource={0\|1}` | Gas-pool resource view. | required |
 | `POST /v1/actions` | Submit a client-signed `SignedAction` to the host. | required |
+| `POST /v1/actions/check` | Whether an action would run now, condition by condition, before anybody signs it; needs `--events-addr`. | required |
 | `GET /v1/events?since=&limit=&type=` | The final events, page by page. | required |
 | `GET /v1/events/stream?since=&type=` | Every event at once (SSE), with `final` and `back` marks. | required |
 

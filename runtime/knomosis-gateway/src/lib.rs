@@ -34,7 +34,9 @@
 //!     `GET /v1/pools/{pool}?resource=`, and
 //!     `GET /v1/rooms/{room}[/proposals/{proposal}]`.
 //!   * the submit path — `POST /v1/actions` (G2), forwarding client-signed
-//!     `SignedAction` bytes opaquely to the host.
+//!     `SignedAction` bytes opaquely to the host, and
+//!     `POST /v1/actions/check`, which says what the ledger asks of an action
+//!     before anybody signs it.
 //!   * the events track — `GET /v1/events`, the final events in pages, and
 //!     `GET /v1/events/stream`, every event as soon as its entry has run
 //!     (G3).
