@@ -875,10 +875,10 @@
   title: "BulkBounded caps live holders at 256, making both bulk laws unusable on any real deployment and permanently griefable by any unprivileged actor"
   severity: major
   status: open
-  owner: BA.1
+  owner: GL.9g
   evidence:
     - file: LegalKernel/Laws/BulkBound.lean
-    - note: "BulkBounded stays in both bulk laws' preconditions until the accumulator replaces them (BA, after M5)"
+    - note: "The two bulk laws, and BulkBounded with them, are deleted by GL.9g"
 
 - id: A22-22
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first

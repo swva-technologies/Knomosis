@@ -7,7 +7,7 @@
 -->
 # Deals and juries: design (JL.0)
 
-Remediation-plan unit JL.0 (`docs/planning/remediation_plan.md` §12.5).
+Remediation-plan unit JL.0 (`docs/planning/remediation_plan.md` §12.4).
 
 **Status: approved by the owner on 2026-12-27, the points of section 11 and
 the nine statements of `docs/planning/statements/sp5.md` included.  Built the
@@ -247,7 +247,7 @@ The laws were first written as a runnable Lean model, which
 
 ## 10. Plan entry
 
-The units are in §12.5 of the plan.  The owner lifted the freeze on new laws
+The units are in §12.4 of the plan.  The owner lifted the freeze on new laws
 (plan §3.3) for these on 2026-12-27, so that the testnet starts with them.  The
 external audit (OP.7) has to see them, and MV.2 to prove their bytes.
 

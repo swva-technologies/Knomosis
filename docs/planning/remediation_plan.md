@@ -21,12 +21,12 @@ claim is backed by a theorem or a test that would fail if the claim
 were false, then to a Sepolia testnet whose fault proof is the only
 thing that protects the bridge, and then to a production-ready, secure
 L2.  Publication comes after that and gates nothing.  It is organised
-as 27 workstreams in five phases, broken into 229 units of work.  No
+as 26 workstreams in five phases, broken into 227 units of work.  No
 unit is larger than one week of effort, every unit has an entry condition and an exit
 condition, and every dependency is stated between units rather than
 between whole workstreams.
 
-The total is about 119 effort-weeks for one person working with agents.
+The total is about 118 effort-weeks for one person working with agents.
 Because agent-run lanes (mirrors, runtime, documentation, research)
 proceed while proof units wait on human statement review, the
 calendar estimate is shorter than the effort sum: the testnet
@@ -49,7 +49,7 @@ papers are written after it.
 9. Phase 1b: connecting the proofs to what runs (RX, KR, PT, CB, BD, GL; RX.8 joins Phase 1a)
 10. Phase 2: protocol repair (DA, RF, AD, DG, BF, OP, WD, SQ, SR)
 11. Phase 3: mirrors and runtime (MX, CK, MV)
-12. Phase 4: Licio, production readiness and publication (LI, OP.6 to OP.8, PB; BA after M5), and JL, which lands before the testnet
+12. Phase 4: Licio, production readiness and publication (LI, OP.6 to OP.8, PB), and JL, which lands before the testnet
 13. Milestones and schedule
 14. Risks
 15. Out of scope and open decisions
@@ -223,7 +223,8 @@ as history; this section replaces them.
 | 213 to 214 units, half a week more (2026-12-24) | BF.1b: a node serves the proof that BF.1's withdrawal takes | none |
 | 214 to 217 units, the same effort (2026-12-24) | MV.1 is split into MV.1a to MV.1d, as MV.0 proposed | none |
 | 217 to 218 units, about a week more (2026-12-25) | MV.1e: the laws of rooms and swaps moved to a contract of their own (SR.1), whose bytes need their own proof | none: it runs beside the rest of phase 4 |
-| 218 to 229 units, 26 to 27 workstreams, about 112 to about 119 effort-weeks (2026-12-27) | New workstream JL (§12.5): deals whose money the ledger holds, and juries that decide them. The owner first put it after the testnet and, later the same day, before it: §3.3 lifts the freeze for these laws | OP.4 waits for JL, and OP.7 and MV.2 close over the laws; the first estimate, seven weeks, was for people reviewing at the pace of §13 |
+| 218 to 229 units, 26 to 27 workstreams, about 112 to about 119 effort-weeks (2026-12-27) | New workstream JL (§12.4): deals whose money the ledger holds, and juries that decide them. The owner first put it after the testnet and, later the same day, before it: §3.3 lifts the freeze for these laws | OP.4 waits for JL, and OP.7 and MV.2 close over the laws; the first estimate, seven weeks, was for people reviewing at the pace of §13 |
+| 229 to 227 units, 27 to 26 workstreams, about 119 to about 118 effort-weeks (2026-12-28) | The six action kinds nobody can use are deleted (new unit GL.9g) instead of kept or rebuilt, so workstream BA goes: `mint`, `burn`, `reward` and the bulk pair are refused for every resource, and `freezeResource` freezes nothing. GL.9a also proposes how a room pays all its members | GL.9d and GL.9e wait for GL.9g, so one contract change carries both; no milestone moves by more than the rounding |
 
 **Trial result.**  Total transaction gas for a segment of 8 slots, on a
 prototype contract with real KZG openings, signatures, policy checks
@@ -299,9 +300,9 @@ These are settled and are not re-opened by this plan.
 | Licio governance (2026-12-14) | On-ledger: add governance laws | New workstream GL (§9.6); the §3.3 freeze on new laws is lifted for GL only |
 | State-root cost (2026-12-17) | Incremental from the first SMT-root log; the tree path-compressed | CK.5 is RX.5a's entry; RX.8a to RX.8c land before VS.1a and MX.2 (§9.1) |
 | Bytes per action (2026-12-17) | A design target: blobs carry a compact projection of each signed action | DA.0 sets the targets; DA.1a defines the projection and its soundness theorem |
-| Bulk distribution (2026-12-17) | Replace with an accumulator after M5 | Workstream BA (§12.4); AD.5's exclusion holds until it lands |
+| Action kinds nobody can use (2026-12-28, replaces the decision of 2026-12-17 to rebuild bulk distribution after M5) | Delete `mint`, `burn`, `freezeResource`, `reward`, `distributeOthers` and `proportionalDilute` on all three stacks with GL.9's contract change; kinds 1, 2, 3, 5, 6 and 7 become permanent holes. What is worth keeping of the bulk pair is a payment to every member of a room, in equal shares, out of its treasury: GL.9a designs it. Rejected: an accumulator (it still mints, which no bridged resource allows), and a real freeze (it needs somebody with power over everyone's money) | GL.9a, GL.9g; closes A22-21; until then AD.5's exclusion holds |
 | Cross-leg budget refunds (2026-12-21) | One refund leg: while refunds are on, exactly one gas leg pays them and top-ups are accepted on that leg only | CB.6; refunds and the BOLD leg were deleted by RX.10 (2026-12-23) |
-| Unbacked supply movers in the binary (2026-12-22) | Refused on every resource: the binary has no issuer of new supply, and a future native token gets a named issuer row scoped to its resource | CB.2; the `--allow-bulk-actions` opt-out is deleted |
+| Unbacked supply movers in the binary (2026-12-22) | Refused on every resource: the binary has no issuer of new supply. The kinds themselves go with GL.9g (2026-12-28), and with them the issuer row once foreseen for a native token: a token is issued on L1 and carried by the bridge | CB.2, GL.9g; the `--allow-bulk-actions` opt-out is deleted |
 | Dispute incentives (2026-12-22) | Loser bonds stay fully burned with the winner's gas refunded; no challenger share (self-challenge argument, §3.1 change log); watcher liveness is funded from protocol fees, independent of any dispute | DG.6 keeps the burn; DG.8 funds the watchers |
 | Dispute-reward helpers (2026-12-22) | `Disputes/Rewards.lean` and its suites are deleted, not wired in: they minted supply to pay challengers and adjudicators, which the burned-bond L1 game and the binary's refusal of `reward` both rule out | None; DG.8 owns watcher funding |
 | Signer binding in the binary's table (2026-12-22) | No law binds an action's principal to its signer, so the table must: the default rule admits transfer, replaceKey and withdraw only from their principal (`signerBinding`), and a ratified table owes the same | None; found by the CB.5 proof, register REM-01 |
@@ -363,9 +364,8 @@ parameterised laws (PA), gateway submit pipelining (G2.1c), new laws of
 any kind other than the governance laws of workstream GL (§9.6, lifted
 by the owner's LI.0 decision of 2026-12-14) and the swap-round laws of
 workstream SR (§10.9, lifted 2026-12-22) and the deal and jury laws of
-workstream JL (§12.5, lifted 2026-12-27), and GP.10 ratification
-beyond what the two-reviewer pass needs.  Workstream BA (§12.4) is
-scheduled after M5 and so is outside the freeze.  A new workstream may start only after it has an entry in this
+workstream JL (§12.4, lifted 2026-12-27), and GP.10 ratification
+beyond what the two-reviewer pass needs.  A new workstream may start only after it has an entry in this
 plan with a dependency, an entry condition and an exit condition.
 
 ---
@@ -460,7 +460,7 @@ entries in the phase sections.
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2.4 | Conservation and solvency proved over runtime traces under a named policy predicate |
 | BD | Canonical bounds and action size | 1b | RX.1 | 2.3 | Every `CanonicalBounds` field discharged or enforced at admission; no admissible action is too large for one dispute transaction |
-| GL | Governance laws for Licio | 1b, 2, 4 | GL.0: LI.0; GL.9a: M4 | 13.5 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
+| GL | Governance laws for Licio | 1b, 2, 4 | GL.0: LI.0; GL.9a: M4 | 14.3 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7.0 | A party with only L1 execution and beacon access reconstructs every turn's action list and its per-slot roots |
 | RF | Refutation protocol: model and theorems | 2 | RF.0: DA.0 | 3.6 | Proved in Lean: a claimant that claims only true roots never loses a claim or its bond, a false claim always can be deleted, and every settled root is true if one watcher acts in time |
 | AD | Admission adjudication in the one-step proof | 2 | PT.1, VS.6 | 4.2 | A user-signed `mint` in a committed batch, and every malformed slot, is adjudicated as a no-op on all three stacks |
@@ -476,9 +476,8 @@ entries in the phase sections.
 | LI | Licio integration | 4 | LI.0: none | 2 | Licio CI runs a contract test against a pinned `knomosis-gateway` and passes |
 | JL | Deals and juries | 2 | SR.3, BF.8b | 6.6 | Two people can hold money in a deal, a drawn jury decides a dispute and an appeal, every deal ends by theorem, and Licio runs room grants on it |
 | PB | Publication | 0, 4 | PB.1: none; PB.2: M5 | 3 | Paper A submitted with a reproducible artefact after M5; papers A2 and B drafted |
-| BA | Bulk distribution as an accumulator | after M5 | M5 | 1.6 | `distributeOthers` and `proportionalDilute` write O(1) cells, have no recipient cap, and are adjudicable on all three stacks |
 
-Total: about 119 weeks, of which about 27 are proof work gated on human
+Total: about 118 weeks, of which about 27 are proof work gated on human
 statement review and the rest can be run by agents in parallel lanes.
 
 ### 5.2 Dependency graph
@@ -637,7 +636,7 @@ run while proof units wait.
 | Lane | Runs | Human involvement |
 |---|---|---|
 | Proof | RX.8a, VS, GM.3, KR, CB, BD.3, GL.2, GL.4b, RF.2b, RF.3, AD.2b/AD.4, RX.10, AD.8, BF.8a, WD.1, SQ.1, SR.1, JL.2, JL.3b, MV.2, MV.3 | Statement approval, proof direction, review |
-| Runtime | RX, CK, GL.1, GL.4a, OP.1, JL.1, JL.3a, JL.3c; BA after M5 | Design comment per L unit; review |
+| Runtime | RX, CK, GL.1, GL.4a, OP.1, JL.1, JL.3a, JL.3c | Design comment per L unit; review |
 | Mirrors | RX.8b, RX.8c, MX, AD.6, BD.2b, BD.4b, DA.3, DG.1, BF.6, BF.8b, GL.5, WD.2, WD.3, SQ.2, SQ.3, SR.2, JL.4 | Review of generated-corpus coverage reports |
 | Protocol infrastructure | DA.4, DA.5, DA.8, DG.4, SQ.4, SQ.5, WD.4, OP.2 | Review |
 | Documents | TR, PB.1, LI.0, GL.0, OP.8; PB.2 to PB.5 after M5 | Writing and approval |
@@ -1250,10 +1249,11 @@ The law list below is the proposal GL.0 starts from; GL.0 fixes it.
 | GL.6 | M | GL.5b, LI.5 | Done (2026-12-23): `/v1/rooms/{room}`, `/v1/rooms/{room}/proposals/{proposal}` with its tally, and, for LI.2, `/v1/addresses/{address}` and `/v1/actors/{actorId}`; the new event types in the §6.2 envelope; the `--dev` profile indexes one demo log that has an account, a room and a proposal | `ci-gateway.yml` lint green; `cross_stack_lean_event.rs` covers the new tags |
 | GL.7 | M | GL.6, LI.3 | In the Licio repository: the six governance action types are signed as Knomosis `SignedAction`s per LI.0's mapping; ratification in Licio's governance runtime reads the on-ledger outcome; the contract test runs propose, vote, ratify and payout against `knomosis-gateway`; OP.3 gains the same scenario | Licio has no ratification path that does not read Knomosis |
 | GL.8 | L | GL.7, DG.1b | Done (2026-12-23): `VoteRule.minApprovals`, a voting rule's least number of approvals, on all three stacks: its encodings and signed form, the tally check of `enact`, the step verifier and the room views. `enacted_requires_quorum` says it too, as the owner approved. It is a number of people and does not fall when members leave: the registrar admits some, or nothing passes. Licio's law packs offer N of M with their next pin | In a 2 of 3 room one approval and two abstentions enact nothing, on every stack; the corpora hold votes one approval short |
-| GL.9a | M | M4 | Design note for the laws a room's agent acts under, with Licio's TM.0: who signs for the agent, the budget (per payment, per period, by category, its end and its pause), the trade limits (allocation bands, size, interval), the cells they write, and the theorem statements | Approved by the owner before any Lean |
+| GL.9a | M | M4 | Design note for the laws a room's agent acts under, with Licio's TM.0: who signs for the agent, the budget (per payment, per period, by category, its end and its pause), the trade limits (allocation bands, size, interval), the cells they write, and the theorem statements. It also proposes a payment to all members: a passed vote sets an amount aside from the treasury, and each member counted at the vote's opening claims one equal share, once, as it votes once. Moving money and minting none, it writes a fixed number of cells for each claim. Today a payout names one recipient, so paying N members takes N votes. Counsel reads it with TM.0, since Licio pays nobody for posting and promises no profit | Approved by the owner before any Lean; the payment to members gets a unit of its own if the owner approves it |
+| GL.9g | L | M4 | Delete `mint`, `burn`, `freezeResource`, `reward`, `distributeOthers` and `proportionalDilute` on all three stacks: the laws, their kinds (permanent holes the decoder refuses), signed forms, encoders, the `rewardIssued` event, verifier arms, tests and Lex inputs. `BridgeBackedPolicy`, `unbackedMoverTags`, `bulkTags`, `faultProofOnly` and `FaultProofAdjudicable` have nothing left to exclude and go too. The kernel no-op that key and policy actions compile to stays, under a name that says so | No theorem assumes a table without minting or bulk actions: `chain_conserves`, `chain_solvent`, `chain_accounting_equation`, `osp_adjudicates_runtimeStep`, `slot_step_total`, `refute_sound` and `refute_complete` lose that hypothesis, their new statements approved by the owner first; the obligation leaves `TRUST_MODEL.md`; a slot with a deleted kind does nothing on every stack; A22-21 closes |
 | GL.9b | L | GL.9a | The budget laws in Lean: set or end a budget by a vote, pause it, and pay within it | Along any run a room's agent moves no more in a period than its members voted |
 | GL.9c | L | GL.9a, SR.2 | The trade law in Lean: an order of the swap round for the treasury, inside the voted limits, whose proceeds return to the treasury | A trade outside the bands, over the size or too soon does nothing, by theorem |
-| GL.9d | L | GL.9b, GL.9c | Both in the step verifier and the admission rules in Lean, and `treasury_outflow_requires_enactment` restated over them | The approved soundness and completeness statements hold over the longer action list |
+| GL.9d | L | GL.9b, GL.9c, GL.9g | Both in the step verifier and the admission rules in Lean, and `treasury_outflow_requires_enactment` restated over them | The approved soundness and completeness statements hold over the longer action list |
 | GL.9e | L | GL.9d | Solidity mirrors | The step corpus agrees and reaches every line and branch |
 | GL.9f | M | GL.9d | Rust encoders, indexer and gateway views | The cross-stack corpora agree |
 
@@ -1505,7 +1505,7 @@ would shield a false root.  `FaultProofAdjudicable`
 | AD.2c | M | AD.2a, DA.1a, SP3 | Done (2026-12-23), ahead of its week. `slotStep` and `slotPostRoot` (`FaultProof/SlotVerifier.lean`): the ledger's side and the verifier's side of one slot, over one reader (`headResult postedCodec`), which now also refuses a field, a key or a policy past its limit. An unknown kind, fields of the wrong length, malformed contents of the opaque kinds and a crossing of any width all do nothing, nonce and budget included; a signature is always 65 bytes. `SlotReader.sol` is the L1 reader and never reverts. Rust neither writes nor reads slots: the Lean ledger does both, so there is no third rule to keep equal | `slot_step_total`: the honest bundle gets the root of what the ledger does, whatever bytes the slot holds; Lean and Solidity agree on a generated corpus of whole and spoiled slots (`slot_reads.json`). REM-07 closes with AD.6 |
 | AD.3 | L | AD.2a, DA.6a | Deposits come from L1, not from a signature: a deposit enters the action list as the bridge's own record at the position DA.6a gives it, so no bridge key signs it, and the L1 verifier reads the record by id. The bridge refuses at deposit time whatever L2 would refuse, so there is no reclaim while the chain runs: a depositor who could reclaim and also be credited would be paid twice. Only the exit returns deposits, once nothing can credit them (BF.8b). The Lean model is done (2026-12-23, `Runtime/L1Deposits.lean`; statements in SP3). It needs no rule against deposits in postings: the bridge has no key, so an action posted in its name is refused like any other bad signature. What the bridge checks is `BridgeAccepts`. Its contract side is done with DA.6b (`KnomosisInbox.deposit`; the bridge refuses a zero deposit, and its cap is at most 2^192, so that all the deposits it can number fit an amount) and the bridge key goes with AD.8 | `deposit_always_applies`: a deposit the bridge accepted is applied at its slot; an action that claims to be a deposit and is not in the bridge's record is a no-op |
 | AD.4 | M | AD.2b, AD.2c, RX.3a, VS.6 | Done (2026-12-23), ahead of its week. `osp_adjudicates_runtimeStep` (`FaultProof/SlotVerifier.lean`): a root the verifier returns, on any bundle and any bytes, is the commitment of `runtimeStep`'s output when it succeeds and the pre-root when it fails or the slot holds no action | The verifier and the runtime adjudicate the same relation. GM.3's theorems about the two-party game kept `h_admitted` until DG.1c deleted them with the game; RF.2b's rest on AD.4 and never have it |
-| AD.5 | S | PT.1 | Enforce `FaultProofAdjudicable` in `BridgeAdmissibleWith` for deployments whose table sets `faultProofOnly`, so `distributeOthers` and `proportionalDilute` cannot enter a batch; theorem that every logged action in such a deployment is adjudicable. May be pulled into Phase 1b.  BA (§12.4) later makes both laws adjudicable and lifts this exclusion.  Done (pulled into Phase 1b): `AuthorityPolicy.faultProofOnly`, `BridgeAdmissibleWith` conjunct 11, `runtimeFoldLogged_adjudicable`; the `knomosis` binary's table is always fault-proof-only (CB.2 deleted the opt-out).  The statements join SP3 | The precondition of RF.2b that every action is adjudicable is discharged, not assumed |
+| AD.5 | S | PT.1 | Enforce `FaultProofAdjudicable` in `BridgeAdmissibleWith` for deployments whose table sets `faultProofOnly`, so `distributeOthers` and `proportionalDilute` cannot enter a batch; theorem that every logged action in such a deployment is adjudicable. May be pulled into Phase 1b.  GL.9g deletes both laws and this exclusion with them.  Done (pulled into Phase 1b): `AuthorityPolicy.faultProofOnly`, `BridgeAdmissibleWith` conjunct 11, `runtimeFoldLogged_adjudicable`; the `knomosis` binary's table is always fault-proof-only (CB.2 deleted the opt-out).  The statements join SP3 | The precondition of RF.2b that every action is adjudicable is discharged, not assumed |
 | AD.6 | L | AD.2b, AD.2c, AD.3, PT.3, MX.2 | Solidity mirrors of AD.2 and AD.3. AD.2's is done (2026-12-23), ahead of its week: `KnomosisAdmission` answers `verifierAdmissible`'s question for one deployment from the opened cells and the policy table, whose hash it holds, and `KnomosisRefuter` asks it (DG.1b). The generated corpus carries each case's own table and Lean's verdict, with tables, policies and signers drawn close to the limit of each rule. It comes before AD.3, so a deposit is still judged by the bridge's signature; its L1 record follows with AD.3. There is no Rust mirror: a node replays with the Lean ledger, and nothing in Rust would call one | MX.3 coverage includes inadmissible cases |
 | AD.8 | M | AD.3, AD.6, DA.6b, SP4 | Done (2026-12-24): the bridge signs nothing on L2. `registerIdentity` (12, a permanent hole), the bridge's policy, `isBridgeOnly` and `KnomosisIdentityRegistry` are deleted on every stack. A deposit has an origin of its own, `deposited`, and only L1's record makes one, so the deposit theorems no longer assume anything about the bridge's key, the policy table or who queued what. An account's own L1 address sets its first key with a queued `replaceKey`; that is the only way, so a deposit carries no key. Closes REM-10 | `key_changes_only_by_owner`: a key cell changes only by an action signed with the current key or queued by the account's bound L1 address; no L2 action is authorised by a bridge key |
 
@@ -1884,28 +1884,7 @@ counts, the defects MX finds, and the vacuity witnesses.
 
 ---
 
-### 12.4 BA: bulk distribution as an accumulator (after M5)
-
-**Problem.**  `distributeOthers` and `proportionalDilute` enumerate
-their recipients, so an action writes O(holders) cells, is refused on
-any resource with more than `maxRecipientsPerBulkAction` (256)
-holders, and cannot be adjudicated by the one-step proof (AD.5
-excludes it).  BA starts after M5 so the audited contracts are not
-reopened before the readiness review.
-
-**Design.**  A per-resource cumulative-index cell records the amount
-distributed per unit held; each holder carries a checkpoint of the
-index at their last touch.  A bulk action updates the index alone; a
-holder's pending share is settled into their balance on the next
-action that reads or writes it.  Every action then writes O(1) cells.
-
-| Unit | Size | Entry | Deliverable | Exit |
-|---|---|---|---|---|
-| BA.1 | L | M5 | Lean: the index and checkpoint cells, the two laws re-expressed over them, settlement folded into `runtimeStep`; conservation (`IsConservative` over settled plus pending amounts), `AmountBounded` and `WriteSetComplete` for both | `FaultProofAdjudicable` true for both laws; AD.5's exclusion removed |
-| BA.2 | M | BA.1 | Step verifier: the new cells in the frontier and their derivations in `StepWrites.sol` and the Rust builders, through the MX generator | MX.3 coverage includes both laws in both precondition outcomes |
-| BA.3 | M | BA.2 | Migration note and a forge invariant test that the sum of settled and pending shares never exceeds the distributed total | Register entry for the 256-recipient cap closed |
-
-### 12.5 JL: deals and juries (before OP.4)
+### 12.4 JL: deals and juries (before OP.4)
 
 **Problem.**  Rooms can vote and pay, but two people cannot hold money in an
 agreement, and a dispute about whether work was good enough has nobody neutral to
@@ -1951,8 +1930,8 @@ Each milestone is a version and a fact that can be checked.
 | M2 Phase 1 exit | 24 | KR, PT, CB, BD, RX.5 to RX.7; MX and CK (Phase 3 exit); LI.0 to LI.3, LI.5; GL.0 to GL.3 | 0.15.0 | Every headline has a witness, a consumer and an approved statement; real-kernel throughput published; Licio contract test green against a pinned release; the governance laws and their theorems merged in Lean |
 | M3 Protocol proved | 40 | RF.0 to RF.3, AD.2 to AD.5, DA.0 to DA.3, DA.6a; DG.1a, DG.1b and DG.3 green; SQ.0, SQ.1, WD.1, SR.0, SR.1; GL.4a, GL.4b | 0.16.0 | `settled_root_true` merged; a blob-sourced refutation passes the generated corpus; verifier soundness covers the governance actions |
 | M4 Testnet | 56 | RF.4, the rest of DG, BF, DA and AD; WD, SQ, SR; OP.1 to OP.5; MV.1; GL.5a to GL.8; JL.1a to JL.5 | 0.17.0 | Attack suite and end-to-end scenarios green, the governance, multi-sequencer and withdrawal-sale scenarios included; no privileged role on L1; a stuck chain pays out; Sepolia manifest committed; first tagged release |
-| M5 Production-ready L2 | about 84 | LI.4; OP.6 to OP.8; GL.9a to GL.9f; MV.2, MV.3 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; the refutation path and the other fund contracts proved; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
-| M6 Publication | after M5 | PB.2 to PB.5; BA runs beside it | none | Paper A submitted with its artefact; papers A2 and B drafted |
+| M5 Production-ready L2 | about 84 | LI.4; OP.6 to OP.8; GL.9a to GL.9g; MV.2, MV.3 | 0.18.0 | 30-day soak report; external audit with no critical or high finding open; the refutation path and the other fund contracts proved; readiness review signed by the owner; Licio pinned to the Sepolia manifest |
+| M6 Publication | after M5 | PB.2 to PB.5 | none | Paper A submitted with its artefact; papers A2 and B drafted |
 
 Compared with the draft (M1 week 10, M2 week 21, M3 week 37, M4 week
 50, M5 week 57), M0 to M2 move by about a week because the estimates
@@ -1970,7 +1949,7 @@ no week: it starts when M5 holds.
 
 The 2026-12-17 revision (§2.2) moves M1 to M5 by about one week:
 RX.8a joins the path to M1, and the later milestones inherit the
-shift.  BA runs after M5 and moves no milestone.
+shift.
 
 The 2026-12-22 revision (§2.3) moves M3 by about two weeks, M4 by about
 four and M5 by about five.  Its proofs are fewer (RF replaces EP), but WD, SQ
@@ -2000,8 +1979,8 @@ Lean, Rust and Solidity units were built the same day.
 | 20 to 24 | prepare SP3 | BF.3 | LI.3; SQ.0, SR.0 design notes |
 | 24 to 40 | DA.1b, DA.6a, RF.1, AD.2b, AD.2c, AD.4, RF.2b, RF.3, SQ.1, WD.1, SR.1, GL.4b; prepare the rest of SP4 (week 28) | DA.1a, DA.2 to DA.4, AD.2a, AD.3, AD.6, RF.2a, DG.1a, DG.1b, DG.2, DG.3, GL.4a | MV.1 |
 | 40 to 56 | RF.4, SQ.6, AD.8, BF.8a, SQ.7a, SQ.8a, JL.2, JL.3b | DA.5, DA.6b, DA.6c, DA.6d, DA.8, DG.1c, DG.4a to DG.8, BF.1, BF.1b, BF.2, BF.4, BF.6a, BF.6b, BF.7, BF.8b, WD.2 to WD.4, SQ.2 to SQ.5, SQ.7b, SQ.8b, SR.2, SR.3, JL.1a to JL.1c, JL.3a, JL.3c, JL.4a, JL.4b, OP.1, OP.1b, OP.2 to OP.5, GL.5a, GL.5b, GL.6 | DA.9, MV.1, GL.7, GL.8, JL.5, trust-model updates |
-| 56 to 84 | GL.9b to GL.9d; MV.2, MV.3 | OP.6; GL.9e, GL.9f; OP.7 fixes as the report arrives | LI.4, OP.8 |
-| after M5 | | BA.1 to BA.3 | PB.2 to PB.5 |
+| 56 to 84 | GL.9b to GL.9d; MV.2, MV.3 | OP.6; GL.9e to GL.9g; OP.7 fixes as the report arrives | LI.4, OP.8 |
+| after M5 | | | PB.2 to PB.5 |
 
 ---
 
@@ -2043,7 +2022,7 @@ Lean, Rust and Solidity units were built the same day.
 - Phase 7 capabilities, Lex v2 and v3, parameterised laws and gateway
   submit pipelining, until M4.
 - New laws other than the governance laws of GL (§9.6), the swap-round
-  laws of SR (§10.9) and the deal and jury laws of JL (§12.5), until M4.
+  laws of SR (§10.9) and the deal and jury laws of JL (§12.4), until M4.
   Delegation,
   parameterised voting rules and any seventh Licio action type stay
   frozen.
@@ -2148,7 +2127,7 @@ above uses the corrected fact.
 | PT | PT.1 (M), PT.2 (M), PT.3 (S) | 3 |
 | CB | CB.1 (M), CB.2 (S), CB.3 (L), CB.4 (M), CB.5 (M), CB.6 (M) | 6 |
 | BD | BD.1 (S), BD.2a (M), BD.2b (M), BD.3 (M), BD.4a (M), BD.4b (M) | 6 |
-| GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M), GL.8 (L), GL.9a (M), GL.9b (L), GL.9c (L), GL.9d (L), GL.9e (L), GL.9f (M) | 20 |
+| GL | GL.0 (M), GL.1a (L), GL.1b (L), GL.1c (M), GL.2a (M), GL.2b (M), GL.3 (S), GL.4a (L), GL.4b (M), GL.5a (L), GL.5b (L), GL.6 (M), GL.7 (M), GL.8 (L), GL.9a (M), GL.9b (L), GL.9c (L), GL.9d (L), GL.9e (L), GL.9f (M), GL.9g (L) | 21 |
 | DA | DA.0 (M), DA.1a (L), DA.1b (M), DA.2 (S), DA.3 (L), DA.4 (L), DA.5 (L), DA.6a (L), DA.6b (M), DA.6c (M), DA.6d (L), DA.8 (M), DA.9 (S) | 13 |
 | RF | RF.0 (M), RF.1 (L), RF.2a (L), RF.2b (L), RF.3 (M), RF.4 (M) | 6 |
 | AD | AD.2a (M), AD.2b (M), AD.2c (M), AD.3 (L), AD.4 (M), AD.5 (S), AD.6 (L), AD.8 (M) | 8 |
@@ -2163,5 +2142,4 @@ above uses the corrected fact.
 | MV | MV.0 (M), MV.1a (L), MV.1b (L), MV.1c (L), MV.1d (L), MV.1e (L), MV.2 (L+), MV.3 (L+) | 8 |
 | LI | LI.0 (S), LI.1 (M), LI.2 (M), LI.3 (M), LI.4 (S), LI.5 (S), LI.6 (L) | 7 |
 | JL | JL.0 (S), JL.1a (L), JL.1b (L), JL.1c (M), JL.2 (L), JL.3a (L), JL.3b (M), JL.3c (M), JL.4a (L), JL.4b (L), JL.5 (M) | 11 |
-| BA | BA.1 (L), BA.2 (M), BA.3 (M) | 3 |
-| Total | | 229 |
+| Total | | 227 |
