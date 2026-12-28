@@ -1506,6 +1506,26 @@
     - file: solidity/src/lib/SignInput.sol
     - note: "SigningInputCrossCheck compares Lean, SignInput.sol and Foundry's own EIP-712 on every row of signing_input.json. The v1 verifier's signatureInvalid claim used the unconnected envelope and so would have upheld a dispute against an honest signature; it is deleted"
 
+- id: REM-14
+  source: docs/planning/remediation_plan.md
+  title: "The sequencer seat list can be filled with empty places for the price of gas: enter() appends while places are free, and the list never shortens, so ever fewer turns have a sequencer"
+  severity: major
+  status: open
+  owner: SQ.9
+  evidence:
+    - file: solidity/src/contracts/KnomosisSequencerBond.sol
+    - note: "Tried on the contract: 40 ETH recycled every 7.5 days beside 10 honest seats leaves a holder in 96% of turns after 75 days, 61% after 247 and 29% after 742, and all of it comes back. No funds are at risk: deposits, queued actions and relayed batches run in a turn without a holder"
+
+- id: REM-15
+  source: docs/planning/remediation_plan.md
+  title: "The indexer applies its own Rust copy of the ledger's rules, and --verify-against-knomosis, which should compare it with the kernel, is not wired"
+  severity: minor
+  status: open
+  owner: CK.8
+  evidence:
+    - file: runtime/knomosis-indexer/src/lib.rs
+    - note: "A mistake there shows users a wrong state; no money moves on it. CK.8 has the kernel send the changed values and deletes the copy"
+
 # ---------------------------------------------------------------- owed witnesses (TR.4)
 #
 # Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
