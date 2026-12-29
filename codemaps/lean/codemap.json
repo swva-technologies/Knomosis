@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "4cbb68c898937d078cb57207a3ab1136ee4ba3843af9c0b0c26cb49324ec27c1"
+    "source_digest": "38321d7bce34a745c1b22e845b999ea9880c8dfd0bc030d0601b7a5816faf30e"
   },
   "summary": {
     "module_count": 492,
@@ -96448,7 +96448,7 @@
         {
           "kind": "theorem",
           "name": "reader_balance",
-          "line": 104,
+          "line": 105,
           "called": [
             "ActorId",
             "ResourceId",
@@ -96462,7 +96462,7 @@
         {
           "kind": "def",
           "name": "heldAt",
-          "line": 110,
+          "line": 111,
           "called": [
             "Action",
             "ActorId",
@@ -96474,7 +96474,7 @@
         {
           "kind": "theorem",
           "name": "balance_is",
-          "line": 116,
+          "line": 117,
           "called": [
             "BalanceIs",
             "CellTag",
@@ -96500,7 +96500,7 @@
         {
           "kind": "theorem",
           "name": "balances_are",
-          "line": 159,
+          "line": 160,
           "called": [
             "BalanceIs",
             "BalancesAre",
@@ -96524,7 +96524,7 @@
         {
           "kind": "theorem",
           "name": "mapM_needs",
-          "line": 187,
+          "line": 188,
           "called": [
             "only"
           ]
@@ -96532,7 +96532,7 @@
         {
           "kind": "theorem",
           "name": "accepted",
-          "line": 197,
+          "line": 198,
           "called": [
             "FaultProofAdjudicable",
             "KeyInjectiveOn",
@@ -96561,7 +96561,7 @@
         {
           "kind": "theorem",
           "name": "gate_iff",
-          "line": 222,
+          "line": 223,
           "called": [
             "ActorId",
             "AllFit",
