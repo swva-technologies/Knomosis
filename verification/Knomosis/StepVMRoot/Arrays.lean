@@ -179,11 +179,11 @@ local macro "array_of" n:num fn:num loop:num head:ident name:ident : command => 
         rw [List.getElem?_replicate_of_lt hi] at hc
         cases hc)
 
-array_of 3 162 257 t_2566_c162 array3
-array_of 4 146 247 t_2667_c146 array4
-array_of 5 124 241 t_25e7_c124 array5
-array_of 6 150 248 t_2627_c150 array6
-array_of 8 152 249 t_25a7_c152 array8
+array_of 3 165 261 t_262d_c165 array3
+array_of 4 149 247 t_272e_c149 array4
+array_of 5 125 240 t_26ae_c125 array5
+array_of 6 153 248 t_26ee_c153 array6
+array_of 8 155 249 t_266e_c155 array8
 
 /-! ### An array of any size -/
 
@@ -240,14 +240,14 @@ theorem newArray {n p : Nat} {ret : U256} (hf : Free m p) (hp : p + 32 + 128 * n
     (h : ∀ m', Grown m m' p (p + 32 + 128 * n) →
       CellsAt m' (p + 32 + 128 * n) p (List.replicate n none) →
       Q (.returned ⟨p.toU256 :: s, m'⟩)) (hb : 288 ≤ p := by omega) :
-    Enter prog ctx 135 ⟨n.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 137 ⟨n.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     reserve_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
       (show p + 32 * (n + 1) < 2 ^ 64 by omega)
-  have at_loop {q : St} : Ends prog ctx t_26b6_c135 q Q ↔ Enter prog ctx 243 q Q :=
-    (Enter.of (show prog[243]? = some t_26b6_c135 from rfl)).symm
-  steps [code 135, hf.ptr, arraySize_enter (show n < 2 ^ 58 by omega), hr,
+  have at_loop {q : St} : Ends prog ctx t_277d_c137 q Q ↔ Enter prog ctx 243 q Q :=
+    (Enter.of (show prog[243]? = some t_277d_c137 from rfl)).symm
+  steps [code 137, hf.ptr, arraySize_enter (show n < 2 ^ 58 by omega), hr,
     arraySize_less (show n < 2 ^ 58 by omega), toNat_word (show p < 2 ^ 256 by omega), ↓at_loop]
   refine newArray_loop (by omega) hp n 0 _ (by omega) ?_ fun m' h1 h2 => ?_
   · read_word

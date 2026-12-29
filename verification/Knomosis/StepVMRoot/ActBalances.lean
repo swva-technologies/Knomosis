@@ -81,7 +81,7 @@ theorem balances_three {k len signer : Nat} {cells : List Raw} {F : (Nat → Nat
     (hk : ¬ IsDeal k) (h1 : ∀ b, (F b).1 < 2)
     (h : ∀ b, (∀ i < 4, b i < 2 ^ 256) → (F b).2 3 = b 3 ∧
       ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-        Enter prog ctx 203 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
+        Enter prog ctx 206 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
             (b 2).toU256 :: ret :: s, m⟩ Q ↔
           Q (.returned ⟨((F b).2 2).toU256 :: ((F b).2 1).toU256 :: ((F b).2 0).toU256 :: (F b).1.toU256 :: s, m⟩)) :
     BalancesAs ctx k d len signer cells F := ⟨h1, fun h => absurd h hk, fun _ => h⟩
@@ -91,7 +91,7 @@ theorem balances_two {k signer : Nat} {xs : List UInt8} {cells : List Raw} {F : 
     (hk : k < 256 ∧ k ≠ 19 ∧ ¬ IsDeal k) (h1 : ∀ b, (F b).1 < 2)
     (h : ∀ b, b 0 < 2 ^ 256 → b 1 < 2 ^ 256 → (F b).2 2 = b 2 ∧ (F b).2 3 = b 3 ∧
       ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-        Enter prog ctx 271 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 :: ret :: s, m⟩ Q ↔
+        Enter prog ctx 275 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 :: ret :: s, m⟩ Q ↔
           Q (.returned ⟨((F b).2 1).toU256 :: ((F b).2 0).toU256 :: (F b).1.toU256 :: s, m⟩)) :
     BalancesAs ctx k d xs.length signer cells F := balances_three hk.2.2 h1 fun b hb => by
   obtain ⟨e, e', he⟩ := h b (hb 0 (by omega)) (hb 1 (by omega))
@@ -216,7 +216,7 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
         rfl
       · simp only [newBalances, e] at hQ; exact hQ
     have none (e : a.payment? signer = none) (hk : a.tag = 35 ∨ a.tag = 36 ∨ a.tag = 38) :
-        Enter prog ctx 202 ⟨a.tag.toU256 :: d :: (fieldsOf (.deal a)).length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
+        Enter prog ctx 205 ⟨a.tag.toU256 :: d :: (fieldsOf (.deal a)).length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
       refine (payOut_none hk).2 ?_
       simp only [newBalances, e] at hQ
       exact hQ m f hf (by omega) (by omega) hb fun _ _ _ _ _ => .refl
@@ -227,17 +227,17 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
       obtain ⟨h4, -, h5⟩ := hh
       obtain ⟨o1, o2⟩ := one rfl
       exact payOut_open h (by has) t.resource.toNat_lt (by has) h4 (by has) h5 hf hf' h288 hg o1 hb bb hl o2
-    | offer x p v file r e =>
+    | offer x v file r e =>
       obtain ⟨-, ht, he⟩ : v < 256 ^ 32 ∧ file.size = 32 ∧ e < 256 ^ 32 := hw
       obtain ⟨o1, o2⟩ := one rfl
       exact payOut_one (.inl ⟨rfl, rfl⟩) h (by has) he hf hf' h288 hg o1 hb bb hl o2
     | ballot x p b seat i u z c r v =>
       obtain ⟨o1, o2⟩ := one rfl
       exact payOut_one (.inr (.inl ⟨rfl, rfl⟩)) h (by has) hw hf hf' h288 hg o1 hb bb hl o2
-    | appeal x p r v =>
+    | appeal x r v =>
       obtain ⟨o1, o2⟩ := one rfl
       exact payOut_one (.inr (.inr ⟨rfl, rfl⟩)) h (by has) hw hf hf' h288 hg o1 hb bb hl o2
-    | close x p r y z u v w =>
+    | close x r y z u v w =>
       obtain ⟨o1, o2⟩ := one rfl
       exact payOut_close h (by has) hw.1 (by has) hw.2.1 (by has) hw.2.2 hf hf' h288 hg o1 hb bb hl o2
 

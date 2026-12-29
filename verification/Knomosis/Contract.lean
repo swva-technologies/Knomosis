@@ -65,7 +65,9 @@ theorem balance_written {id : Nat} {r : ResourceId} {x : ActorId} (ha : (∃ a, 
     obtain ⟨a, h⟩ | ⟨a, h⟩ := ha <;> rw [h] <;> cases a <;> exact of_decide_eq_true rfl
   refine (List.mem_append.1 (law_cells (id := id) hk ▸ hb)).resolve_right fun hr => ?_
   obtain ⟨a, h⟩ | ⟨a, h⟩ := ha <;> rw [h] at hr
-  · cases a <;> simp [Action.readCells, RoomAction.readCells] at hr
+  · cases a with
+    | enact _ _ x => cases x <;> simp [Action.readCells, RoomAction.readCells] at hr
+    | _ => simp [Action.readCells, RoomAction.readCells] at hr
   · cases a <;> simp [Action.readCells, DealAction.readCells] at hr
 
 /-- So where those that it writes have values, it holds an amount. -/

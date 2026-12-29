@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "0d45131c64a99ea0f43b987d2736f81d109f6c1d0a35f2df7783c9927d6e2526"
+    "source_digest": "4cbb68c898937d078cb57207a3ab1136ee4ba3843af9c0b0c26cb49324ec27c1"
   },
   "summary": {
     "module_count": 492,
-    "declaration_count": 8042
+    "declaration_count": 8037
   },
   "modules": [
     {
@@ -18029,7 +18029,6 @@
             "Claim",
             "Settled",
             "claims",
-            "closed",
             "genesis",
             "settled"
           ]
@@ -18047,7 +18046,6 @@
           "called": [
             "ClaimChain",
             "claims",
-            "closed",
             "genesis",
             "settled"
           ]
@@ -18270,7 +18268,6 @@
             "bond",
             "claimElements",
             "claims",
-            "closed",
             "cutoffBlocks",
             "dataBlocks",
             "exitOpens",
@@ -18426,7 +18423,6 @@
             "bond",
             "cases",
             "claimOf_some",
-            "closed",
             "exitOpens",
             "next",
             "noticeBlocks",
@@ -18452,7 +18448,6 @@
             "Transaction",
             "bond",
             "cases",
-            "closed",
             "next_inv",
             "open_next",
             "run_inv",
@@ -18475,7 +18470,6 @@
             "Refuter",
             "Transaction",
             "bond",
-            "closed",
             "genesis",
             "init",
             "open_run",
@@ -18722,7 +18716,6 @@
             "bond",
             "burn",
             "claims",
-            "closed",
             "exitOpens",
             "noticeBlocks",
             "openPeriods",
@@ -19406,7 +19399,6 @@
             "Transaction",
             "Watched",
             "claims",
-            "closed",
             "genesis",
             "init",
             "marker",
@@ -40735,8 +40727,7 @@
             "Payment",
             "PayoutBook",
             "StateCommit",
-            "Turn",
-            "closed"
+            "Turn"
           ]
         },
         {
@@ -40776,7 +40767,6 @@
             "ExitBook",
             "L1Deposit",
             "book",
-            "closed",
             "openings",
             "record"
           ]
@@ -62144,7 +62134,6 @@
             "Run",
             "blocked",
             "bond",
-            "closed",
             "countingLedger",
             "counting_idle",
             "genesis",
@@ -62163,7 +62152,6 @@
             "Run",
             "blocked",
             "bond",
-            "closed",
             "countingLedger",
             "countingRefuter",
             "countingRefuter_decides",
@@ -71640,7 +71628,6 @@
             "calls",
             "cellKeyPreimage",
             "cfg",
-            "closed",
             "commitExtendedStateWith",
             "cutHash",
             "depositedOnL1",
@@ -75066,7 +75053,6 @@
             "before",
             "bytesOf",
             "cfg",
-            "closed",
             "entries",
             "entriesOf",
             "es0",
@@ -77793,8 +77779,7 @@
           "name": "parseDeclName",
           "line": 202,
           "called": [
-            "before",
-            "closed"
+            "before"
           ]
         },
         {
@@ -78442,7 +78427,7 @@
         {
           "kind": "theorem",
           "name": "balance_amount",
-          "line": 71,
+          "line": 73,
           "called": [
             "ActorId",
             "Balanced",
@@ -78459,7 +78444,7 @@
         {
           "kind": "theorem",
           "name": "cells_open",
-          "line": 79,
+          "line": 81,
           "called": [
             "CellTag",
             "CollisionFree",
@@ -78496,7 +78481,7 @@
         {
           "kind": "theorem",
           "name": "laws_reply",
-          "line": 116,
+          "line": 118,
           "called": [
             "Action.fieldsBounded",
             "Balanced",
@@ -78523,7 +78508,7 @@
         {
           "kind": "theorem",
           "name": "laws_answer",
-          "line": 145,
+          "line": 147,
           "called": [
             "Balanced",
             "Called",
@@ -78567,7 +78552,7 @@
         {
           "kind": "theorem",
           "name": "contract_correct",
-          "line": 195,
+          "line": 197,
           "called": [
             "CollisionFree",
             "Correct",
@@ -80355,6 +80340,7 @@
           "called": [
             "InWords",
             "Knomosis.StepLaws",
+            "accept",
             "ballot",
             "cases",
             "dealFields",
@@ -80705,7 +80691,7 @@
         {
           "kind": "namespace",
           "name": "Knomosis.StepLaws",
-          "line": 19,
+          "line": 20,
           "called": [
             "Action",
             "Env",
@@ -80722,13 +80708,13 @@
         {
           "kind": "def",
           "name": "lawKinds",
-          "line": 28,
+          "line": 29,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "actionText_enter",
-          "line": 32,
+          "line": 33,
           "called": [
             "Enter",
             "Free",
@@ -80747,7 +80733,7 @@
         {
           "kind": "theorem",
           "name": "hasEffect_enter",
-          "line": 52,
+          "line": 53,
           "called": [
             "Enter",
             "code",
@@ -80763,7 +80749,7 @@
         {
           "kind": "theorem",
           "name": "effect_at",
-          "line": 64,
+          "line": 65,
           "called": [
             "Effect",
             "RoomAction",
@@ -80781,7 +80767,7 @@
         {
           "kind": "theorem",
           "name": "fit_terms",
-          "line": 82,
+          "line": 83,
           "called": [
             "BytesIn",
             "DealTerms",
@@ -80796,7 +80782,7 @@
         {
           "kind": "theorem",
           "name": "fits_else",
-          "line": 91,
+          "line": 92,
           "called": [
             "BytesIn",
             "Ends",
@@ -80822,7 +80808,7 @@
         {
           "kind": "theorem",
           "name": "fits_deal",
-          "line": 127,
+          "line": 126,
           "called": [
             "BytesIn",
             "DealAction",
@@ -80833,38 +80819,31 @@
             "InWords",
             "St",
             "accept",
-            "amount9_enter",
-            "at_loop",
+            "amount18_enter",
             "ballot",
             "cases",
             "code",
             "fit_terms",
             "fits_else",
-            "full_turn",
             "gt_zero",
             "kind_is",
             "low8",
-            "natToBytesLE_length",
             "number_length",
             "offer",
-            "only",
             "openPool_fields",
             "prog",
-            "six_tag",
             "sub_lit",
             "terms_length",
             "toNat_word",
             "yes",
             "yes_congr",
-            "yes_eq_zero",
-            "yes_gt",
-            "yes_iff"
+            "yes_gt"
           ]
         },
         {
           "kind": "theorem",
           "name": "fits_room",
-          "line": 175,
+          "line": 161,
           "called": [
             "BytesIn",
             "Enter",
@@ -81544,7 +81523,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealAppeal",
       "path": "verification/Knomosis/StepLaws/DealAppeal.lean",
-      "declaration_count": 17,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "namespace",
@@ -81569,7 +81548,7 @@
         {
           "kind": "theorem",
           "name": "gap_lt",
-          "line": 27,
+          "line": 26,
           "called": [
             "Deal.fieldsBounded",
             "cases",
@@ -81579,7 +81558,7 @@
         {
           "kind": "theorem",
           "name": "pay_lt",
-          "line": 33,
+          "line": 32,
           "called": [
             "Deal.fieldsBounded",
             "gap_lt",
@@ -81589,7 +81568,7 @@
         {
           "kind": "theorem",
           "name": "pay_enter",
-          "line": 37,
+          "line": 36,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -81613,11 +81592,10 @@
         {
           "kind": "theorem",
           "name": "appeal_fields",
-          "line": 54,
+          "line": 53,
           "called": [
             "Amount",
             "DealId",
-            "PoolId",
             "ResourceId",
             "Tagged",
             "bond",
@@ -81626,29 +81604,34 @@
             "has_both",
             "number_iff",
             "number_length",
-            "only",
-            "pool"
+            "only"
           ]
         },
         {
           "kind": "theorem",
-          "name": "num27_enter",
-          "line": 65,
+          "name": "bond_lt",
+          "line": 64,
           "called": [
-            "BytesIn",
-            "Ends",
+            "Deal.fieldsBounded",
+            "pay_lt"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bond_enter",
+          "line": 69,
+          "called": [
+            "Deal.fieldsBounded",
+            "Desk",
             "Enter",
-            "St",
-            "Tagged",
-            "at_loop",
+            "Looked",
             "code",
-            "field_at",
-            "low64",
+            "lit_mul",
+            "pay_enter",
+            "pay_lt",
             "prog",
-            "yes_eq_zero",
-            "yes_gt",
-            "yes_lt",
-            "yes_not"
+            "sizeLimit",
+            "sub_zero"
           ]
         },
         {
@@ -81683,7 +81666,6 @@
             "DealAt",
             "Desk",
             "Enter",
-            "JuryPool",
             "Row",
             "Table",
             "begunAt",
@@ -81695,8 +81677,8 @@
             "dealWords_length",
             "extend",
             "low64",
+            "low64'",
             "only",
-            "places",
             "prog",
             "rewrite_enter",
             "roundWords_length",
@@ -81720,15 +81702,13 @@
             "appeal_holds",
             "at_loop",
             "bond",
+            "bond_enter",
+            "bond_lt",
             "code",
             "field_at",
-            "lit_mul",
-            "pay_enter",
-            "pay_lt",
             "prog",
-            "sizeLimit",
-            "sub_zero",
             "yes",
+            "yes_congr",
             "yes_eq",
             "yes_eq_zero",
             "yes_gt",
@@ -81739,7 +81719,7 @@
         {
           "kind": "theorem",
           "name": "appeal_resource",
-          "line": 159,
+          "line": 156,
           "called": [
             "BytesIn",
             "Desk",
@@ -81752,9 +81732,9 @@
             "extend",
             "low64",
             "low64'",
-            "num27_enter",
             "only",
             "prog",
+            "readUint18_at",
             "refl",
             "yes",
             "yes_eq",
@@ -81764,7 +81744,7 @@
         {
           "kind": "theorem",
           "name": "appeal_result",
-          "line": 174,
+          "line": 171,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -81782,7 +81762,7 @@
         {
           "kind": "theorem",
           "name": "refused_side",
-          "line": 188,
+          "line": 185,
           "called": [
             "Enter",
             "code",
@@ -81792,7 +81772,7 @@
         {
           "kind": "theorem",
           "name": "payer_side",
-          "line": 193,
+          "line": 190,
           "called": [
             "Desk",
             "Enter",
@@ -81812,7 +81792,7 @@
         {
           "kind": "theorem",
           "name": "payee_side",
-          "line": 211,
+          "line": 208,
           "called": [
             "Desk",
             "Enter",
@@ -81832,7 +81812,7 @@
         {
           "kind": "theorem",
           "name": "fresh_stage",
-          "line": 229,
+          "line": 226,
           "called": [
             "Desk",
             "Enter",
@@ -81850,7 +81830,7 @@
         {
           "kind": "theorem",
           "name": "appeal_enter",
-          "line": 245,
+          "line": 242,
           "called": [
             "Amount",
             "BytesIn",
@@ -81859,7 +81839,6 @@
             "DealLawful",
             "Desk",
             "Enter",
-            "JuryPool",
             "Knomosis.StepLaws",
             "Looked",
             "ResourceId",
@@ -81896,7 +81875,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealBallot",
       "path": "verification/Knomosis/StepLaws/DealBallot.lean",
-      "declaration_count": 16,
+      "declaration_count": 18,
       "declarations": [
         {
           "kind": "namespace",
@@ -81959,7 +81938,6 @@
             "place_length",
             "prog",
             "refl",
-            "split",
             "yes",
             "yes_congr",
             "yes_not",
@@ -81990,8 +81968,33 @@
         },
         {
           "kind": "theorem",
-          "name": "ballot_result",
+          "name": "ballot_pool",
           "line": 83,
+          "called": [
+            "BytesIn",
+            "Desk",
+            "Enter",
+            "Looked",
+            "PoolId",
+            "Tagged",
+            "ballot_holds",
+            "code",
+            "extend",
+            "low64",
+            "low64'",
+            "only",
+            "prog",
+            "readUint18_at",
+            "refl",
+            "yes",
+            "yes_eq",
+            "yes_not"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ballot_result",
+          "line": 97,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -82009,7 +82012,7 @@
         {
           "kind": "theorem",
           "name": "ballot_resource",
-          "line": 98,
+          "line": 112,
           "called": [
             "BytesIn",
             "Desk",
@@ -82040,7 +82043,7 @@
         {
           "kind": "theorem",
           "name": "ballot_pay",
-          "line": 121,
+          "line": 135,
           "called": [
             "Amount",
             "BytesIn",
@@ -82053,14 +82056,18 @@
             "Tagged",
             "at_loop",
             "ballot_holds",
+            "bond_enter",
+            "bond_lt",
+            "cases",
             "code",
             "field_at",
+            "flagWord",
             "pay_enter",
             "pay_lt",
             "prog",
             "size_word",
+            "word_div",
             "yes",
-            "yes_congr",
             "yes_eq",
             "yes_eq_zero",
             "yes_gt",
@@ -82071,7 +82078,7 @@
         {
           "kind": "theorem",
           "name": "ballot_juror",
-          "line": 146,
+          "line": 169,
           "called": [
             "Desk",
             "Enter",
@@ -82091,84 +82098,81 @@
         },
         {
           "kind": "theorem",
-          "name": "sits_present",
-          "line": 160,
+          "name": "flag_down",
+          "line": 182,
           "called": [
-            "Desk",
-            "Enter",
-            "Looked",
-            "Place",
-            "Place.sits",
-            "Row",
             "Turn",
-            "code",
-            "flagWord",
-            "low64",
-            "only",
-            "prog",
-            "refused_ballot",
-            "roundWords",
-            "round_words",
-            "yes",
-            "yes_eq_zero",
-            "yes_gt",
-            "yes_lt",
-            "yes_not"
+            "flagWord"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "flag_up",
+          "line": 185,
+          "called": [
+            "Turn",
+            "flagWord"
           ]
         },
         {
           "kind": "theorem",
           "name": "sits_left",
-          "line": 185,
+          "line": 189,
           "called": [
             "Desk",
             "Enter",
             "Looked",
             "Place",
-            "Place.sits",
-            "Row",
-            "Turn",
             "ballot_holds",
+            "cases",
             "code",
-            "flagWord",
-            "low64",
+            "flag_down",
+            "flag_up",
             "low64'",
-            "only",
             "prog",
             "refused_ballot",
-            "roundWords",
-            "round_words",
             "trans",
             "yes",
             "yes_congr",
-            "yes_eq_zero",
             "yes_gt",
-            "yes_lt",
             "yes_not"
           ]
         },
         {
           "kind": "theorem",
           "name": "ballot_sits",
-          "line": 214,
+          "line": 216,
           "called": [
             "Desk",
             "Enter",
             "Looked",
             "Place",
+            "Place.sits",
             "Row",
             "cases",
+            "code",
+            "extend",
+            "flag_down",
+            "flag_up",
+            "low64",
+            "only",
             "prog",
+            "refused_ballot",
             "roundWords",
+            "round_words",
             "sits_left",
-            "sits_present",
-            "yes"
+            "trans",
+            "yes",
+            "yes_eq_zero",
+            "yes_gt",
+            "yes_lt",
+            "yes_not"
           ]
         },
         {
           "kind": "theorem",
           "name": "refused_ballot'",
-          "line": 223,
+          "line": 249,
           "called": [
             "Enter",
             "code",
@@ -82179,7 +82183,7 @@
         {
           "kind": "theorem",
           "name": "ballot_holds'",
-          "line": 231,
+          "line": 257,
           "called": [
             "Enter",
             "only",
@@ -82191,7 +82195,7 @@
         {
           "kind": "theorem",
           "name": "ballot_side",
-          "line": 240,
+          "line": 266,
           "called": [
             "Desk",
             "Enter",
@@ -82208,7 +82212,7 @@
         {
           "kind": "theorem",
           "name": "ballot_payer",
-          "line": 255,
+          "line": 281,
           "called": [
             "Desk",
             "Enter",
@@ -82230,7 +82234,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealClose",
       "path": "verification/Knomosis/StepLaws/DealClose.lean",
-      "declaration_count": 24,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "namespace",
@@ -82255,16 +82259,8 @@
         },
         {
           "kind": "theorem",
-          "name": "ne_yes",
-          "line": 24,
-          "called": [
-            "only"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "values_closed",
-          "line": 30,
+          "line": 28,
           "called": [
             "DealCells.values",
             "next",
@@ -82274,8 +82270,8 @@
         },
         {
           "kind": "theorem",
-          "name": "emptied_enter",
-          "line": 36,
+          "name": "closed_enter",
+          "line": 34,
           "called": [
             "Enter",
             "Table",
@@ -82287,78 +82283,8 @@
         },
         {
           "kind": "def",
-          "name": "closed",
-          "line": 44,
-          "called": [
-            "Deal",
-            "DealCells",
-            "opened",
-            "pool"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "shrunk_enter",
-          "line": 52,
-          "called": [
-            "Desk",
-            "Ends",
-            "Enter",
-            "JuryPool",
-            "JuryPool.fieldsBounded",
-            "Row",
-            "St",
-            "Table",
-            "Then",
-            "code",
-            "emptied_enter",
-            "extend",
-            "opened",
-            "pool",
-            "poolValue_enter",
-            "poolWords",
-            "prog",
-            "set",
-            "values_pool",
-            "write"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "closed_enter",
-          "line": 70,
-          "called": [
-            "Deal.fieldsBounded",
-            "Desk",
-            "Ends",
-            "Enter",
-            "JuryPool.fieldsBounded",
-            "Looked",
-            "St",
-            "Table",
-            "Then",
-            "cases",
-            "cellBytes",
-            "closed",
-            "code",
-            "emptied_enter",
-            "flagWord",
-            "juryPool_length",
-            "minus_enter",
-            "ne_yes",
-            "only",
-            "opened",
-            "pool",
-            "prog",
-            "shrunk_enter",
-            "size_word",
-            "yes_gt"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "partOf",
-          "line": 129,
+          "line": 42,
           "called": [
             "Deal"
           ]
@@ -82366,7 +82292,7 @@
         {
           "kind": "theorem",
           "name": "part_enter",
-          "line": 132,
+          "line": 45,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -82383,20 +82309,20 @@
         {
           "kind": "theorem",
           "name": "part_lt",
-          "line": 142,
+          "line": 55,
           "called": [
             "Deal.fieldsBounded",
+            "bond_lt",
             "cases",
             "deposit_lt",
             "partOf",
-            "pay_lt",
             "split"
           ]
         },
         {
           "kind": "theorem",
           "name": "party_step",
-          "line": 168,
+          "line": 81,
           "called": [
             "BytesIn",
             "Deal.fieldsBounded",
@@ -82421,7 +82347,7 @@
         {
           "kind": "theorem",
           "name": "refused_close",
-          "line": 214,
+          "line": 127,
           "called": [
             "Enter",
             "code",
@@ -82432,7 +82358,7 @@
         {
           "kind": "theorem",
           "name": "close_holds",
-          "line": 222,
+          "line": 135,
           "called": [
             "Enter",
             "only",
@@ -82444,31 +82370,64 @@
         {
           "kind": "theorem",
           "name": "parts_enter",
-          "line": 231,
+          "line": 144,
           "called": [
             "BytesIn",
             "Deal.fieldsBounded",
             "Desk",
+            "Ends",
             "Enter",
-            "JuryPool.fieldsBounded",
             "Looked",
+            "St",
             "Table",
             "Tagged",
-            "closed",
             "closed_enter",
             "code",
             "partOf",
             "party_step",
             "prog",
             "sideWord",
+            "table",
             "trans",
             "yes"
           ]
         },
         {
           "kind": "theorem",
+          "name": "appellant_enter",
+          "line": 168,
+          "called": [
+            "ActorId",
+            "BytesIn",
+            "Desk",
+            "Ends",
+            "Enter",
+            "Looked",
+            "St",
+            "Tagged",
+            "appellant",
+            "at_loop",
+            "cases",
+            "close_holds",
+            "code",
+            "dealWords",
+            "field_at",
+            "low64",
+            "low64'",
+            "prog",
+            "roundWords_length",
+            "yes",
+            "yes_eq",
+            "yes_eq_zero",
+            "yes_gt",
+            "yes_lt",
+            "yes_not"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "names_enter",
-          "line": 256,
+          "line": 213,
           "called": [
             "ActorId",
             "BytesIn",
@@ -82480,28 +82439,27 @@
             "St",
             "Tagged",
             "appellant",
-            "cases",
+            "appellant_enter",
             "close_holds",
             "code",
-            "dealWords",
+            "field_at",
             "low64",
             "low64'",
-            "num27_enter",
-            "num36_enter",
-            "num45_enter",
             "payee",
             "prog",
             "refused_close",
-            "roundWords_length",
             "yes",
             "yes_eq",
+            "yes_eq_zero",
+            "yes_gt",
+            "yes_lt",
             "yes_not"
           ]
         },
         {
           "kind": "def",
           "name": "outcome",
-          "line": 308,
+          "line": 252,
           "called": [
             "ActorId",
             "Deal",
@@ -82511,7 +82469,7 @@
         {
           "kind": "theorem",
           "name": "offer_lt",
-          "line": 312,
+          "line": 256,
           "called": [
             "Amount",
             "cases",
@@ -82521,7 +82479,7 @@
         {
           "kind": "theorem",
           "name": "result_lt",
-          "line": 318,
+          "line": 262,
           "called": [
             "Deal.fieldsBounded",
             "Side",
@@ -82536,7 +82494,7 @@
         {
           "kind": "theorem",
           "name": "one_less",
-          "line": 339,
+          "line": 283,
           "called": [
             "sub_lit",
             "toNat_word",
@@ -82548,7 +82506,7 @@
         {
           "kind": "theorem",
           "name": "_root_.Knomosis.StepVMRoot.Grown.looked",
-          "line": 349,
+          "line": 293,
           "called": [
             "Grown",
             "Looked",
@@ -82559,7 +82517,7 @@
         {
           "kind": "theorem",
           "name": "outcome_enter",
-          "line": 355,
+          "line": 299,
           "called": [
             "Amount",
             "Deal.fieldsBounded",
@@ -82607,12 +82565,11 @@
         {
           "kind": "theorem",
           "name": "close_fields",
-          "line": 466,
+          "line": 409,
           "called": [
             "ActorId",
             "Amount",
             "DealId",
-            "PoolId",
             "ResourceId",
             "Tagged",
             "amount_length",
@@ -82623,22 +82580,19 @@
             "number_iff",
             "number_length",
             "only",
-            "payee",
-            "pool"
+            "payee"
           ]
         },
         {
           "kind": "theorem",
           "name": "close_law",
-          "line": 479,
+          "line": 422,
           "called": [
             "ActorId",
             "Amount",
             "DealId",
             "ResourceId",
             "appellant",
-            "cases",
-            "closed",
             "dealLaw",
             "only",
             "outcome",
@@ -82648,7 +82602,7 @@
         {
           "kind": "theorem",
           "name": "close_enter",
-          "line": 491,
+          "line": 434,
           "called": [
             "ActorId",
             "Amount",
@@ -82658,7 +82612,6 @@
             "DealLawful",
             "Desk",
             "Enter",
-            "JuryPool.fieldsBounded",
             "Knomosis.StepLaws",
             "ResourceId",
             "appellant",
@@ -82687,6 +82640,8 @@
           "name": "Knomosis.StepLaws",
           "line": 14,
           "called": [
+            "Deal",
+            "DealCells",
             "Env",
             "JuryRound",
             "Knomosis.Evm",
@@ -82704,7 +82659,7 @@
         {
           "kind": "theorem",
           "name": "refused_draw",
-          "line": 31,
+          "line": 32,
           "called": [
             "Enter",
             "code",
@@ -82715,7 +82670,7 @@
         {
           "kind": "theorem",
           "name": "draw_holds",
-          "line": 39,
+          "line": 40,
           "called": [
             "Enter",
             "only",
@@ -82727,7 +82682,7 @@
         {
           "kind": "theorem",
           "name": "times_ok",
-          "line": 48,
+          "line": 49,
           "called": [
             "word_div",
             "yes_iff",
@@ -82737,7 +82692,7 @@
         {
           "kind": "theorem",
           "name": "period_stage",
-          "line": 55,
+          "line": 56,
           "called": [
             "BytesIn",
             "Ends",
@@ -82749,10 +82704,13 @@
             "at_loop",
             "cases",
             "code",
+            "draw_holds",
             "field_at",
+            "flagWord",
             "jurySize",
             "low64",
             "prog",
+            "refused_draw",
             "roundWords",
             "round_words",
             "times_ok",
@@ -82769,17 +82727,16 @@
         {
           "kind": "theorem",
           "name": "place_word",
-          "line": 88,
+          "line": 89,
           "called": [
+            "Desk",
             "Enter",
             "Looked",
-            "Row",
             "code",
             "draw_holds",
+            "low64",
             "low64'",
             "prog",
-            "roundWords",
-            "round_words",
             "trans",
             "yes",
             "yes_congr",
@@ -82788,42 +82745,23 @@
         },
         {
           "kind": "theorem",
-          "name": "num36_enter",
-          "line": 99,
+          "name": "spare_enter",
+          "line": 101,
           "called": [
-            "BytesIn",
-            "Ends",
             "Enter",
-            "St",
-            "Tagged",
-            "at_loop",
+            "cases",
             "code",
-            "field_at",
-            "low64",
+            "draw_holds",
+            "flagWord",
+            "gt_zero",
+            "jurySize",
+            "k1",
+            "lit_mul",
             "prog",
-            "yes_eq_zero",
-            "yes_gt",
-            "yes_lt",
-            "yes_not"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "num45_enter",
-          "line": 116,
-          "called": [
-            "BytesIn",
-            "Ends",
-            "Enter",
-            "St",
-            "Tagged",
-            "at_loop",
-            "code",
-            "field_at",
-            "low64",
-            "prog",
-            "yes_eq_zero",
-            "yes_gt",
+            "spareSeats",
+            "sub_zero",
+            "word_div",
+            "yes",
             "yes_lt",
             "yes_not"
           ]
@@ -82831,21 +82769,26 @@
         {
           "kind": "theorem",
           "name": "seat_stage",
-          "line": 133,
+          "line": 127,
           "called": [
             "BytesIn",
+            "Ends",
             "Enter",
+            "St",
             "Tagged",
-            "cases",
+            "at_loop",
             "code",
-            "draw_holds",
+            "field_at",
+            "flagWord",
             "jurySize",
+            "k1",
             "low64",
+            "low64'",
             "minus_enter",
-            "mul_enter",
-            "num36_enter",
             "prog",
-            "word_div",
+            "spareSeats",
+            "spare_enter",
+            "sub_lit",
             "yes",
             "yes_eq_zero",
             "yes_gt",
@@ -82855,33 +82798,42 @@
         },
         {
           "kind": "theorem",
-          "name": "cast_enter",
-          "line": 155,
+          "name": "refused_pick",
+          "line": 162,
           "called": [
             "Enter",
-            "Looked",
-            "Row",
             "code",
-            "low64",
-            "low64'",
+            "only",
+            "prog"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "pick_holds",
+          "line": 170,
+          "called": [
+            "Enter",
+            "only",
             "prog",
-            "roundWords",
-            "round_words",
-            "sum_enter"
+            "refused_pick",
+            "yes"
           ]
         },
         {
           "kind": "theorem",
           "name": "cast_stage",
-          "line": 165,
+          "line": 179,
           "called": [
+            "Ends",
             "Enter",
             "Looked",
             "Row",
+            "St",
             "cases",
             "cast_enter",
             "code",
             "jurySize",
+            "pick_holds",
             "prog",
             "roundWords",
             "yes",
@@ -82892,7 +82844,7 @@
         {
           "kind": "theorem",
           "name": "ends_mod",
-          "line": 182,
+          "line": 193,
           "called": [
             "Ends",
             "Ends.step",
@@ -82903,7 +82855,7 @@
         {
           "kind": "theorem",
           "name": "drawn_bytes",
-          "line": 186,
+          "line": 197,
           "called": [
             "Free",
             "Grown",
@@ -82918,27 +82870,28 @@
         {
           "kind": "theorem",
           "name": "pick_stage",
-          "line": 203,
+          "line": 214,
           "called": [
             "BytesIn",
+            "Desk",
+            "Ends",
             "Enter",
-            "Free",
             "Grown",
             "Knomosis.StepLaws",
-            "Row",
+            "St",
             "Tagged",
+            "at_loop",
             "code",
             "drawn_bytes",
             "ends_mod",
             "eq_word",
+            "field_at",
             "low64",
-            "num45_enter",
-            "only",
+            "low64'",
+            "pick_holds",
             "place_at",
             "prog",
             "room_enter",
-            "roundWords",
-            "round_words",
             "sliceD_eq_map",
             "toNat_word",
             "wordAt_below",
@@ -82946,6 +82899,7 @@
             "yes_eq",
             "yes_eq_zero",
             "yes_gt",
+            "yes_lt",
             "yes_not",
             "zero_test"
           ]
@@ -82983,7 +82937,7 @@
         {
           "kind": "theorem",
           "name": "ballot_fields",
-          "line": 24,
+          "line": 26,
           "called": [
             "Amount",
             "DealId",
@@ -83017,7 +82971,7 @@
         {
           "kind": "def",
           "name": "PickIs",
-          "line": 41,
+          "line": 43,
           "called": [
             "DealId",
             "pick",
@@ -83027,7 +82981,7 @@
         {
           "kind": "theorem",
           "name": "PickIs.mod",
-          "line": 45,
+          "line": 47,
           "called": [
             "DealId",
             "PickIs",
@@ -83038,8 +82992,9 @@
         {
           "kind": "structure",
           "name": "DrawnOk",
-          "line": 50,
+          "line": 52,
           "called": [
+            "Deal",
             "DealId",
             "JuryRound",
             "Turn",
@@ -83056,7 +83011,7 @@
         {
           "kind": "theorem",
           "name": "Desk.round",
-          "line": 65,
+          "line": 67,
           "called": [
             "Desk",
             "Row",
@@ -83068,7 +83023,7 @@
         {
           "kind": "theorem",
           "name": "picked_enter",
-          "line": 71,
+          "line": 73,
           "called": [
             "BytesIn",
             "Deal.fieldsBounded",
@@ -83102,7 +83057,7 @@
         {
           "kind": "theorem",
           "name": "drawn_enter",
-          "line": 97,
+          "line": 98,
           "called": [
             "BytesIn",
             "Deal.fieldsBounded",
@@ -83121,7 +83076,6 @@
             "cast_stage",
             "choice",
             "code",
-            "draw_holds",
             "flagWord",
             "jurySize",
             "period_stage",
@@ -83150,10 +83104,12 @@
             "DrawnOk",
             "JuryRound",
             "Place",
+            "PoolId",
             "ResourceId",
             "Turn",
             "pay",
             "place",
+            "pool",
             "random"
           ]
         },
@@ -83171,12 +83127,14 @@
             "Desk",
             "Enter",
             "PickIs",
+            "PoolId",
             "ResourceId",
             "ballot",
             "ballot_fields",
             "ballot_juror",
             "ballot_pay",
             "ballot_payer",
+            "ballot_pool",
             "ballot_resource",
             "ballot_result",
             "ballot_side",
@@ -83191,6 +83149,7 @@
             "pay",
             "place",
             "place_there",
+            "pool",
             "prog",
             "random",
             "roundAt",
@@ -83200,7 +83159,7 @@
         {
           "kind": "theorem",
           "name": "begun_stage",
-          "line": 192,
+          "line": 194,
           "called": [
             "Desk",
             "Ends",
@@ -83221,7 +83180,7 @@
         {
           "kind": "theorem",
           "name": "ballot_enter",
-          "line": 248,
+          "line": 249,
           "called": [
             "Amount",
             "BytesIn",
@@ -83234,8 +83193,10 @@
             "Knomosis.StepLaws",
             "Looked",
             "PickIs",
+            "PoolId",
             "ResourceId",
             "St",
+            "at_loop",
             "ballot",
             "ballot_fields",
             "begun_stage",
@@ -83244,15 +83205,20 @@
             "choice",
             "code",
             "dealLaw",
+            "field_at",
             "flagWord",
-            "num27_enter",
             "only",
             "pay",
             "place",
+            "pool",
             "prog",
             "random",
             "roundAt",
-            "table"
+            "table",
+            "yes_eq_zero",
+            "yes_gt",
+            "yes_lt",
+            "yes_not"
           ]
         }
       ]
@@ -83260,7 +83226,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealLaw",
       "path": "verification/Knomosis/StepLaws/DealLaw.lean",
-      "declaration_count": 9,
+      "declaration_count": 7,
       "declarations": [
         {
           "kind": "namespace",
@@ -83305,33 +83271,8 @@
         },
         {
           "kind": "def",
-          "name": "begunDeal",
-          "line": 46,
-          "called": [
-            "Deal",
-            "DealTerms",
-            "Turn"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "openedDeal_eq",
-          "line": 50,
-          "called": [
-            "Deal",
-            "DealTerms",
-            "RoomId",
-            "Turn",
-            "begunDeal",
-            "openedDeal",
-            "room",
-            "treasuryOf"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "dealLaw",
-          "line": 56,
+          "line": 46,
           "called": [
             "ActorId",
             "DealAction",
@@ -83349,7 +83290,6 @@
             "drawTurns",
             "jurySize",
             "offer",
-            "opened",
             "pay",
             "payee",
             "pick",
@@ -83363,7 +83303,7 @@
         {
           "kind": "def",
           "name": "dealCellsOf",
-          "line": 119,
+          "line": 104,
           "called": [
             "ActorId",
             "DealAction",
@@ -83379,20 +83319,20 @@
         {
           "kind": "theorem",
           "name": "apply_dealCells",
-          "line": 128,
+          "line": 112,
           "called": [
             "DealAction",
             "DealAction.apply",
             "DealState.ballot?",
             "DealState.count?",
             "DealState.deal?",
-            "DealState.openDeal",
             "DealState.place?",
             "DealState.pool?",
             "Knomosis.StepLaws",
             "accept",
             "ballot",
             "begunDeal",
+            "begun_cells",
             "cases",
             "dealCellsOf",
             "dealLaw",
@@ -83407,7 +83347,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealNew",
       "path": "verification/Knomosis/StepLaws/DealNew.lean",
-      "declaration_count": 9,
+      "declaration_count": 11,
       "declarations": [
         {
           "kind": "namespace",
@@ -83420,6 +83360,8 @@
             "Env",
             "Free",
             "Grown",
+            "JuryPool",
+            "JuryPool.fieldsBounded",
             "Knomosis.Evm",
             "Knomosis.StepVMRoot",
             "LegalKernel",
@@ -83434,6 +83376,7 @@
             "next",
             "num",
             "only",
+            "poolWords",
             "prog",
             "refl",
             "sizeLimit",
@@ -83451,7 +83394,7 @@
         {
           "kind": "theorem",
           "name": "terms_injective",
-          "line": 73,
+          "line": 79,
           "called": [
             "DealTerms",
             "DealTerms.fieldsBounded",
@@ -83461,15 +83404,28 @@
         },
         {
           "kind": "theorem",
+          "name": "deal_nonempty",
+          "line": 88,
+          "called": [
+            "Deal",
+            "number_length",
+            "only"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "begin_last",
-          "line": 82,
+          "line": 94,
           "called": [
             "BytesIn",
             "DealAt",
             "DealTerms.fieldsBounded",
             "Enter",
+            "Free",
             "Grown",
             "Held",
+            "Row",
+            "Same.word",
             "Table",
             "code",
             "copy_enter",
@@ -83477,11 +83433,20 @@
             "eq_word",
             "k1",
             "k2",
+            "low64",
+            "low64'",
+            "only",
+            "other",
+            "poolWords",
             "prog",
+            "roundWords_length",
+            "set",
             "slice_bytes",
             "terms_length",
+            "trans",
             "upd",
             "word",
+            "wordAt_extend",
             "wordAt_other",
             "wordAt_same",
             "yes",
@@ -83491,53 +83456,66 @@
         },
         {
           "kind": "theorem",
-          "name": "deal_nonempty",
-          "line": 118,
+          "name": "begunDeal_eq",
+          "line": 145,
           "called": [
             "Deal",
-            "offer_length",
-            "only"
+            "begunDeal",
+            "only",
+            "split"
           ]
         },
         {
           "kind": "theorem",
           "name": "terms_valid",
-          "line": 124,
+          "line": 151,
           "called": [
+            "Deal",
             "DealTerms.valid",
+            "cellBytes",
+            "cell_empty",
+            "deal_nonempty",
             "only"
           ]
         },
         {
           "kind": "theorem",
           "name": "begin_enter",
-          "line": 134,
+          "line": 164,
           "called": [
             "BytesIn",
             "Deal",
             "DealTerms.fieldsBounded",
+            "Ends",
             "Enter",
             "Grown",
             "Has",
+            "JuryPool.fieldsBounded",
             "Row",
+            "St",
             "Table",
             "begin_last",
             "begunDeal",
-            "cases",
             "cellBytes",
             "code",
-            "deal_nonempty",
+            "juryPool_length",
             "low64",
             "newDeal_enter",
+            "next",
             "only",
+            "poolWords",
             "prog",
             "readTerms_enter",
             "refl",
+            "same",
+            "split",
             "termWords",
             "terms_injective",
             "terms_valid",
             "trans",
             "upd",
+            "yes",
+            "yes_congr",
             "yes_eq",
             "yes_eq_zero",
             "yes_not",
@@ -83546,8 +83524,32 @@
         },
         {
           "kind": "theorem",
+          "name": "begun_enter",
+          "line": 251,
+          "called": [
+            "BytesIn",
+            "Deal",
+            "DealTerms.fieldsBounded",
+            "Enter",
+            "JuryPool",
+            "JuryPool.fieldsBounded",
+            "Row",
+            "Table",
+            "begin_enter",
+            "begunDeal",
+            "cases",
+            "cellBytes",
+            "code",
+            "only",
+            "poolWords",
+            "prog",
+            "upd"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "openDeal_fields",
-          "line": 204,
+          "line": 269,
           "called": [
             "DealTerms.fieldsBounded",
             "Tagged",
@@ -83564,7 +83566,7 @@
         {
           "kind": "theorem",
           "name": "count_word",
-          "line": 216,
+          "line": 281,
           "called": [
             "cases"
           ]
@@ -83572,7 +83574,7 @@
         {
           "kind": "theorem",
           "name": "openDeal_enter",
-          "line": 223,
+          "line": 288,
           "called": [
             "ActorId",
             "BytesIn",
@@ -83581,9 +83583,12 @@
             "DealTerms.fieldsBounded",
             "Desk",
             "Enter",
+            "Has",
+            "JuryPool.fieldsBounded",
             "Knomosis.StepLaws",
-            "begin_enter",
+            "Tagged",
             "begunDeal",
+            "begun_enter",
             "cases",
             "code",
             "count_word",
@@ -83592,6 +83597,7 @@
             "low64",
             "low64'",
             "made_enter",
+            "number50_enter",
             "only",
             "openDeal_fields",
             "prog",
@@ -83599,6 +83605,7 @@
             "split",
             "succ_enter",
             "terms_length",
+            "terms_place",
             "toNat_word",
             "trans",
             "upd",
@@ -83640,11 +83647,10 @@
         {
           "kind": "theorem",
           "name": "offer_fields",
-          "line": 29,
+          "line": 28,
           "called": [
             "Amount",
             "DealId",
-            "PoolId",
             "ResourceId",
             "Tagged",
             "amount_length",
@@ -83655,14 +83661,13 @@
             "number_iff",
             "number_length",
             "offer",
-            "only",
-            "pool"
+            "only"
           ]
         },
         {
           "kind": "theorem",
           "name": "back_enter",
-          "line": 40,
+          "line": 39,
           "called": [
             "Deal.fieldsBounded",
             "DealAt",
@@ -83680,23 +83685,21 @@
         {
           "kind": "def",
           "name": "begunAt",
-          "line": 53,
+          "line": 52,
           "called": [
             "Turn",
-            "places",
             "write"
           ]
         },
         {
           "kind": "theorem",
           "name": "begun_row",
-          "line": 58,
+          "line": 57,
           "called": [
             "Row",
             "begunAt",
             "eq_word",
             "only",
-            "places",
             "roundWords",
             "wordAt_other",
             "wordAt_same"
@@ -83705,23 +83708,21 @@
         {
           "kind": "theorem",
           "name": "Desk.begun",
-          "line": 70,
+          "line": 69,
           "called": [
             "Desk",
             "Table",
-            "begunAt",
-            "places"
+            "begunAt"
           ]
         },
         {
           "kind": "theorem",
           "name": "begun_same",
-          "line": 77,
+          "line": 75,
           "called": [
             "Same",
             "Same.trans",
             "begunAt",
-            "places",
             "trans",
             "word"
           ]
@@ -83729,13 +83730,12 @@
         {
           "kind": "theorem",
           "name": "second_enter",
-          "line": 81,
+          "line": 79,
           "called": [
             "Amount",
             "Deal.fieldsBounded",
             "Desk",
             "Enter",
-            "JuryPool",
             "JuryRound",
             "Table",
             "back_enter",
@@ -83749,6 +83749,7 @@
             "gap_enter",
             "lit_mul",
             "low64",
+            "low64'",
             "offerWord",
             "prog",
             "roundWords_length",
@@ -83763,14 +83764,13 @@
         {
           "kind": "theorem",
           "name": "offered_enter",
-          "line": 141,
+          "line": 137,
           "called": [
             "Amount",
             "Deal",
             "Deal.fieldsBounded",
             "Desk",
             "Enter",
-            "JuryPool",
             "JuryRound",
             "Row",
             "Side",
@@ -83797,7 +83797,7 @@
         {
           "kind": "theorem",
           "name": "Desk.grown",
-          "line": 188,
+          "line": 184,
           "called": [
             "Desk",
             "Grown"
@@ -83806,7 +83806,7 @@
         {
           "kind": "theorem",
           "name": "refused_enter",
-          "line": 193,
+          "line": 189,
           "called": [
             "Enter",
             "code",
@@ -83817,7 +83817,7 @@
         {
           "kind": "theorem",
           "name": "holds_enter",
-          "line": 201,
+          "line": 197,
           "called": [
             "Enter",
             "only",
@@ -83829,7 +83829,7 @@
         {
           "kind": "theorem",
           "name": "field_at",
-          "line": 210,
+          "line": 206,
           "called": [
             "BytesIn",
             "Tagged",
@@ -83842,7 +83842,7 @@
         {
           "kind": "theorem",
           "name": "size_word",
-          "line": 218,
+          "line": 214,
           "called": [
             "sizeLimit"
           ]
@@ -83850,7 +83850,7 @@
         {
           "kind": "theorem",
           "name": "offer_word",
-          "line": 221,
+          "line": 217,
           "called": [
             "Amount",
             "cases",
@@ -83864,7 +83864,7 @@
         {
           "kind": "theorem",
           "name": "deposit_word",
-          "line": 230,
+          "line": 226,
           "called": [
             "sizeLimit"
           ]
@@ -83872,7 +83872,7 @@
         {
           "kind": "theorem",
           "name": "deposit_stage",
-          "line": 236,
+          "line": 232,
           "called": [
             "Amount",
             "BytesIn",
@@ -83908,7 +83908,7 @@
         {
           "kind": "theorem",
           "name": "resource_stage",
-          "line": 267,
+          "line": 263,
           "called": [
             "BytesIn",
             "Desk",
@@ -83942,7 +83942,7 @@
         {
           "kind": "theorem",
           "name": "share_stage",
-          "line": 290,
+          "line": 286,
           "called": [
             "Amount",
             "Deal.fieldsBounded",
@@ -83966,7 +83966,7 @@
         {
           "kind": "theorem",
           "name": "own_stage",
-          "line": 302,
+          "line": 298,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -83989,7 +83989,7 @@
         {
           "kind": "theorem",
           "name": "done_word",
-          "line": 317,
+          "line": 313,
           "called": [
             "Row",
             "cases",
@@ -84001,7 +84001,7 @@
         {
           "kind": "theorem",
           "name": "result_stage",
-          "line": 324,
+          "line": 320,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -84022,7 +84022,7 @@
         {
           "kind": "theorem",
           "name": "guard_some",
-          "line": 338,
+          "line": 334,
           "called": [
             "split"
           ]
@@ -84030,7 +84030,7 @@
         {
           "kind": "theorem",
           "name": "offer_enter",
-          "line": 342,
+          "line": 338,
           "called": [
             "Amount",
             "BytesIn",
@@ -84038,18 +84038,14 @@
             "DealId",
             "DealLawful",
             "Desk",
-            "Ends",
             "Enter",
-            "JuryPool",
             "Knomosis.StepLaws",
             "ResourceId",
-            "St",
-            "at_loop",
+            "amount18_enter",
             "cases",
             "code",
             "dealLaw",
             "deposit_stage",
-            "field_at",
             "flagWord",
             "guard_some",
             "holds_enter",
@@ -84066,11 +84062,7 @@
             "side",
             "sideOf_enter",
             "sideWord",
-            "sided_enter",
-            "yes_eq_zero",
-            "yes_gt",
-            "yes_lt",
-            "yes_not"
+            "sided_enter"
           ]
         }
       ]
@@ -84166,7 +84158,6 @@
             "Knomosis.StepLaws",
             "OpenedAt",
             "Question",
-            "Row",
             "Row.same",
             "Same",
             "cellsAt",
@@ -84175,19 +84166,16 @@
             "empty",
             "four_enter",
             "newDeal_enter",
+            "newRound_enter",
             "only",
-            "poolWords",
             "poolWords_length",
             "prog",
             "refl",
             "room",
-            "room_ok",
             "round_enter",
-            "row",
             "steps",
             "trans",
             "turned",
-            "wordAt_extend",
             "wordAt_other",
             "wordAt_same"
           ]
@@ -84197,7 +84185,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealPart",
       "path": "verification/Knomosis/StepLaws/DealPart.lean",
-      "declaration_count": 11,
+      "declaration_count": 12,
       "declarations": [
         {
           "kind": "namespace",
@@ -84222,18 +84210,27 @@
         },
         {
           "kind": "theorem",
-          "name": "fee_lt",
+          "name": "cast_lt",
           "line": 24,
+          "called": [
+            "JuryRound"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "fee_lt",
+          "line": 29,
           "called": [
             "Deal.fieldsBounded",
             "JuryRound",
+            "cast_lt",
             "pay_lt"
           ]
         },
         {
           "kind": "def",
           "name": "owed",
-          "line": 31,
+          "line": 35,
           "called": [
             "Side",
             "payee"
@@ -84242,13 +84239,13 @@
         {
           "kind": "theorem",
           "name": "deposit_lt",
-          "line": 39,
+          "line": 43,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "half",
-          "line": 42,
+          "line": 46,
           "called": [
             "word_shr"
           ]
@@ -84256,7 +84253,7 @@
         {
           "kind": "theorem",
           "name": "change_enter",
-          "line": 46,
+          "line": 50,
           "called": [
             "Enter",
             "Looked",
@@ -84272,7 +84269,7 @@
         {
           "kind": "theorem",
           "name": "owing_enter",
-          "line": 62,
+          "line": 66,
           "called": [
             "Enter",
             "Looked",
@@ -84288,7 +84285,7 @@
         {
           "kind": "theorem",
           "name": "payer_part",
-          "line": 79,
+          "line": 83,
           "called": [
             "Ends",
             "Enter",
@@ -84321,7 +84318,7 @@
         {
           "kind": "theorem",
           "name": "payee_part",
-          "line": 126,
+          "line": 130,
           "called": [
             "Ends",
             "Enter",
@@ -84334,6 +84331,7 @@
             "deposit_lt",
             "half",
             "less_enter",
+            "minus_enter",
             "only",
             "owed",
             "payee",
@@ -84342,37 +84340,40 @@
             "sided_enter",
             "sum_enter",
             "trans",
+            "yes_eq_zero",
+            "yes_gt",
+            "yes_not",
             "zero_test"
           ]
         },
         {
           "kind": "theorem",
           "name": "bond_part",
-          "line": 167,
+          "line": 179,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
             "Enter",
             "Looked",
+            "bond_enter",
+            "bond_lt",
             "cases",
             "cast_enter",
+            "cast_lt",
             "code",
             "dealWords",
             "extend",
-            "fee_lt",
-            "lit_mul",
             "minus_enter",
             "mul_enter",
             "only",
             "pay_enter",
-            "pay_lt",
             "prog",
             "roundWords_length",
             "round_words",
             "same",
             "sided_enter",
             "trans",
-            "word_sub",
+            "word_div",
             "yes_eq_zero",
             "yes_gt",
             "yes_not"
@@ -84381,7 +84382,7 @@
         {
           "kind": "theorem",
           "name": "party_part",
-          "line": 215,
+          "line": 227,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -84418,7 +84419,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealPool",
       "path": "verification/Knomosis/StepLaws/DealPool.lean",
-      "declaration_count": 24,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "namespace",
@@ -84477,7 +84478,7 @@
         },
         {
           "kind": "theorem",
-          "name": "amount9_enter",
+          "name": "amount18_enter",
           "line": 54,
           "called": [
             "BytesIn",
@@ -84496,22 +84497,48 @@
         },
         {
           "kind": "theorem",
-          "name": "gather328",
-          "line": 66,
+          "name": "number9_enter",
+          "line": 68,
           "called": [
+            "BytesIn",
+            "Ends",
             "Enter",
+            "St",
+            "Tagged",
+            "at_loop",
             "code",
-            "gather",
-            "lt_zero",
+            "last_turn",
+            "low64",
+            "only",
             "prog",
             "steps",
-            "toNat_word"
+            "tag_zero"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "number50_enter",
+          "line": 82,
+          "called": [
+            "BytesIn",
+            "Ends",
+            "Enter",
+            "St",
+            "Tagged",
+            "at_loop",
+            "code",
+            "last_turn",
+            "low64",
+            "only",
+            "prog",
+            "steps",
+            "tag_zero"
           ]
         },
         {
           "kind": "theorem",
           "name": "juryPool_length",
-          "line": 85,
+          "line": 94,
           "called": [
             "JuryPool",
             "amount_length",
@@ -84523,12 +84550,12 @@
         {
           "kind": "theorem",
           "name": "openPool_fields",
-          "line": 91,
+          "line": 99,
           "called": [
             "Amount",
             "PoolId",
+            "ResourceId",
             "Tagged",
-            "amount_length",
             "encode_deal",
             "has_all",
             "has_both",
@@ -84540,44 +84567,48 @@
         },
         {
           "kind": "theorem",
+          "name": "Desk.value",
+          "line": 106,
+          "called": [
+            "Desk"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "openPool_enter",
-          "line": 98,
+          "line": 112,
           "called": [
             "Amount",
             "BytesIn",
             "DealAction.fieldsBounded",
             "DealLawful",
             "Desk",
-            "Ends",
             "Enter",
             "Env",
             "Grown",
             "PoolId",
             "Res",
+            "ResourceId",
             "Row",
-            "St",
-            "amount9_enter",
-            "at_loop",
+            "amount18_enter",
             "cases",
             "cellBytes",
             "code",
             "dealLaw",
-            "full_turn",
+            "four_enter",
             "gather",
-            "gather328",
             "juryPool_length",
             "low64",
             "lt_zero",
             "num",
+            "number9_enter",
             "only",
             "openPool_fields",
             "pool",
             "poolValue_enter",
             "poolWords",
             "prog",
-            "room_ok",
-            "six_tag",
-            "sizeLimit",
+            "row",
             "steps",
             "table",
             "toNat_word",
@@ -84608,13 +84639,14 @@
           "line": 180,
           "called": [
             "Place",
-            "cases"
+            "number_length",
+            "only"
           ]
         },
         {
           "kind": "theorem",
           "name": "Desk.words",
-          "line": 186,
+          "line": 185,
           "called": [
             "Desk"
           ]
@@ -84622,7 +84654,7 @@
         {
           "kind": "theorem",
           "name": "Desk.poolWords",
-          "line": 192,
+          "line": 191,
           "called": [
             "Desk",
             "JuryPool"
@@ -84631,7 +84663,7 @@
         {
           "kind": "theorem",
           "name": "Desk.placeWords",
-          "line": 201,
+          "line": 198,
           "called": [
             "Desk",
             "Place",
@@ -84640,34 +84672,8 @@
         },
         {
           "kind": "theorem",
-          "name": "Desk.value",
-          "line": 209,
-          "called": [
-            "Desk"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "left_enter",
-          "line": 215,
-          "called": [
-            "Desk",
-            "Enter",
-            "Place",
-            "Table",
-            "only",
-            "placeValue_enter",
-            "prog",
-            "upd",
-            "wordAt_other",
-            "wordAt_same",
-            "write"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "setPlace_gone",
-          "line": 231,
+          "line": 208,
           "called": [
             "JuryPool",
             "Place",
@@ -84682,7 +84688,7 @@
         {
           "kind": "theorem",
           "name": "setPlace_come",
-          "line": 238,
+          "line": 218,
           "called": [
             "JuryPool",
             "PoolId",
@@ -84696,86 +84702,33 @@
         },
         {
           "kind": "theorem",
-          "name": "fill_then",
-          "line": 247,
+          "name": "marked_enter",
+          "line": 225,
           "called": [
-            "ActorId",
             "Enter",
-            "Grown",
-            "JuryPool",
-            "JuryPool.fieldsBounded",
-            "Res",
+            "Place",
             "Row",
             "Table",
-            "Then",
-            "four_enter",
-            "k2",
-            "low64",
-            "low64'",
-            "only",
             "placeValue_enter",
-            "poolValue_enter",
-            "poolWords",
+            "placeWords",
             "prog",
-            "set",
-            "upd",
-            "wordAt_other",
-            "wordAt_same"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "come_then",
-          "line": 273,
-          "called": [
-            "DealLawful",
-            "Desk",
-            "Enter",
-            "JuryPool",
-            "JuryPool.fieldsBounded",
-            "PoolId",
-            "Table",
-            "Then",
-            "code",
-            "dealLaw",
-            "extend",
-            "fill_then",
-            "k1",
-            "low64",
-            "low64'",
-            "only",
-            "place",
-            "places",
-            "pool",
-            "prog",
-            "same",
-            "setPlace_come",
-            "succ_enter",
-            "values_place",
-            "values_pool",
-            "wordAt_extend",
-            "wordAt_other",
-            "wordAt_same",
-            "yes",
-            "yes_eq",
-            "yes_eq_zero",
-            "yes_lt",
-            "yes_not"
+            "upd"
           ]
         },
         {
           "kind": "theorem",
           "name": "gone_enter",
-          "line": 343,
+          "line": 234,
           "called": [
             "BytesIn",
             "DealLawful",
             "Desk",
+            "Ends",
             "Enter",
             "JuryPool",
             "PoolId",
             "Table",
-            "Turn",
+            "Then",
             "cases",
             "cellBytes",
             "code",
@@ -84783,20 +84736,23 @@
             "extend",
             "flagWord",
             "juryPool_length",
-            "k1",
-            "left_enter",
+            "key",
             "low64",
             "low64'",
+            "marked_enter",
             "only",
+            "placeValue_then",
             "place_length",
             "pool",
             "prog",
             "readUint18_at",
             "setPlace_fields",
             "setPlace_gone",
-            "split",
-            "upd",
             "values_place",
+            "wordAt_other",
+            "wordAt_same",
+            "write",
+            "yes",
             "yes_eq",
             "yes_eq_zero",
             "yes_not",
@@ -84806,48 +84762,57 @@
         {
           "kind": "theorem",
           "name": "come_enter",
-          "line": 412,
+          "line": 333,
           "called": [
             "BytesIn",
             "DealLawful",
             "Desk",
             "Enter",
+            "Grown",
             "JuryPool",
             "JuryPool.fieldsBounded",
             "PoolId",
-            "Turn",
-            "cases",
+            "Row",
+            "Table",
             "cellBytes",
             "code",
-            "come_then",
             "dealLaw",
             "extend",
-            "flagWord",
-            "gt_zero",
             "juryPool_length",
-            "k1",
+            "k2",
             "low64",
             "low64'",
+            "number9_enter",
             "only",
-            "place_length",
+            "placeValue_enter",
+            "placeWords",
+            "places",
             "pool",
+            "poolValue_enter",
             "prog",
             "readUint18_at",
+            "room_ok",
+            "row",
+            "set",
+            "setPlace_come",
             "setPlace_fields",
-            "split",
+            "succ_enter",
             "toNat_word",
-            "yes",
-            "yes_congr",
+            "top_test",
+            "values_place",
+            "values_pool",
+            "wordAt_extend",
+            "wordAt_other",
+            "wordAt_same",
+            "yes_eq",
             "yes_eq_zero",
-            "yes_lt",
-            "yes_not",
-            "zero_test"
+            "yes_not"
           ]
         },
         {
           "kind": "theorem",
           "name": "setPlace_enter",
-          "line": 484,
+          "line": 400,
           "called": [
             "BytesIn",
             "DealLawful",
@@ -84872,7 +84837,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealRead",
       "path": "verification/Knomosis/StepLaws/DealRead.lean",
-      "declaration_count": 21,
+      "declaration_count": 23,
       "declarations": [
         {
           "kind": "namespace",
@@ -84955,7 +84920,6 @@
             "consumed_enter",
             "juryPool_place",
             "low64'",
-            "opened",
             "places",
             "pool",
             "poolWords",
@@ -84970,14 +84934,21 @@
           ]
         },
         {
+          "kind": "def",
+          "name": "markLength",
+          "line": 102,
+          "called": []
+        },
+        {
           "kind": "theorem",
           "name": "left_place",
-          "line": 106,
+          "line": 105,
           "called": [
             "Place",
             "Tagged",
             "cases",
             "flagWord",
+            "markLength",
             "number_iff",
             "only",
             "place_place",
@@ -84987,7 +84958,7 @@
         {
           "kind": "theorem",
           "name": "placeCell_enter",
-          "line": 114,
+          "line": 116,
           "called": [
             "BytesIn",
             "DealTakes",
@@ -84998,12 +84969,14 @@
             "Row",
             "Same",
             "St",
+            "Tagged",
             "cases",
             "code",
             "consumed_enter",
             "flagWord",
             "left_place",
             "low64'",
+            "markLength",
             "place",
             "placeWords",
             "poolWords_length",
@@ -85011,8 +84984,10 @@
             "readPresent_enter",
             "readUint0_enter",
             "readUint_enter",
+            "same",
             "set",
             "steps",
+            "trans",
             "turned",
             "uint64_of",
             "yes"
@@ -85021,7 +84996,7 @@
         {
           "kind": "theorem",
           "name": "count_place",
-          "line": 194,
+          "line": 248,
           "called": [
             "Tagged",
             "has_all",
@@ -85032,7 +85007,7 @@
         {
           "kind": "theorem",
           "name": "countCell_enter",
-          "line": 197,
+          "line": 251,
           "called": [
             "BytesIn",
             "DealTakes",
@@ -85057,7 +85032,7 @@
         {
           "kind": "theorem",
           "name": "side_place",
-          "line": 228,
+          "line": 282,
           "called": [
             "Side",
             "Tagged",
@@ -85070,7 +85045,7 @@
         {
           "kind": "theorem",
           "name": "ballotCell_enter",
-          "line": 231,
+          "line": 285,
           "called": [
             "BytesIn",
             "DealTakes",
@@ -85100,7 +85075,7 @@
         {
           "kind": "theorem",
           "name": "flag_iff",
-          "line": 265,
+          "line": 319,
           "called": [
             "Has",
             "Tagged",
@@ -85111,7 +85086,7 @@
         {
           "kind": "theorem",
           "name": "offer_iff",
-          "line": 269,
+          "line": 323,
           "called": [
             "Has",
             "Tagged",
@@ -85123,7 +85098,7 @@
         {
           "kind": "theorem",
           "name": "offer_of",
-          "line": 278,
+          "line": 332,
           "called": [
             "cases",
             "offerWord"
@@ -85132,7 +85107,7 @@
         {
           "kind": "theorem",
           "name": "_root_.Knomosis.StepVMRoot.Has.within",
-          "line": 284,
+          "line": 338,
           "called": [
             "Has"
           ]
@@ -85140,7 +85115,7 @@
         {
           "kind": "theorem",
           "name": "dealCell_enter",
-          "line": 288,
+          "line": 342,
           "called": [
             "BytesIn",
             "Deal",
@@ -85168,6 +85143,7 @@
             "flag_iff",
             "gt_zero",
             "jury_length",
+            "k2",
             "low64'",
             "number_iff",
             "number_length",
@@ -85175,6 +85151,7 @@
             "offer_iff",
             "offer_of",
             "only",
+            "places",
             "prog",
             "readAmount_enter",
             "readJury_enter",
@@ -85202,7 +85179,7 @@
         {
           "kind": "theorem",
           "name": "dealTurn_enter",
-          "line": 476,
+          "line": 546,
           "called": [
             "DealTakes",
             "Ends",
@@ -85243,7 +85220,7 @@
         {
           "kind": "def",
           "name": "DealDrew",
-          "line": 524,
+          "line": 594,
           "called": [
             "DealCells",
             "DealTakes",
@@ -85253,8 +85230,21 @@
         },
         {
           "kind": "theorem",
+          "name": "DealDrew.bounded",
+          "line": 599,
+          "called": [
+            "Deal.fieldsBounded",
+            "DealCells",
+            "DealDrew",
+            "DealTakes",
+            "JuryPool.fieldsBounded",
+            "split"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "DealDrew.unread",
-          "line": 529,
+          "line": 622,
           "called": [
             "DealCells",
             "DealDrew",
@@ -85266,7 +85256,7 @@
         {
           "kind": "theorem",
           "name": "dealTurns_enter",
-          "line": 551,
+          "line": 644,
           "called": [
             "DealCells",
             "DealDrew",
@@ -85458,7 +85448,6 @@
             "jury_place",
             "low64'",
             "payee",
-            "places",
             "present_iff",
             "prog",
             "readPresent_enter",
@@ -85475,7 +85464,7 @@
         {
           "kind": "def",
           "name": "termWords",
-          "line": 223,
+          "line": 217,
           "called": [
             "DealTerms",
             "low64'",
@@ -85488,7 +85477,7 @@
         {
           "kind": "theorem",
           "name": "readTerms_enter",
-          "line": 249,
+          "line": 243,
           "called": [
             "BytesIn",
             "DealTerms",
@@ -85529,7 +85518,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealResult",
       "path": "verification/Knomosis/StepLaws/DealResult.lean",
-      "declaration_count": 29,
+      "declaration_count": 31,
       "declarations": [
         {
           "kind": "namespace",
@@ -85603,8 +85592,19 @@
         },
         {
           "kind": "theorem",
-          "name": "side_looked",
+          "name": "Looked.grown",
           "line": 60,
+          "called": [
+            "Grown",
+            "Looked",
+            "extend",
+            "refl"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "side_looked",
+          "line": 66,
           "called": [
             "Desk",
             "Enter",
@@ -85624,7 +85624,7 @@
         {
           "kind": "theorem",
           "name": "sideOf_enter",
-          "line": 88,
+          "line": 94,
           "called": [
             "Desk",
             "Enter",
@@ -85636,7 +85636,7 @@
         {
           "kind": "theorem",
           "name": "pred_enter",
-          "line": 94,
+          "line": 100,
           "called": [
             "Enter",
             "code",
@@ -85648,7 +85648,7 @@
         {
           "kind": "theorem",
           "name": "minus_enter",
-          "line": 99,
+          "line": 105,
           "called": [
             "Enter",
             "code",
@@ -85660,7 +85660,7 @@
         {
           "kind": "theorem",
           "name": "sided_enter",
-          "line": 104,
+          "line": 110,
           "called": [
             "Enter",
             "code",
@@ -85673,7 +85673,7 @@
         {
           "kind": "theorem",
           "name": "other_enter",
-          "line": 108,
+          "line": 114,
           "called": [
             "Enter",
             "Side",
@@ -85688,7 +85688,7 @@
         {
           "kind": "theorem",
           "name": "deposit_enter",
-          "line": 112,
+          "line": 118,
           "called": [
             "Enter",
             "code",
@@ -85704,7 +85704,7 @@
         {
           "kind": "def",
           "name": "resultWords",
-          "line": 125,
+          "line": 131,
           "called": [
             "sideWord"
           ]
@@ -85712,7 +85712,7 @@
         {
           "kind": "theorem",
           "name": "three_words",
-          "line": 130,
+          "line": 136,
           "called": [
             "Row"
           ]
@@ -85720,7 +85720,7 @@
         {
           "kind": "theorem",
           "name": "_root_.Knomosis.StepVMRoot.Grown.poke",
-          "line": 138,
+          "line": 144,
           "called": [
             "Grown",
             "trans",
@@ -85731,7 +85731,7 @@
         {
           "kind": "theorem",
           "name": "final_enter",
-          "line": 144,
+          "line": 150,
           "called": [
             "Enter",
             "Grown",
@@ -85752,7 +85752,7 @@
         {
           "kind": "theorem",
           "name": "round_words",
-          "line": 163,
+          "line": 169,
           "called": [
             "JuryRound",
             "Row",
@@ -85763,7 +85763,7 @@
         {
           "kind": "theorem",
           "name": "Desk.first",
-          "line": 170,
+          "line": 176,
           "called": [
             "Desk",
             "Row",
@@ -85773,7 +85773,7 @@
         {
           "kind": "theorem",
           "name": "Desk.appeal",
-          "line": 174,
+          "line": 180,
           "called": [
             "Desk",
             "Row",
@@ -85783,7 +85783,7 @@
         {
           "kind": "theorem",
           "name": "offer_less",
-          "line": 178,
+          "line": 184,
           "called": [
             "Amount",
             "cases",
@@ -85793,7 +85793,7 @@
         {
           "kind": "theorem",
           "name": "rule_enter",
-          "line": 184,
+          "line": 190,
           "called": [
             "Amount",
             "Enter",
@@ -85830,19 +85830,19 @@
         {
           "kind": "theorem",
           "name": "yes_is",
-          "line": 233,
+          "line": 239,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "yes_isnt",
-          "line": 236,
+          "line": 242,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "quiet_enter",
-          "line": 239,
+          "line": 245,
           "called": [
             "Amount",
             "Deal.fieldsBounded",
@@ -85882,8 +85882,26 @@
         },
         {
           "kind": "theorem",
+          "name": "cast_enter",
+          "line": 336,
+          "called": [
+            "Enter",
+            "JuryRound",
+            "Looked",
+            "Row",
+            "code",
+            "low64",
+            "low64'",
+            "prog",
+            "roundWords",
+            "round_words",
+            "sum_enter"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "jury_enter",
-          "line": 330,
+          "line": 346,
           "called": [
             "Amount",
             "Deal.fieldsBounded",
@@ -85892,32 +85910,40 @@
             "Grown",
             "JuryRound",
             "Row",
+            "Same.part",
             "cases",
+            "cast_enter",
             "code",
             "extend",
             "final_enter",
             "low64",
+            "next",
             "offerWord",
             "only",
             "prog",
             "resultWords",
             "room_ok",
+            "roundWords",
             "roundWords_length",
             "round_words",
             "rule_enter",
             "sideWord",
             "sided_enter",
             "sizeLimit",
+            "split",
+            "wordAt_extend",
             "write",
             "yes_eq_zero",
             "yes_gt",
+            "yes_is",
+            "yes_lt",
             "yes_not"
           ]
         },
         {
           "kind": "theorem",
           "name": "result_enter",
-          "line": 408,
+          "line": 451,
           "called": [
             "Deal.fieldsBounded",
             "Desk",
@@ -85934,7 +85960,7 @@
         {
           "kind": "theorem",
           "name": "less_enter",
-          "line": 418,
+          "line": 461,
           "called": [
             "Enter",
             "code",
@@ -85949,7 +85975,7 @@
         {
           "kind": "theorem",
           "name": "gap_enter",
-          "line": 427,
+          "line": 470,
           "called": [
             "Amount",
             "Deal.fieldsBounded",
@@ -85978,7 +86004,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealRun",
       "path": "verification/Knomosis/StepLaws/DealRun.lean",
-      "declaration_count": 12,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
@@ -86014,57 +86040,8 @@
         },
         {
           "kind": "theorem",
-          "name": "DealDrew.bounded",
-          "line": 33,
-          "called": [
-            "Deal.fieldsBounded",
-            "DealCells",
-            "DealDrew",
-            "DealTakes",
-            "JuryPool.fieldsBounded",
-            "split"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "namedPool",
-          "line": 56,
-          "called": [
-            "DealAction",
-            "PoolId",
-            "accept",
-            "ballot",
-            "offer"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "dealLaw_deal",
-          "line": 61,
-          "called": [
-            "DealAction",
-            "PoolId",
-            "cases",
-            "dealLaw",
-            "namedPool",
-            "only"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "dealLaw_pool",
-          "line": 71,
-          "called": [
-            "DealAction",
-            "DealAction.tag",
-            "cases",
-            "dealLaw"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "kind_is",
-          "line": 77,
+          "line": 33,
           "called": [
             "yes_eq",
             "yes_eq_zero"
@@ -86072,26 +86049,8 @@
         },
         {
           "kind": "theorem",
-          "name": "named_at",
-          "line": 81,
-          "called": [
-            "DealAction",
-            "DealId",
-            "PoolId",
-            "Tagged",
-            "cases",
-            "has_all",
-            "has_both",
-            "namedPool",
-            "number_iff",
-            "number_length",
-            "only"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "DealLawful.back",
-          "line": 94,
+          "line": 37,
           "called": [
             "DealCells",
             "DealLawful",
@@ -86101,40 +86060,7 @@
         {
           "kind": "theorem",
           "name": "named_enter",
-          "line": 99,
-          "called": [
-            "BytesIn",
-            "Desk",
-            "Ends",
-            "Enter",
-            "Looked",
-            "PoolId",
-            "St",
-            "Tagged",
-            "Then",
-            "cases",
-            "cellBytes",
-            "code",
-            "deal_nonempty",
-            "kind_is",
-            "low64",
-            "low8",
-            "only",
-            "prog",
-            "readUint18_at",
-            "yes",
-            "yes_eq",
-            "yes_eq_zero",
-            "yes_is",
-            "yes_isnt",
-            "yes_not",
-            "zero_test"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "pooled_enter",
-          "line": 132,
+          "line": 42,
           "called": [
             "Desk",
             "Enter",
@@ -86144,8 +86070,9 @@
             "cases",
             "cellBytes",
             "code",
-            "juryPool_length",
+            "deal_nonempty",
             "kind_is",
+            "low8",
             "only",
             "prog",
             "yes_eq_zero",
@@ -86155,7 +86082,7 @@
         {
           "kind": "theorem",
           "name": "deals_enter",
-          "line": 159,
+          "line": 76,
           "called": [
             "BytesIn",
             "DealAction",
@@ -86184,21 +86111,18 @@
             "close_enter",
             "code",
             "dealLaw",
-            "dealLaw_deal",
-            "dealLaw_pool",
             "kind_is",
             "low8",
-            "named_at",
             "named_enter",
             "offer",
             "offer_enter",
+            "only",
             "openDeal_enter",
             "openPool_enter",
             "pay",
             "payee",
             "place",
             "pool",
-            "pooled_enter",
             "prog",
             "random",
             "readDeals_enter",
@@ -86409,7 +86333,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealValues",
       "path": "verification/Knomosis/StepLaws/DealValues.lean",
-      "declaration_count": 20,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "namespace",
@@ -86426,45 +86350,9 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "poolValue_enter",
-          "line": 25,
-          "called": [
-            "Enter",
-            "Free",
-            "Grown",
-            "Held",
-            "JuryPool",
-            "JuryPool.fieldsBounded",
-            "Pieces.start",
-            "Res",
-            "Row",
-            "amount_length",
-            "code",
-            "encodeAmount",
-            "joined_length",
-            "k1",
-            "k2",
-            "low64",
-            "num",
-            "num_length",
-            "only",
-            "poolWords",
-            "poolWords_length",
-            "prog",
-            "read_below",
-            "read_extend",
-            "room_enter",
-            "string_made",
-            "wordAt_below",
-            "wordAt_other",
-            "wordAt_same"
-          ]
-        },
-        {
           "kind": "def",
           "name": "optionHead",
-          "line": 78,
+          "line": 25,
           "called": [
             "cborHeadEncode",
             "flagWord"
@@ -86473,32 +86361,22 @@
         {
           "kind": "theorem",
           "name": "optionHead_length",
-          "line": 81,
+          "line": 28,
           "called": [
             "cborHeadEncode_length",
             "optionHead"
           ]
         },
         {
-          "kind": "theorem",
-          "name": "option_bytes",
-          "line": 84,
-          "called": [
-            "Encodable",
-            "cases",
-            "optionHead"
-          ]
-        },
-        {
           "kind": "def",
           "name": "lowByte",
-          "line": 90,
+          "line": 31,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "lowByte_four",
-          "line": 93,
+          "line": 34,
           "called": [
             "lowByte"
           ]
@@ -86506,7 +86384,7 @@
         {
           "kind": "theorem",
           "name": "ends_mstore8",
-          "line": 96,
+          "line": 37,
           "called": [
             "Ends",
             "Ends.step",
@@ -86517,7 +86395,7 @@
         {
           "kind": "theorem",
           "name": "_root_.Knomosis.StepVMRoot.Held.first",
-          "line": 101,
+          "line": 42,
           "called": [
             "Held",
             "cases",
@@ -86528,7 +86406,7 @@
         {
           "kind": "theorem",
           "name": "optionHead_enter",
-          "line": 110,
+          "line": 51,
           "called": [
             "Enter",
             "Free",
@@ -86536,6 +86414,7 @@
             "Held",
             "cases",
             "code",
+            "extend",
             "flagWord",
             "lowByte_four",
             "made_enter",
@@ -86550,8 +86429,8 @@
         },
         {
           "kind": "theorem",
-          "name": "three_text",
-          "line": 126,
+          "name": "four_text",
+          "line": 71,
           "called": [
             "Enter",
             "Free",
@@ -86573,45 +86452,57 @@
         },
         {
           "kind": "theorem",
-          "name": "two_text",
-          "line": 143,
+          "name": "poolValue_enter",
+          "line": 92,
           "called": [
             "Enter",
             "Free",
             "Grown",
             "Held",
-            "Res",
+            "JuryPool",
+            "JuryPool.fieldsBounded",
+            "Pieces.start",
+            "Row",
+            "amount_length",
             "code",
-            "joined_length",
+            "four_text",
+            "k1",
+            "k2",
+            "low64",
+            "num_length",
             "only",
-            "prog",
-            "read_below",
-            "read_extend",
-            "room_enter",
-            "string_made",
-            "wordAt_below",
-            "wordAt_other",
-            "wordAt_same"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "Pieces.option",
-          "line": 160,
-          "called": [
-            "Enter",
-            "Free",
-            "Pieces",
-            "flagWord",
-            "optionHead",
-            "optionHead_enter",
+            "poolWords",
+            "poolWords_length",
             "prog"
           ]
         },
         {
           "kind": "theorem",
-          "name": "placeValue_enter",
-          "line": 166,
+          "name": "two_text",
+          "line": 122,
+          "called": [
+            "Enter",
+            "Free",
+            "Grown",
+            "Held",
+            "Res",
+            "code",
+            "joined_length",
+            "only",
+            "prog",
+            "read_below",
+            "read_extend",
+            "room_enter",
+            "string_made",
+            "wordAt_below",
+            "wordAt_other",
+            "wordAt_same"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "markValue_enter",
+          "line": 139,
           "called": [
             "Enter",
             "Free",
@@ -86619,31 +86510,64 @@
             "Held",
             "Pieces",
             "Pieces.start",
-            "Place",
-            "Row",
             "cases",
             "code",
+            "extend",
             "flagWord",
+            "four_text",
             "k1",
             "k2",
             "low64",
-            "num",
+            "low64'",
+            "made_enter",
+            "mark",
+            "next",
             "num_length",
             "only",
-            "option",
+            "optionHead_enter",
             "optionHead_length",
-            "option_bytes",
             "placeWords",
             "placeWords_length",
             "prog",
-            "three_text",
+            "same",
             "two_text"
           ]
         },
         {
           "kind": "theorem",
+          "name": "placeValue_enter",
+          "line": 207,
+          "called": [
+            "Enter",
+            "Free",
+            "Grown",
+            "Held",
+            "Place",
+            "Row",
+            "placeWords",
+            "prog"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "placeValue_then",
+          "line": 213,
+          "called": [
+            "Ends",
+            "Free",
+            "Grown",
+            "Held",
+            "Place",
+            "Row",
+            "Then",
+            "placeWords",
+            "prog"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "Pieces.head",
-          "line": 229,
+          "line": 219,
           "called": [
             "Free",
             "Pieces",
@@ -86658,7 +86582,7 @@
         {
           "kind": "theorem",
           "name": "roundHead_then",
-          "line": 240,
+          "line": 236,
           "called": [
             "Ends",
             "Free",
@@ -86668,12 +86592,38 @@
             "joined_length",
             "k1",
             "k2",
+            "lowByte_four",
             "only",
+            "optionHead",
+            "optionHead_length",
             "prog",
             "read_below",
             "read_extend",
             "room_enter",
             "string_there",
+            "wordAt_below",
+            "wordAt_other",
+            "wordAt_same",
+            "write"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "decided_then",
+          "line": 269,
+          "called": [
+            "Ends",
+            "Free",
+            "Grown",
+            "Held",
+            "Res",
+            "joined_length",
+            "only",
+            "prog",
+            "read_below",
+            "read_extend",
+            "room_enter",
+            "string_made",
             "wordAt_below",
             "wordAt_other",
             "wordAt_same"
@@ -86682,7 +86632,7 @@
         {
           "kind": "theorem",
           "name": "roundValue_enter",
-          "line": 271,
+          "line": 286,
           "called": [
             "Enter",
             "Free",
@@ -86694,37 +86644,36 @@
             "Res",
             "Row",
             "Side",
-            "Then",
             "cases",
             "code",
+            "decided_then",
+            "extend",
+            "flagWord",
+            "head",
             "k1",
             "k2",
             "low64",
-            "low64'",
-            "lowByte_four",
+            "made_enter",
+            "next",
             "num",
             "num_length",
             "only",
             "optionHead",
+            "optionHead_enter",
             "optionHead_length",
-            "places",
             "prog",
             "roundHead_then",
             "roundWords",
             "roundWords_length",
             "side",
             "sideWord",
-            "start",
-            "three_text",
-            "trans",
-            "wordAt_below",
-            "write"
+            "start"
           ]
         },
         {
           "kind": "theorem",
           "name": "dealHead_then",
-          "line": 372,
+          "line": 369,
           "called": [
             "Ends",
             "Free",
@@ -86748,7 +86697,7 @@
         {
           "kind": "theorem",
           "name": "dealParts_enter",
-          "line": 405,
+          "line": 406,
           "called": [
             "Deal",
             "Deal.fieldsBounded",
@@ -86781,7 +86730,6 @@
             "offerWord",
             "only",
             "prog",
-            "refl",
             "roundValue_enter",
             "roundWords",
             "roundWords_length",
@@ -86793,7 +86741,7 @@
         {
           "kind": "theorem",
           "name": "dealValue_enter",
-          "line": 491,
+          "line": 496,
           "called": [
             "Deal",
             "Deal.fieldsBounded",
@@ -86803,14 +86751,16 @@
             "Grown",
             "Held",
             "Knomosis.StepLaws",
+            "Pieces",
             "cases",
             "code",
             "dealParts_enter",
             "dealWords",
-            "extend",
+            "dealWords_length",
             "flagWord",
+            "low64",
             "prog",
-            "same",
+            "refl",
             "word",
             "wordAt_other"
           ]
@@ -87213,7 +87163,7 @@
         {
           "kind": "theorem",
           "name": "roundWords_length",
-          "line": 91,
+          "line": 92,
           "called": [
             "JuryRound",
             "cases",
@@ -87223,7 +87173,7 @@
         {
           "kind": "theorem",
           "name": "dealWords_length",
-          "line": 94,
+          "line": 95,
           "called": [
             "Deal",
             "cases",
@@ -87233,7 +87183,7 @@
         {
           "kind": "theorem",
           "name": "poolWords_length",
-          "line": 97,
+          "line": 98,
           "called": [
             "JuryPool",
             "cases",
@@ -87243,7 +87193,7 @@
         {
           "kind": "theorem",
           "name": "placeWords_length",
-          "line": 100,
+          "line": 101,
           "called": [
             "Place",
             "cases",
@@ -87253,7 +87203,7 @@
         {
           "kind": "structure",
           "name": "DealAt",
-          "line": 103,
+          "line": 104,
           "called": [
             "Deal",
             "Row",
@@ -87264,7 +87214,7 @@
         {
           "kind": "structure",
           "name": "OpenedAt",
-          "line": 112,
+          "line": 113,
           "called": [
             "DealAt",
             "DealCells",
@@ -87279,7 +87229,7 @@
         {
           "kind": "theorem",
           "name": "DealAt.same",
-          "line": 123,
+          "line": 124,
           "called": [
             "Deal",
             "DealAt",
@@ -87291,7 +87241,7 @@
         {
           "kind": "theorem",
           "name": "OpenedAt.same",
-          "line": 128,
+          "line": 129,
           "called": [
             "DealCells",
             "OpenedAt",
@@ -87303,7 +87253,7 @@
         {
           "kind": "theorem",
           "name": "number_iff",
-          "line": 138,
+          "line": 139,
           "called": [
             "Has",
             "Tagged"
@@ -87312,7 +87262,7 @@
         {
           "kind": "theorem",
           "name": "Has.unique",
-          "line": 141,
+          "line": 142,
           "called": [
             "Encodable",
             "Has"
@@ -87321,7 +87271,7 @@
         {
           "kind": "theorem",
           "name": "round_unique",
-          "line": 152,
+          "line": 153,
           "called": [
             "Codec.juryRound",
             "Has",
@@ -87333,7 +87283,7 @@
         {
           "kind": "theorem",
           "name": "terms_place",
-          "line": 156,
+          "line": 157,
           "called": [
             "DealTerms",
             "Has",
@@ -87351,7 +87301,7 @@
         {
           "kind": "theorem",
           "name": "appeal_bytes",
-          "line": 170,
+          "line": 171,
           "called": [
             "ActorId",
             "JuryRound",
@@ -87361,7 +87311,7 @@
         {
           "kind": "theorem",
           "name": "flag_length",
-          "line": 177,
+          "line": 178,
           "called": [
             "cborHeadEncode_length"
           ]
@@ -87369,7 +87319,7 @@
         {
           "kind": "theorem",
           "name": "offer_length",
-          "line": 180,
+          "line": 181,
           "called": [
             "Amount",
             "amount_length"
@@ -87378,7 +87328,7 @@
         {
           "kind": "theorem",
           "name": "deal_place",
-          "line": 183,
+          "line": 184,
           "called": [
             "Deal",
             "Has",
@@ -87395,7 +87345,7 @@
         {
           "kind": "theorem",
           "name": "juryPool_place",
-          "line": 198,
+          "line": 201,
           "called": [
             "JuryPool",
             "JuryPool.fieldsBounded",
@@ -87414,7 +87364,7 @@
         {
           "kind": "theorem",
           "name": "place_place",
-          "line": 207,
+          "line": 209,
           "called": [
             "Has",
             "Place",
@@ -87429,7 +87379,7 @@
         {
           "kind": "theorem",
           "name": "jury_length",
-          "line": 214,
+          "line": 217,
           "called": [
             "JuryRound",
             "Knomosis.StepLaws"
@@ -87440,7 +87390,7 @@
     {
       "module": "verification.Knomosis.StepLaws.DealWork",
       "path": "verification/Knomosis/StepLaws/DealWork.lean",
-      "declaration_count": 10,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "namespace",
@@ -87503,141 +87453,34 @@
         },
         {
           "kind": "theorem",
-          "name": "values_two",
-          "line": 69,
-          "called": [
-            "JuryPool",
-            "pool",
-            "trans",
-            "upd",
-            "values_deal",
-            "values_pool"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "repool_enter",
-          "line": 74,
-          "called": [
-            "Enter",
-            "JuryPool",
-            "JuryPool.fieldsBounded",
-            "Row",
-            "Table",
-            "Then",
-            "k2",
-            "poolValue_enter",
-            "poolWords",
-            "prog",
-            "upd"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "repool_then",
-          "line": 85,
-          "called": [
-            "JuryPool",
-            "JuryPool.fieldsBounded",
-            "Row",
-            "Table",
-            "Then",
-            "extend",
-            "only",
-            "poolWords",
-            "prog",
-            "repool_enter",
-            "upd"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "both_enter",
-          "line": 95,
-          "called": [
-            "Deal.fieldsBounded",
-            "DealAt",
-            "Desk",
-            "Enter",
-            "JuryPool",
-            "JuryPool.fieldsBounded",
-            "Row",
-            "Table",
-            "Then",
-            "cellBytes",
-            "pool",
-            "poolWords",
-            "prog",
-            "repool_then",
-            "rewrite_enter",
-            "values_two"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "accept_then",
-          "line": 108,
-          "called": [
-            "Deal.fieldsBounded",
-            "Desk",
-            "Enter",
-            "JuryPool",
-            "JuryRound",
-            "Table",
-            "Then",
-            "accepted",
-            "both_enter",
-            "dealWords",
-            "extend",
-            "only",
-            "opened",
-            "other",
-            "pool",
-            "poolWords",
-            "prog",
-            "roundWords_length",
-            "set",
-            "sizeLimit",
-            "wordAt_extend",
-            "wordAt_other",
-            "write"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "accept_enter",
-          "line": 134,
+          "line": 71,
           "called": [
             "Deal.fieldsBounded",
             "DealId",
             "DealLawful",
             "Desk",
-            "Desk.extend",
             "Enter",
-            "JuryPool",
-            "JuryPool.fieldsBounded",
             "Knomosis.StepLaws",
-            "Res",
             "Table",
             "accept",
-            "accept_then",
             "accepted",
             "cases",
+            "cellBytes",
             "code",
             "dealLaw",
+            "extend",
             "flagWord",
             "low64",
             "low64'",
             "only",
-            "opened",
-            "pool",
             "prog",
-            "sizeLimit",
+            "rewrite_enter",
+            "roundWords_length",
             "split",
-            "sum_enter",
+            "values_deal",
             "yes_eq",
             "yes_eq_zero",
-            "yes_gt",
             "yes_lt",
             "yes_not"
           ]
@@ -88980,8 +88823,8 @@
             "admissionCells",
             "cases",
             "cellBytes",
-            "next",
             "only",
+            "pool",
             "room",
             "roomCellsOf",
             "split",
@@ -88991,7 +88834,7 @@
         {
           "kind": "theorem",
           "name": "deal_cell",
-          "line": 125,
+          "line": 126,
           "called": [
             "Action.readCells",
             "Action.writeCells",
@@ -89012,7 +88855,7 @@
         {
           "kind": "theorem",
           "name": "deal_values",
-          "line": 142,
+          "line": 143,
           "called": [
             "CellTag.kindIndex",
             "DealAction",
@@ -89032,7 +88875,7 @@
         {
           "kind": "theorem",
           "name": "deal_unnamed",
-          "line": 152,
+          "line": 153,
           "called": [
             "Action.readCells",
             "Action.writeCells",
@@ -89055,7 +88898,7 @@
         {
           "kind": "theorem",
           "name": "deals_once",
-          "line": 161,
+          "line": 162,
           "called": [
             "Action.readCells",
             "Action.writeCells",
@@ -89076,7 +88919,7 @@
         {
           "kind": "theorem",
           "name": "takes_canon",
-          "line": 174,
+          "line": 175,
           "called": [
             "Canon",
             "CellTag",
@@ -89102,7 +88945,7 @@
         {
           "kind": "theorem",
           "name": "bytes_of_number",
-          "line": 198,
+          "line": 199,
           "called": [
             "Stream",
             "cases",
@@ -89116,7 +88959,7 @@
         {
           "kind": "theorem",
           "name": "balance_canon",
-          "line": 216,
+          "line": 217,
           "called": [
             "amountCellValue",
             "amountOf",
@@ -89132,7 +88975,7 @@
         {
           "kind": "theorem",
           "name": "stored_canon",
-          "line": 234,
+          "line": 235,
           "called": [
             "Canon",
             "CellTag",
@@ -89152,7 +88995,7 @@
         {
           "kind": "theorem",
           "name": "opened_sound",
-          "line": 247,
+          "line": 248,
           "called": [
             "ExtendedState",
             "Sound",
@@ -89168,7 +89011,7 @@
         {
           "kind": "theorem",
           "name": "room_fits",
-          "line": 255,
+          "line": 256,
           "called": [
             "ActorId",
             "ExtendedState",
@@ -89187,7 +89030,7 @@
         {
           "kind": "theorem",
           "name": "isRead_of",
-          "line": 275,
+          "line": 276,
           "called": [
             "CellTag",
             "CellTag.kindIndex",
@@ -89197,7 +89040,7 @@
         {
           "kind": "theorem",
           "name": "read_cases",
-          "line": 281,
+          "line": 282,
           "called": [
             "CellTag",
             "CellTag.kindIndex",
@@ -89208,13 +89051,13 @@
         {
           "kind": "theorem",
           "name": "bytes_inj",
-          "line": 288,
+          "line": 289,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "Coded.inj",
-          "line": 292,
+          "line": 293,
           "called": [
             "Coded",
             "Encodable",
@@ -89224,7 +89067,7 @@
         {
           "kind": "theorem",
           "name": "Coded.same",
-          "line": 298,
+          "line": 299,
           "called": [
             "Coded",
             "Encodable",
@@ -89235,7 +89078,7 @@
         {
           "kind": "theorem",
           "name": "Coded.none",
-          "line": 305,
+          "line": 306,
           "called": [
             "Coded",
             "Encodable",
@@ -89246,7 +89089,7 @@
         {
           "kind": "theorem",
           "name": "DealTakes.told",
-          "line": 311,
+          "line": 312,
           "called": [
             "Deal.fieldsBounded",
             "DealCells",
@@ -89260,7 +89103,7 @@
         {
           "kind": "theorem",
           "name": "DealDrew.told",
-          "line": 365,
+          "line": 366,
           "called": [
             "Coded",
             "Deal.fieldsBounded",
@@ -89285,7 +89128,7 @@
         {
           "kind": "theorem",
           "name": "DealDrew.taken",
-          "line": 407,
+          "line": 408,
           "called": [
             "DealCells",
             "DealDrew",
@@ -89296,7 +89139,7 @@
         {
           "kind": "theorem",
           "name": "state_of",
-          "line": 420,
+          "line": 421,
           "called": [
             "Canon",
             "CellTag.kindIndex",
@@ -89320,7 +89163,7 @@
         {
           "kind": "theorem",
           "name": "no_state",
-          "line": 459,
+          "line": 460,
           "called": [
             "Canon",
             "Opens",
@@ -89332,7 +89175,7 @@
         {
           "kind": "theorem",
           "name": "Opens.values",
-          "line": 467,
+          "line": 468,
           "called": [
             "ExtendedState",
             "Opens",
@@ -89345,7 +89188,7 @@
         {
           "kind": "def",
           "name": "Kept",
-          "line": 479,
+          "line": 480,
           "called": [
             "CellValueReader",
             "Holdable",
@@ -89359,7 +89202,7 @@
         {
           "kind": "def",
           "name": "Answers",
-          "line": 486,
+          "line": 487,
           "called": [
             "CellValueReader",
             "Holdable",
@@ -89373,7 +89216,7 @@
         {
           "kind": "theorem",
           "name": "kept_unfit",
-          "line": 492,
+          "line": 493,
           "called": [
             "Holdable",
             "Kept",
@@ -89384,12 +89227,13 @@
         {
           "kind": "theorem",
           "name": "room_answers",
-          "line": 497,
+          "line": 498,
           "called": [
             "Action.writeCells",
             "Answers",
             "Canon",
             "CellTag.kindIndex",
+            "DealCells.values",
             "DealTakes",
             "Enter",
             "Env",
@@ -89404,6 +89248,7 @@
             "admissionCells",
             "apply_cells",
             "balance",
+            "bytes_inj",
             "cases",
             "deal_cells",
             "deals",
@@ -89430,7 +89275,9 @@
             "room_run",
             "room_unnamed",
             "room_values",
+            "same",
             "sound",
+            "split",
             "state_of",
             "stored_canon",
             "takes_canon",
@@ -89442,7 +89289,7 @@
         {
           "kind": "theorem",
           "name": "deal_answers",
-          "line": 565,
+          "line": 606,
           "called": [
             "Answers",
             "Canon",
@@ -89642,12 +89489,12 @@
     {
       "module": "verification.Knomosis.StepLaws.Made",
       "path": "verification/Knomosis/StepLaws/Made.lean",
-      "declaration_count": 4,
+      "declaration_count": 3,
       "declarations": [
         {
           "kind": "namespace",
           "name": "Knomosis.StepLaws",
-          "line": 16,
+          "line": 17,
           "called": [
             "Env",
             "Knomosis.Evm",
@@ -89661,32 +89508,8 @@
         },
         {
           "kind": "theorem",
-          "name": "four_text",
-          "line": 25,
-          "called": [
-            "Enter",
-            "Free",
-            "Grown",
-            "Held",
-            "Laid.held",
-            "Res",
-            "code",
-            "eq_word",
-            "only",
-            "prog",
-            "read_below",
-            "read_extend",
-            "room_enter",
-            "toNat_word",
-            "wordAt_below",
-            "wordAt_other",
-            "wordAt_same"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "amounts_enter",
-          "line": 49,
+          "line": 26,
           "called": [
             "Enter",
             "Four",
@@ -89708,7 +89531,7 @@
         {
           "kind": "theorem",
           "name": "pool_enter",
-          "line": 81,
+          "line": 58,
           "called": [
             "Enter",
             "Free",
@@ -90906,7 +90729,7 @@
         {
           "kind": "theorem",
           "name": "either",
-          "line": 89,
+          "line": 90,
           "called": [
             "only",
             "yes",
@@ -90916,7 +90739,7 @@
         {
           "kind": "theorem",
           "name": "sound_enter",
-          "line": 95,
+          "line": 96,
           "called": [
             "Ends",
             "Enter",
@@ -92772,6 +92595,7 @@
             "enactedEffect",
             "flag_of",
             "law_enter",
+            "pool",
             "prog",
             "read_run",
             "reply",
@@ -92825,7 +92649,7 @@
     {
       "module": "verification.Knomosis.StepLaws.RoomDeal",
       "path": "verification/Knomosis/StepLaws/RoomDeal.lean",
-      "declaration_count": 9,
+      "declaration_count": 8,
       "declarations": [
         {
           "kind": "namespace",
@@ -92919,22 +92743,8 @@
         },
         {
           "kind": "theorem",
-          "name": "gather329",
-          "line": 63,
-          "called": [
-            "Enter",
-            "code",
-            "gather",
-            "lt_zero",
-            "prog",
-            "steps",
-            "toNat_word"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "enacts_enter",
-          "line": 83,
+          "line": 64,
           "called": [
             "BytesIn",
             "Deal",
@@ -92944,14 +92754,16 @@
             "Ends",
             "Enter",
             "Has",
+            "JuryPool.fieldsBounded",
             "Knomosis.StepLaws",
             "Res",
             "RoomLawful",
+            "Row",
             "St",
             "Table",
             "Tagged",
-            "begin_enter",
             "begunDeal",
+            "begun_enter",
             "cases",
             "code",
             "effect",
@@ -92962,7 +92774,6 @@
             "enact_enter",
             "eq_word",
             "flag_of",
-            "gather329",
             "gt_zero",
             "has_start",
             "low64",
@@ -92970,8 +92781,10 @@
             "num",
             "num_length",
             "num_of",
+            "number50_enter",
             "only",
-            "openedDeal_eq",
+            "openedDeal",
+            "poolWords",
             "prog",
             "readUint0_at",
             "room",
@@ -92998,7 +92811,7 @@
     {
       "module": "verification.Knomosis.StepLaws.RoomLaw",
       "path": "verification/Knomosis/StepLaws/RoomLaw.lean",
-      "declaration_count": 36,
+      "declaration_count": 37,
       "declarations": [
         {
           "kind": "namespace",
@@ -93022,6 +92835,7 @@
             "Proposal",
             "Room",
             "Turn",
+            "pool",
             "proposal",
             "room",
             "vote"
@@ -93030,7 +92844,7 @@
         {
           "kind": "def",
           "name": "cellBytes",
-          "line": 36,
+          "line": 38,
           "called": [
             "Encodable"
           ]
@@ -93038,7 +92852,7 @@
         {
           "kind": "def",
           "name": "RoomCells.values",
-          "line": 41,
+          "line": 43,
           "called": [
             "RoomCells",
             "cellBytes"
@@ -93046,11 +92860,20 @@
         },
         {
           "kind": "def",
+          "name": "begunDeal",
+          "line": 51,
+          "called": [
+            "Turn"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "openedDeal",
-          "line": 49,
+          "line": 57,
           "called": [
             "RoomId",
             "Turn",
+            "begunDeal",
             "room",
             "terms",
             "treasuryOf"
@@ -93059,7 +92882,7 @@
         {
           "kind": "def",
           "name": "roomDeal",
-          "line": 55,
+          "line": 62,
           "called": [
             "RoomAction",
             "Turn",
@@ -93071,7 +92894,7 @@
         {
           "kind": "def",
           "name": "roomLaw",
-          "line": 60,
+          "line": 67,
           "called": [
             "ActorId",
             "Env",
@@ -93098,7 +92921,7 @@
         {
           "kind": "theorem",
           "name": "Table.length",
-          "line": 101,
+          "line": 108,
           "called": [
             "Table"
           ]
@@ -93106,7 +92929,7 @@
         {
           "kind": "theorem",
           "name": "Table.extend",
-          "line": 106,
+          "line": 113,
           "called": [
             "Table"
           ]
@@ -93114,7 +92937,7 @@
         {
           "kind": "theorem",
           "name": "Table.enter",
-          "line": 110,
+          "line": 117,
           "called": [
             "Enter",
             "Table",
@@ -93124,7 +92947,7 @@
         {
           "kind": "def",
           "name": "LawfulAs",
-          "line": 114,
+          "line": 121,
           "called": [
             "Res",
             "RoomCells",
@@ -93134,7 +92957,7 @@
         {
           "kind": "abbrev",
           "name": "Lawful",
-          "line": 118,
+          "line": 125,
           "called": [
             "LawfulAs",
             "Res",
@@ -93144,7 +92967,7 @@
         {
           "kind": "theorem",
           "name": "LawfulAs.no",
-          "line": 121,
+          "line": 128,
           "called": [
             "LawfulAs",
             "RoomCells",
@@ -93154,7 +92977,7 @@
         {
           "kind": "theorem",
           "name": "LawfulAs.yes",
-          "line": 126,
+          "line": 133,
           "called": [
             "LawfulAs",
             "RoomCells",
@@ -93164,7 +92987,7 @@
         {
           "kind": "theorem",
           "name": "zero_test",
-          "line": 131,
+          "line": 138,
           "called": [
             "yes_eq"
           ]
@@ -93172,7 +92995,7 @@
         {
           "kind": "theorem",
           "name": "bytes_length",
-          "line": 134,
+          "line": 141,
           "called": [
             "head"
           ]
@@ -93180,7 +93003,7 @@
         {
           "kind": "theorem",
           "name": "address_length",
-          "line": 139,
+          "line": 146,
           "called": [
             "bytes_length"
           ]
@@ -93188,7 +93011,7 @@
         {
           "kind": "theorem",
           "name": "room_empty",
-          "line": 144,
+          "line": 151,
           "called": [
             "Room",
             "cases",
@@ -93201,7 +93024,7 @@
         {
           "kind": "theorem",
           "name": "role_empty",
-          "line": 153,
+          "line": 160,
           "called": [
             "Turn",
             "cases",
@@ -93213,7 +93036,7 @@
         {
           "kind": "theorem",
           "name": "vote_empty",
-          "line": 159,
+          "line": 166,
           "called": [
             "Choice",
             "cases",
@@ -93225,7 +93048,7 @@
         {
           "kind": "theorem",
           "name": "has_start",
-          "line": 165,
+          "line": 172,
           "called": [
             "Has"
           ]
@@ -93233,7 +93056,7 @@
         {
           "kind": "theorem",
           "name": "room_split",
-          "line": 169,
+          "line": 176,
           "called": [
             "Num",
             "Room",
@@ -93251,7 +93074,7 @@
         {
           "kind": "theorem",
           "name": "has_after",
-          "line": 182,
+          "line": 189,
           "called": [
             "Has"
           ]
@@ -93259,7 +93082,7 @@
         {
           "kind": "theorem",
           "name": "room_rules",
-          "line": 186,
+          "line": 193,
           "called": [
             "Has",
             "Room",
@@ -93278,7 +93101,7 @@
         {
           "kind": "theorem",
           "name": "num_front",
-          "line": 198,
+          "line": 205,
           "called": [
             "Has",
             "Num",
@@ -93288,7 +93111,7 @@
         {
           "kind": "theorem",
           "name": "num_after",
-          "line": 207,
+          "line": 214,
           "called": [
             "Has",
             "Num",
@@ -93300,7 +93123,7 @@
         {
           "kind": "theorem",
           "name": "sub_lit",
-          "line": 213,
+          "line": 220,
           "called": [
             "eq_word",
             "toNat_word"
@@ -93309,7 +93132,7 @@
         {
           "kind": "theorem",
           "name": "word_sub",
-          "line": 219,
+          "line": 226,
           "called": [
             "eq_word",
             "toNat_word"
@@ -93318,13 +93141,13 @@
         {
           "kind": "theorem",
           "name": "read_below",
-          "line": 224,
+          "line": 231,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "lit_sub'",
-          "line": 229,
+          "line": 236,
           "called": [
             "sub_lit"
           ]
@@ -93332,7 +93155,7 @@
         {
           "kind": "theorem",
           "name": "made_enter",
-          "line": 233,
+          "line": 240,
           "called": [
             "Enter",
             "Free",
@@ -93352,7 +93175,7 @@
         {
           "kind": "theorem",
           "name": "putWord_comm",
-          "line": 246,
+          "line": 253,
           "called": [
             "putWord",
             "reverse"
@@ -93361,7 +93184,7 @@
         {
           "kind": "theorem",
           "name": "Table.count",
-          "line": 251,
+          "line": 258,
           "called": [
             "Table",
             "num",
@@ -93375,7 +93198,7 @@
         {
           "kind": "theorem",
           "name": "Table.clear",
-          "line": 260,
+          "line": 267,
           "called": [
             "Table",
             "only",
@@ -93388,7 +93211,7 @@
         {
           "kind": "theorem",
           "name": "top_test",
-          "line": 269,
+          "line": 276,
           "called": [
             "yes_eq"
           ]
@@ -93396,7 +93219,7 @@
         {
           "kind": "theorem",
           "name": "succ_enter",
-          "line": 273,
+          "line": 280,
           "called": [
             "Enter",
             "Knomosis.StepLaws",
@@ -93509,13 +93332,16 @@
             "code",
             "enactedEffect",
             "enacts_enter",
+            "extend",
             "only",
             "open_enter",
+            "pool",
             "prog",
             "propose_enter",
             "readDeals_enter",
             "room",
             "roomDeal",
+            "round_enter",
             "setRole_enter",
             "turnOf"
           ]
@@ -94259,7 +94085,7 @@
     {
       "module": "verification.Knomosis.StepLaws.State",
       "path": "verification/Knomosis/StepLaws/State.lean",
-      "declaration_count": 5,
+      "declaration_count": 6,
       "declarations": [
         {
           "kind": "namespace",
@@ -94298,17 +94124,29 @@
         },
         {
           "kind": "theorem",
-          "name": "deal_cells",
+          "name": "begun_cells",
           "line": 41,
           "called": [
+            "Turn",
+            "begunDeal",
+            "cases",
+            "only"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "deal_cells",
+          "line": 55,
+          "called": [
             "RoomAction",
+            "begun_cells",
             "nextDeals",
             "only",
             "openedDeal",
+            "pool",
             "room",
             "roomCellsOf",
             "roomDeal",
-            "split",
             "terms",
             "treasuryOf"
           ]
@@ -94316,7 +94154,7 @@
         {
           "kind": "theorem",
           "name": "apply_cells",
-          "line": 52,
+          "line": 67,
           "called": [
             "GovernanceState.proposal?",
             "GovernanceState.role?",
@@ -96610,7 +96448,7 @@
         {
           "kind": "theorem",
           "name": "reader_balance",
-          "line": 105,
+          "line": 104,
           "called": [
             "ActorId",
             "ResourceId",
@@ -96624,7 +96462,7 @@
         {
           "kind": "def",
           "name": "heldAt",
-          "line": 111,
+          "line": 110,
           "called": [
             "Action",
             "ActorId",
@@ -96636,7 +96474,7 @@
         {
           "kind": "theorem",
           "name": "balance_is",
-          "line": 117,
+          "line": 116,
           "called": [
             "BalanceIs",
             "CellTag",
@@ -96662,7 +96500,7 @@
         {
           "kind": "theorem",
           "name": "balances_are",
-          "line": 160,
+          "line": 159,
           "called": [
             "BalanceIs",
             "BalancesAre",
@@ -96686,7 +96524,7 @@
         {
           "kind": "theorem",
           "name": "mapM_needs",
-          "line": 188,
+          "line": 187,
           "called": [
             "only"
           ]
@@ -96694,7 +96532,7 @@
         {
           "kind": "theorem",
           "name": "accepted",
-          "line": 198,
+          "line": 197,
           "called": [
             "FaultProofAdjudicable",
             "KeyInjectiveOn",
@@ -96723,7 +96561,7 @@
         {
           "kind": "theorem",
           "name": "gate_iff",
-          "line": 223,
+          "line": 222,
           "called": [
             "ActorId",
             "AllFit",
@@ -97484,6 +97322,7 @@
             "Action",
             "ActorId",
             "FaultProofAdjudicable",
+            "InWords",
             "ReadsOnly",
             "ReadyToWrite",
             "accept",
@@ -97493,22 +97332,26 @@
             "cancel_reads",
             "cases",
             "castVote_reads",
+            "charter",
             "deposit",
             "depositWithFee",
             "distributeOthers",
+            "enactDeal_reads",
+            "enact_reads",
             "fieldsOf",
             "freezeResource",
             "halves",
             "kindOf",
             "mint",
             "offer",
+            "openDeal_reads",
             "order",
             "order_reads",
             "paidIn_nat",
+            "payout",
             "place",
             "plain_reads",
             "pool",
-            "pool_reads",
             "proportionalDilute",
             "propose_reads",
             "rawOf",
@@ -97523,7 +97366,7 @@
         {
           "kind": "def",
           "name": "buyerOf",
-          "line": 381,
+          "line": 390,
           "called": [
             "Action",
             "ActorId",
@@ -97533,7 +97376,7 @@
         {
           "kind": "theorem",
           "name": "buys_of",
-          "line": 384,
+          "line": 393,
           "called": [
             "Action",
             "Buys",
@@ -97557,7 +97400,7 @@
         {
           "kind": "theorem",
           "name": "sells_of",
-          "line": 399,
+          "line": 408,
           "called": [
             "Action",
             "BytesIn",
@@ -100747,7 +100590,7 @@
     {
       "module": "verification.Knomosis.StepVMRoot.Deals",
       "path": "verification/Knomosis/StepVMRoot/Deals.lean",
-      "declaration_count": 18,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
@@ -100860,7 +100703,6 @@
             "low64",
             "num",
             "pair_word",
-            "pool",
             "poster",
             "raw"
           ]
@@ -100868,7 +100710,7 @@
         {
           "kind": "theorem",
           "name": "offer_writes",
-          "line": 171,
+          "line": 168,
           "called": [
             "Has",
             "ReadyToWrite",
@@ -100883,7 +100725,7 @@
         {
           "kind": "theorem",
           "name": "appeal_writes",
-          "line": 183,
+          "line": 180,
           "called": [
             "Has",
             "ReadyToWrite",
@@ -100898,7 +100740,7 @@
         {
           "kind": "theorem",
           "name": "ballot_writes",
-          "line": 195,
+          "line": 192,
           "called": [
             "Ends",
             "Enter",
@@ -100925,7 +100767,7 @@
         {
           "kind": "theorem",
           "name": "Making.filled",
-          "line": 253,
+          "line": 249,
           "called": [
             "Free",
             "Making",
@@ -100937,7 +100779,7 @@
         {
           "kind": "theorem",
           "name": "BytesIn.inPlace",
-          "line": 265,
+          "line": 261,
           "called": [
             "BytesIn",
             "toNat_word"
@@ -100946,7 +100788,7 @@
         {
           "kind": "theorem",
           "name": "at_resource",
-          "line": 272,
+          "line": 268,
           "called": [
             "Ends",
             "Enter",
@@ -100958,7 +100800,7 @@
         {
           "kind": "theorem",
           "name": "at_payee",
-          "line": 276,
+          "line": 272,
           "called": [
             "Ends",
             "Enter",
@@ -100970,19 +100812,7 @@
         {
           "kind": "theorem",
           "name": "at_payer",
-          "line": 280,
-          "called": [
-            "Ends",
-            "Enter",
-            "Enter.of",
-            "St",
-            "prog"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "at_fill253",
-          "line": 284,
+          "line": 276,
           "called": [
             "Ends",
             "Enter",
@@ -100994,7 +100824,7 @@
         {
           "kind": "theorem",
           "name": "at_fill256",
-          "line": 289,
+          "line": 281,
           "called": [
             "Ends",
             "Enter",
@@ -101006,7 +100836,7 @@
         {
           "kind": "theorem",
           "name": "and_again",
-          "line": 293,
+          "line": 285,
           "called": [
             "only"
           ]
@@ -101014,7 +100844,7 @@
         {
           "kind": "theorem",
           "name": "openDeal_writes",
-          "line": 297,
+          "line": 289,
           "called": [
             "Has",
             "Making.filled",
@@ -101051,20 +100881,18 @@
         {
           "kind": "theorem",
           "name": "close_writes",
-          "line": 347,
+          "line": 339,
           "called": [
             "Has",
             "Knomosis.StepVMRoot",
-            "Making.filled",
             "Making.item",
+            "Making.new",
             "ReadyToWrite",
-            "Res",
-            "Same.trans",
             "Writes",
             "appellant",
-            "at_fill253",
             "at_payee",
             "code",
+            "gather_number",
             "gather_uint",
             "k1",
             "k2",
@@ -101075,14 +100903,9 @@
             "only",
             "pair_word",
             "payee",
-            "pool",
             "poster",
             "raw",
-            "readFirst_enter",
-            "reserve_enter",
-            "steps",
-            "toNat_word",
-            "trans"
+            "steps"
           ]
         }
       ]
@@ -107079,12 +106902,12 @@
     {
       "module": "verification.Knomosis.StepVMRoot.ReadSet",
       "path": "verification/Knomosis/StepVMRoot/ReadSet.lean",
-      "declaration_count": 15,
+      "declaration_count": 17,
       "declarations": [
         {
           "kind": "namespace",
           "name": "Knomosis.StepVMRoot",
-          "line": 16,
+          "line": 17,
           "called": [
             "Env",
             "Knomosis.Evm",
@@ -107098,7 +106921,7 @@
         {
           "kind": "structure",
           "name": "ActionAt",
-          "line": 25,
+          "line": 26,
           "called": [
             "InData",
             "act",
@@ -107110,7 +106933,7 @@
         {
           "kind": "theorem",
           "name": "ActionAt.kind_enter",
-          "line": 41,
+          "line": 42,
           "called": [
             "ActionAt",
             "Enter",
@@ -107126,7 +106949,7 @@
         {
           "kind": "theorem",
           "name": "ActionAt.fields_enter",
-          "line": 52,
+          "line": 53,
           "called": [
             "ActionAt",
             "Enter",
@@ -107138,7 +106961,7 @@
         {
           "kind": "theorem",
           "name": "ActionAt.signer_enter",
-          "line": 58,
+          "line": 59,
           "called": [
             "ActionAt",
             "Enter",
@@ -107154,7 +106977,7 @@
         {
           "kind": "theorem",
           "name": "first_place",
-          "line": 66,
+          "line": 67,
           "called": [
             "ActionAt",
             "Ends",
@@ -107176,7 +106999,7 @@
         {
           "kind": "def",
           "name": "ReadsOnly",
-          "line": 81,
+          "line": 82,
           "called": [
             "Ends",
             "Enter",
@@ -107203,7 +107026,7 @@
         {
           "kind": "theorem",
           "name": "plain_reads",
-          "line": 103,
+          "line": 104,
           "called": [
             "ReadsOnly",
             "ReadyToWrite",
@@ -107216,8 +107039,22 @@
         },
         {
           "kind": "theorem",
+          "name": "enact_reads",
+          "line": 116,
+          "called": [
+            "Has",
+            "ReadsOnly",
+            "ReadyToWrite",
+            "code",
+            "k2",
+            "lit_sub",
+            "raw"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "topUp_reads",
-          "line": 115,
+          "line": 127,
           "called": [
             "Has",
             "ReadsOnly",
@@ -107233,7 +107070,7 @@
         {
           "kind": "theorem",
           "name": "order_reads",
-          "line": 125,
+          "line": 137,
           "called": [
             "Has",
             "Making.item",
@@ -107256,7 +107093,7 @@
         {
           "kind": "theorem",
           "name": "propose_reads",
-          "line": 154,
+          "line": 166,
           "called": [
             "Has",
             "ReadsOnly",
@@ -107273,7 +107110,7 @@
         {
           "kind": "theorem",
           "name": "castVote_reads",
-          "line": 167,
+          "line": 179,
           "called": [
             "Has",
             "ReadsOnly",
@@ -107290,39 +107127,66 @@
         {
           "kind": "theorem",
           "name": "cancel_reads",
-          "line": 178,
+          "line": 190,
           "called": [
             "Has",
             "ReadsOnly",
             "ReadyToWrite",
             "code",
+            "eq_word",
             "k2",
             "lit_sub",
+            "num",
             "raw",
             "readFirst_enter",
-            "room"
+            "room",
+            "toNat_word"
           ]
         },
         {
           "kind": "theorem",
-          "name": "pool_reads",
-          "line": 189,
+          "name": "openDeal_reads",
+          "line": 214,
           "called": [
             "Has",
+            "Has.drop",
             "ReadsOnly",
             "ReadyToWrite",
+            "Res",
             "code",
+            "gather_uint",
             "k2",
             "lit_sub",
             "low64",
             "pool",
-            "raw"
+            "raw",
+            "terms_at"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "enactDeal_reads",
+          "line": 228,
+          "called": [
+            "Has",
+            "Has.drop",
+            "ReadsOnly",
+            "ReadyToWrite",
+            "Res",
+            "code",
+            "gather_uint",
+            "k2",
+            "lit_sub",
+            "low64",
+            "pool",
+            "raw",
+            "terms_at"
           ]
         },
         {
           "kind": "theorem",
           "name": "ballot_reads",
-          "line": 201,
+          "line": 244,
           "called": [
             "Has",
             "Knomosis.StepVMRoot",

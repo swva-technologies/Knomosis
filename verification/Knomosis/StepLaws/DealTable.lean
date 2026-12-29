@@ -30,9 +30,9 @@ structure Desk (m : Memory) (f C : Nat) (P : Nat → Nat) (v : Nat → List UInt
   /-- It is past the array of the values. -/
   low : C + 384 ≤ O
   /-- It is in use. -/
-  high : O + 1376 ≤ f
+  high : O + 1408 ≤ f
   /-- No value shares memory with it. -/
-  clear : ∀ i < 12, P i + 32 + (v i).length ≤ O ∨ O + 1376 ≤ P i
+  clear : ∀ i < 12, P i + 32 + (v i).length ≤ O ∨ O + 1408 ≤ P i
 
 /-- It stays when memory is read. -/
 theorem Desk.extend {a n : Nat} (h : Desk m f C P v O c) : Desk (m.extend a n) f C P v O c :=
@@ -40,7 +40,7 @@ theorem Desk.extend {a n : Nat} (h : Desk m f C P v O c) : Desk (m.extend a n) f
 
 /-- The table stays when a word is written where no value is. -/
 theorem Table.poke {a : Nat} {w : U256} (t : Table m f C P v) (low : C + 384 ≤ O)
-    (clear : ∀ i < 12, P i + 32 + (v i).length ≤ O ∨ O + 1376 ≤ P i) (h1 : O ≤ a) (h2 : a + 32 ≤ O + 1376) : Table (m.write a w.toBytes) f C P v := by
+    (clear : ∀ i < 12, P i + 32 + (v i).length ≤ O ∨ O + 1408 ≤ P i) (h1 : O ≤ a) (h2 : a + 32 ≤ O + 1408) : Table (m.write a w.toBytes) f C P v := by
   have := t.low
   have F := t.free
   refine ⟨⟨(wordAt_other (by omega)).trans F.ptr, F.low, F.top, (wordAt_other (by omega)).trans F.zero⟩, t.low, t.high,
@@ -49,7 +49,7 @@ theorem Table.poke {a : Nat} {w : U256} (t : Table m f C P v) (low : C + 384 ≤
   exact ⟨(t.held i hi).str.same (.word (by omega)), (t.held i hi).low, (t.held i hi).high⟩
 
 /-- **A word of what was read is written anew.** -/
-theorem Desk.poke {a : Nat} {w : U256} (h : Desk m f C P v O c) (h1 : O ≤ a) (h2 : a + 32 ≤ O + 1376) (o : OpenedAt (m.write a w.toBytes) O c') :
+theorem Desk.poke {a : Nat} {w : U256} (h : Desk m f C P v O c) (h1 : O ≤ a) (h2 : a + 32 ≤ O + 1408) (o : OpenedAt (m.write a w.toBytes) O c') :
     Desk (m.write a w.toBytes) f C P v O c' :=
   ⟨h.table.poke h.low h.clear h1 h2, o, h.low, h.high, h.clear⟩
 
@@ -69,8 +69,8 @@ theorem Table.cut {d : Deal} (t : Table m f C P v) (hv : v 10 = Encodable.encode
   have F0 := F.low; have T0 := t.low
   have hh := t.held 10 (by decide)
   have hP := t.place 10 (by decide)
-  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (Codec.offer.encode d.byPayer ++ (Codec.offer.encode d.byPayee ++
-    (Encodable.encode d.offered ++ (Encodable.encode d.first ++ Encodable.encode d.appeal))))) := rfl
+  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.opened ++ (Encodable.encode d.places ++ (Encodable.encode d.accepted ++ (Codec.offer.encode d.byPayer ++ (Codec.offer.encode d.byPayee ++
+    (Encodable.encode d.offered ++ (Encodable.encode d.first ++ Encodable.encode d.appeal))))))) := rfl
   have ht := terms_length ht
   have hl : (Encodable.encode d.terms).length ≤ (v 10).length := by rw [hv, e, List.length_append]; omega
   have hP : C + 384 ≤ P 10 := hP.resolve_left fun e => by rw [e.2, ht] at hl; simp at hl

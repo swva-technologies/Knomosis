@@ -78,11 +78,11 @@ contract DeploySepolia is Script {
     /// @notice The hash of the step verifier's code that `verification/` proves
     ///         right.  `verification/check.sh` compares it with the proofs.
     bytes32 internal constant PROVED_STEP_VM =
-        0x05c24c444fc11598a2842893a9d4ea275011ea32aa178f3da7dda6854cdcacd8;
+        0xcc40b6e71bb1321aca0a4e6bdcd35398a36953ff6b7dcfcf33fe35c6b9c81eb8;
 
     /// @notice The same of its laws.
     bytes32 internal constant PROVED_STEP_LAWS =
-        0x86baf9254f376e62f4678da328a02e2011ac6077c333c36994d9ad9f8d71748a;
+        0xacd0f3530812e1cb1923fea071c480a6adb18626870f7a616dc88489eab89565;
 
     function run() external virtual {
         _deployAll(_readConfig());

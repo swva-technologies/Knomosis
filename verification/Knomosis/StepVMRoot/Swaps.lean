@@ -72,7 +72,7 @@ theorem freeze_writes (h : ReadyToWrite ctx m f d xs signer) :
       [none, some (raw 1 signer 0), some (raw 13 signer 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 47, code 48, code 49, code 51, code 55, code 160, code 133]
+  steps_lit [code 52, code 53, code 54, code 56, code 60, code 163, code 134]
   refine array3 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps []
@@ -115,11 +115,11 @@ macro "two_cells" h:term "," F:term "," q1:term "," c1:term "," q2:term "," c2:t
     alloc_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
       (show $F + 96 + 96 < 2 ^ 64 by omega)
   steps_lit [wordAt_extend, ($h).grown.free.ptr, ($h).alloc (by omega), Nat.toU256_add_toU256, hb3,
-    ($h).nat (by omega) 32 (by omega), ($h).nat (by omega) 64 (by omega), code 52, code 53, $ls,*]
+    ($h).nat (by omega) 32 (by omega), ($h).nat (by omega) 64 (by omega), code 57, code 58, $ls,*]
   rw [show Memory.wordAt _ 64 = ($F + 96).toU256 from by read_word]
   steps_lit [ha, Nat.toU256_add_toU256, toNat_word (show $F + 96 < 2 ^ 256 by omega),
     toNat_word (show $F + 96 + 32 < 2 ^ 256 by omega),
-    toNat_word (show $F + 96 + 64 < 2 ^ 256 by omega), code 54]
+    toNat_word (show $F + 96 + 64 < 2 ^ 256 by omega), code 59]
   rw [index2 (by read_word; exact ($h).cells.len) $h (by simp)]
   steps [($h).at 2 (by simp)]
   rw [index1 (by read_word; exact ($h).cells.len) $h (by simp)]
@@ -142,7 +142,7 @@ theorem order_writes {rnd fr : Nat} (h : ReadyToWrite ctx m f d xs signer)
         some (raw 13 signer 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [lit_sub, code 47, code 48, code 49, code 51, code 157, h.enough hl]
+  steps_lit [lit_sub, code 52, code 53, code 54, code 56, code 160, h.enough hl]
   refine array8 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps [field8_8 h.fields h1 b1]
@@ -159,15 +159,15 @@ theorem order_writes {rnd fr : Nat} (h : ReadyToWrite ctx m f d xs signer)
 
 /-- `_paidIn`. -/
 theorem paidIn_enter {fr : Nat} {ret : U256} (hr : fr < 2 ^ 64) :
-    Enter prog ctx 137 ⟨fr.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 139 ⟨fr.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(if fr = 0 then 1 else 0).toU256 :: s, m⟩) := by
   have h0 : fr.toU256 = 0 ↔ fr = 0 :=
     ⟨fun e => (toNat_word (by omega)).symm.trans (congrArg U256.toNat e),
       fun e => by subst e; rfl⟩
   have hm := low64' hr
   by_cases h : fr = 0
-  · subst h; steps [code 137, hm, h0, ite_true]
-  · steps [code 137, hm, h0, h, ite_false]
+  · subst h; steps [code 139, hm, h0, ite_true]
+  · steps [code 139, hm, h0, h, ite_false]
 
 /-- The settlement of an order: the reserve pays the account. -/
 theorem settle_writes {rnd fr acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
@@ -181,10 +181,10 @@ theorem settle_writes {rnd fr acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
   have hf := h.free
   have := h.room
   have b3 : (if fr = 0 then 1 else 0) < 2 ^ 64 := by split <;> omega
-  steps_lit [lit_sub, code 47, code 48, code 49, code 51, code 191, code 157, h.enough hl]
+  steps_lit [lit_sub, code 52, code 53, code 54, code 56, code 194, code 160, h.enough hl]
   refine array8 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
-  steps_lit [field8_8 h.fields h1 b1, field8_16 h.fields h2 b2, code 52, paidIn_enter b1]
+  steps_lit [field8_8 h.fields h1 b1, field8_16 h.fields h2 b2, code 57, paidIn_enter b1]
   generalize (if fr = 0 then 1 else 0) = to' at *
   two_cells k0, (f + 32 + 128 * 8), (f + 32 + 128 * 8 + 96), (raw 0 to' 3), (f + 32 + 128 * 8),
     (raw 0 to' acc), [low64 b2, low64 b3] => k2
@@ -206,7 +206,7 @@ theorem withdraw_writes {r acc n : Nat} (h : ReadyToWrite ctx m f d xs signer)
         some (raw 5 n 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 47, code 48, code 49, h.enough hl]
+  steps_lit [code 52, code 53, code 54, h.enough hl]
   refine array6 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps [field8_0 h.fields h0 b0, field8_8 h.fields h1 b1]

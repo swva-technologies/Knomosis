@@ -40,15 +40,15 @@ set_option maxRecDepth 8000 in
 theorem swap_enter {P : Nat → Nat} {v : Nat → List UInt8} (h : Question ctx k xs signer pos cs n room) (hk : k = 33 ∨ k = 34) (hs : signer < 2 ^ 64)
     (hn : n ≤ 64) (hf : f + 2 ^ 20 < 2 ^ 63) (t : Table m f 128 P v) {r e : U256} {T : List U256}
     (hQ : ∀ M, Grown m M f (f + 384) → Four M f 0 (f + 128) 0 0 → Four M (f + 128) 0 0 0 0 → Four M (f + 256) 0 0 0 0 →
-      Enter prog ctx 201 ⟨reading xs.length n pos signer k f 0 0 0 (r :: e :: T), M⟩ Q) :
-    Enter prog ctx 207 ⟨n.toU256 :: asked xs.length n pos r e T, m⟩ Q := by
+      Enter prog ctx 207 ⟨reading xs.length n pos signer k f 0 0 0 (r :: e :: T), M⟩ Q) :
+    Enter prog ctx 213 ⟨n.toU256 :: asked xs.length n pos r e T, m⟩ Q := by
   have hsh := h.short
   have hlt : (Nat.toU256 n).ltCheck (Nat.toU256 n) = 0 := by rw [lt_zero (by omega) (by omega)]
   have fields {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := string_enter (ctx := ctx) (m := M) (ret := r) (s := s')
     (Q := Q') (b := 132) (a := 164) (o := 256) hsh h.fields (by omega) h.size h.inside
   have kd {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := byte_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
     h.kind (by decide) (show k < 256 by omega)
-  steps_mem [code 207, asked, hlt, kd]
+  steps_mem [code 213, asked, hlt, kd]
   refine isSwap_enter (by omega) ?_
   steps_mem [yes_is hk]
   have hf0 := t.free.low
@@ -63,7 +63,7 @@ theorem swap_enter {P : Nat → Nat} {v : Nat → List UInt8} (h : Question ctx 
   · simp (disch := omega) only [wordAt_other, wordAt_other, g1.free.zero]
   steps_mem []
   have := hQ M2 ?_ ?_ ?_ r2
-  rw [code 201] at this
+  rw [code 207] at this
   revert this
   have e : (k.toU256.and (Nat.toU256 255)) = Nat.toU256 (k &&& 255) := by
     rw [kind_byte' (show k < 256 by omega), Nat.and_two_pow_sub_one_eq_mod k 8, Nat.mod_eq_of_lt (by omega)]
@@ -87,11 +87,11 @@ theorem swap_enter {P : Nat → Nat} {v : Nat → List UInt8} (h : Question ctx 
 theorem decode_enter {ys : List UInt8} (h : Held m f p ys) (hf : f < 2 ^ 63) (hp : p + 32 + ys.length ≤ f)
     (no : amountOf ys = none → ∀ z, Q (.reverted z))
     (yes : ∀ v M, amountOf ys = some v → Same m M 0 f → Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 196 ⟨p.toU256 :: ret :: s, m⟩ Q := by
-  have bad {M : Memory} {s' : List U256} (hx : ¬ IsAmount ys) : Enter prog ctx 126 ⟨s', M⟩ Q := by
-    steps [code 126]
+    Enter prog ctx 202 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+  have bad {M : Memory} {s' : List U256} (hx : ¬ IsAmount ys) : Enter prog ctx 128 ⟨s', M⟩ Q := by
+    steps [code 128]
     exact no (amountOf_none hx) _
-  steps_mem [code 196, h.str.1]
+  steps_mem [code 202, h.str.1]
   refine check (sub_zero (by omega) (by omega)) (fun hc => bad fun e => hc e.1) fun h33 => ?_
   have hb (i : Nat) (hi : i < 33) := h.str.2 i (by omega)
   have top : m.wordAt (p + 32) >>> 248 = (ys.getD 0 0).toNat.toU256 := eq_word (by
@@ -111,7 +111,7 @@ theorem taken_enter {i j l orders amount : Nat} (h : Question ctx k xs signer po
     (no : j = 0 → amountOf (cs i).2 = none → ∀ z, Q (.reverted z))
     (hQ : (j = 0 → ∃ v, amountOf (cs i).2 = some v) → ∀ M f', f' ≤ f + 2 ^ 26 → Grown m M f f' →
       Enter prog ctx 2 ⟨j.toU256 :: p.toU256 :: (cs i).2.length.toU256 :: (cellPlace l cs n i + 160).toU256 :: turning l n pos signer k p i orders amount T, M⟩ Q) :
-    Enter prog ctx 201 ⟨reading l n pos signer k p i orders amount T, m⟩ Q := by
+    Enter prog ctx 207 ⟨reading l n pos signer k p i orders amount T, m⟩ Q := by
   subst hl
   have hs := h.short
   have hc := h.places
@@ -120,10 +120,10 @@ theorem taken_enter {i j l orders amount : Nat} (h : Question ctx k xs signer po
   have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
   have kind {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := byte_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
     ((h.cellKind i hi).trans hj) (by omega) hj'
-  have at2 {q : St} : Ends prog ctx t_03c8_c2 q Q ↔ Enter prog ctx 2 q Q := (code 2).symm
+  have at2 {q : St} : Ends prog ctx t_03e6_c2 q Q ↔ Enter prog ctx 2 q Q := (code 2).symm
   have e : j.toU256.and (Nat.toU256 255) = j.toU256 := kind_byte' hj'
   have e' : (Nat.toU256 255).and j.toU256 = j.toU256 := kind_byte hj'
-  refine (code 201).2 ?_
+  refine (code 207).2 ?_
   steps [reading, turning]
   rw [ite_eq_right hlt]
   steps [h.opened hi, kind, Nat.toU256_add_toU256, h.string hi, e, e', ↓at2]
@@ -179,17 +179,17 @@ theorem pool_drafted {q : Pool} {r : Round} {u x y tx ty ox oy : Nat} (hm : Draf
 theorem order_enter {i l : Nat} {v : List UInt8} {d a : U256} {p1 p2 p3 p4 o : U256} (hv : BytesIn ctx d v) (hv0 : v ≠ [])
     (no : (¬ ∃ a : Order, a.amount < sizeLimit ∧ v = Encodable.encode a) → ∀ z, Q (.reverted z))
     (yes : ∀ a : Order, a.amount < sizeLimit → v = Encodable.encode a →
-      Enter prog ctx 201 ⟨n.toU256 :: p.toU256 :: (cellsAt l).toU256 :: (i + 1).toU256 :: p1 :: p2 :: p3 :: pos.toU256 :: p4 :: o :: a.amount.toU256 :: Nat.toU256 420 :: l.toU256 :: signer.toU256 :: k.toU256 ::
+      Enter prog ctx 207 ⟨n.toU256 :: p.toU256 :: (cellsAt l).toU256 :: (i + 1).toU256 :: p1 :: p2 :: p3 :: pos.toU256 :: p4 :: o :: a.amount.toU256 :: Nat.toU256 420 :: l.toU256 :: signer.toU256 :: k.toU256 ::
         (cellsAt l).toU256 :: n.toU256 :: p.toU256 :: Nat.toU256 128 :: T, m⟩ Q) :
-    Ends prog ctx t_046c_c3 ⟨o :: 0 :: v.length.toU256 :: i.toU256 :: p1 :: p2 :: p3 :: pos.toU256 :: p4 :: d :: a :: Nat.toU256 420 :: l.toU256 :: signer.toU256 :: k.toU256 ::
+    Ends prog ctx t_048a_c3 ⟨o :: 0 :: v.length.toU256 :: i.toU256 :: p1 :: p2 :: p3 :: pos.toU256 :: p4 :: d :: a :: Nat.toU256 420 :: l.toU256 :: signer.toU256 :: k.toU256 ::
         (cellsAt l).toU256 :: n.toU256 :: p.toU256 :: Nat.toU256 128 :: T, m⟩ Q := by
   have hs := hv.short
   have hh := hv.high
-  have at93 {q : St} : Ends prog ctx t_049c_c3 q Q ↔ Enter prog ctx 202 q Q := (code 202).symm
-  have at92 {q : St} : Ends prog ctx t_0341_c201 q Q ↔ Enter prog ctx 201 q Q := (code 201).symm
+  have at93 {q : St} : Ends prog ctx t_04ba_c3 q Q ↔ Enter prog ctx 208 q Q := (code 208).symm
+  have at92 {q : St} : Ends prog ctx t_035f_c207 q Q ↔ Enter prog ctx 207 q Q := (code 207).symm
   have h0 : v.length ≠ 0 := fun e => hv0 (List.length_eq_zero_iff.1 e)
   have hz : (Nat.toU256 v.length).eqCheck 0 = 0 := by rw [zero_test (by omega), yes_eq_zero]; exact h0
-  steps [t_046c_c3, ↓at93]
+  steps [t_048a_c3, ↓at93]
   rw [ite_eq_left hz, ite_eq_left hz]
   have ht := (tagged_iff (o := 0) (t := 6) (k := 32) hv (by omega)).1.mt
   have ht' := (tagged_iff (o := 0) (t := 6) (k := 32) hv (by omega)).2
@@ -211,7 +211,7 @@ theorem order_enter {i l : Nat} {v : List UInt8} {d a : U256} {p1 p2 p3 p4 o : U
   rw [Nat.add_zero] at hg
   refine (gather202 32 0 rfl).2 ?_
   have hw : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
-  steps [code 202, hlast, ↓reduceIte, hg, hw]
+  steps [code 208, hlast, ↓reduceIte, hg, hw]
   refine check (inside_check (by omega) (by omega)) (fun hc => no (fun ⟨a', h⟩ => hc (hu.inj (has a' h).1.1 ▸ (has a' h).1.2)) _) fun h4 => ?_
   refine consumed_enter (by omega) (by omega) (fun hc z => ?_) fun hc => ?_
   · steps []
@@ -226,10 +226,10 @@ theorem kept_enter {i j l a : Nat} {q : Pool} {r : RoundRecord} {v : List UInt8}
     (hp : p + 384 < 2 ^ 64) (hl : 128 ≤ p) (hm : Drafted m p q r.round)
     (no : (∀ d', ¬ Takes j v (q, r, a) d') → ∀ z, Q (.reverted z))
     (hQ : ∀ M q' r' a', Takes j v (q, r, a) (q', r', a') → Drafted M p q' r'.round → Same m M 0 p →
-      Enter prog ctx 201 ⟨reading l n pos signer k p (i + 1) r'.orders.toNat a' T, M⟩ Q) :
+      Enter prog ctx 207 ⟨reading l n pos signer k p (i + 1) r'.orders.toNat a' T, M⟩ Q) :
     Enter prog ctx 2 ⟨j.toU256 :: p.toU256 :: v.length.toU256 :: d :: turning l n pos signer k p i r.orders.toNat a T, m⟩ Q := by
-  have at3 {q : St} : Ends prog ctx t_03d3_c3 q Q ↔ Enter prog ctx 3 q Q := (code 3).symm
-  have at92 {q : St} : Ends prog ctx t_0341_c201 q Q ↔ Enter prog ctx 201 q Q := (code 201).symm
+  have at3 {q : St} : Ends prog ctx t_03f1_c3 q Q ↔ Enter prog ctx 3 q Q := (code 3).symm
+  have at92 {q : St} : Ends prog ctx t_035f_c207 q Q ↔ Enter prog ctx 207 q Q := (code 207).symm
   have hs := hv.short
   have hh := hv.high
   have hn : (v.length.toU256).eqCheck 0 = yes (v = []) := by
@@ -246,7 +246,7 @@ theorem kept_enter {i j l a : Nat} {q : Pool} {r : RoundRecord} {v : List UInt8}
   steps [yes_eq_zero]
   by_cases hskip : j < 19 ∨ v = []
   · rw [ite_eq_right (not_not.2 hskip)]
-    steps [turning, code 203, ↓at92, Nat.toU256_add_toU256]
+    steps [turning, code 209, ↓at92, Nat.toU256_add_toU256]
     exact hQ m q r a (by rw [Takes, ite_eq_left hskip]) hm fun _ _ _ => rfl
   rw [ite_eq_left hskip]
   have h20' : (Nat.toU256 20).eqCheck j.toU256 = yes (j = 20) := (yes_eq (by omega) (by omega)).trans (yes_iff eq_comm)
@@ -291,7 +291,7 @@ theorem kept_enter {i j l a : Nat} {q : Pool} {r : RoundRecord} {v : List UInt8}
     rw [Takes, ite_eq_right hskip, ite_eq_left rfl]
     exact ⟨_, hq.1, hq.2, rfl⟩
   rw [ite_eq_right (by rw [sub_zero (by omega) (by omega)]; exact h19)]
-  obtain ⟨T, hT⟩ : ∃ T, T = t_046c_c3 := ⟨_, rfl⟩
+  obtain ⟨T, hT⟩ : ∃ T, T = t_048a_c3 := ⟨_, rfl⟩
   steps [turning, ← hT]
   subst hT
   by_cases h20 : j = 20
@@ -353,10 +353,10 @@ theorem draft_enter {l : Nat} (h : Question ctx k xs signer pos cs n room) (hl :
     (no : ∀ i < n, ∀ d, (∀ d', ¬ Takes (cs i).1.1.toNat (cs i).2 d d') → ∀ z, Q (.reverted z))
     (hQ : ∀ M f' q r a, (∀ i < n, (cs i).1.1.toNat = 0 → ∃ v, amountOf (cs i).2 = some v) → Drew cs n (q, r, a) → Drafted M p q r.round →
       Same m M 96 (p - 96) → Free M f' → p + 384 ≤ f' → f' ≤ 2 ^ 35 →
-      Enter prog ctx 201 ⟨reading l n pos signer k p n r.orders.toNat a T, M⟩ Q) :
+      Enter prog ctx 207 ⟨reading l n pos signer k p n r.orders.toNat a T, M⟩ Q) :
     ∀ (c i f : Nat) (q : Pool) (r : RoundRecord) (a : Nat) (M : Memory), c + i = n → f ≤ p + 384 + 2 ^ 26 * i → p + 384 ≤ f → Free M f →
       Same m M 96 (p - 96) → Drafted M p q r.round → Drew cs i (q, r, a) → (∀ i' < i, (cs i').1.1.toNat = 0 → ∃ v, amountOf (cs i').2 = some v) →
-      Enter prog ctx 201 ⟨reading l n pos signer k p i r.orders.toNat a T, M⟩ Q := by
+      Enter prog ctx 207 ⟨reading l n pos signer k p i r.orders.toNat a T, M⟩ Q := by
   intro c
   induction c with
   | zero =>

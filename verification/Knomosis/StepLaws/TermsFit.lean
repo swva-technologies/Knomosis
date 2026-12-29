@@ -23,9 +23,9 @@ open Knomosis.StepVMRoot hiding prog code
 
 variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
 
-gather_of 32 314 gather314
-gather_of 32 313 gather313
-gather_of 32 223 gather223
+gather_of 32 323 gather314
+gather_of 32 322 gather313
+gather_of 32 224 gather223
 
 /-- What a reader sees where an amount is. -/
 theorem amount_there {o n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs o 6 32 n) :
@@ -50,11 +50,11 @@ set_option maxRecDepth 4000 in
 /-- **`termsFit`**, where the terms are an encoding. -/
 theorem termsFit_enter {a b c : Nat} (h : BytesIn ctx d xs) (ha : Tagged xs 86 6 32 a) (hb : Tagged xs 119 6 32 b)
     (hc : Tagged xs 161 6 32 c) (hQ : Q (.returned ⟨yes (a < 2 ^ 112 ∧ b < 2 ^ 112 ∧ c < 2 ^ 112) :: s, m⟩)) :
-    Enter prog ctx 210 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_first {q : St} : Ends prog ctx t_129d_c210 q Q ↔ Enter prog ctx 314 q Q := (code 314).symm
-  have at_second {q : St} : Ends prog ctx t_1352_c314 q Q ↔ Enter prog ctx 313 q Q :=
-    (Enter.of (show prog[313]? = some t_1352_c314 from rfl)).symm
-  have at_third {q : St} : Ends prog ctx t_12f4_c21 q Q ↔ Enter prog ctx 223 q Q := (code 223).symm
+    Enter prog ctx 216 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_first {q : St} : Ends prog ctx t_124a_c216 q Q ↔ Enter prog ctx 323 q Q := (code 323).symm
+  have at_second {q : St} : Ends prog ctx t_12ff_c323 q Q ↔ Enter prog ctx 322 q Q :=
+    (Enter.of (show prog[322]? = some t_12ff_c323 from rfl)).symm
+  have at_third {q : St} : Ends prog ctx t_12a1_c20 q Q ↔ Enter prog ctx 224 q Q := (code 224).symm
   have hs := h.short
   have hh := h.high
   obtain ⟨l1, w1, g1⟩ := amount_there h ha
@@ -77,19 +77,19 @@ theorem termsFit_enter {a b c : Nat} (h : BytesIn ctx d xs) (ha : Tagged xs 86 6
   have fa := fits (n := a) (by omega)
   have fb := fits (n := b) (by omega)
   have fc := fits (n := c) (by omega)
-  steps [code 210, ↓at_first, inside (show 86 < xs.length by omega), p1, p1', w1, before (show 119 ≤ xs.length by omega)]
+  steps [code 216, ↓at_first, inside (show 86 < xs.length by omega), p1, p1', w1, before (show 119 ≤ xs.length by omega)]
   refine (gather314 32 0 rfl).2 ?_
-  steps [code 314, ↓at_second, ↓at_third, last, ↓reduceIte, g1, fa]
+  steps [code 323, ↓at_second, ↓at_third, last, ↓reduceIte, g1, fa]
   by_cases ha : a < 2 ^ 112
   · rw [ite_eq_right (by rw [yes_eq_zero]; exact not_not.2 ha)]
     steps [↓at_second, ↓reduceIte, inside (show 119 < xs.length by omega), p2, p2', w2, before (show 152 ≤ xs.length by omega)]
     refine (gather313 32 0 rfl).2 ?_
-    steps [code 313, code 21, ↓at_third, last, ↓reduceIte, g2, fb]
+    steps [code 322, code 20, ↓at_third, last, ↓reduceIte, g2, fb]
     by_cases hb : b < 2 ^ 112
     · rw [ite_eq_right (by rw [yes_eq_zero]; exact not_not.2 hb)]
       steps [↓at_third, ↓reduceIte, inside (show 161 < xs.length by omega), p3, p3', w3, before (show 194 ≤ xs.length by omega)]
       refine (gather223 32 0 rfl).2 ?_
-      steps [code 223, last, ↓reduceIte, g3, fc]
+      steps [code 224, last, ↓reduceIte, g3, fc]
       rwa [yes_congr (p := a < 2 ^ 112 ∧ b < 2 ^ 112 ∧ c < 2 ^ 112) (q := c < 2 ^ 112) ⟨fun h => h.2.2, fun h => ⟨ha, hb, h⟩⟩] at hQ
     · rw [yes_congr (p := a < 2 ^ 112 ∧ b < 2 ^ 112 ∧ c < 2 ^ 112) (q := b < 2 ^ 112) (by simp only [hb, false_and, and_false])] at hQ
       simp only [ite_eq_left (yes_eq_zero.2 hb)]
@@ -159,7 +159,7 @@ theorem terms_amounts {o : Nat} {cs : List UInt8} {fs : List Field} (h : Fielded
 theorem fit_enter {o : Nat} {cs : List UInt8} {fs : List Field} (h : BytesIn ctx d (xs.drop o))
     (hf : Fielded xs o (termsText ++ cs) fs)
     (hQ : ∀ (P : Prop) [Decidable P], (P ↔ Fit (xs.drop o)) → Q (.returned ⟨yes P :: s, m⟩)) :
-    Enter prog ctx 210 ⟨d :: (xs.drop o).length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 216 ⟨d :: (xs.drop o).length.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨a, b, c, ha, hb, hc⟩ := terms_amounts hf
   refine termsFit_enter h ha hb hc (hQ _ ⟨fun ⟨h1, h2, h3⟩ o ho n hn => ?_, fun h => ⟨?_, ?_, ?_⟩⟩)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho

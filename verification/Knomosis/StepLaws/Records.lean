@@ -117,8 +117,8 @@ theorem Puts.same {a v b n : Nat} (h : Puts m m' a v) (hb : b + n ≤ a ∨ a + 
 /-- **`_put`** writes a number at `y` in the record at `x`. -/
 theorem put_enter {x y v : Nat} {ret : U256} (h : x + y + 33 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ m', Puts m m' (x + y + 33) v → Q (.returned ⟨s, m'⟩)) :
-    Enter prog ctx 230 ⟨x.toU256 :: y.toU256 :: v.toU256 :: ret :: s, m⟩ Q := by
-  steps [code 230, reverse_enter, low64 hv, low64' hv, Nat.toU256_add_toU256]
+    Enter prog ctx 231 ⟨x.toU256 :: y.toU256 :: v.toU256 :: ret :: s, m⟩ Q := by
+  steps [code 231, reverse_enter, low64 hv, low64' hv, Nat.toU256_add_toU256]
   rw [toNat_word (by omega)]
   refine hQ _ fun j => ?_
   have := puts_write (m := m.extend (x + y + 33) 32) (a := x + y + 33) hv j

@@ -151,7 +151,7 @@ theorem str_head {p k : Nat} {t w : U256} {tag : UInt8} {xs : List UInt8} (hx : 
         show p + 32 + (i + 1) - (p + 33) = i by omega, hw i (by omega), List.getD_cons_succ]
 
 /-- `CBEEncode._head`'s payload. -/
-abbrev headFn : Nat := 239
+abbrev headFn : Nat := 238
 
 /-- The eight bytes of a head, highest first in the word. -/
 noncomputable def headWord (x : U256) : U256 :=
@@ -232,10 +232,10 @@ theorem encoded {p k p' : Nat} {t w : U256} {tag : UInt8} {xs : List UInt8} (hf 
     (Same.word (by omega)).trans (Same.word (by omega))
 
 /-- `CBEEncode.uintValue`. -/
-abbrev uintFn : Nat := 223
+abbrev uintFn : Nat := 226
 
 /-- `CBEEncode.amountValue`. -/
-abbrev amountFn : Nat := 225
+abbrev amountFn : Nat := 228
 
 /-- The compiler clears the low bytes twice. -/
 theorem headWord_and (x : U256) :
@@ -361,10 +361,10 @@ theorem decodeNat_some {v : List UInt8} {n : Nat} (h : IsCounter v) (hn : n < 2 
     rw [this]
 
 /-- `StepWrites.isCounter`. -/
-abbrev isCounterFn : Nat := 210
+abbrev isCounterFn : Nat := 213
 
 /-- `StepWrites.decodeCounter`. -/
-abbrev decodeFn : Nat := 211
+abbrev decodeFn : Nat := 214
 
 /-- **`isCounter`** looks at the length and the tag. -/
 theorem isCounter_enter {f p : Nat} {v : List UInt8} {ret : U256} (hf : Free m f)

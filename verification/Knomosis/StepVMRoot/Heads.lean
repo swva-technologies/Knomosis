@@ -126,23 +126,23 @@ theorem InData.inside {pf a : U256} {k : Nat} (h : InData ctx pf a k) (hk : k �
 
 /-- The place of an array of bytes. -/
 theorem bytes_enter {pf a d : U256} {s : List U256} {m : Memory} {Q : Res → Prop} :
-    Enter prog ctx 122 ⟨pf :: a :: d :: s, m⟩ Q ↔
+    Enter prog ctx 123 ⟨pf :: a :: d :: s, m⟩ Q ↔
       if InData ctx pf a 0 then Q (.returned ⟨lenOf ctx pf a :: dataOf ctx pf a :: s, m⟩)
       else Q (.reverted (m.read 0 0).1) := by
   have h0 (x : U256) : x <<< 0 = x := by
     refine U256.toNat_inj _ _ ?_
     rw [U256.toNat_shiftLeft, Nat.shiftLeft_zero, Nat.mod_eq_of_lt (U256.toNat_lt _)]
   rw [← inData_checks, h0]
-  steps [code 122]
+  steps [code 123]
   rfl
 
 /-- The place of an array of words. -/
 theorem words_enter {pf a d : U256} {s : List U256} {m : Memory} {Q : Res → Prop} :
-    Enter prog ctx 179 ⟨pf :: a :: d :: s, m⟩ Q ↔
+    Enter prog ctx 182 ⟨pf :: a :: d :: s, m⟩ Q ↔
       if InData ctx pf a 5 then Q (.returned ⟨lenOf ctx pf a :: dataOf ctx pf a :: s, m⟩)
       else Q (.reverted (m.read 0 0).1) := by
   rw [← inData_checks]
-  steps [code 179]
+  steps [code 182]
   rfl
 
 /-! ### The proof -/

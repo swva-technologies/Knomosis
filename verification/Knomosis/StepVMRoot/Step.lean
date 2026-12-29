@@ -44,7 +44,7 @@ instance {W : Prop} [Decidable W] {recipient units poster pay v1 v2 : Nat} :
 /-- What the code holds past its first questions: whether everything fits, and the plan. -/
 def Fitted (ctx : Env) (Q : Res → Prop) (V : Prop) [Decidable V] (k p q : Nat) (laws pos d a ret : U256)
     (s : List U256) (M : Memory) : Prop :=
-  Enter prog ctx 58 ⟨yes (HasLaw k) :: yes V :: laws :: pos :: Nat.toU256 384 :: p.toU256 :: q.toU256 :: d ::
+  Enter prog ctx 63 ⟨yes (HasLaw k) :: yes V :: laws :: pos :: Nat.toU256 384 :: p.toU256 :: q.toU256 :: d ::
     k.toU256 :: Nat.toU256 1 :: a :: ret :: p.toU256 :: s, M⟩ Q
 
 /-- The plan's `fits`, stored, and the question whether the action's law is in a contract of its own. -/
@@ -52,18 +52,18 @@ theorem fits_store {d laws pos a ret : U256} {k : Nat} {o no : U256} {V : Prop} 
     (h : Planned m M f p f' r (fun _ => 0) 0 0 recipient units signer charge poster pay rs len no o)
     (hQ : ∀ M', Planned m M' f p f' r (fun _ => 0) (if V then 1 else 0) 0 recipient units signer charge poster pay rs len no o →
       Fitted ctx Q V k p q laws pos d a ret s M') :
-    Enter prog ctx 57 ⟨laws :: pos :: Nat.toU256 384 :: p.toU256 :: q.toU256 :: d :: k.toU256 :: yes V :: a :: ret ::
+    Enter prog ctx 62 ⟨laws :: pos :: Nat.toU256 384 :: p.toU256 :: q.toU256 :: d :: k.toU256 :: yes V :: a :: ret ::
       p.toU256 :: s, M⟩ Q := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
   have c3 := h.spilled.free.top
-  have at_58 {q' : St} : Ends prog ctx t_2989_c58 q' Q ↔ Enter prog ctx 58 q' Q :=
-    (Enter.of (show prog[58]? = some t_2989_c58 from rfl)).symm
+  have at_58 {q' : St} : Ends prog ctx t_2a50_c63 q' Q ↔ Enter prog ctx 63 q' Q :=
+    (Enter.of (show prog[63]? = some t_2a50_c63 from rfl)).symm
   have hw : yes V = (if V then 1 else 0 : Nat).toU256 := by unfold yes; split <;> rfl
   have fin := hQ _ h.fitted
   rw [← hw] at fin
-  steps_mem [code 57, kind_byte hk, kind_byte' hk, yes_lt, yes_not, not_not, yes_eq_zero, Nat.not_lt, ↓at_58]
+  steps_mem [code 62, kind_byte hk, kind_byte' hk, yes_lt, yes_not, not_not, yes_eq_zero, Nat.not_lt, ↓at_58]
   by_cases h26 : 26 ≤ k
   · rw [ite_eq_right (not_not.2 h26)]
     rw [yes_congr (show ¬ k = 32 ↔ HasLaw k from ⟨fun h => ⟨h26, h⟩, fun h => h.2⟩)]
@@ -78,7 +78,7 @@ theorem all_fit {d laws pos a ret : U256} {k : Nat} {W : Prop} [Decidable W] (hk
     (h : Planned m M f p f' r (fun _ => 0) 0 0 recipient units signer charge poster pay rs len n.toU256 o)
     (ht : f' + 2 ^ 34 < 2 ^ 64) (hn : n < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32)
     (hpost : ∀ {M : Memory} {ret : U256} {s : List U256} {Q : Res → Prop},
-      Enter prog ctx 123 ⟨(a + Nat.toU256 160) :: ret :: s, M⟩ Q ↔ Q (.returned ⟨poster.toU256 :: s, M⟩))
+      Enter prog ctx 124 ⟨(a + Nat.toU256 160) :: ret :: s, M⟩ Q ↔ Q (.returned ⟨poster.toU256 :: s, M⟩))
     (hpay : wordOf ctx (a + Nat.toU256 192).toNat = pay.toU256)
     (b1 : recipient < 2 ^ 64) (b2 : units < 2 ^ 256) (b3 : poster < 2 ^ 64) (b4 : pay < 2 ^ 256)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
@@ -88,27 +88,27 @@ theorem all_fit {d laws pos a ret : U256} {k : Nat} {W : Prop} [Decidable W] (hk
       Planned m M' f p f'' r (fun _ => 0) (if AllFit W recipient units poster pay v1 v2 then 1 else 0) 0
         recipient units signer charge poster pay rs len n.toU256 o →
       Fitted ctx Q (AllFit W recipient units poster pay v1 v2) k p q laws pos d a ret s M') :
-    Then prog ctx t_2961_c261 Q (.returned ⟨yes W :: units.toU256 :: laws :: pos :: Nat.toU256 384 ::
+    Then prog ctx t_2a28_c265 Q (.returned ⟨yes W :: units.toU256 :: laws :: pos :: Nat.toU256 384 ::
       p.toU256 :: q.toU256 :: d :: k.toU256 :: recipient.toU256 :: a :: ret :: p.toU256 :: s, M⟩) := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
-  have at_x {q' : St} : Ends prog ctx t_2968_c56 q' Q ↔ Enter prog ctx 56 q' Q :=
-    (Enter.of (show prog[56]? = some t_2968_c56 from rfl)).symm
-  have at_y {q' : St} : Ends prog ctx t_2970_c57 q' Q ↔ Enter prog ctx 57 q' Q :=
-    (Enter.of (show prog[57]? = some t_2970_c57 from rfl)).symm
+  have at_x {q' : St} : Ends prog ctx t_2a2f_c61 q' Q ↔ Enter prog ctx 61 q' Q :=
+    (Enter.of (show prog[61]? = some t_2a2f_c61 from rfl)).symm
+  have at_y {q' : St} : Ends prog ctx t_2a37_c62 q' Q ↔ Enter prog ctx 62 q' Q :=
+    (Enter.of (show prog[62]? = some t_2a37_c62 from rfl)).symm
   -- The last question, once the first two are answered.
   have second : ∀ (V : Prop) [Decidable V] N g v1, g ≤ f' + 2 ^ 32 + 64 →
       (W → units ≠ 0 → units < 2 ^ 64 → pay < 2 ^ 64 → BudgetIs ctx o n recipient v1) →
       (V ↔ W ∧ HasRoom units recipient v1 recipient units poster pay) →
       Planned m N f p g r (fun _ => 0) 0 0 recipient units signer charge poster pay rs len n.toU256 o → ∀ j1 j2,
-      Enter prog ctx 56 ⟨j1 :: j2 :: laws :: pos :: Nat.toU256 384 :: p.toU256 :: q.toU256 :: d :: k.toU256 ::
+      Enter prog ctx 61 ⟨j1 :: j2 :: laws :: pos :: Nat.toU256 384 :: p.toU256 :: q.toU256 :: d :: k.toU256 ::
         yes V :: a :: ret :: p.toU256 :: s, N⟩ Q := by
     intro V _ N g v1 hg hv1 hV hN j1 j2
     have c3 := hN.high
     by_cases hv : V
     · obtain ⟨hw, hr1'⟩ := hV.1 hv
-      steps_mem [code 56, yes_eq_zero, hv, not_true_eq_false, ite_false, hN.plan.budget, hN.aside.count, hN.aside.cells,
+      steps_mem [code 61, yes_eq_zero, hv, not_true_eq_false, ite_false, hN.plan.budget, hN.aside.count, hN.aside.cells,
         hN.aside.block, hpost, hpay, ↓at_y]
       refine enter_grown (m := N) (f := g)
         (by repeat first | with_reducible refine Grown.extend ?_ | exact Grown.refl hN.spilled.free) fun N' gN => ?_
@@ -122,7 +122,7 @@ theorem all_fit {d laws pos a ret : U256} {k : Nat} {W : Prop} [Decidable W] (hk
         ⟨fun h => ⟨hw, hr1', h⟩, fun h => h.2.2⟩
       rw [yes_congr e]
       exact fits_store hk (h'.grow g1) fun M2 h2 => hQ M2 g2 v1 v2 (by omega) ⟨hv1, fun _ _ => hv2⟩ h2
-    · steps_mem [code 56, yes_eq_zero, hv, not_false_eq_true, ite_true, ↓at_y]
+    · steps_mem [code 61, yes_eq_zero, hv, not_false_eq_true, ite_true, ↓at_y]
       have e : False ↔ AllFit W recipient units poster pay v1 0 :=
         ⟨False.elim, fun h => hv (hV.2 ⟨h.1, h.2.1⟩)⟩
       rw [yes_congr e]
@@ -152,7 +152,7 @@ def FitsAs (ctx : Env) (k : Nat) (d : U256) (len : Nat) (o : U256) (n : Nat) (W 
     f + 2 ^ 33 < 2 ^ 64 → ((¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z)) →
     (R → ∀ z, Q (.reverted z)) →
     (¬ R → ∀ m' f', Grown m m' f f' → f' ≤ f + 2 ^ 32 + 2560 → Q (.returned ⟨yes W :: s, m'⟩)) →
-    Enter prog ctx 260 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q
+    Enter prog ctx 264 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q
 
 /-- The write set's cells stand in memory at `q`, below `p`. -/
 def CellsIn (m : Memory) (p q : Nat) (cells : List Raw) : Prop :=
@@ -172,11 +172,11 @@ structure BalancesAs (ctx : Env) (k : Nat) (d : U256) (len signer : Nat) (cells 
   deal : IsDeal k → ∀ b, (∀ i < 4, b i < 2 ^ 256) →
     ∀ {Q : Res → Prop} {m : Memory} {f g C : Nat} {ret : U256} {s : List U256}, Free m f → f + 384 < 2 ^ 64 →
       288 ≤ g → g + 128 ≤ f → CellsIn m g C cells → Four m g b → Paid m f g (F b).2 Q (F b).1 s →
-      Enter prog ctx 202 ⟨k.toU256 :: d :: len.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q
+      Enter prog ctx 205 ⟨k.toU256 :: d :: len.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q
   /-- Any other makes three balances. -/
   plain : ¬ IsDeal k → ∀ b, (∀ i < 4, b i < 2 ^ 256) → (F b).2 3 = b 3 ∧
     ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-      Enter prog ctx 203 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
+      Enter prog ctx 206 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
           (b 2).toU256 :: ret :: s, m⟩ Q ↔
         Q (.returned ⟨((F b).2 2).toU256 :: ((F b).2 1).toU256 :: ((F b).2 0).toU256 :: (F b).1.toU256 :: s, m⟩)
 
@@ -199,7 +199,7 @@ theorem plan_start {laws a pos ret : U256} {k acc sold : Nat} {d : U256} {xs : L
       Planned m M' f f f' (f + 480) (fun _ => 0) (if AllFit W acc units poster pay v1 v2 then 1 else 0) 0
         acc units signer (charge + sold) poster pay (fun _ => []) xs.length n.toU256 o →
       Fitted ctx Q (AllFit W acc units poster pay v1 v2) k f q laws pos d a ret s M') :
-    Enter prog ctx 169 ⟨laws :: a :: pos :: q.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 172 ⟨laws :: a :: pos :: q.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q := by
   refine plan_new hf h0 (by omega) hA hb hacc hsold hsum (by omega) fun M1 g1 ha1 hp1 hrec hm1 => ?_
   have P1 : Planned m M1 f f (f + 1056) (f + 480) (fun _ => 0) 0 0 acc units signer (charge + sold) poster pay
       (fun _ => []) xs.length n.toU256 o :=
@@ -219,7 +219,7 @@ theorem plan_finish {j1 j2 j3 j4 a ret : U256} {k acc : Nat} {d : U256} {cells :
     (hc : CellsIn M p q cells) (hk : k < 256)
     (ht : f' + 2 ^ 36 < 2 ^ 64) (hn : n < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32)
     (hsig : ∀ {M : Memory} {ret : U256} {s : List U256} {Q : Res → Prop},
-      Enter prog ctx 123 ⟨(a + Nat.toU256 64) :: ret :: s, M⟩ Q ↔ Q (.returned ⟨signer.toU256 :: s, M⟩))
+      Enter prog ctx 124 ⟨(a + Nat.toU256 64) :: ret :: s, M⟩ Q ↔ Q (.returned ⟨signer.toU256 :: s, M⟩))
     (b1 : acc < 2 ^ 64) (b2 : E → units < 2 ^ 64) (b3 : signer < 2 ^ 64) (b4 : charge < 2 ^ 256)
     (hF : E → BalancesAs ctx k d len signer cells F)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
@@ -232,18 +232,18 @@ theorem plan_finish {j1 j2 j3 j4 a ret : U256} {k acc : Nat} {d : U256} {cells :
       Planned m M' f p f'' r (F v).2 1
         (if ((F v).1 = 1 ∧ L) ∧ charge ≤ c + (if acc = signer then units else 0) then 1 else 0)
         acc units signer charge poster pay rs len n.toU256 o → Q (.returned ⟨p.toU256 :: s, M'⟩)) :
-    Enter prog ctx 59 ⟨j1 :: j2 :: j3 :: j4 :: p.toU256 :: q.toU256 :: d :: k.toU256 :: yes L :: a :: ret ::
+    Enter prog ctx 64 ⟨j1 :: j2 :: j3 :: j4 :: p.toU256 :: q.toU256 :: d :: k.toU256 :: yes L :: a :: ret ::
       p.toU256 :: s, M⟩ Q := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
   have c3 : M.wordAt (p + 96) = yes E := h.plan.fits.trans (by unfold yes; split <;> rfl)
-  have at_loop {q' : St} : Ends prog ctx t_299f_c59 q' Q ↔ Enter prog ctx 207 q' Q :=
-    (Enter.of (show prog[207]? = some t_299f_c59 from rfl)).symm
-  have at_60 {q' : St} : Ends prog ctx t_29cf_c60 q' Q ↔ Enter prog ctx 60 q' Q :=
-    (Enter.of (show prog[60]? = some t_29cf_c60 from rfl)).symm
+  have at_loop {q' : St} : Ends prog ctx t_2a66_c64 q' Q ↔ Enter prog ctx 210 q' Q :=
+    (Enter.of (show prog[210]? = some t_2a66_c64 from rfl)).symm
+  have at_60 {q' : St} : Ends prog ctx t_2a96_c65 q' Q ↔ Enter prog ctx 65 q' Q :=
+    (Enter.of (show prog[65]? = some t_2a96_c65 from rfl)).symm
   have h' := h.grow (h.spilled.free.extend (a := p + 96) (n := 32))
-  steps_mem [code 59, c3, yes_eq_zero, yes_not, not_not, ↓at_loop]
+  steps_mem [code 64, c3, yes_eq_zero, yes_not, not_not, ↓at_loop]
   by_cases hE : E
   swap
   · rw [ite_eq_right hE]
@@ -272,7 +272,7 @@ theorem plan_finish {j1 j2 j3 j4 a ret : U256} {k acc : Nat} {d : U256} {cells :
   -- The end, once the new balances are stored.
   have fin (M2 : Memory) (f2 : Nat) (hf2 : f2 ≤ f1 + 384)
       (P2 : Planned m M2 f p f2 r (F v).2 1 0 acc units signer charge poster pay rs len n.toU256 o) :
-      Enter prog ctx 60 ⟨yes L :: a :: ret :: p.toU256 :: s,
+      Enter prog ctx 65 ⟨yes L :: a :: ret :: p.toU256 :: s,
         M2.write (p + 128) (if (F v).1 = 1 then 1 else 0 : Nat).toU256.toBytes⟩ Q :=
     finish_plan (A := (F v).1 = 1) P2.applied (by omega) hn hcd hsig b1 (b2 hE) b3 b4 hr
       (fun h3 h4 => hs hE v hare h3.1 h3.2 h4) fun M' f'' c hf'' hc P => hyes hE M' f'' v c (by omega) hare hc P

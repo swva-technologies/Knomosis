@@ -23,10 +23,10 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 
 /-- The loop over the cells, by its head. -/
-abbrev cellLoop : Nat := 182
+abbrev cellLoop : Nat := 185
 
 /-- The loop over the pending halves, by its head. -/
-abbrev settleLoop : Nat := 174
+abbrev settleLoop : Nat := 177
 
 /-- Where the walk keeps its things: the cursor, the pending halves' array of `n` places, and the
 free memory from `free` on. -/
@@ -153,10 +153,10 @@ theorem State.tail {m₀ m : Memory} {g top : Nat} {c : Pending} {P : List Pendi
   ⟨h.top_eq, h.top_ge, h.gap, h.sibling, h.mask, h.pending.2.2, h.rest⟩
 
 /-- The end of `settleLoop`: the cell's last climb, and its place among the pending. -/
-def Push (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1537_c30 q Q
+def Push (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_15ab_c34 q Q
 
 /-- That end, by its name. -/
-theorem at_push {q : St} : Ends prog ctx t_1537_c30 q Q ↔ Push ctx q Q := Iff.rfl
+theorem at_push {q : St} : Ends prog ctx t_15ab_c34 q Q ↔ Push ctx q Q := Iff.rfl
 
 /-- **The last climb**, and the new pending half. -/
 theorem push_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
@@ -286,7 +286,7 @@ theorem pop_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
   by_cases hle : l < e
   · have hlt : ¬ (Nat.toU256 l).ltCheck (Nat.toU256 e) = 0 := U256.ltCheck_ne_zero_of_toNat_lt
       (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-    steps [R.place, code 30, ↓at_push, U256.eqCheck_eq_zero_iff, ne_eq, hlt, not_true_eq_false,
+    steps [R.place, code 34, ↓at_push, U256.eqCheck_eq_zero_iff, ne_eq, hlt, not_true_eq_false,
       not_false_eq_true, ite_true, ite_false, word_pred, word_pred',
       item_enter (show L.pend + 32 + 32 * L.n < 2 ^ 64 by omega) (show P.length < L.n by omega)
         (hS.length_eq hn), toNat_word (show L.pend + 32 + 32 * P.length < 2 ^ 256 by omega), q3,
@@ -324,7 +324,7 @@ theorem pop_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     exact hsome hle r hr1 _ (hS2.tail.kept (k2.trans (Kept.extend _ q 32)))
   · have hlt : (Nat.toU256 l).ltCheck (Nat.toU256 e) = 0 := U256.ltCheck_eq_zero_of_toNat_le
       (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-    steps [code 30, ↓at_push, hlt, U256.eqCheck_eq_zero_iff, ne_eq, not_true_eq_false,
+    steps [code 34, ↓at_push, hlt, U256.eqCheck_eq_zero_iff, ne_eq, not_true_eq_false,
       not_false_eq_true, ite_true, ite_false]
     exact hlast hle _ hS
 
@@ -425,8 +425,8 @@ structure LeavesAt (m : Memory) (base : Nat) (cs : List Cell) : Prop where
     m.wordAt (base + 32 + 32 * j) = q.toU256 ∧ Holds m q cs[j].path cs[j].pre cs[j].post
 
 /-- The head of `settleLoop`, where `cellLoop` runs into it. -/
-theorem at_settle {q : St} : Ends prog ctx t_14d1_c182 q Q ↔ Enter prog ctx settleLoop q Q :=
-  (Enter.of (show prog[settleLoop]? = some t_14d1_c182 from rfl)).symm
+theorem at_settle {q : St} : Ends prog ctx t_1545_c185 q Q ↔ Enter prog ctx settleLoop q Q :=
+  (Enter.of (show prog[settleLoop]? = some t_1545_c185 from rfl)).symm
 
 /-- **One cell's start**: its hashes, and the level where it meets the next. -/
 theorem leafWord_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : LeavesAt L m₀ base cs)
@@ -490,10 +490,10 @@ theorem leafWord_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : Leave
                   exact hS)
 
 /-- What follows the walk: the proof must be used up, and the roots are read. -/
-def Finish (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1334_c182 q Q
+def Finish (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_13a8_c185 q Q
 
 /-- That end, by its name. -/
-theorem at_finish {q : St} : Ends prog ctx t_1334_c182 q Q ↔ Finish ctx q Q := Iff.rfl
+theorem at_finish {q : St} : Ends prog ctx t_13a8_c185 q Q ↔ Finish ctx q Q := Iff.rfl
 
 /-- **The walk of the deployed code is `runCells`.** -/
 theorem cell_loop (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
