@@ -402,21 +402,20 @@ pub(crate) const fn side(side: Side) -> &'static str {
 
 /// A deal action's own payload fields, named as its signed form names them.
 fn deal_action(action: &DealAction) -> Value {
-    let about = |deal: DealId, pool: u64, mut fields: Value| {
+    let about = |deal: DealId, mut fields: Value| {
         fields["payer"] = deal.0.to_string().into();
         fields["deal"] = deal.1.to_string().into();
-        fields["pool"] = pool.to_string().into();
         fields
     };
     match *action {
         DealAction::OpenPool {
             pool,
+            resource,
             max_deal,
-            max_open,
         } => json!({
             "pool": pool.to_string(),
+            "resource": resource.to_string(),
             "largestDeal": max_deal.to_string(),
-            "mostOpen": max_open.to_string(),
         }),
         DealAction::SetPlace { pool, place, juror } => json!({
             "pool": pool.to_string(),
@@ -427,10 +426,9 @@ fn deal_action(action: &DealAction) -> Value {
             number,
             terms: ref of,
         } => json!({ "deal": number.to_string(), "terms": terms(of) }),
-        DealAction::Accept { deal, pool } => about(deal, pool, json!({})),
+        DealAction::Accept { deal } => about(deal, json!({})),
         DealAction::Offer {
             deal,
-            pool,
             share,
             ref file,
             resource,
@@ -442,7 +440,7 @@ fn deal_action(action: &DealAction) -> Value {
                 "resource": resource.to_string(),
                 "deposit": deposit.to_string(),
             });
-            about(deal, pool, fields)
+            about(deal, fields)
         }
         DealAction::Ballot {
             deal,
@@ -457,6 +455,7 @@ fn deal_action(action: &DealAction) -> Value {
             pay,
         } => {
             let fields = json!({
+                "pool": pool.to_string(),
                 "onAppeal": on_appeal,
                 "seat": seat.to_string(),
                 "place": place.to_string(),
@@ -466,20 +465,18 @@ fn deal_action(action: &DealAction) -> Value {
                 "resource": resource.to_string(),
                 "pay": pay.to_string(),
             });
-            about(deal, pool, fields)
+            about(deal, fields)
         }
         DealAction::Appeal {
             deal,
-            pool,
             resource,
             bond,
         } => {
             let fields = json!({ "resource": resource.to_string(), "bond": bond.to_string() });
-            about(deal, pool, fields)
+            about(deal, fields)
         }
         DealAction::Close {
             deal,
-            pool,
             resource,
             payee,
             appellant,
@@ -495,7 +492,7 @@ fn deal_action(action: &DealAction) -> Value {
                 "toPayee": to_payee.to_string(),
                 "toAppellant": to_appellant.to_string(),
             });
-            about(deal, pool, fields)
+            about(deal, fields)
         }
     }
 }
@@ -791,7 +788,7 @@ mod tests {
             (
                 Some("7"),
                 None,
-                json!({"signer":"7","pool":"4","largestDeal":"100","mostOpen":"900"}),
+                json!({"signer":"7","pool":"4","resource":"1","largestDeal":"100"}),
             ),
             (
                 Some("7"),
@@ -809,12 +806,12 @@ mod tests {
             (
                 Some("7"),
                 None,
-                json!({"signer":"7","payer":"6","deal":"3","pool":"4"}),
+                json!({"signer":"7","payer":"6","deal":"3"}),
             ),
             (
                 Some("7"),
                 Some("1"),
-                json!({"signer":"7","payer":"6","deal":"3","pool":"4","payeeShare":"30",
+                json!({"signer":"7","payer":"6","deal":"3","payeeShare":"30",
                     "file":format!("0x{}", "08".repeat(32)),"resource":"1","deposit":"6"}),
             ),
             (
@@ -827,12 +824,12 @@ mod tests {
             (
                 Some("7"),
                 Some("1"),
-                json!({"signer":"7","payer":"6","deal":"3","pool":"4","resource":"1","bond":"14"}),
+                json!({"signer":"7","payer":"6","deal":"3","resource":"1","bond":"14"}),
             ),
             (
                 Some("7"),
                 Some("1"),
-                json!({"signer":"7","payer":"6","deal":"3","pool":"4","resource":"1","payee":"5",
+                json!({"signer":"7","payer":"6","deal":"3","resource":"1","payee":"5",
                     "appellant":"6","toPayer":"31","toPayee":"41","toAppellant":"8"}),
             ),
         ]
@@ -948,8 +945,8 @@ mod tests {
         [
             DealAction::OpenPool {
                 pool,
+                resource,
                 max_deal: 100,
-                max_open: 900,
             },
             DealAction::SetPlace {
                 pool,
@@ -971,10 +968,9 @@ mod tests {
                     min_pay: 2,
                 },
             },
-            DealAction::Accept { deal, pool },
+            DealAction::Accept { deal },
             DealAction::Offer {
                 deal,
-                pool,
                 share: n(30),
                 file: [8; 32],
                 resource,
@@ -994,13 +990,11 @@ mod tests {
             },
             DealAction::Appeal {
                 deal,
-                pool,
                 resource,
                 bond: n(14),
             },
             DealAction::Close {
                 deal,
-                pool,
                 resource,
                 payee: 5,
                 appellant: 6,

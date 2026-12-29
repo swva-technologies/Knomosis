@@ -214,8 +214,8 @@ def requestsDecode : TestCase := {
     let ballot : Action := .deal (.ballot (7, 0) 1 false 0 0 9 5 .payer 0 20)
     let listed (position : Nat) (e : ReadEntry) := [(position, e), (position + 1, .queued 7 .revokeLocalPolicy)]
     let parts := [(9, .inr (7, ballot)), (10, .inr (7, .revokeLocalPolicy))]
-    for (turn, draws, stays) in ([(540, [(8, 6), (9, 5)], true), (2459, [(9, 5)], true),
-        (540, [(9, 6)], false), (540, [(8, 5)], false), (539, [(9, 5)], false), (2460, [(9, 5)], false)] :
+    for (turn, draws, stays) in ([(540, [(8, 6), (9, 5)], true), (3419, [(9, 5)], true),
+        (540, [(9, 6)], false), (540, [(8, 5)], false), (539, [(9, 5)], false), (3420, [(9, 5)], false)] :
           List (Nat × List (Nat × UInt64) × Bool)) do
       let e : ReadEntry := if stays then .queued 7 ballot else .posted {} []
       ok (turnFrame turn parts (draws := draws)) (.follow turn 3272 0 noFees draws (listed (3272 * turn + 9) e))
@@ -223,8 +223,8 @@ def requestsDecode : TestCase := {
       ok (request 12 ((turnFrame turn parts (draws := draws)).extract 1 (10 ^ 6)))
         (.steps turn 0 (listed (3272 * turn + 9) e)) s!"its steps in turn {turn} by {draws}"
     let draws (n : Nat) : List (Nat × UInt64) := (List.range n).map fun i => (i, 7)
-    ok (turnFrame 2 [] (draws := draws 32)) (.follow 2 3272 0 noFees (draws 32) []) "as many draws as L1 has"
-    for (frame, what) in [(turnFrame 2 [] (draws := draws 33), "one draw more"),
+    ok (turnFrame 2 [] (draws := draws 48)) (.follow 2 3272 0 noFees (draws 48) []) "as many draws as L1 has"
+    for (frame, what) in [(turnFrame 2 [] (draws := draws 49), "one draw more"),
         ((turnFrame 2 [] (draws := draws 1)).extract 0 64, "a draw cut short"), (.empty, "empty"), (question 1 [], "no position"),
         (question 1 [1, 2], "two"), (question 3 [1], "no first slot"),
         (question 4 [], "no settled turn"), (question 6 [1], "unknown kind"), (question 11 [], "no turn's roots"),

@@ -321,7 +321,7 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     Transaction Root → Option (ClaimChain Root)
   | .record turn slots blob => do
     guard (c.closed = none ∧ 0 < slots ∧ c.slots turn + slots ≤ turnSlots ∧
-      c.block < turnCloses turn ∧ turn / periodTurns + 1 < c.marker + openPeriods ∧
+      c.block < turnCloses turn ∧ turn / periodTurns < c.marker + openPeriods ∧
       (blob → turnOpens turn < c.block ∧ ¬ c.paused turn))
     pure { c with slots := fun t => if t = turn then c.slots t + slots else c.slots t }
   | .postAgain period => do

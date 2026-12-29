@@ -36,17 +36,23 @@ pub const DRAW_TURNS: u64 = 60;
 /// Turns to answer the other side's offer.
 pub const ANSWER_TURNS: u64 = 3 * DAY_TURNS;
 
+/// Turns that the jurors drawn first have to themselves.
+pub const FIRST_SET_TURNS: u64 = 7 * DAY_TURNS;
+
+/// Turns after which more seats open, once those are over.
+pub const SPARE_TURNS: u64 = DAY_TURNS / 2;
+
 /// Turns that a jury has to decide.
-pub const JURY_TURNS: u64 = 7 * DAY_TURNS;
+pub const JURY_TURNS: u64 = 10 * DAY_TURNS;
 
 /// Turns between joining a pool and the first case.
 pub const STANDING_TURNS: u64 = 28 * DAY_TURNS;
 
-/// Three jurors, and seven on appeal.
+/// Three jurors, and fifteen on appeal.
 #[must_use]
 pub const fn jury_size(appeal: bool) -> u64 {
     if appeal {
-        7
+        15
     } else {
         3
     }
@@ -93,7 +99,7 @@ pub struct Terms {
     pub fallback: u128,
     /// The turn from which that applies to a deal nobody contested.
     pub last: u64,
-    /// The least that a juror is paid.
+    /// The least that a juror of the first jury is paid.
     pub min_pay: u128,
 }
 
@@ -112,15 +118,13 @@ pub struct JuryPool {
     pub keeper: ActorId,
     /// How many places there are.
     pub places: u64,
+    /// What its deals are paid in.
+    pub resource: ResourceId,
     /// The largest deal it takes.
     pub max_deal: u128,
-    /// The most that its open deals may hold together.
-    pub max_open: u128,
-    /// What its accepted deals hold that are not closed.
-    pub opened: u128,
 }
 
-/// A place in a pool, with the last juror who had it.
+/// A place in a pool, which is one juror's for good.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Place {
     /// The juror.
@@ -129,13 +133,18 @@ pub struct Place {
     pub since: u64,
     /// The turn it left in.
     pub left: Option<u64>,
+    /// The turn the keeper removed it in.
+    pub removed: Option<u64>,
 }
 
 impl Place {
-    /// Whether the juror may sit in a round that began in turn `start`.
+    /// Whether the juror may sit in a round that began in turn `start`, of a
+    /// deal opened in turn `opened`.
     #[must_use]
-    pub fn sits(&self, start: u64) -> bool {
-        self.since.saturating_add(STANDING_TURNS) <= start && self.left.is_none_or(|t| start < t)
+    pub fn sits(&self, opened: u64, start: u64) -> bool {
+        self.since.saturating_add(STANDING_TURNS) <= opened
+            && self.removed.is_none_or(|t| opened <= t)
+            && self.left.is_none_or(|t| start < t)
     }
 }
 
@@ -144,8 +153,6 @@ impl Place {
 pub struct JuryRound {
     /// The turn the case or the appeal was complete in.
     pub start: u64,
-    /// How many places the pool had then.
-    pub places: u64,
     /// Votes for the payer's offer.
     pub for_payer: u64,
     /// Votes for the payee's offer.
@@ -157,10 +164,9 @@ pub struct JuryRound {
 impl JuryRound {
     /// A new round.
     #[must_use]
-    pub const fn begin(now: u64, places: u64) -> Self {
+    pub const fn begin(now: u64) -> Self {
         Self {
             start: now,
-            places,
             for_payer: 0,
             for_payee: 0,
             decided: None,
@@ -179,30 +185,13 @@ impl JuryRound {
         self.start / DRAW_TURNS + 2
     }
 
-    /// The seats open in turn `now`: one set from the draw on, and another
-    /// for each day.
+    /// The seats open in turn `now`: one for each juror, and from the seventh
+    /// day after the draw a few more each half day.
     #[must_use]
     pub const fn seats(&self, appeal: bool, now: u64) -> u64 {
-        let days = now.saturating_sub(self.draw_period() * DRAW_TURNS) / DAY_TURNS;
-        jury_size(appeal) * (1 + days)
-    }
-
-    /// The place drawn for a seat, from the draw of [`Self::draw_period`].
-    /// `None` of a pool without places.
-    #[must_use]
-    pub fn place(&self, random: u64, deal: DealId, appeal: bool, seat: u64) -> Option<u64> {
-        let mut hash = Keccak256::new();
-        for n in [random, deal.0, deal.1, u64::from(appeal), seat] {
-            hash.update([crate::decoder::CBE_TAG_UINT]);
-            hash.update(n.to_le_bytes());
-        }
-        let places = u128::from(self.places);
-        hash.finalize()
-            .iter()
-            .try_fold(0, |n: u128, b| {
-                (n * 256 + u128::from(*b)).checked_rem(places)
-            })
-            .and_then(|n| n.try_into().ok())
+        let shared = self.draw_period() * DRAW_TURNS + FIRST_SET_TURNS;
+        let spares = (now.saturating_add(SPARE_TURNS)).saturating_sub(shared) / SPARE_TURNS;
+        jury_size(appeal) + spares * if appeal { 3 } else { 1 }
     }
 
     /// The round with one more vote.  The vote that makes a majority decides.
@@ -245,6 +234,10 @@ pub struct Payout {
 pub struct Deal {
     /// What the sides agreed on.
     pub terms: Terms,
+    /// The turn it was opened in.
+    pub opened: u64,
+    /// How many places its pool had then.
+    pub places: u64,
     /// The payee has accepted.
     pub accepted: bool,
     /// What the payer offers.
@@ -262,9 +255,11 @@ pub struct Deal {
 impl Deal {
     /// A deal nobody has accepted yet.
     #[must_use]
-    pub const fn open(terms: Terms) -> Self {
+    pub const fn open(terms: Terms, now: u64, places: u64) -> Self {
         Self {
             terms,
+            opened: now,
+            places,
             accepted: false,
             by_payer: None,
             by_payee: None,
@@ -302,13 +297,33 @@ impl Deal {
         appeal.or(self.first.map(|round| (false, round)))
     }
 
+    /// The place drawn for a seat of the first jury or of the appeal's, from
+    /// the draw of the round's [`JuryRound::draw_period`].  `None` of a pool
+    /// that had no places.
+    #[must_use]
+    pub fn drawn(&self, random: u64, number: u64, appeal: bool, seat: u64) -> Option<u64> {
+        let mut hash = Keccak256::new();
+        for n in [random, self.terms.payer, number, u64::from(appeal), seat] {
+            hash.update([crate::decoder::CBE_TAG_UINT]);
+            hash.update(n.to_le_bytes());
+        }
+        let places = u128::from(self.places);
+        hash.finalize()
+            .iter()
+            .try_fold(0, |n: u128, b| {
+                (n * 256 + u128::from(*b)).checked_rem(places)
+            })
+            .and_then(|n| n.try_into().ok())
+    }
+
     /// How far the offers are apart.
     fn gap(&self) -> u128 {
         let [asked, offered] = [self.by_payee, self.by_payer].map(Option::unwrap_or_default);
         asked.saturating_sub(offered)
     }
 
-    /// A juror's pay: a thirtieth of the gap, so three get a tenth.
+    /// What a juror of the first jury gets: a thirtieth of the gap, so three
+    /// get a tenth.
     #[must_use]
     pub fn pay(&self) -> u128 {
         self.terms.min_pay.max(self.gap() / 30)
@@ -318,6 +333,16 @@ impl Deal {
     #[must_use]
     pub fn bond(&self) -> u128 {
         7 * self.pay()
+    }
+
+    /// What a juror gets.  Those of an appeal share its bond.
+    #[must_use]
+    pub fn juror_pay(&self, appeal: bool) -> u128 {
+        if appeal {
+            self.bond() / u128::from(jury_size(true))
+        } else {
+            self.pay()
+        }
     }
 
     /// The outcome if a jury picks `winner`'s offer.
@@ -353,7 +378,11 @@ impl Deal {
         match self.appeal {
             None => after(turn, DAY_TURNS).then_some(self.rule(winner)),
             Some((second, _)) => match second.decided {
-                Some((_, winner)) => Some(self.rule(winner)),
+                // The other jurors may still vote for a day, and are paid.
+                Some((turn, winner)) => (after(turn, DAY_TURNS)
+                    || second.cast() >= jury_size(true)
+                    || after(second.start, JURY_TURNS))
+                .then_some(self.rule(winner)),
                 None => after(second.start, JURY_TURNS).then_some(self.rule(winner)),
             },
         }
@@ -397,7 +426,7 @@ impl Deal {
             to_payee: (outcome.share + payee_deposit).saturating_sub(owes(Side::Payee)),
             to_appellant: self.appeal.map_or(0, |(round, _)| {
                 self.bond()
-                    .saturating_sub(self.pay() * u128::from(round.cast()))
+                    .saturating_sub(self.juror_pay(true) * u128::from(round.cast()))
             }),
         }
     }
@@ -405,7 +434,7 @@ impl Deal {
     /// The deal after a side's offer.  The second offer begins the case,
     /// unless the offers are no further apart than a jury costs.
     #[must_use]
-    pub fn after_offer(mut self, side: Side, now: u64, places: u64, share: u128) -> Self {
+    pub fn after_offer(mut self, side: Side, now: u64, share: u128) -> Self {
         match side {
             Side::Payer => self.by_payer = Some(share),
             Side::Payee => self.by_payee = Some(share),
@@ -413,7 +442,7 @@ impl Deal {
         if self.offer(side.other()).is_none() {
             self.offered = now;
         } else if self.gap() > 3 * self.terms.min_pay {
-            self.first = Some(JuryRound::begin(now, places));
+            self.first = Some(JuryRound::begin(now));
         }
         self
     }
@@ -426,18 +455,18 @@ pub enum DealAction {
     OpenPool {
         /// The pool.
         pool: PoolId,
+        /// What its deals are paid in.
+        resource: ResourceId,
         /// The largest deal it takes.
         max_deal: u128,
-        /// The most that its open deals may hold together.
-        max_open: u128,
     },
-    /// Give a place to a juror.
+    /// Give the next place to a juror.
     SetPlace {
         /// The pool.
         pool: PoolId,
         /// The place.
         place: u64,
-        /// The juror, or 0 where the one who has it leaves.
+        /// The juror, or 0 where the one who has it leaves or is removed.
         juror: ActorId,
     },
     /// Open the signer's deal, and pay the amount and a deposit into court.
@@ -451,15 +480,11 @@ pub enum DealAction {
     Accept {
         /// The deal.
         deal: DealId,
-        /// Its pool.
-        pool: PoolId,
     },
     /// A side files its split.
     Offer {
         /// The deal.
         deal: DealId,
-        /// Its pool.
-        pool: PoolId,
         /// The payee's part.
         share: Amount,
         /// The hash of the side's file.
@@ -492,12 +517,10 @@ pub enum DealAction {
         /// What the juror is paid.
         pay: Amount,
     },
-    /// The side that lost asks seven others.
+    /// The side that lost asks fifteen others.
     Appeal {
         /// The deal.
         deal: DealId,
-        /// Its pool.
-        pool: PoolId,
         /// The deal's resource.
         resource: ResourceId,
         /// What the side pays for the jury.
@@ -507,8 +530,6 @@ pub enum DealAction {
     Close {
         /// The deal.
         deal: DealId,
-        /// Its pool.
-        pool: PoolId,
         /// The deal's resource.
         resource: ResourceId,
         /// The payee.

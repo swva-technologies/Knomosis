@@ -75,7 +75,7 @@ theorem Same.part {a n b k : Nat} (h : Same m m' a n) (h1 : a ≤ b) (h2 : b + k
 /-! ### The compiler's helpers -/
 
 /-- The place of an array's item. -/
-abbrev itemFn : Nat := 141
+abbrev itemFn : Nat := 144
 
 /-- **An array's item**, when there is one. -/
 theorem item_enter {a i n : Nat} {ret : U256} (ha : a + 32 + 32 * n < 2 ^ 64) (hi : i < n)
@@ -90,7 +90,7 @@ theorem item_enter {a i n : Nat} {ret : U256} (ha : a + 32 + 32 * n < 2 ^ 64) (h
     show 2 ^ 5 * i + a + 32 = a + 32 + 32 * i by omega]
 
 /-- A new `Cell`'s place in memory. -/
-abbrev allocFn : Nat := 127
+abbrev allocFn : Nat := 128
 
 /-- **Room for a cell** at `p`, where free memory began. -/
 theorem alloc_enter {p : Nat} {ret : U256} (hp : p + 96 < 2 ^ 64) :

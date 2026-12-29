@@ -49,7 +49,7 @@ def enactedEffect : RoomAction → Option Effect
   | _ => none
 
 /-- Any other law leaves the deal's cell alone. -/
-theorem RoomLawful.alone {now : Turn} {a : RoomAction} (h : RoomLawful Q s f C now signer c a) (ha : roomDeal now c.deal a = some c.deal) :
+theorem RoomLawful.alone {now : Turn} {a : RoomAction} (h : RoomLawful Q s f C now signer c a) (ha : roomDeal now c.pool c.deal a = some c.deal) :
     Lawful Q s f C c (roomLaw now signer c a) := by
   intro m' f' P' t hf
   have := h m' f' P'
@@ -72,23 +72,31 @@ theorem rooms_enter {v : Nat → List UInt8} {a : RoomAction} {i : Nat} (t : Tab
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
     (no : a.tag = 31 → ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : (a.tag = 31 → ∃ c, DealDrew cs n c) → ∃ c : RoomCells, v = c.values ∧ c.Fits (enactedEffect a) ∧
-      ∀ f' ≤ f + 1376, RoomLawful Q s f' C (turnOf i) signer c a) :
-    Enter prog ctx 205 ⟨C.toU256 :: a.tag.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: (turnOf i).toNat.toU256 ::
+      (a.tag = 31 → ∀ D, DealDrew cs n D → D.pool = c.pool) ∧ ∀ f' ≤ f + 1536, RoomLawful Q s f' C (turnOf i) signer c a) :
+    Enter prog ctx 211 ⟨C.toU256 :: a.tag.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: (turnOf i).toNat.toU256 ::
       (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have back {c : RoomCells} {f' : Nat} (h : RoomLawful Q s f' C (turnOf i) signer c a) :
-      RoomLawful (Then prog ctx t_0808_c205 Q) (ret :: s) f' C (turnOf i) signer c a := fun m' f'' P' t' h' => by
+      RoomLawful (Then prog ctx t_0826_c211 Q) (ret :: s) f' C (turnOf i) signer c a := fun m' f'' P' t' h' => by
     steps_mem []
     exact h m' f'' P' t' h'
   by_cases h31 : a.tag = 31
   · cases a <;> simp only [RoomAction.tag, Nat.reduceEqDiff] at h31
-    steps_mem [code 205, RoomAction.tag]
-    refine readDeals_enter hq rfl hk once t.free (by omega) (no rfl) fun M c' hd _ g => ?_
-    obtain ⟨c, rfl, hc, hQ⟩ := hQ fun _ => ⟨c', hd⟩
+    steps_mem [code 211, RoomAction.tag]
+    refine round_enter t.free (by omega) fun M0 g0 _ => ?_
     steps_mem []
-    exact enacts_enter (t.grown g) hx ha hc.hash hc.effect h (fun p hp => hc.apart p _ hp rfl) (by omega) (back (hQ _ (Nat.le_refl _)))
-  · obtain ⟨c, rfl, hc, hQ⟩ := hQ fun h => absurd h h31
-    have back' (ha : roomDeal (turnOf i) c.deal a = some c.deal) := (back (hQ _ (Nat.le_add_right f _))).alone ha
-    cases a <;> steps_mem [code 205, RoomAction.tag]
+    refine readDeals_enter hq rfl hk once g0.free (by omega) (no rfl) fun M c' hd o g => ?_
+    obtain ⟨c, rfl, hc, pool, hQ⟩ := hQ fun _ => ⟨c', hd⟩
+    have p := pool rfl c' hd
+    have hr := o.pool
+    have e : M.wordAt (f + 128 + 32) = (f + 128 + 1088).toU256 := o.head 1 (by simp)
+    rw [p] at hr
+    have low := t.low
+    steps_mem [e]
+    exact enacts_enter ((t.grown g0).grown g).extend hx ha hc.hash hc.effect h (fun p hp => hc.apart p _ hp rfl) (fun q hq => hd.bounded.2 q (p ▸ hq)) hr.extend (by omega) (by omega) (by omega)
+      (back (hQ _ (by omega)))
+  · obtain ⟨c, rfl, hc, -, hQ⟩ := hQ fun h => absurd h h31
+    have back' (ha : roomDeal (turnOf i) c.pool c.deal a = some c.deal) := (back (hQ _ (Nat.le_add_right f _))).alone ha
+    cases a <;> steps_mem [code 211, RoomAction.tag]
     case openRoom => exact open_enter t hx ha h (by omega) (back' rfl)
     case setRole => exact setRole_enter t hx hc.hash h (by omega) (back' rfl)
     case propose => exact propose_enter t hx ha hc.hash h (by omega) (back' rfl)

@@ -84,7 +84,7 @@ theorem entry_bytes {α : Type} [Encodable α] (o : Option α) : entryCellValue 
 
 /-- **What the cells of a room action hold in a state** is what the contract calls their values. -/
 theorem room_values {st : LedgerAction} {a : RoomAction} (ha : st.action = .room a) (es : ExtendedState) :
-    ∀ t ∈ admissionCells st, 15 ≤ t.kindIndex → (t.kindIndex ≤ 18 ∨ t.kindIndex = 25 ∧ a.tag = 31) ∧
+    ∀ t ∈ admissionCells st, 15 ≤ t.kindIndex → (t.kindIndex ≤ 18 ∨ (t.kindIndex = 22 ∨ t.kindIndex = 25) ∧ a.tag = 31) ∧
       getCellValue es t = ⟨((roomCellsOf es.governance es.deals st.signer a).values (t.kindIndex - 15)).toArray⟩ := by
   intro t ht hk
   simp only [admissionCells, ha, Action.writeCells, Action.readCells] at ht
@@ -111,14 +111,15 @@ theorem room_unnamed {st : LedgerAction} {a : RoomAction} (ha : st.action = .roo
       cases x <;> simp [RoomAction.writeCells, RoomAction.readCells, CellTag.kindIndex, roomCellsOf, RoomCells.values, cellBytes] at h ⊢
     | _ => simp [RoomAction.writeCells, RoomAction.readCells, CellTag.kindIndex, roomCellsOf, RoomCells.values, cellBytes] at h ⊢
   | m + 4 =>
-    simp only [RoomCells.values]
-    split
-    · next hm =>
-      subst hm
-      cases a with
-      | enact room k x => cases x <;> first | rfl | exact absurd rfl (h (.deal (treasuryOf room, k)) (by simp [RoomAction.writeCells]))
-      | _ => rfl
-    · rfl
+    show (if m = 3 then cellBytes (roomCellsOf g ds st.signer a).pool else if m = 6 then cellBytes (roomCellsOf g ds st.signer a).deal else []) = []
+    cases a with
+    | enact room k x =>
+      cases x with
+      | deal t =>
+        rw [ite_eq_right fun e => h (.juryPool t.pool) (by simp [RoomAction.writeCells, RoomAction.readCells]) (by rw [e]; rfl),
+          ite_eq_right fun e => h (.deal (treasuryOf room, k)) (by simp [RoomAction.writeCells]) (by rw [e]; rfl)]
+      | _ => split <;> [rfl; (split <;> rfl)]
+    | _ => split <;> [rfl; (split <;> rfl)]
 
 /-! ### Deals -/
 
@@ -523,7 +524,7 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
     exact ⟨⟨hV, hold⟩, fun _ => no_state O hi (by omega) fun hc => let ⟨c', h⟩ := (takes_canon h22 _ c).2 hc; hs c' h⟩
   · intro hV hs hd
     obtain ⟨es, he, sound, hv⟩ := state_of O hb fun i hi h15 => by
-      obtain h18 | ⟨h25, h31⟩ := kinds hi h15
+      obtain h18 | ⟨h22, h31⟩ := kinds hi h15
       · have := hs i hi (by rwa [O.kind hi]) (by rw [O.kind hi]; omega)
         rw [O.kind hi] at this
         exact (stored_canon h15 h18 _).1 this
@@ -532,7 +533,7 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
         rw [O.kind hi] at ht
         exact (takes_canon (by omega) _ c1).1 ⟨c2, ht⟩
     refine ⟨roomCellsOf es.governance es.deals st.signer a, O.values hv (fun t ht h => (room_values ha es t ht h).2) fun m => room_unnamed ha _ _,
-      room_fits sound _ _ ?_, ?_⟩
+      room_fits sound _ _ ?_, fun h31 D hD => ?_, ?_⟩
     · intro room k x hx p hp
       have hm : CellTag.proposal room k ∈ admissionCells st := by
         rw [admissionCells, ha, hx]; cases x <;> simp [Action.writeCells, RoomAction.writeCells]
@@ -541,9 +542,39 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
       rw [e] at h1
       refine hc room k x hx p ((e ▸ O.value i hi).trans (congrArg some ?_))
       rw [← h1, ← hp]; rfl
+    · -- What the cells tell of the pool is what the state holds.
+      let R := roomCellsOf es.governance es.deals st.signer a
+      have same (m : Nat) (h : m = 7 ∨ m = 10) : DealCells.values ⟨R.pool, none, none, R.deal, none⟩ m = R.values m := by
+        obtain rfl | rfl := h <;> rfl
+      have kind {i : Nat} (hi : i < n) (h22 : 22 ≤ (u i).kindIndex) : (u i).kindIndex = 22 ∨ (u i).kindIndex = 25 := by
+        obtain h | h := kinds hi (by omega) <;> omega
+      refine congrArg DealCells.pool (hD.told (D := ⟨R.pool, none, none, R.deal, none⟩) (fun i hi h22 => ?_) (fun i hi => ?_) ?_ fun m hm hne => ?_)
+      · rw [O.kind hi] at h22 ⊢
+        rw [same _ (by have := kind hi h22; omega)]
+        exact bytes_inj ((hv i hi (by omega)).symm.trans (room_values ha es _ (O.mem i hi) (by omega)).2)
+      · rw [O.kind hi]
+        by_cases h22 : 22 ≤ (u i).kindIndex
+        · have := kind hi h22; omega
+        · omega
+      · constructor
+        all_goals
+          cases a with
+          | enact _ _ x => cases x <;> intro x hx <;> first | exact sound (.deal _) x hx | exact sound (.juryPool _) x hx | exact nomatch hx
+          | _ => intro x hx; exact nomatch hx
+      · by_cases h : m = 7 ∨ m = 10
+        · rw [same _ h]
+          refine room_unnamed ha _ _ fun t ht => ?_
+          obtain ⟨i, hi, rfl⟩ := O.all t ht
+          rw [← O.kind hi]; exact hne i hi
+        · show DealCells.values _ m = []
+          unfold DealCells.values
+          split <;> first | rfl | omega
     · intro ok _ hok hl
+      have h2 := deal_cells (now := turnOf position) (signer := st.signer) (g := es.governance) (ds := es.deals) a
+      have some2 := congrArg Option.isSome h2
+      rw [Option.isSome_map, Option.isSome_map] at some2
       refine ⟨True, ok, inferInstance, inferInstance, _, rfl, hl, iff_of_true trivial ⟨hV, hold⟩, fun _ hB => ⟨?_, fun t ht h15 => ?_⟩⟩
-      · rw [hok, recordsApply, ha, ← apply_cells, ← deal_cells (g := es.governance), Option.isSome_map, Option.isSome_map]
+      · rw [hok, recordsApply, ha, ← apply_cells, ← some2, Option.isSome_map]
         simp only [he hB, Option.some.injEq, exists_eq_left']
       · have k := (room_values ha { es with
           governance := (a.apply (turnOf position) st.signer es.governance).getD es.governance
@@ -552,14 +583,24 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
             roomCellsOf ((a.apply (turnOf position) st.signer es.governance).getD es.governance)
               ((nextDeals (turnOf position) (.room a) st.signer es.deals).getD es.deals) st.signer a := by
           have h1 := apply_cells (now := turnOf position) (signer := st.signer) (g := es.governance) (ds := es.deals) a
-          have h2 := deal_cells (now := turnOf position) (signer := st.signer) (g := es.governance) (ds := es.deals) a
-          rw [roomAfter, ← h1, ← h2]
-          cases a.apply (turnOf position) st.signer es.governance <;> cases nextDeals (turnOf position) (.room a) st.signer es.deals <;>
-            rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> rfl
+          rw [roomAfter, ← h1]
+          cases hn : nextDeals (turnOf position) (.room a) st.signer es.deals with
+          | none =>
+            rw [hn] at h2
+            rw [Option.map_eq_none_iff.1 h2.symm]
+            cases a.apply (turnOf position) st.signer es.governance <;> rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> rfl
+          | some ds =>
+            rw [hn] at h2
+            obtain ⟨d, hd, hp⟩ := Option.map_eq_some_iff.1 h2.symm
+            obtain ⟨hp, rfl⟩ := Prod.mk.inj hp
+            rw [hd]
+            cases a.apply (turnOf position) st.signer es.governance <;> rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> first
+              | rfl
+              | exact congrArg (RoomCells.mk none none _ none · _) (congrArg Prod.fst hp)
         rw [e, ← k.2]
         have h18 := k.1
         cases t with
-        | room | role | proposal | vote | deal => simp only [derivedCellValue, he hB, ha, nextGovernance, Option.map_some, getCellValue]
+        | room | role | proposal | vote | juryPool | deal => simp only [derivedCellValue, he hB, ha, nextGovernance, Option.map_some, getCellValue]
         | _ => simp [CellTag.kindIndex] at h15 h18
 
 /-- **A deal action, from the call to the answer.** -/
@@ -590,7 +631,7 @@ theorem deal_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
   refine deal_run h hv hn hpos rfl (ha ▸ hf) (fun hd => ?_) hh (fun i hi => ⟨(cs i).1.1.toNat, by have := small hi; omega, eq_word rfl⟩) hlen
     (fun i hi i' hi' e => ?_) ?_ ?_ (fun hV => kept_unfit (by rwa [ha])) (fun c hd => ?_) ?_
   · rw [ha] at hf
-    cases a <;> first | exact hf | exact ⟨hd.1, hd.2⟩ | exact ⟨hf.1, hd⟩
+    cases a <;> first | exact hf | exact hd | exact ⟨hf.1, hd⟩
   · rw [O.kind hi, O.kind (by omega)] at e
     rw [O.kind hi]
     exact Nat.lt_of_not_le fun hk => O.apart i hi i' hi' (deals_once (.inr ⟨a, ha⟩) (O.mem i hi) (O.mem i' (by omega)) e hk)

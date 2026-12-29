@@ -112,14 +112,13 @@ library RoomFields {
         if (kind == 27) return "uub";
         if (kind == 29) return "uuc";
         if (kind <= 31) return "uu";
-        if (kind == 35) return "ull";
+        if (kind == 35) return "uul";
         if (kind == 37) return "uhuuuuullul";
-        if (kind == 39) return "uuumhum";
+        if (kind == 39) return "uumhum";
         if (kind == 40) return "uuubuuuusum";
-        if (kind == 41) return "uuuum";
-        if (kind == 42) return "uuuuuummm";
-        // setPlace and accept.
-        return "uuu";
+        if (kind == 41) return "uuum";
+        if (kind == 42) return "uuuuummm";
+        return kind == 38 ? bytes("uu") : bytes("uuu");
     }
 
     /// @notice Whether a room action of this kind ends in an effect.

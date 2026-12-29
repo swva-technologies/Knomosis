@@ -48,11 +48,11 @@ theorem amount_made {v : Nat} (hf : Free m p) (hp : p + 96 < 2 ^ 64) (hv : v < 2
 /-- **An amount's value**, made in free memory. -/
 theorem amount_enter {v : Nat} (hf : Free m f) (hp : f + 128 < 2 ^ 64) (hv : v < 2 ^ 256)
     (hQ : ∀ M, Grown m M f (f + 96) → Held M (f + 96) f (encodeAmount v) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 286 ⟨v.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 290 ⟨v.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨M, e, g, h⟩ := amount_made hf (by omega) hv
   have r65 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 65) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-  steps_mem [code 286, reverse_enter, hf.ptr, r65]
+  steps_mem [code 290, reverse_enter, hf.ptr, r65]
   exact e ▸ hQ M g h
 
 /-- **A string made in free memory**: its length, its bytes, and the new start of free memory. -/
@@ -109,13 +109,13 @@ theorem Pieces.extend (P : Pieces m M f f' ps) (hf : Free m f) : Pieces m (M.ext
 /-- One more number. -/
 theorem Pieces.number {v : Nat} (P : Pieces m M f f' ps) (hf : Free m f) (ht : f' + 128 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ M', Pieces m M' f (f' + 64) (ps ++ [(f', num v)]) → Q (.returned ⟨f'.toU256 :: s, M'⟩)) :
-    Enter prog ctx 228 ⟨v.toU256 :: ret :: s, M.extend a k⟩ Q :=
+    Enter prog ctx 229 ⟨v.toU256 :: ret :: s, M.extend a k⟩ Q :=
   made_enter P.grown.free.extend.free ht hv fun _ g h => hQ _ ((P.extend hf).next hf g h)
 
 /-- One more amount. -/
 theorem Pieces.amount {v : Nat} (P : Pieces m M f f' ps) (hf : Free m f) (ht : f' + 128 < 2 ^ 64) (hv : v < 2 ^ 256)
     (hQ : ∀ M', Pieces m M' f (f' + 96) (ps ++ [(f', encodeAmount v)]) → Q (.returned ⟨f'.toU256 :: s, M'⟩)) :
-    Enter prog ctx 286 ⟨v.toU256 :: ret :: s, M.extend a k⟩ Q :=
+    Enter prog ctx 290 ⟨v.toU256 :: ret :: s, M.extend a k⟩ Q :=
   amount_enter P.grown.free.extend.free ht hv fun _ g h => hQ _ ((P.extend hf).next hf g h)
 
 end Knomosis.StepLaws

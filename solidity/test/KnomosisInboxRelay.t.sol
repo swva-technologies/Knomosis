@@ -181,6 +181,7 @@ contract KnomosisInboxRelayTest is InboxTestBase {
         assertEq(got.sharing, 0);
 
         // The holder's own come last, in what is left.
+        _drawFor(2);
         _goto(3535);
         KnomosisInbox.Relay memory c = _relay(3, 1024);
         _goto(c.turn * 30 + 1);

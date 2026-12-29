@@ -67,38 +67,39 @@ def offerWord (o : Option Amount) : Nat := o.elim 0 (· + 1)
 
 /-- A round.  Where nothing is decided, the word of when it was may hold any `u`: nobody reads it. -/
 def roundWords (u : Nat) : Option JuryRound → List Nat
-  | none => [0, 0, 0, 0, 0, 0, 0]
-  | some r => [1, r.start.toNat, r.places.toNat, r.forPayer.toNat, r.forPayee.toNat, r.decided.elim u (·.1.toNat),
+  | none => [0, 0, 0, 0, 0, 0]
+  | some r => [1, r.start.toNat, r.forPayer.toNat, r.forPayee.toNat, r.decided.elim u (·.1.toNat),
       r.decided.elim 0 (sideWord ·.2)]
 
 /-- A deal, its rounds at `q₁` and `q₂`. -/
 def dealWords (q₁ q₂ : Nat) : Option Deal → List Nat
-  | none => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, q₁, q₂, 0]
+  | none => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, q₁, q₂, 0]
   | some d => [d.terms.resource.toNat, d.terms.payer.toNat, d.terms.agent.toNat, d.terms.payee.toNat, d.terms.pool.toNat, d.terms.amount,
-      d.terms.fallback, d.terms.last.toNat, d.terms.minPay, flagWord d.accepted, offerWord d.byPayer, offerWord d.byPayee, d.offered.toNat,
-      q₁, q₂, d.appeal.elim 0 (·.2.toNat)]
+      d.terms.fallback, d.terms.last.toNat, d.terms.minPay, d.opened.toNat, d.places.toNat, flagWord d.accepted, offerWord d.byPayer, offerWord d.byPayee,
+      d.offered.toNat, q₁, q₂, d.appeal.elim 0 (·.2.toNat)]
 
 /-- A pool. -/
 def poolWords : Option JuryPool → List Nat
-  | none => [0, 0, 0, 0, 0]
-  | some q => [q.keeper.toNat, q.places.toNat, q.maxDeal, q.maxOpen, q.opened]
+  | none => [0, 0, 0, 0]
+  | some q => [q.keeper.toNat, q.places.toNat, q.resource.toNat, q.maxDeal]
 
 /-- A place. -/
 def placeWords : Option Place → List Nat
-  | none => [0, 0, 0, 0]
-  | some l => [l.actor.toNat, l.since.toNat, flagWord l.left.isSome, l.left.elim 0 (·.toNat)]
+  | none => [0, 0, 0, 0, 0, 0]
+  | some l => [l.actor.toNat, l.since.toNat, flagWord l.left.isSome, l.left.elim 0 (·.toNat), flagWord l.removed.isSome,
+      l.removed.elim 0 (·.toNat)]
 
-/-- There are 7. -/
-theorem roundWords_length {u : Nat} (r : Option JuryRound) : (roundWords u r).length = 7 := by cases r <;> rfl
+/-- There are 6. -/
+theorem roundWords_length {u : Nat} (r : Option JuryRound) : (roundWords u r).length = 6 := by cases r <;> rfl
 
-/-- There are 16. -/
-theorem dealWords_length {q₁ q₂ : Nat} (d : Option Deal) : (dealWords q₁ q₂ d).length = 16 := by cases d <;> rfl
-
-/-- There are 5. -/
-theorem poolWords_length (q : Option JuryPool) : (poolWords q).length = 5 := by cases q <;> rfl
+/-- There are 18. -/
+theorem dealWords_length {q₁ q₂ : Nat} (d : Option Deal) : (dealWords q₁ q₂ d).length = 18 := by cases d <;> rfl
 
 /-- There are 4. -/
-theorem placeWords_length (l : Option Place) : (placeWords l).length = 4 := by cases l <;> rfl
+theorem poolWords_length (q : Option JuryPool) : (poolWords q).length = 4 := by cases q <;> rfl
+
+/-- There are 6. -/
+theorem placeWords_length (l : Option Place) : (placeWords l).length = 6 := by cases l <;> rfl
 
 /-- **A deal in memory**, with its two rounds. -/
 structure DealAt (m : Memory) (o q₁ q₂ : Nat) (d : Option Deal) : Prop where
@@ -112,21 +113,21 @@ structure DealAt (m : Memory) (o q₁ q₂ : Nat) (d : Option Deal) : Prop where
 /-- **What a step opens of the deals**, in memory from `o` on. -/
 structure OpenedAt (m : Memory) (o : Nat) (c : DealCells) : Prop where
   /-- Where each is. -/
-  head : Row m o [o + 128, o + 1088, o + 1248, c.count.elim 0 (·.toNat)]
+  head : Row m o [o + 128, o + 1088, o + 1216, c.count.elim 0 (·.toNat)]
   /-- The deal. -/
-  deal : DealAt m (o + 128) (o + 640) (o + 864) c.deal
+  deal : DealAt m (o + 128) (o + 704) (o + 896) c.deal
   /-- The pool. -/
   pool : Row m (o + 1088) (poolWords c.pool)
   /-- The place. -/
-  place : Row m (o + 1248) (placeWords c.place)
+  place : Row m (o + 1216) (placeWords c.place)
 
 /-- It stays when its bytes do. -/
-theorem DealAt.same {o q₁ q₂ : Nat} {d : Option Deal} (h : DealAt m o q₁ q₂ d) (h0 : Same m m' o 512) (h1 : Same m m' q₁ 224)
-    (h2 : Same m m' q₂ 224) : DealAt m' o q₁ q₂ d :=
+theorem DealAt.same {o q₁ q₂ : Nat} {d : Option Deal} (h : DealAt m o q₁ q₂ d) (h0 : Same m m' o 576) (h1 : Same m m' q₁ 192)
+    (h2 : Same m m' q₂ 192) : DealAt m' o q₁ q₂ d :=
   ⟨h.own.same (by rwa [dealWords_length]), h.first.imp fun _ h => h.same (by rwa [roundWords_length]), h.appeal.imp fun _ h => h.same (by rwa [roundWords_length])⟩
 
 /-- It stays when its bytes do. -/
-theorem OpenedAt.same {o : Nat} {c : DealCells} (h : OpenedAt m o c) (hs : Same m m' o 1376) : OpenedAt m' o c :=
+theorem OpenedAt.same {o : Nat} {c : DealCells} (h : OpenedAt m o c) (hs : Same m m' o 1408) : OpenedAt m' o c :=
   ⟨h.head.same (hs.part (by omega) (by simp)),
     h.deal.same (hs.part (by omega) (by omega)) (hs.part (by omega) (by omega)) (hs.part (by omega) (by omega)),
     h.pool.same (hs.part (by omega) (by rw [poolWords_length]; omega)), h.place.same (hs.part (by omega) (by rw [placeWords_length]))⟩
@@ -182,38 +183,40 @@ theorem offer_length (x : Option Amount) : (Codec.offer.encode x).length = 33 :=
 
 /-- **A deal's fields in their places.** -/
 theorem deal_place {d : Deal} (h : d.terms.text.size = 32) : xs = Encodable.encode d ↔
-    Has xs 0 (Encodable.encode d.terms) ∧ Has xs 194 (Encodable.encode d.accepted) ∧ Has xs 203 (Codec.offer.encode d.byPayer) ∧
-      Has xs 236 (Codec.offer.encode d.byPayee) ∧ Has xs 269 (Encodable.encode d.offered) ∧ Has xs 278 (Encodable.encode d.first) ∧
-      Has xs (278 + (Encodable.encode d.first).length) (Encodable.encode (d.appeal.map (·.1))) ∧
-      Has xs (278 + (Encodable.encode d.first).length + (Encodable.encode (d.appeal.map (·.1))).length)
+    Has xs 0 (Encodable.encode d.terms) ∧ Has xs 194 (Encodable.encode d.opened) ∧ Has xs 203 (Encodable.encode d.places) ∧
+      Has xs 212 (Encodable.encode d.accepted) ∧ Has xs 221 (Codec.offer.encode d.byPayer) ∧
+      Has xs 254 (Codec.offer.encode d.byPayee) ∧ Has xs 287 (Encodable.encode d.offered) ∧ Has xs 296 (Encodable.encode d.first) ∧
+      Has xs (296 + (Encodable.encode d.first).length) (Encodable.encode (d.appeal.map (·.1))) ∧
+      Has xs (296 + (Encodable.encode d.first).length + (Encodable.encode (d.appeal.map (·.1))).length)
         (d.appeal.elim [] fun x => Encodable.encode x.2) ∧
-      278 + (Encodable.encode d.first).length + (Encodable.encode (d.appeal.map (·.1))).length +
+      296 + (Encodable.encode d.first).length + (Encodable.encode (d.appeal.map (·.1))).length +
         (d.appeal.elim [] fun x => Encodable.encode x.2).length = xs.length := by
-  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.accepted ++ (Codec.offer.encode d.byPayer ++ (Codec.offer.encode d.byPayee ++
-    (Encodable.encode d.offered ++ (Encodable.encode d.first ++ Encodable.encode d.appeal))))) := rfl
+  have e : Encodable.encode d = Encodable.encode d.terms ++ (Encodable.encode d.opened ++ (Encodable.encode d.places ++ (Encodable.encode d.accepted ++
+    (Codec.offer.encode d.byPayer ++ (Codec.offer.encode d.byPayee ++ (Encodable.encode d.offered ++ (Encodable.encode d.first ++
+      Encodable.encode d.appeal))))))) := rfl
   rw [has_all, e, appeal_bytes]
   simp only [has_both, terms_length h, flag_length, offer_length, number_length, List.length_append, Nat.zero_add, Nat.reduceAdd, ← Nat.add_assoc,
     and_assoc]
 
 /-- A pool's fields in their places. -/
 theorem juryPool_place {q : JuryPool} : JuryPool.fieldsBounded q ∧ xs = Encodable.encode q ↔ Tagged xs 0 0 8 q.keeper.toNat ∧ Tagged xs 9 0 8 q.places.toNat ∧
-    Small xs 18 q.maxDeal ∧ Small xs 51 q.maxOpen ∧ Small xs 84 q.opened ∧ 117 = xs.length := by
-  have e : Encodable.encode q = Encodable.encode q.keeper ++ (Encodable.encode q.places ++ (encodeAmount q.maxDeal ++
-    (encodeAmount q.maxOpen ++ encodeAmount q.opened))) := rfl
+    Tagged xs 18 0 8 q.resource.toNat ∧ Small xs 27 q.maxDeal ∧ 60 = xs.length := by
+  have e : Encodable.encode q = Encodable.encode q.keeper ++ (Encodable.encode q.places ++ (Encodable.encode q.resource ++ encodeAmount q.maxDeal)) := rfl
   rw [has_all, e]
   simp only [number_iff, small_iff, has_both, amount_length, number_length, List.length_append, Nat.zero_add, Nat.reduceAdd, JuryPool.fieldsBounded]
   tauto
 
 /-- A place's. -/
 theorem place_place {l : Place} : xs = Encodable.encode l ↔ Tagged xs 0 0 8 l.actor.toNat ∧ Tagged xs 9 0 8 l.since.toNat ∧
-    Has xs 18 (Encodable.encode l.left) ∧ 18 + (Encodable.encode l.left).length = xs.length := by
-  have e : Encodable.encode l = Encodable.encode l.actor ++ (Encodable.encode l.since ++ Encodable.encode l.left) := rfl
+    Has xs 18 (Encodable.encode l.left) ∧ Has xs (18 + (Encodable.encode l.left).length) (Encodable.encode l.removed) ∧
+    18 + (Encodable.encode l.left).length + (Encodable.encode l.removed).length = xs.length := by
+  have e : Encodable.encode l = Encodable.encode l.actor ++ (Encodable.encode l.since ++ (Encodable.encode l.left ++ Encodable.encode l.removed)) := rfl
   rw [has_all, e]
   simp only [number_iff, has_both, number_length, List.length_append, Nat.zero_add, Nat.reduceAdd, ← Nat.add_assoc, and_assoc]
 
 /-- The length of a round. -/
-theorem jury_length (r : Option JuryRound) : (Encodable.encode r).length = 9 ∨ (Encodable.encode r).length = 54 ∨ (Encodable.encode r).length = 72 := by
-  obtain _ | ⟨_, _, _, _, _ | ⟨_, _⟩⟩ := r
+theorem jury_length (r : Option JuryRound) : (Encodable.encode r).length = 9 ∨ (Encodable.encode r).length = 45 ∨ (Encodable.encode r).length = 63 := by
+  obtain _ | ⟨_, _, _, _ | ⟨_, _⟩⟩ := r
   · exact .inl rfl
   · exact .inr (.inl rfl)
   · exact .inr (.inr rfl)

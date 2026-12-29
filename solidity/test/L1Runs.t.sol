@@ -18,6 +18,7 @@ import {L1Root} from "src/lib/L1Root.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
 import {BlobFee} from "./utils/BlobFee.sol";
+import {L1Blocks} from "./utils/L1Blocks.sol";
 import {ClaimRunner} from "./utils/ClaimRunner.sol";
 import {TwoSeats} from "./utils/InboxTestBase.sol";
 import {SlotSigner} from "./utils/SlotSigner.sol";
@@ -30,7 +31,7 @@ import {SlotSigner} from "./utils/SlotSigner.sol";
 ///         recorded.
 /// @dev    The hash of a blob is that of its slots, which the action source
 ///         gets whole.
-contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee {
+contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee, L1Blocks {
     struct Deployment {
         bytes policyTable;
         bytes32 deploymentId;
@@ -101,7 +102,6 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee {
             Signature memory s = c.signatures[i];
             _signSlot(c.data, s.slot, s.secret, uint64(s.nonce), deploymentId);
         }
-        vm.prevrandao(c.random);
         vm.fee(c.baseFee);
         if (c.kind == 2 || c.kind == 3) _setBlobBaseFee(c.blobBaseFee);
         bytes32[] memory blobs = new bytes32[](c.kind == 2 || c.kind == 3 ? 1 : 0);
@@ -110,12 +110,13 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee {
         vm.recordLogs();
         vm.deal(c.caller, 1_000_000 ether);
         uint256 value = c.kind < 3 ? 1_000 ether : 0;
+        bytes memory call = _calldata(c);
         vm.prank(c.caller);
-        (ok,) = address(real).call{value: value}(_calldata(c));
+        (ok,) = address(real).call{value: value}(call);
         if (ok) _keepLogs(c.data);
     }
 
-    function _calldata(InboxCall memory c) private view returns (bytes memory) {
+    function _calldata(InboxCall memory c) private returns (bytes memory) {
         uint256[] memory n = c.numbers;
         if (c.kind == 0) return abi.encodeCall(real.enqueue, (c.data, n[0]));
         if (c.kind == 1) {
@@ -125,7 +126,13 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee {
         }
         if (c.kind == 2) return abi.encodeCall(real.relay, (n[0], n[1]));
         if (c.kind == 3) return abi.encodeCall(real.post, (n[0], n[1]));
-        return abi.encodeCall(real.draw, ());
+        return abi.encodeCall(real.draw, (_drawingHeader(c.random)));
+    }
+
+    /// L1 has the block that draws in this period, whether it is there yet or not.
+    function _drawingHeader(uint256 random) private returns (bytes memory) {
+        uint256 period = (vm.getBlockNumber() - start) / ClaimClock.PERIOD_BLOCKS;
+        return _headerOf(start + ClaimClock.drawBlock(period), random);
     }
 
     function _keepLogs(bytes memory data) private {

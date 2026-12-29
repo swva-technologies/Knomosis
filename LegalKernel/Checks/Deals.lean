@@ -34,16 +34,15 @@ inductive DealCheck
   | poolExists (there : Bool)
   /-- The place exists. -/
   | placeExists (there : Bool)
-  /-- The signer keeps the pool, or has the place. -/
-  | keeperOrJuror (you keeper juror : ActorId)
-  /-- The juror has not left the place yet. -/
-  | notLeftYet (left : Bool)
+  /-- The signer has the place and has not left it, or keeps the pool and has
+      not removed its juror. -/
+  | leaveOrRemove (you juror keeper : ActorId) (left removed : Bool)
   /-- The signer keeps the pool. -/
   | keeper (you keeper : ActorId)
   /-- The place has a number after it. -/
   | placeNumber (place : UInt64)
-  /-- The place is the next new one, or one that nobody can still sit from. -/
-  | placeFree (place next now : UInt64) (left : Option Turn)
+  /-- The place is the next new one. -/
+  | nextPlace (place next : UInt64)
   /-- The signer pays by the terms. -/
   | youPay (you payer : ActorId)
   /-- The deal has the payer's next number. -/
@@ -74,10 +73,10 @@ inductive DealCheck
   | notAccepted (accepted : Bool)
   /-- The payee has accepted. -/
   | accepted (accepted : Bool)
+  /-- The deal is in the pool's money. -/
+  | poolMoney (resource pools : ResourceId)
   /-- The deal is not too large for the pool. -/
   | poolTakes (amount most : Amount)
-  /-- The pool's open deals leave room for it. -/
-  | poolHasRoom (opened amount most : Amount)
   /-- The signer acts for a side. -/
   | yourDeal (side : Bool)
   /-- The deal has no result yet. -/
@@ -104,14 +103,16 @@ inductive DealCheck
   | seatOpen (seat : UInt64) (seats : Nat)
   /-- The jury has votes left. -/
   | votesLeft (cast size : Nat)
-  /-- The pool had places when the jury was called. -/
+  /-- The pool had places when the deal was opened. -/
   | somePlaces (places : UInt64)
   /-- The place is the one drawn for the seat. -/
   | drawnPlace (place : UInt64) (drawn : Nat)
   /-- The signer has the place. -/
   | yourPlace (you juror : ActorId)
   /-- The juror had been in the pool for long enough. -/
-  | joinedEarly (since start : Turn)
+  | joinedEarly (since opened : Turn)
+  /-- The keeper had not removed the juror when the deal was opened. -/
+  | notRemovedBefore (opened : Turn) (removed : Option Turn)
   /-- The juror had not left when the jury was called. -/
   | notLeftBefore (start : Turn) (left : Option Turn)
   /-- The juror is nobody of the deal. -/
@@ -140,12 +141,10 @@ inductive DealCheck
 def DealCheck.holds : DealCheck → Bool
   | .newPool taken | .newDeal taken => !taken
   | .poolExists there | .placeExists there | .dealExists there => there
-  | .keeperOrJuror you holder juror => you = holder || you = juror
-  | .notLeftYet left => !left
+  | .leaveOrRemove you juror holder left removed => (you = juror && !left) || (you = holder && !removed)
   | .keeper you holder => you = holder
   | .placeNumber place => place.toNat + 1 < 2 ^ 64
-  | .placeFree place next now left =>
-    place = next || left.any fun l => l.toNat + juryTurns + dayTurns ≤ now.toNat
+  | .nextPlace place next => place = next
   | .youPay you payer => you = payer
   | .nextNumber number next => number = next
   | .roomForNumber number => number.toNat + 1 < 2 ^ 64
@@ -160,7 +159,7 @@ def DealCheck.holds : DealCheck → Bool
   | .notAccepted done => !done
   | .accepted done => done
   | .poolTakes amount most => amount ≤ most
-  | .poolHasRoom opened amount most => opened + amount ≤ most
+  | .poolMoney resource pools => resource = pools
   | .yourDeal side => side
   | .notEnded ended => !ended
   | .firstOffer offered => !offered
@@ -176,7 +175,8 @@ def DealCheck.holds : DealCheck → Bool
   | .somePlaces places => places ≠ 0
   | .drawnPlace place place' => place' = place.toNat
   | .yourPlace you juror => juror = you
-  | .joinedEarly since start => since.toNat + standingTurns ≤ start.toNat
+  | .joinedEarly since opened => since.toNat + standingTurns ≤ opened.toNat
+  | .notRemovedBefore opened removed => removed.all (opened ≤ ·)
   | .notLeftBefore start left => left.all (start < ·)
   | .notInvolved involved => !involved
   | .notVoted voted => !voted
@@ -194,19 +194,17 @@ def DealCheck.said : DealCheck → Said
   | .newPool _ => ⟨"newPool", "No jury pool may have this number yet.", []⟩
   | .poolExists _ => ⟨"poolExists", "The jury pool must exist.", []⟩
   | .placeExists _ => ⟨"placeExists", "The juror's place must exist in the pool.", []⟩
-  | .keeperOrJuror y k j =>
-    ⟨"keeperOrJuror", "You must be the pool's keeper, or the juror who has this place.",
-      [("your account", y.toNat), ("the keeper", k.toNat), ("the juror", j.toNat)]⟩
-  | .notLeftYet _ => ⟨"notLeftYet", "The juror must not be marked as gone already.", []⟩
+  | .leaveOrRemove y j k _ _ =>
+    ⟨"leaveOrRemove", "One of these must be true: you are the juror who has this place, and you have not left it already; or you are the pool's keeper, and the keeper has not removed this juror already.",
+      [("your account", y.toNat), ("the juror", j.toNat), ("the keeper", k.toNat)]⟩
   | .keeper y k =>
     ⟨"keeper", "You must be the pool's keeper.", [("your account", y.toNat), ("the keeper", k.toNat)]⟩
   | .placeNumber p =>
     ⟨"placeNumber", "The place's number must be below 18446744073709551615 (one less than 2 to the power of 64).",
       [("the place", p.toNat)]⟩
-  | .placeFree p n now l =>
-    ⟨"placeFree", "The place must be the pool's next new one, or one whose juror was marked as gone 1920 turns ago or earlier (8 days).",
-      [("the place", p.toNat), ("the next new place", n.toNat), ("the turn now", now.toNat),
-       ("the turn its juror was marked as gone in", l.map (·.toNat))]⟩
+  | .nextPlace p n =>
+    ⟨"nextPlace", "The place must be the pool's next new one. The first is 0, and no place is ever given again.",
+      [("the place", p.toNat), ("the next new place", n.toNat)]⟩
   | .youPay y p =>
     ⟨"youPay", "You must be the payer in the deal's terms.", [("your account", y.toNat), ("the payer", p.toNat)]⟩
   | .nextNumber n x =>
@@ -243,9 +241,9 @@ def DealCheck.said : DealCheck → Said
   | .poolTakes a m =>
     ⟨"poolTakes", "The deal's amount must be no more than the largest deal the pool takes.",
       [("the amount", a), ("the largest deal the pool takes", m)]⟩
-  | .poolHasRoom o a m =>
-    ⟨"poolHasRoom", "The amounts of the pool's open deals and of this one, added up, must be no more than the pool allows.",
-      [("the amounts of the open deals", o), ("this deal's amount", a), ("what the pool allows", m)]⟩
+  | .poolMoney r p =>
+    ⟨"poolMoney", "The deal must be in the kind of money that the pool takes.",
+      [("the deal's kind", r.toNat), ("the pool's kind", p.toNat)]⟩
   | .yourDeal _ => ⟨"yourDeal", "You must be the payee, or the one who acts for the payer.", []⟩
   | .notEnded _ => ⟨"notEnded", "The deal must not have a final result yet.", []⟩
   | .firstOffer _ => ⟨"firstOffer", "Your side must not have made an offer already.", []⟩
@@ -262,7 +260,7 @@ def DealCheck.said : DealCheck → Said
   | .notAppealedPast _ _ =>
     ⟨"notAppealedPast", "If somebody has appealed, you must vote in the appeal's jury, not in the first one.", []⟩
   | .rightPay n d =>
-    ⟨"rightPay", "The pay must be exactly what a juror gets in this deal.",
+    ⟨"rightPay", "The pay must be exactly what a juror of this jury gets.",
       [("the pay you named", n), ("a juror's pay", d)]⟩
   | .rightPeriod n d =>
     ⟨"rightPeriod", "You must name the period whose draw picked this jury.",
@@ -276,19 +274,22 @@ def DealCheck.said : DealCheck → Said
   | .votesLeft c s =>
     ⟨"votesLeft", "The jury must not have all its votes yet.", [("votes cast", c), ("the jury's size", s)]⟩
   | .somePlaces p =>
-    ⟨"somePlaces", "The pool must have had at least one place when the jury was called.", [("places then", p.toNat)]⟩
+    ⟨"somePlaces", "The pool must have had at least one place when the deal was opened.", [("places then", p.toNat)]⟩
   | .drawnPlace p d =>
     ⟨"drawnPlace", "The place must be the one that was drawn for this seat.",
       [("the place you named", p.toNat), ("the place that was drawn", d)]⟩
   | .yourPlace y j =>
     ⟨"yourPlace", "You must be the juror who has the place.", [("your account", y.toNat), ("the juror", j.toNat)]⟩
   | .joinedEarly s t =>
-    ⟨"joinedEarly", "You must have got your place at least 28 days (6720 turns) before the jury was called.",
-      [("the turn you got it in", s.toNat), ("the turn the jury was called in", t.toNat)]⟩
+    ⟨"joinedEarly", "You must have got your place at least 28 days (6720 turns) before the deal was opened.",
+      [("the turn you got it in", s.toNat), ("the turn the deal was opened in", t.toNat)]⟩
+  | .notRemovedBefore o r =>
+    ⟨"notRemovedBefore", "If the pool's keeper removed you, that must have been in the turn the deal was opened in, or later.",
+      [("the turn the deal was opened in", o.toNat), ("the turn you were removed in", r.map (·.toNat))]⟩
   | .notLeftBefore s l =>
-    ⟨"notLeftBefore", "If you were marked as gone, that must have been in a later turn than the one the jury was called in. The same turn is too early.",
+    ⟨"notLeftBefore", "If you have left your place, that must have been in a later turn than the one the jury was called in. The same turn is too early.",
       [("the turn the jury was called in", s.toNat),
-       ("the turn you were marked as gone in", l.map (·.toNat))]⟩
+       ("the turn you left in", l.map (·.toNat))]⟩
   | .notInvolved _ =>
     ⟨"notInvolved", "You must not be the payer, the payee, or the one who acts for the payer.", []⟩
   | .notVoted _ => ⟨"notVoted", "You must not have voted in this deal already, in either jury.", []⟩
@@ -296,8 +297,8 @@ def DealCheck.said : DealCheck → Said
   | .youLost _ => ⟨"youLost", "The first jury must have decided against your side.", []⟩
   | .notAppealed _ => ⟨"notAppealed", "Nobody may have appealed already.", []⟩
   | .rightBond n d =>
-    ⟨"rightBond", "The bond must be exactly the pay of seven jurors.",
-      [("the bond you named", n), ("the pay of seven jurors", d)]⟩
+    ⟨"rightBond", "The bond must be exactly seven times the pay of a juror of the first jury.",
+      [("the bond you named", n), ("seven times that pay", d)]⟩
   | .canEnd _ =>
     ⟨"canEnd", "One of these must be true: the deal has a final result, or no jury has been called and you give in for your side.", []⟩
   | .rightPayee n p =>
@@ -313,9 +314,7 @@ def DealCheck.said : DealCheck → Said
 /-- The nearest values that would pass, where the signer or time can bring
     them about. -/
 def DealCheck.near : DealCheck → Option DealCheck
-  | .placeFree _ next now none => some (.placeFree next next now none)
-  | .placeFree place next _ (some left) =>
-    some (.placeFree place next (left + .ofNat (juryTurns + dayTurns)) (some left))
+  | .nextPlace _ next => some (.nextPlace next next)
   | .nextNumber _ next => some (.nextNumber next next)
   | .someAmount _ => some (.someAmount 1)
   | .fallbackWithin _ amount => some (.fallbackWithin amount amount)
@@ -341,18 +340,21 @@ def DealCheck.answer (c : DealCheck) : Answer := .of holds said near c
 def openDealChecks (now : Turn) (s : DealState) (number : UInt64) (t : DealTerms) : List DealCheck :=
   [.twoSides t.payer t.agent t.payee, .notTheCourt t.payer t.agent t.payee, .someAmount t.amount,
    .fallbackWithin t.fallback t.amount, .juryPay t.minPay t.amount, .beforeLast now t.last,
-   .newDeal (s.deal? (t.payer, number)).isSome]
+   .newDeal (s.deal? (t.payer, number)).isSome, .poolExists (s.pool? t.pool).isSome] ++
+    match s.pool? t.pool with
+    | some p => [.poolMoney t.resource p.resource, .poolTakes t.amount p.maxDeal]
+    | none => []
 
 /-- What a vote must satisfy once the deal, the round and the place are there. -/
 def ballotChecks (now : Turn) (signer : ActorId) (deal : DealId) (d : Deal) (r : JuryRound) (m : Place)
     (voted onAppeal : Bool) (pool : PoolId) (seat place period random : UInt64) (resource : ResourceId)
     (pay : Amount) : List DealCheck :=
   [.samePool pool d.terms.pool, .notEnded (d.result now).isSome, .notAppealedPast onAppeal d.appeal.isSome,
-   .sameResource resource d.terms.resource, .rightPay pay d.pay, .rightPeriod period r.drawPeriod,
+   .sameResource resource d.terms.resource, .rightPay pay (d.jurorPay onAppeal), .rightPeriod period r.drawPeriod,
    .drawn now (r.drawPeriod * drawTurns), .seatOpen seat (r.seats onAppeal now),
-   .votesLeft r.cast (jurySize onAppeal), .somePlaces r.places,
-   .drawnPlace place (pick random deal onAppeal seat % r.places.toNat), .yourPlace signer m.actor,
-   .joinedEarly m.since r.start, .notLeftBefore r.start m.left,
+   .votesLeft r.cast (jurySize onAppeal), .somePlaces d.places,
+   .drawnPlace place (pick random deal onAppeal seat % d.places.toNat), .yourPlace signer m.actor,
+   .joinedEarly m.since d.opened, .notRemovedBefore d.opened m.removed, .notLeftBefore r.start m.left,
    .notInvolved ((d.sideOf signer).isSome || signer = d.terms.payer), .notVoted voted]
 
 /-- **What the law asks of the action.**  What can only be compared once a
@@ -363,28 +365,22 @@ def dealChecks (now : Turn) (signer : ActorId) (s : DealState) : DealAction → 
     if juror = 0 then
       [.poolExists (s.pool? pool).isSome, .placeExists (s.place? pool place).isSome] ++
         match s.pool? pool, s.place? pool place with
-        | some p, some m => [.keeperOrJuror signer p.keeper m.actor, .notLeftYet m.left.isSome]
+        | some p, some m => [.leaveOrRemove signer m.actor p.keeper m.left.isSome m.removed.isSome]
         | _, _ => []
     else
       .poolExists (s.pool? pool).isSome :: match s.pool? pool with
-        | some p => [.keeper signer p.keeper, .placeNumber place,
-            .placeFree place p.places now ((s.place? pool place).bind (·.left))]
+        | some p => [.keeper signer p.keeper, .nextPlace place p.places, .placeNumber place]
         | none => []
   | .openDeal number t =>
     [.youPay signer t.payer, .nextNumber number ((s.count? signer).getD 0), .roomForNumber number] ++
       openDealChecks now s number t
-  | .accept deal pool =>
-    [.dealExists (s.deal? deal).isSome, .poolExists (s.pool? pool).isSome] ++
-      match s.deal? deal, s.pool? pool with
-      | some d, some p => [.samePool pool d.terms.pool, .youArePaid signer d.terms.payee,
-          .notAccepted d.accepted, .beforeLast now d.terms.last, .poolTakes d.terms.amount p.maxDeal,
-          .poolHasRoom p.opened d.terms.amount p.maxOpen]
-      | _, _ => []
-  | .offer deal pool share _ resource deposit =>
-    [.dealExists (s.deal? deal).isSome, .poolExists (s.pool? pool).isSome] ++
-      match s.deal? deal with
+  | .accept deal => .dealExists (s.deal? deal).isSome :: match s.deal? deal with
+      | some d => [.youArePaid signer d.terms.payee, .notAccepted d.accepted, .beforeLast now d.terms.last]
+      | none => []
+  | .offer deal share _ resource deposit =>
+    .dealExists (s.deal? deal).isSome :: match s.deal? deal with
       | some d => .yourDeal (d.sideOf signer).isSome :: match d.sideOf signer with
-        | some side => [.samePool pool d.terms.pool, .accepted d.accepted, .notEnded (d.result now).isSome,
+        | some side => [.accepted d.accepted, .notEnded (d.result now).isSome,
             .firstOffer (d.offer side).isSome, .shareWithin share d.terms.amount,
             .sameResource resource d.terms.resource,
             .rightDeposit deposit (if side = .payee then d.terms.deposit else 0)]
@@ -398,32 +394,32 @@ def dealChecks (now : Turn) (signer : ActorId) (s : DealState) : DealAction → 
             seat place period random resource pay
         | _, _ => []
       | none => []
-  | .appeal deal pool resource bond =>
-    [.dealExists (s.deal? deal).isSome, .poolExists (s.pool? pool).isSome] ++
-      match s.deal? deal with
+  | .appeal deal resource bond =>
+    .dealExists (s.deal? deal).isSome :: match s.deal? deal with
       | some d => [.yourDeal (d.sideOf signer).isSome, .juryDecided (d.first.bind (·.decided)).isSome] ++
         match d.sideOf signer, d.first.bind (·.decided) with
-        | some side, some (_, winner) => [.samePool pool d.terms.pool, .youLost (side = winner.other),
+        | some side, some (_, winner) => [.youLost (side = winner.other),
             .notAppealed d.appeal.isSome, .notEnded (d.result now).isSome,
             .sameResource resource d.terms.resource, .rightBond bond d.bond]
         | _, _ => []
       | none => []
-  | .close deal pool resource payee appellant toPayer toPayee toAppellant =>
+  | .close deal resource payee appellant toPayer toPayee toAppellant =>
     .dealExists (s.deal? deal).isSome :: match s.deal? deal with
       | some d =>
         let res := (d.result now).or (if d.first = none then (d.sideOf signer).map d.giveUp else none)
         .canEnd res.isSome :: match res with
-        | some res => [.samePool pool d.terms.pool, .sameResource resource d.terms.resource,
+        | some res => [.sameResource resource d.terms.resource,
             .rightPayee payee d.terms.payee, .rightAppellant appellant d.appellant,
-            .rightParts toPayer (d.split res).1 toPayee (d.split res).2.1 toAppellant (d.split res).2.2] ++
-            if d.accepted then [.poolExists (s.pool? pool).isSome] else []
+            .rightParts toPayer (d.split res).1 toPayee (d.split res).2.1 toAppellant (d.split res).2.2]
         | none => []
       | none => []
 
 /-- A deal opens with these terms exactly when these hold. -/
 theorem openDealChecks_iff (now : Turn) (s : DealState) (number : UInt64) (t : DealTerms) :
     (s.openDeal now number t).isSome ↔ ∀ c ∈ openDealChecks now s number t, c.holds := by
-  simp [DealState.openDeal, guard_isSome, DealTerms.valid, openDealChecks, DealCheck.holds, and_assoc, and_left_comm]
+  cases hp : s.pool? t.pool <;>
+    simp [DealState.openDeal, guard_isSome, DealTerms.valid, openDealChecks, DealCheck.holds, hp, and_assoc,
+      and_left_comm]
 
 /-- **The list is the law**: a deal action applies exactly when every check on
     its list holds.  Strategy: by the action, and by which of the records it
@@ -431,43 +427,41 @@ theorem openDealChecks_iff (now : Turn) (s : DealState) (number : UInt64) (t : D
 theorem dealChecks_iff (now : Turn) (signer : ActorId) (s : DealState) (a : DealAction) :
     (a.apply now signer s).isSome ↔ ∀ c ∈ dealChecks now signer s a, c.holds := by
   cases a with
-  | openPool pool x y => simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome]
+  | openPool pool r x => simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome]
   | setPlace pool place juror =>
     by_cases hj : juror = 0 <;> cases hp : s.pool? pool <;> cases hm : s.place? pool place <;>
-      simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hj, hp, hm, Place.free]
+      simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hj, hp, hm]
+    split <;> simp_all [guard_isSome]
   | openDeal number t =>
     simp [DealAction.apply, dealChecks, guard_isSome, bind_some_isSome, openDealChecks_iff, or_imp, forall_and, and_assoc]
     simp [DealCheck.holds]
-  | accept deal pool =>
-    cases hd : s.deal? deal <;> cases hp : s.pool? pool <;>
-      simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd, hp]
-  | offer deal pool share file resource deposit =>
+  | accept deal =>
+    cases hd : s.deal? deal <;>
+      simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd]
+  | offer deal share file resource deposit =>
     cases hd : s.deal? deal with
     | none => simp [DealAction.apply, dealChecks, DealCheck.holds, hd]
     | some d =>
-      cases hs : d.sideOf signer <;> cases hp : s.pool? pool <;>
-        simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd, hp, hs]
+      cases hs : d.sideOf signer <;>
+        simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd, hs]
   | ballot deal pool onAppeal seat place period random choice resource pay =>
     cases hd : s.deal? deal with
     | none => simp [DealAction.apply, dealChecks, DealCheck.holds, hd]
     | some d =>
       cases hr : d.round onAppeal <;> cases hm : s.place? pool place <;>
         simp [DealAction.apply, dealChecks, ballotChecks, DealCheck.holds, guard_isSome, hd, hr, hm, Place.sits, and_assoc]
-  | appeal deal pool resource bond =>
+  | appeal deal resource bond =>
     cases hd : s.deal? deal with
     | none => simp [DealAction.apply, dealChecks, DealCheck.holds, hd]
     | some d =>
-      cases hs : d.sideOf signer <;> rcases hf : d.first with _ | ⟨_, _, _, _, _ | _⟩ <;>
-        cases hp : s.pool? pool <;>
-        simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd, hp, hs, hf]
-  | close deal pool resource payee appellant x y z =>
+      cases hs : d.sideOf signer <;> rcases hf : d.first with _ | ⟨_, _, _, _ | _⟩ <;>
+        simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd, hs, hf]
+  | close deal resource payee appellant x y z =>
     cases hd : s.deal? deal with
     | none => simp [DealAction.apply, dealChecks, DealCheck.holds, hd]
     | some d =>
       cases hr : (d.result now).or (if d.first = none then (d.sideOf signer).map d.giveUp else none) <;>
-        cases ha : d.accepted <;> cases hp : s.pool? pool <;>
-        have hp' : DealState.pool? ⟨s.pools, s.places, s.counts, s.deals.erase deal, s.ballots⟩ pool = _ := hp <;>
-        simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd, hp, hp', hr, ha, Prod.ext_iff, and_assoc]
+        simp [DealAction.apply, dealChecks, DealCheck.holds, guard_isSome, hd, hr, Prod.ext_iff, and_assoc]
 
 end Checks
 end LegalKernel

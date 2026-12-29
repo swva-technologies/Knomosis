@@ -379,6 +379,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | SQ | Every deposit runs, whoever has the turn | `Runtime.L1Inbox.deposit_runs` | `Runtime/ActionList.lean` |
 | DA | Every relayed batch runs, whoever has the turn | `Runtime.L1Inbox.relayed_included` | `Runtime/ActionList.lean` |
 | SQ | Only a turn's holder posts in it, once and in time | `Runtime.L1Inbox.posted_by_holder` | `Runtime/ActionList.lean` |
+| JL | Nobody chooses the random number | `Runtime.L1Inbox.draw_from_fixed_block` | `Runtime/ActionList.lean` |
 | SQ | A poster gets no more than was charged | `Runtime.L1Inbox.poster_pay_le_charges` | `Runtime/PosterPay.lean` |
 | SQ | A poster gets its cost and a tenth, no more | `Runtime.L1Inbox.poster_pay_le_cost_plus_margin` | `Runtime/PosterPay.lean` |
 | SQ | Nobody pays more than they signed for | `Runtime.charge_le_signed_max` | `Runtime/SignedLimits.lean` |
@@ -399,8 +400,9 @@ The Genesis Plan promises a small set of type-level guarantees
 | JL | A final result stays | `Deals.Deal.result_final` | `Deals/Book.lean` |
 | JL | The loser pays the jury | `Deals.Deal.loser_pays` | `Deals/Book.lean` |
 | JL | The court holds the money of every open deal | `Runtime.court_holds_what_it_owes` | `Runtime/DealReachable.lean` |
-| JL | Anyone can close a deal 18 days after its last turn | `Runtime.deal_always_closes` | `Runtime/DealReachable.lean` |
+| JL | Anyone can close a deal 24 days after its last turn | `Runtime.deal_always_closes` | `Runtime/DealReachable.lean` |
 | JL | A deal pays exactly what is held for it | `Runtime.close_pays_what_is_held` | `Runtime/DealReachable.lean` |
+| JL | Who may judge a deal is fixed when it is opened | `Runtime.jury_fixed_at_opening` | `Runtime/DealReachable.lean` |
 | JL | Only a drawn juror votes, and never in its own case | `Runtime.juror_is_drawn` | `Runtime/DealReachable.lean` |
 | JL | A juror votes once in a deal | `Runtime.juror_votes_once` | `Runtime/DealReachable.lean` |
 | JL | A jury's count is the ballots cast | `Runtime.tally_is_ballots` | `Runtime/DealReachable.lean` |
@@ -437,7 +439,7 @@ TCB-tier property triggers the two-reviewer gate; any other needs one.
 | H, SC, SVC | One-step verifier over an SMT multiproof, which the L1 refuter runs | Complete; proved sound and complete; the two-party game is deleted (DG.1c) |
 | RH, GW | Rust host runtime; HTTP/JSON + SSE gateway | Complete; G2.1c submit pipelining frozen until M4 |
 | SB, AX | L2 AMM, which clears in swap rounds (SR); L1-AMM excision (the L2 pool is the one venue; `Action` 8–12, 17, 18, 21–25 and `Event` 5–7, 13–15, 18, 19, 21–23 are permanent holes) | Complete |
-| JL | Deals whose money the ledger holds, and drawn juries that decide them (`docs/planning/jury_design.md`) | Complete here; Licio's pages (JL.5) open |
+| JL | Deals whose money the ledger holds, and drawn juries that decide them (`docs/planning/jury_design.md`) | Complete here; Licio's duty day and points rule (JL.6b) open |
 | CA, EI | Chain-level bridge accounting; encoder injectivity | Complete; accounting over runtime traces is plan workstream CB |
 | GP, FQ | Gas pool, budgets, AMM; fair queuing | GP.10 ratification open |
 | AR | Audit remediation | In progress: 126 findings (audits 19 to 22): 104 closed, 13 superseded, 5 accepted, 4 open (1 critical, high or major), each open one owned by a plan unit; generated from `docs/audits/register.yaml` |
@@ -470,7 +472,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.71`) is the single build identifier,
+`lakefile.lean`, currently `0.14.72`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 

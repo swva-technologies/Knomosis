@@ -21,7 +21,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U
 
 /-- **The 8-byte field** after the first. -/
 theorem second_field {d ret : U256} {n : Nat} (h : BytesIn ctx d xs) (hx : Has xs 8 (uint64BE n).data.toList) (hn : n < 2 ^ 64) :
-    Enter prog ctx 277 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨n.toU256 :: s, m⟩) := by
+    Enter prog ctx 280 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨n.toU256 :: s, m⟩) := by
   have h1 := h.high
   have h2 := h.short
   have hl := hx.length (by simp [uint64BE])
@@ -32,11 +32,11 @@ theorem second_field {d ret : U256} {n : Nat} (h : BytesIn ctx d xs) (hx : Has x
   have hw := top_field h hx hn
   have ha : (Nat.toU256 8 + d).toNat = d.toNat + 8 := by
     rw [U256.toNat_add, toNat_word (by omega), Nat.lowBits_eq]; omega
-  steps [code 277, hg, ite_true, ha, hw]
+  steps [code 280, hg, ite_true, ha, hw]
 
 /-- **The 8-byte field** at the start. -/
 theorem first_field {d ret : U256} {n : Nat} (h : BytesIn ctx d xs) (hx : Has xs 0 (uint64BE n).data.toList) (hn : n < 2 ^ 64) :
-    Enter prog ctx 296 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨n.toU256 :: s, m⟩) := by
+    Enter prog ctx 301 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨n.toU256 :: s, m⟩) := by
   have h1 := h.high
   have h2 := h.short
   have hl := hx.length (by simp [uint64BE])
@@ -45,7 +45,7 @@ theorem first_field {d ret : U256} {n : Nat} (h : BytesIn ctx d xs) (hx : Has xs
     U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
   have hw := top_field h hx hn
   rw [Nat.add_zero] at hw
-  steps [code 296, hg, ite_true, hw]
+  steps [code 301, hg, ite_true, hw]
 
 /-- **The fields of an order.** -/
 structure OrderFields (xs : Bytes) (number source paid least : Nat) : Prop where
@@ -73,17 +73,17 @@ theorem order_begins {number source paid least C a orders : Nat} {now : UInt64} 
     (hP : m.wordAt (C + 128) = (P 4).toU256) (hP' : P 4 + 32 ≤ p) (hv : m.wordAt (P 4) = (v 4).length.toU256) (hvl : (v 4).length < 2 ^ 32)
     (no : ¬ (number = now.toNat ∧ source ≤ 1 ∧ signer ≠ 3) → Q (.returned ⟨Nat.toU256 0 :: s, m⟩))
     (go : number = now.toNat → source ≤ 1 → signer ≠ 3 → ∀ M, (∀ f, Free m f → Grown m M f f) → Like m M →
-      Enter prog ctx 136 ⟨yes (Stale v q now) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s, M⟩ Q) :
-    Enter prog ctx 192 ⟨C.toU256 :: p.toU256 :: orders.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
+      Enter prog ctx 138 ⟨yes (Stale v q now) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s, M⟩ Q) :
+    Enter prog ctx 198 ⟨C.toU256 :: p.toU256 :: orders.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
       (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have := q.number.toNat_lt; have := now.toNat_lt
-  have at50 {M q} : Ends prog ctx t_37ef_c136 ⟨q, M⟩ Q ↔ Enter prog ctx 136 ⟨q, M⟩ Q := (code 136).symm
-  steps_mem [code 192, second_field hx F.source hs, first_field hx F.number hn, low64, low64', ↓at50, yes_eq, yes_lt, yes_gt, zero_test, yes_not, yes_eq_zero,
-    sub_zero, hP, hv, hq, not_not, code 134, code 135]
+  have at50 {M q} : Ends prog ctx t_38b0_c138 ⟨q, M⟩ Q ↔ Enter prog ctx 138 ⟨q, M⟩ Q := (code 138).symm
+  steps_mem [code 198, second_field hx F.source hs, first_field hx F.number hn, low64, low64', ↓at50, yes_eq, yes_lt, yes_gt, zero_test, yes_not, yes_eq_zero,
+    sub_zero, hP, hv, hq, not_not, code 136, code 137]
   have ended (h1 : number = now.toNat) (h2 : ¬ 1 < source) (h3 : ¬ signer = 3) : (if (v 4).length = 0 then
-      Enter prog ctx 136 ⟨yes ((v 4).length = 0) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
+      Enter prog ctx 138 ⟨yes ((v 4).length = 0) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
         (m.extend (C + 128) 32).extend (P 4) 32⟩ Q
-      else Enter prog ctx 136 ⟨yes (q.number.toNat < now.toNat) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
+      else Enter prog ctx 138 ⟨yes (q.number.toNat < now.toNat) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
         ((m.extend (C + 128) 32).extend (P 4) 32).extend p 32⟩ Q) := by
     split
     · next h =>

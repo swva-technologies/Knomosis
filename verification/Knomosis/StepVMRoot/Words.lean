@@ -20,10 +20,10 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm
 
 /-- `SmtMultiVerifier.reverseBytes`. -/
-abbrev reverseFn : Nat := 171
+abbrev reverseFn : Nat := 174
 
 /-- `SmtMultiVerifier.msb`. -/
-abbrev msbFn : Nat := 173
+abbrev msbFn : Nat := 176
 
 /-- `reverseBytes` returns a word whose bits are its argument's, byte by byte from the other end. -/
 theorem reverse_exists (x : U256) : ∃ y : U256,

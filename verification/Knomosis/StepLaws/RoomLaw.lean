@@ -30,7 +30,9 @@ structure RoomCells where
   proposal : Option Proposal
   /-- The signer's vote. -/
   vote : Option Choice
-  /-- The deal that an enacted proposal opens. -/
+  /-- The jury pool of the deal that an enacted proposal opens. -/
+  pool : Option Deals.JuryPool
+  /-- That deal. -/
   deal : Option Deals.Deal
 
 /-- A cell's value: empty where it holds nothing. -/
@@ -38,23 +40,28 @@ def cellBytes {α : Type} [Encodable α] : Option α → List UInt8
   | none => []
   | some a => Encodable.encode a
 
-/-- The twelve values of the contract; a room action opens the first four, and the deal's cell. -/
+/-- The twelve values of the contract; a room action opens the first four, and the cells of a deal and its pool. -/
 def RoomCells.values (c : RoomCells) : Nat → List UInt8
   | 0 => cellBytes c.room
   | 1 => cellBytes c.role
   | 2 => cellBytes c.proposal
   | 3 => cellBytes c.vote
-  | i + 4 => if i = 6 then cellBytes c.deal else []
+  | i + 4 => if i = 3 then cellBytes c.pool else if i = 6 then cellBytes c.deal else []
 
-/-- **The deal that a room opens** with these terms, on the deal's cell (`nextDeals`). -/
-def openedDeal (now : Turn) (room : RoomId) (d : Option Deals.Deal) (terms : Deals.DealTerms) : Option Deals.Deal :=
-  if terms.payer = treasuryOf room ∧ terms.valid ∧ now < terms.last ∧ d = none then
-    some ⟨terms, false, none, none, 0, none, none⟩
-  else none
+/-- **A deal opened** with these terms, on its pool's cell and its own (`DealState.openDeal`). -/
+def begunDeal (now : Turn) (p : Option Deals.JuryPool) (d : Option Deals.Deal) (t : Deals.DealTerms) : Option Deals.Deal := do
+  let p ← p
+  guard (t.valid ∧ now < t.last ∧ d = none ∧ t.resource = p.resource ∧ t.amount ≤ p.maxDeal)
+  return ⟨t, now, p.places, false, none, none, 0, none, none⟩
+
+/-- **The deal that a room opens**, if it pays (`nextDeals`). -/
+def openedDeal (now : Turn) (room : RoomId) (p : Option Deals.JuryPool) (d : Option Deals.Deal) (terms : Deals.DealTerms) :
+    Option Deals.Deal :=
+  if terms.payer = treasuryOf room then begunDeal now p d terms else none
 
 /-- What a room action does to the deal's cell, if it may; only an enacted deal changes it. -/
-def roomDeal (now : Turn) (d : Option Deals.Deal) : RoomAction → Option (Option Deals.Deal)
-  | .enact room _ (.deal terms) => (openedDeal now room d terms).map some
+def roomDeal (now : Turn) (p : Option Deals.JuryPool) (d : Option Deals.Deal) : RoomAction → Option (Option Deals.Deal)
+  | .enact room _ (.deal terms) => (openedDeal now room p d terms).map some
   | _ => some d
 
 /-- **The law of a room action** (`RoomAction.apply`), on the cells that its step opens. -/
@@ -233,13 +240,13 @@ theorem lit_sub' {n k : Nat} (h : k < n) (hn : n < 2 ^ 256) : ~~~ Nat.toU256 k +
 /-- **A number's record**, made in free memory. -/
 theorem made_enter {f v : Nat} {ret : U256} (hf : Free m f) (hp : f + 128 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 64) → Held M (f + 64) f (num v) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 228 ⟨v.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 229 ⟨v.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨M, e, g, h⟩ := num_made hf (by omega) hv
   have r41 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   have hg : ¬ (Nat.toU256 v).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) ≠ 0 := by
     rw [ne_eq, not_not, gt_mask64, toNat_word (by omega)]; omega
-  steps_mem [code 228, reverse_enter, hf.ptr, r41]
+  steps_mem [code 229, reverse_enter, hf.ptr, r41]
   rw [ite_eq_left (not_not.1 hg)]
   exact e ▸ hQ M g h
 
@@ -272,9 +279,9 @@ theorem top_test {v : Nat} (hv : v < 2 ^ 64) : v.toU256.eqCheck (Nat.toU256 1 <<
 
 /-- **One more**, where a number has room for it. -/
 theorem succ_enter {v : Nat} {ret : U256} (hv : v + 1 < 2 ^ 64) :
-    Enter prog ctx 229 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
+    Enter prog ctx 230 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
   have hg : (Nat.toU256 (v + 1)).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = 0 := by
     rw [gt_mask64, toNat_word (by omega)]; omega
-  steps [code 229, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
+  steps [code 230, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
 
 end Knomosis.StepLaws

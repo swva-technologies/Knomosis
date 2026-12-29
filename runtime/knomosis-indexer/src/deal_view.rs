@@ -141,7 +141,7 @@ pub fn apply_deal_event(
                     effect: Effect::Deal(terms),
                 },
             ..
-        } => open(tx, *proposal, terms),
+        } => open(tx, turn_of(seq), *proposal, terms),
         _ => Ok(()),
     }
 }
@@ -155,43 +155,35 @@ fn apply(
     match *action {
         DealAction::OpenPool {
             pool,
+            resource,
             max_deal,
-            max_open,
         } => put_pool(
             tx,
             pool,
             &JuryPool {
                 keeper: signer,
                 places: 0,
+                resource,
                 max_deal,
-                max_open,
-                opened: 0,
             },
         ),
-        DealAction::SetPlace { pool, place, juror } => set_place(tx, now, pool, place, juror),
+        DealAction::SetPlace { pool, place, juror } => {
+            set_place(tx, now, signer, pool, place, juror)
+        }
         DealAction::Open { number, ref terms } => {
             let count = number.checked_add(1).ok_or(DealError::Range)?;
             tx.put(&deal_count_key(signer), &encode_count(count))?;
-            open(tx, number, terms)
+            open(tx, now, number, terms)
         }
-        DealAction::Accept { deal, pool } => {
+        DealAction::Accept { deal } => {
             let d = get_deal(tx, deal)?;
-            let mut p = get_pool(tx, pool)?;
-            p.opened = p
-                .opened
-                .checked_add(d.terms.amount)
-                .ok_or(DealError::Range)?;
-            put_pool(tx, pool, &p)?;
             let accepted = true;
             put_deal(tx, deal, &Deal { accepted, ..d })
         }
-        DealAction::Offer {
-            deal, pool, share, ..
-        } => {
+        DealAction::Offer { deal, share, .. } => {
             let d = get_deal(tx, deal)?;
             let side = d.side_of(signer).ok_or_else(|| no_deal(deal))?;
-            let places = get_pool(tx, pool)?.places;
-            put_deal(tx, deal, &d.after_offer(side, now, places, held(share)?))
+            put_deal(tx, deal, &d.after_offer(side, now, held(share)?))
         }
         DealAction::Ballot {
             deal,
@@ -210,61 +202,69 @@ fn apply(
             put_deal(tx, deal, &d)?;
             Ok(tx.put(&ballot_key(deal, signer), &encode_side(choice))?)
         }
-        DealAction::Appeal { deal, pool, .. } => {
+        DealAction::Appeal { deal, .. } => {
             let d = get_deal(tx, deal)?;
-            let places = get_pool(tx, pool)?.places;
-            let appeal = Some((JuryRound::begin(now, places), signer));
+            let appeal = Some((JuryRound::begin(now), signer));
             put_deal(tx, deal, &Deal { appeal, ..d })
         }
-        DealAction::Close { deal, pool, .. } => close(tx, deal, pool),
+        DealAction::Close { deal, .. } => close(tx, deal),
     }
 }
 
-/// Give a place to `juror`, or note that the one who has it leaves.
+/// Give a place to `juror`, or note that the one who has it leaves or is
+/// removed.
 fn set_place(
     tx: &mut dyn StorageTransaction,
     now: u64,
+    signer: ActorId,
     pool: PoolId,
     place: u64,
     juror: ActorId,
 ) -> Result<(), DealError> {
-    let mut p = get_pool(tx, pool)?;
     let given = if juror == 0 {
         let cell = tx.get(&place_key(pool, place))?;
         let had = decode_place(&cell.ok_or(DealError::NoPool(pool))?)?;
-        let left = Some(now);
-        Place { left, ..had }
+        let mark = Some(now);
+        if signer == had.actor && had.left.is_none() {
+            Place { left: mark, ..had }
+        } else {
+            Place {
+                removed: mark,
+                ..had
+            }
+        }
     } else {
-        p.places = p.places.max(place.checked_add(1).ok_or(DealError::Range)?);
-        put_pool(tx, pool, &p)?;
+        let places = place.checked_add(1).ok_or(DealError::Range)?;
+        let p = get_pool(tx, pool)?;
+        put_pool(tx, pool, &JuryPool { places, ..p })?;
         Place {
             actor: juror,
             since: now,
             left: None,
+            removed: None,
         }
     };
     Ok(tx.put(&place_key(pool, place), &encode_place(&given))?)
 }
 
-/// Open the deal `number` of its payer.
-fn open(tx: &mut dyn StorageTransaction, number: u64, terms: &Terms) -> Result<(), DealError> {
+/// Open the deal `number` of its payer, in turn `now`.
+fn open(
+    tx: &mut dyn StorageTransaction,
+    now: u64,
+    number: u64,
+    terms: &Terms,
+) -> Result<(), DealError> {
+    let places = get_pool(tx, terms.pool)?.places;
     let deal = (terms.payer, number);
     for account in [terms.payer, terms.agent, terms.payee] {
         tx.put(&party_key(account, deal), &[])?;
     }
-    put_deal(tx, deal, &Deal::open(*terms))
+    put_deal(tx, deal, &Deal::open(*terms, now, places))
 }
 
 /// Take a deal off the books.
-fn close(tx: &mut dyn StorageTransaction, deal: DealId, pool: PoolId) -> Result<(), DealError> {
-    let Deal {
-        terms, accepted, ..
-    } = get_deal(tx, deal)?;
-    if accepted {
-        let mut p = get_pool(tx, pool)?;
-        p.opened = p.opened.checked_sub(terms.amount).ok_or(DealError::Range)?;
-        put_pool(tx, pool, &p)?;
-    }
+fn close(tx: &mut dyn StorageTransaction, deal: DealId) -> Result<(), DealError> {
+    let Deal { terms, .. } = get_deal(tx, deal)?;
     for account in [terms.payer, terms.agent, terms.payee] {
         tx.delete(&party_key(account, deal))?;
     }
@@ -325,6 +325,12 @@ mod tests {
         min_pay: 2,
     };
 
+    const POOL: DealAction = DealAction::OpenPool {
+        pool: 9,
+        resource: 1,
+        max_deal: 3000,
+    };
+
     #[test]
     fn an_event_about_a_missing_record_is_refused() {
         let storage = SqliteStorage::open_in_memory().unwrap();
@@ -337,12 +343,11 @@ mod tests {
             juror: 0,
         };
         assert!(matches!(apply(1, place), Err(DealError::NoPool(9))));
-        let (deal, pool) = ((4, 0), 9);
-        let accept = DealAction::Accept { deal, pool };
+        let accept = DealAction::Accept { deal: (4, 0) };
         assert!(matches!(apply(5, accept), Err(DealError::NoDeal(4, 0))));
         let (number, terms) = (0, TERMS);
-        apply(4, DealAction::Open { number, terms }).unwrap();
-        assert!(matches!(apply(5, accept), Err(DealError::NoPool(9))));
+        let open = DealAction::Open { number, terms };
+        assert!(matches!(apply(4, open), Err(DealError::NoPool(9))));
     }
 
     #[test]
@@ -355,6 +360,7 @@ mod tests {
             let event = Event::Deal { signer: 4, action };
             apply_deal_event(&mut *tx, 1, &event).unwrap();
         };
+        apply(POOL);
         apply(open);
         tx.commit().unwrap();
         for account in [4, 5] {
@@ -363,7 +369,7 @@ mod tests {
             assert_eq!(parse_party_key(&listed[0].0), Some((4, 3)));
         }
         let mut tx = storage.transaction().unwrap();
-        super::close(&mut *tx, (4, 3), 9).unwrap();
+        super::close(&mut *tx, (4, 3)).unwrap();
         tx.commit().unwrap();
         assert_eq!(storage.scan(b"m/").unwrap(), []);
         assert_eq!(parse_party_key(&party_key(1, (2, 3))), Some((2, 3)));

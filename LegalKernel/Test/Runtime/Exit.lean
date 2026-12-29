@@ -112,8 +112,8 @@ def openDeals : TestCase := {
     -- Two votes are paid, 20 each.  The payer's offer is final a day later.
     assertEq [some 670, some 370, none] (paid ruledDeal 369) "a ruling that can be appealed"
     assertEq [some 690, some 350, none] (paid ruledDeal 370) "a final ruling"
-    let appealed := { ruledDeal with appeal := some (⟨200, 1, 0, 1, none⟩, 8) }
-    assertEq [some 670, some 370, some 120] (paid appealed 370) "an appeal without a result"
+    let appealed := { ruledDeal with appeal := some (⟨200, 0, 1, none⟩, 8) }
+    assertEq [some 670, some 370, some 131] (paid appealed 370) "an appeal without a result"
     let es := { dealGenesis with deals.deals := dealGenesis.deals.deals.insert (7, 0) accepted }
     for (deal, party, a, what) in [((7, 1), Deal.Party.payee, 8, "a deal that is not there"),
         ((7, 0), .payee, 7, "another party's account"), ((7, 0), .payer, 8, "the payer's")] do

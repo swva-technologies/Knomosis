@@ -75,7 +75,7 @@ theorem order_run {number paid least C a X Y f1 : Nat} {source : LegalKernel.Res
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode ({ q' with round := q'.round.payIn source paid } : Pool))) 5
         (Encodable.encode (⟨q'.round.payIn source paid, if (v 6).length = 0 then orders + 1 else orders⟩ : RoundRecord)))
         6 (Encodable.encode (⟨a + paid⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 192 ⟨C.toU256 :: p.toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
+    Enter prog ctx 198 ⟨C.toU256 :: p.toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
       (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have := t.low; have := t.high; have := t.free.low
   have := hq.low; have := hq.after; have := hq.high

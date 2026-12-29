@@ -32,7 +32,7 @@ theorem read_run (h : Question ctx k xs signed pos cs n room) (hv : ctx.value = 
     (unfit : ¬ (room ∧ E) → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
     (hQ : room ∧ E → (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → ∀ M f P, f ≤ 2 ^ 33 →
       Table M f 128 P (valuesOf cs n) →
-      Enter prog ctx 207 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) (yes True) [], M⟩ (Then prog ctx t_00b5_c0 Q)) :
+      Enter prog ctx 213 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) (yes True) [], M⟩ (Then prog ctx t_00b5_c0 Q)) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   refine entry_enter h hv hk R hE fun M f w hf t => ?_
   by_cases hr : room ∧ E
@@ -50,18 +50,18 @@ set_option maxRecDepth 8000 in
 /-- **After the last cell**, a room's law or a deal's has the word. -/
 theorem law_enter {signed : Nat} {ew : U256} {l : List U256} {m : Memory} (h : Question ctx k xs signed pos cs n room) (hk : k < 43) (hsw : ¬ (k = 33 ∨ k = 34)) (hpos : pos < 2 ^ 64) (hg : signed < 2 ^ 64)
     (rooms : k < 35 → ∀ (r : U256) (tail : List U256) (Q' : Res → Prop), (∀ z, Q (.reverted z) → Q' (.reverted z)) → (∀ j M, Q (.returned ⟨Nat.toU256 128 :: j :: ew :: l, M⟩) → Q' (.returned ⟨j :: tail, M⟩)) →
-      Enter prog ctx 205 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
+      Enter prog ctx 211 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
         (cellsAt xs.length).toU256 :: n.toU256 :: r :: tail, m⟩ Q')
     (deals : 35 ≤ k → ∀ (r : U256) (tail : List U256) (Q' : Res → Prop), (∀ z, Q (.reverted z) → Q' (.reverted z)) → (∀ j M, Q (.returned ⟨Nat.toU256 128 :: j :: ew :: l, M⟩) → Q' (.returned ⟨j :: tail, M⟩)) →
-      Enter prog ctx 204 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
+      Enter prog ctx 210 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
         (cellsAt xs.length).toU256 :: n.toU256 :: r :: tail, m⟩ Q') :
-    Enter prog ctx 207 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) ew l, m⟩ Q := by
+    Enter prog ctx 213 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) ew l, m⟩ Q := by
   have hs := h.short
   have hlt : (Nat.toU256 n).ltCheck (Nat.toU256 n) = 0 := by have := h.places; rw [lt_zero (by omega) (by omega)]
   have fields {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := string_enter (ctx := ctx) (m := M) (ret := r) (s := s')
     (Q := Q') (b := 132) (a := 164) (o := 256) hs h.fields (by omega) h.size h.inside
-  have at4 {q : St} : Ends prog ctx t_0568_c4 q Q ↔ Enter prog ctx 4 q Q := (code 4).symm
-  steps_mem [code 207, asked, hlt, byte_enter h.kind (by decide) (show k < 256 by omega)]
+  have at4 {q : St} : Ends prog ctx t_0586_c4 q Q ↔ Enter prog ctx 4 q Q := (code 4).symm
+  steps_mem [code 213, asked, hlt, byte_enter h.kind (by decide) (show k < 256 by omega)]
   refine isSwap_enter (by omega) ?_
   steps_mem [yes_isnt hsw]
   have kd {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := byte_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
@@ -98,7 +98,7 @@ theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs
     (unfit : ¬ room → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
     (hQ : room → (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → (a.tag = 31 → ∃ c, DealDrew cs n c) →
       ∃ c : RoomCells, valuesOf cs n = c.values ∧
-      c.Fits (enactedEffect a) ∧ ∀ (ok : Prop) [Decidable ok], (ok ↔ (roomLaw (turnOf pos) signer c a).isSome = true ∧ (roomDeal (turnOf pos) c.deal a).isSome = true) →
+      c.Fits (enactedEffect a) ∧ (a.tag = 31 → ∀ D, DealDrew cs n D → D.pool = c.pool) ∧ ∀ (ok : Prop) [Decidable ok], (ok ↔ (roomLaw (turnOf pos) signer c a).isSome = true ∧ (roomDeal (turnOf pos) c.pool c.deal a).isSome = true) →
         (reply True ok (roomAfter (turnOf pos) signer c a).values).length < 2 ^ 40 → Q (.finished (reply True ok (roomAfter (turnOf pos) signer c a).values))) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   have hk : a.tag < 33 := by cases a <;> simp [RoomAction.tag]
@@ -111,10 +111,10 @@ theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs
   · obtain ⟨j, h1, h2⟩ := hj i hi
     rw [h2, toNat_word (by omega)]; omega
   · exact fun hk i hi c h z => gone z (no' hr hk i hi c h z)
-  obtain ⟨c, hc, fit, hQ⟩ := hQ hr st hd
-  refine ⟨c, hc, fit, fun f' hf' M' f'' P' t' hf'' => back _ _ ?_⟩
+  obtain ⟨c, hc, fit, pool, hQ⟩ := hQ hr st hd
+  refine ⟨c, hc, fit, pool, fun f' hf' M' f'' P' t' hf'' => back _ _ ?_⟩
   rw [flag_of]
-  exact answer_enter (ok := (roomLaw (turnOf pos) signer c a).isSome = true ∧ (roomDeal (turnOf pos) c.deal a).isSome = true) t' (by omega)
+  exact answer_enter (ok := (roomLaw (turnOf pos) signer c a).isSome = true ∧ (roomDeal (turnOf pos) c.pool c.deal a).isSome = true) t' (by omega)
     (fun i hi => by have := (t'.held i hi).high; omega) (hQ _ Iff.rfl)
 
 set_option maxRecDepth 8000 in

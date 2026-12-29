@@ -2386,8 +2386,8 @@ amount, the jury pool that decides if they disagree, the last turn, and the
 split if nobody decides.  Most deals end when one side closes them in the
 other's favour.  Otherwise each side files one split, and three jurors pick
 one of the two.  The side they reject pays them a tenth of the gap between
-the offers, and may appeal once, to seven other jurors, on a bond of its own.
-A deal ends at most 18 days after its last turn, whatever anybody does.
+the offers, and may appeal once, to fifteen other jurors, on a bond of its own.
+A deal ends at most 24 days after its last turn, whatever anybody does.
 
 `ExtendedState.deals` holds the pools of jurors, their places, the open
 deals and the ballots.  Eight laws (`Action` 35 to 42) act on it, and a room
@@ -2395,11 +2395,18 @@ opens a deal that its treasury pays for by enacting a proposal.  The money is
 in the court's account (`courtActor`) throughout, which no key can be written for
 and nothing but these laws debits.
 
+Who may judge a deal is fixed when it is opened: the places its pool has
+then, less those whose juror joined less than four weeks before.  A place is
+one juror's for good, so the pool's keeper cannot change that afterwards.  The
+jurors drawn first have seven days to themselves, and then more seats open
+every half day, until ten days after the case began.
+
 A jury is drawn by what L1 draws for a period that begins after the
-case is complete.  The ledger does not hold L1's draws, so a ballot names the
+case is complete.  That is the randomness of one fixed block of the period
+before, which anybody may show the inbox, so nobody who knows it can change it.  The ledger does not hold L1's draws, so a ballot names the
 one that draws its juror, and an entry of L1's list whose ballot names a
 false one holds no action (`Runtime.ListEntry.drawn`).  The inbox keeps the
-draws of 32 periods beyond those a claim can still be about.
+draws of 48 periods beyond those a claim can still be about.
 
 The laws are `DealAction.apply` (`LegalKernel/Deals/Action.lean`), the
 encoding is `LegalKernel/Encoding/Deals.lean`, and `nextDeals` runs them
@@ -2407,18 +2414,21 @@ beside the budget charge, in the runtime and in the dispute verifier alike.
 The entries are cells of the state root (kinds 22 to 26), and an empty
 component has none.  On L1 the laws are `DealSteps.sol`.
 
-Nine theorems say what the sides and the jurors can count on
+Eleven theorems say what the sides and the jurors can count on
 (`LegalKernel/Deals/Book.lean`, `LegalKernel/Runtime/DealReachable.lean`):
 
   * A jury's result is one of the two offers (`ruling_is_an_offer`), the
     winner gets its share and its whole deposit (`loser_pays`), and a final
     result stays (`result_final`).
+  * Who may judge a deal is fixed when it is opened
+    (`jury_fixed_at_opening`), and the number that draws them is that of a
+    fixed block (`draw_from_fixed_block`, `LegalKernel/Runtime/ActionList.lean`).
   * Along every run of the runtime only the juror that was drawn votes, who
     is no side of the deal (`juror_is_drawn`), and once (`juror_votes_once`); a
     jury's count is the ballots cast (`tally_is_ballots`).
   * The court holds at least what all open deals hold (`court_holds_what_it_owes`),
     closing a deal pays exactly what is held for it
-    (`close_pays_what_is_held`), and anybody can close it from 18 days after
+    (`close_pays_what_is_held`), and anybody can close it from 24 days after
     its last turn (`deal_always_closes`).
 
 What is still trusted is who fills a pool with jurors
@@ -6240,6 +6250,7 @@ one-line summary, and a link to the amending discussion.
 | 1.79     | 2026-12-27 | **The ledger holds the money of deals, and juries decide them** (units JL.1 to JL.4 of the remediation plan; design in `docs/planning/jury_design.md`).  New §8.13: eight laws (`Action` 35 to 42), five kinds of cell (22 to 26), an effect that opens a room's deal, and an account without a key that holds the money.  A ballot names the L1 draw that picked its juror, and L1 keeps the draws of 160 periods, up from 128.  A closed chain pays out open deals.  `KnomosisStepLaws` is deployed on its own, because it and `KnomosisStepVMRoot` no longer fit in one block together.  `contract_correct` holds for the new bytes of both step contracts, and under the gas rules of EIP-8037 too. |
 | 1.80     | 2026-12-28 | **The Lex language is deleted, and an encoding is written once.**  No law of the ledger was written in Lex, nothing compared what a Lex law claimed with what it did, and it saw balances only.  Laws stay in Lean.  The encodings of rooms, swaps and deals are codecs (`LegalKernel/Encoding/Codec.lean`): one description gives the encoder, the decoder, the round trip, injectivity and the length bound.  No byte, root or L1 contract changes. |
 | 1.81     | 2026-12-28 | **The ledger says in English what it asks of an action** (unit LI.7 of the remediation plan).  Every check of an action has a name, the values it compares and one sentence, and `question_right` proves that the answer to "would this run now?" is what then happens (§15D.7).  The host's event listener and the gateway's `POST /v1/actions/check` pass the question on.  No law, byte, root or L1 contract changes. |
+| 1.82     | 2026-12-28 | **Nobody can choose a jury** (unit JL.6a of the remediation plan; `docs/planning/jury_design.md` section 12).  Who may judge a deal is fixed when it is opened (`jury_fixed_at_opening`), a place is one juror's for good, and the number that draws is that of one fixed L1 block, which the inbox checks by its header (`draw_from_fixed_block`).  Fifteen jurors decide an appeal, the jurors drawn first have seven days, and a deal ends within 24 days of its last turn.  A pool has one resource, and no limit on its open deals.  The inbox keeps 176 periods (§8.13). |
 
 ---
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity ^0.8.36;
 
+import {L1Blocks} from "./utils/L1Blocks.sol";
 import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
 import {stdStorage, StdStorage, Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
@@ -806,9 +807,14 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
 ///         inbox writes one word, over the posting of an earlier lap, so
 ///         this is the cost of every turn after the first lap.
 /// forge-config: default.isolate = false
-contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain, ISequencerSeats {
+contract BenchmarkGasV1_3InboxTest is
+    BenchmarkGasV1_3Base,
+    L1Blocks,
+    IKnomosisClaimChain,
+    ISequencerSeats
+{
     /// @dev Turns the inbox remembers before it writes over the first.
-    uint256 internal constant LAP = 160 * 60;
+    uint256 internal constant LAP = 176 * 60;
     uint256 internal constant SLOTS = 1024;
     address internal constant SEQUENCER = address(0xACE);
 
@@ -817,7 +823,6 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
     uint256 public constant closed = 0;
 
     function setUp() public {
-        vm.prevrandao(uint256(2));
         inbox = new KnomosisInbox(this, this, address(0));
         _reach(60);
         _withBlob();
@@ -825,7 +830,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
         inbox.post(60, SLOTS);
         inbox.enqueue(_transfer(), 100);
         inbox.relay(SLOTS, 100);
-        marker = 35;
+        marker = 51;
         _reach(60 + LAP);
     }
 
@@ -848,7 +853,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
     /// @dev Draw for the period of `turn`, then enter that turn.
     function _reach(uint256 turn) internal {
         vm.roll(inbox.START() + turn * 30 - 1000);
-        inbox.draw();
+        _drawNow(inbox, 2);
         vm.roll(inbox.START() + turn * 30 + 1);
     }
 
@@ -926,7 +931,7 @@ contract BenchmarkGasV1_3InboxTest is BenchmarkGasV1_3Base, IKnomosisClaimChain,
 ///         the records of an earlier lap.
 /// forge-config: default.isolate = false
 contract BenchmarkGasV1_3ClaimTest is BenchmarkGasV1_3Base, InboxTestBase {
-    uint256 internal constant LAP = 160;
+    uint256 internal constant LAP = 176;
     bytes32 internal constant ROOT = bytes32(uint256(2) << 248 | 77);
 
     uint256[2] internal bonds;

@@ -49,15 +49,15 @@ def roomFields : Governance.RoomAction → List Field
 
 /-- A deal action's. -/
 def dealFields : Deals.DealAction → List Field
-  | .openPool p x y => [.num p.toNat, .small x, .small y]
+  | .openPool p x y => [.num p.toNat, .num x.toNat, .small y]
   | .setPlace p i x => [.num p.toNat, .num i.toNat, .num x.toNat]
   | .openDeal n t => .num n.toNat :: termsFields t
-  | .accept x p => [.num x.1.toNat, .num x.2.toNat, .num p.toNat]
-  | .offer x p v h r e => [.num x.1.toNat, .num x.2.toNat, .num p.toNat, .amount v, .hash h.data.toList, .num r.toNat, .amount e]
+  | .accept x => [.num x.1.toNat, .num x.2.toNat]
+  | .offer x v h r e => [.num x.1.toNat, .num x.2.toNat, .amount v, .hash h.data.toList, .num r.toNat, .amount e]
   | .ballot x p b i j k z c r v => [.num x.1.toNat, .num x.2.toNat, .num p.toNat, .flag (if b then 1 else 0), .num i.toNat,
       .num j.toNat, .num k.toNat, .num z.toNat, .side c.ctorIdx, .num r.toNat, .amount v]
-  | .appeal x p r v => [.num x.1.toNat, .num x.2.toNat, .num p.toNat, .num r.toNat, .amount v]
-  | .close x p r y z u v w => [.num x.1.toNat, .num x.2.toNat, .num p.toNat, .num r.toNat, .num y.toNat, .num z.toNat,
+  | .appeal x r v => [.num x.1.toNat, .num x.2.toNat, .num r.toNat, .amount v]
+  | .close x r y z u v w => [.num x.1.toNat, .num x.2.toNat, .num r.toNat, .num y.toNat, .num z.toNat,
       .amount u, .amount v, .amount w]
 
 /-- The effect it holds. -/
@@ -230,18 +230,21 @@ theorem deal_ok {a : Deals.DealAction} (h : InWords (.deal a)) : ∀ f ∈ dealF
     simp only [dealFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, by show (if b then 1 else 0) < 2; split <;> decide, UInt64.toNat_lt _,
       UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, by show c.ctorIdx < 2; cases c <;> decide, UInt64.toNat_lt _, h⟩
-  | offer x p v h' r e =>
+  | offer x v h' r e =>
     simp only [dealFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, h.1, (Array.length_toList ..).trans h.2.1, UInt64.toNat_lt _, h.2.2⟩
+    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, h.1, (Array.length_toList ..).trans h.2.1, UInt64.toNat_lt _, h.2.2⟩
   | openPool p x y =>
     simp only [dealFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-    exact ⟨UInt64.toNat_lt _, h.1, h.2⟩
-  | close x p r y z u v w =>
+    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, h⟩
+  | close x r y z u v w =>
     simp only [dealFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, h.1, h.2.1, h.2.2⟩
-  | appeal x p r v =>
+    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, h.1, h.2.1, h.2.2⟩
+  | appeal x r v =>
     simp only [dealFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
-    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, h⟩
+    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, h⟩
+  | accept x =>
+    simp only [dealFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
+    exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _⟩
   | _ =>
     simp only [dealFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _⟩

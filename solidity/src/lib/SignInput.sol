@@ -249,7 +249,7 @@ library SignInput {
     function _dealTypeHash(uint8 kind) private pure returns (bytes32) {
         if (kind == 35) {
             return keccak256(
-                "OpenPool(uint64 pool,uint256 largestDeal,uint256 mostOpen,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                "OpenPool(uint64 pool,uint64 resource,uint256 largestDeal,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (kind == 36) {
@@ -264,12 +264,12 @@ library SignInput {
         }
         if (kind == 38) {
             return keccak256(
-                "AcceptDeal(uint64 payer,uint64 deal,uint64 pool,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                "AcceptDeal(uint64 payer,uint64 deal,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (kind == 39) {
             return keccak256(
-                "OfferSplit(uint64 payer,uint64 deal,uint64 pool,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                "OfferSplit(uint64 payer,uint64 deal,uint256 payeeShare,bytes file,uint64 resource,uint256 deposit,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         if (kind == 40) {
@@ -279,11 +279,11 @@ library SignInput {
         }
         if (kind == 41) {
             return keccak256(
-                "AppealRuling(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint256 bond,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                "AppealRuling(uint64 payer,uint64 deal,uint64 resource,uint256 bond,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         return keccak256(
-            "CloseDeal(uint64 payer,uint64 deal,uint64 pool,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            "CloseDeal(uint64 payer,uint64 deal,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
         );
     }
 

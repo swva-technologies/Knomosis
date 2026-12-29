@@ -50,7 +50,8 @@ HELD = {
     "solc": (
         "0.9.0",
         "the proofs in verification/ are about the bytes that 0.8.36 makes, and the bugs"
-        " fixed since do not touch our contracts; it moves with the next contract change",
+        " fixed since do not touch our contracts; it moves with GL.9, which redoes those"
+        " proofs",
     ),
 }
 

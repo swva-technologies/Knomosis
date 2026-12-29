@@ -477,7 +477,7 @@ theorem answer_enter (C : Called ctx x act pf d n tag st position queued relayed
     (hunits : fits ≠ 0 → budgetCreditTotal st.action < 2 ^ 64 ∧ st.terms.pay < 2 ^ 64)
     (hrec : fits ≠ 0 → ∀ t ∈ verifierWriteCells st (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)), 15 ≤ t.kindIndex →
       derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position [] t = some ⟨(rs (t.kindIndex - 15)).toArray⟩) :
-    Ends prog ctx t_1261_c168 ⟨f.toU256 :: x :: act ::
+    Ends prog ctx t_12d5_c171 ⟨f.toU256 :: x :: act ::
       (verifierWriteCells st (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag))).length.toU256 :: q.toU256 :: s, M⟩ Q := by
   have O := C.opening
   have hfree := hc.free
@@ -630,7 +630,7 @@ theorem whole_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : R
     · exact h.1
     · next hk => exact h.1.trans (iff_self_and.2 fun _ => no_limits hk)
   unfold AtPlan
-  refine plan_enter (Q := Then prog ctx t_1261_c168 Q) (cells := (frontierCells ctx (x + Nat.toU256 36) pf n tag st).map rawOf)
+  refine plan_enter (Q := Then prog ctx t_12d5_c171 Q) (cells := (frontierCells ctx (x + Nat.toU256 36) pf n tag st).map rawOf)
     (W := Checked st.action (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)))
     (R := kindOf st.action = 14 ∧ (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag) .bridgeNextWdId).bind decodeNatCellValue = none)
     (F := newBalances st.action st.signer) (Law := law)

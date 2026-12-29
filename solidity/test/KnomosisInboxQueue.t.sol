@@ -254,30 +254,15 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         assertTrue(inbox.hasBatch(0));
     }
 
-    /// Settling is what frees the ring, for entries as for draws.  An entry
-    /// may draw for the period after it, so that one's place must be free too.
+    /// Settling is what frees the ring, for entries as for draws.
     function test_no_entry_into_an_unsettled_periods_place() public {
         _enqueue(ann, _action(1));
-        _goto(127 * PERIOD - 3 * 30 + 1);
+        _goto(128 * PERIOD - 3 * 30 + 1);
         vm.expectRevert(KnomosisInbox.NoPlace.selector);
         inbox.quote(1, block.basefee);
-        _goto(127 * PERIOD - 3 * 30 - 4);
-        assertEq(_enqueue(ann, _action(1)).turn, 127 * 60 - 1);
-        assertEq(inbox.drawOf(127), 2, "the entry drew");
+        _goto(128 * PERIOD - 3 * 30 - 4);
+        assertEq(_enqueue(ann, _action(1)).turn, 128 * 60 - 1);
         assertTrue(inbox.hasBatch(0), "and period 0 is still there");
-    }
-
-    /// Nobody settled for so long that the next draw would take the marker's
-    /// place.  An entry that did it would stop the chain for good.
-    function test_an_entry_never_draws_over_the_period_at_the_marker() public {
-        _goto(127 * PERIOD);
-        vm.expectRevert(KnomosisInbox.NoPlace.selector);
-        inbox.enqueue(_action(1), ANY);
-        chain.settleEmpty();
-        vm.fee(0);
-        _enqueue(ann, _action(1));
-        assertEq(inbox.drawOf(128), 2);
-        assertFalse(inbox.hasBatch(1));
     }
 
     // --------------------------------------------------------- What it costs
@@ -369,16 +354,6 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         assertEq(inbox.reposted(0), 12 * DAY);
     }
 
-    /// The first inbox transaction of a period draws for the next.
-    function test_an_entry_draws() public {
-        vm.prevrandao(uint256(4));
-        _enqueue(ann, _action(1));
-        assertEq(inbox.drawOf(1), 4);
-        vm.prevrandao(uint256(6));
-        _enqueue(ann, _action(1));
-        assertEq(inbox.drawOf(1), 4);
-    }
-
     /// An entry one lap old never passes for one of the turn that has its
     /// place now.
     function test_an_old_entry_never_passes_for_a_new_one() public {
@@ -387,10 +362,10 @@ contract KnomosisInboxQueueTest is InboxTestBase {
         KnomosisInbox.Entry memory old = _enqueue(ann, _action(2));
         _post(119, 1);
         _claimAndSettle(1, 1);
-        _settleAndDraw(161);
-        uint256 later = old.turn + 160 * 60;
+        _settleAndDraw(177);
+        uint256 later = old.turn + 176 * 60;
         assertEq(inbox.slots(later), 0);
-        _goto(161 * PERIOD + 1);
+        _goto(177 * PERIOD + 1);
         KnomosisInbox.Entry memory e = _enqueue(ben, _action(3));
         assertEq(e.turn, later);
         vm.expectRevert(KnomosisInbox.Gone.selector);

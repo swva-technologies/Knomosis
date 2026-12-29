@@ -91,7 +91,7 @@ private theorem dealDatum_openDeal {now : Governance.Turn} {n : UInt64} {terms :
     (ht : t ≠ .deal (terms.payer, n)) : dealDatum s' t = dealDatum s t := by
   simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff,
     Option.pure_def, Option.some.injEq] at h
-  obtain ⟨_, _, rfl⟩ := h
+  obtain ⟨_, _, _, _, rfl⟩ := h
   cases t <;> first
     | rfl
     | exact congrArg _ (insert_ne _ _ (by simpa using ht))
@@ -116,29 +116,20 @@ theorem dealDatum_apply_of_not_written {now : Governance.Turn} {signer : ActorId
     simp only [DealAction.dealCells, List.mem_cons, List.not_mem_nil, or_false, not_or] at ht
     obtain ⟨_, _, h⟩ := h
     split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-    · obtain ⟨_, _, _, _, rfl⟩ := h
-      cases t <;> first
-        | rfl
-        | exact congrArg _ (insert_ne _ _ (by simpa using ht))
+    · obtain ⟨_, _, h⟩ := h
+      split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+      · subst h
+        cases t <;> first
+          | rfl
+          | exact congrArg _ (insert_ne _ _ (by simpa using ht))
+      · obtain ⟨_, _, rfl⟩ := h
+        cases t <;> first
+          | rfl
+          | exact congrArg _ (insert_ne _ _ (by simpa using ht))
     · obtain ⟨_, _, rfl⟩ := h
       cases t <;> first
         | rfl
         | exact congrArg _ (insert_ne _ _ (by simpa using ht))
-  case close deal pool _ _ _ _ _ _ =>
-    simp only [DealAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
-      Option.pure_def] at h
-    simp only [DealAction.dealCells, List.mem_cons, List.not_mem_nil, or_false, not_or] at ht
-    obtain ⟨_, _, _, _, _, _, h⟩ := h
-    split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-    · obtain ⟨_, _, rfl⟩ := h
-      cases t <;> first
-        | rfl
-        | exact congrArg _ (erase_ne _ (by simpa using ht))
-        | exact congrArg _ (insert_ne _ _ (by simpa using ht))
-    · subst h
-      cases t <;> first
-        | rfl
-        | exact congrArg _ (erase_ne _ (by simpa using ht))
   all_goals
     simp only [DealAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
       Option.pure_def, Option.some.injEq] at h
@@ -175,9 +166,11 @@ theorem dealDatum_apply_congr (now : Governance.Turn) (signer : ActorId) {s s' :
       CellDatum.dealCount.inj (h (.dealCount signer) (by simp [DealAction.dealCells]))
     have h_deal : s.deal? (terms.payer, n) = s'.deal? (terms.payer, n) :=
       CellDatum.deal.inj (h (.deal (terms.payer, n)) (by simp [DealAction.dealCells]))
+    have h_pool : s.pool? terms.pool = s'.pool? terms.pool :=
+      CellDatum.juryPool.inj (h (.juryPool terms.pool) (by simp [DealAction.readCells]))
     simp only [DealAction.dealCells, dealDatum, List.mem_cons, List.not_mem_nil, or_false,
       forall_eq_or_imp, forall_eq, DealAction.apply, DealState.openDeal]
-    rw [h_count, h_deal]
+    rw [h_count, h_deal, h_pool]
     simp [Option.map_bind, Function.comp_def, Option.bind_assoc]
   all_goals
     simp only [DealAction.dealCells, DealAction.readCells, dealDatum, List.cons_append,
@@ -185,7 +178,7 @@ theorem dealDatum_apply_congr (now : Governance.Turn) (signer : ActorId) {s s' :
       forall_eq_or_imp, forall_eq, CellDatum.juryPool.injEq, CellDatum.juryPlace.injEq,
       CellDatum.deal.injEq, CellDatum.ballot.injEq] at h ⊢
     simp [DealAction.apply, DealState.pool?, DealState.place?, DealState.deal?,
-      DealState.ballot?, h, Option.map_bind, Function.comp_def, apply_ite (Option.map _)]
+      DealState.ballot?, h, Option.map_bind, Function.comp_def]
 
 /-! ## The deals after any action -/
 
@@ -266,9 +259,11 @@ theorem nextDeals_congr (now : Governance.Turn) (a : Action) (signer : ActorId)
           exact dealDatum_openDeal h₁ (by simpa using hw)
         · have h_deal := h (.deal (terms.payer, n))
             (by simp [Action.writeCells, RoomAction.writeCells, h_payer])
+          have h_pool : s.pool? terms.pool = s'.pool? terms.pool := CellDatum.juryPool.inj <|
+            h (.juryPool terms.pool) (by simp [Action.readCells, RoomAction.readCells])
           rw [List.mem_singleton.mp ht]
           simp only [dealDatum, CellDatum.deal.injEq] at h_deal
-          simp [nextDeals, h_payer, DealState.openDeal, DealState.deal?, h_payer ▸ h_deal, dealDatum,
+          simp [nextDeals, h_payer, DealState.openDeal, DealState.deal?, h_payer ▸ h_deal, h_pool, dealDatum,
             Option.map_bind, Function.comp_def]
       · simp only [nextDeals, h_payer, ite_false]
         exact ⟨trivial, fun t ht => h t (List.mem_append_left _ ht)⟩

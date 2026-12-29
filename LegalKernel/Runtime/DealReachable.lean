@@ -21,13 +21,15 @@ Genesis Plan §8.13; remediation plan JL.2, statements in
 
 What every submission the runtime folds keeps, from a state without deals:
 
-* `deal_always_closes`: from 18 days after its last turn anyone can close a
+* `deal_always_closes`: from 24 days after its last turn anyone can close a
   deal, and the court has the money.
 * `close_pays_what_is_held`: a deal pays exactly what the court holds for
   it.
 * `deals_kept`: every deal is a good one, so that what `Deals/Book.lean` says
   of a good deal (`ruling_is_an_offer`, `loser_pays`, `result_final`) holds of
   each.
+* `jury_fixed_at_opening`: who may ever judge a deal is fixed when it is
+  opened.
 * `juror_is_drawn`: who may vote.  `ballot_names_l1_draw`
   (`Runtime/ActionList.lean`) adds that the draw is L1's.
 * `juror_votes_once`: no juror's ballot in a deal is logged twice.
@@ -266,32 +268,27 @@ private theorem held_le_court {es : ExtendedState} {idx : Nat} (h : CourtBooks e
   rw [ite_eq_left rfl] at this
   exact Nat.le_trans this (h.solvent _)
 
-/-- **Every deal ends.**  In any turn from 18 days after its last one, anyone
+/-- **Every deal ends.**  In any turn from 24 days after its last one, anyone
     can close it, whatever its sides, its jurors and its pool's keeper did or
     did not do; and the court has what it pays. -/
-@[headline "JL" "Anyone can close a deal 18 days after its last turn"]
+@[headline "JL" "Anyone can close a deal 24 days after its last turn"]
 theorem deal_always_closes (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
     (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.deals = .empty)
     (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
     (hd : (runtimeFold cfg p log).state.deals.deal? n = some d) {now : Turn}
     (h_now : (runtimeFold cfg p log).idx / slotsPerTurn ≤ now.toNat)
-    (h_late : d.terms.last.toNat + 18 * dayTurns ≤ now.toNat) (anyone : ActorId) :
+    (h_late : d.terms.last.toNat + 24 * dayTurns ≤ now.toNat) (anyone : ActorId) :
     ∃ appellant toPayer toPayee toAppellant,
-      (nextDeals now (.deal (.close n d.terms.pool d.terms.resource d.terms.payee appellant
+      (nextDeals now (.deal (.close n d.terms.resource d.terms.payee appellant
         toPayer toPayee toAppellant)) anyone (runtimeFold cfg p log).state.deals).isSome ∧
       toPayer + toPayee + toAppellant ≤
         getBalance (runtimeFold cfg p log).state.base d.terms.resource courtActor := by
   have h := runtimeFold_courtBooks cfg hguard p log h_empty h_fits
-  obtain ⟨g, _, h_pool⟩ := h.kept.mono h_now n d hd
+  obtain ⟨g, _⟩ := h.kept.mono h_now n d hd
   obtain ⟨res, hres⟩ := Option.isSome_iff_exists.mp (Deal.result_isSome g (by
     unfold answerTurns juryTurns; omega))
   refine ⟨d.appellant, (d.split res).1, (d.split res).2.1, (d.split res).2.2, ?_, ?_⟩
-  · cases ha : d.accepted with
-    | false => simp [nextDeals, DealAction.apply, hd, hres, ha, guard]
-    | true =>
-      obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (h_pool ha)
-      unfold DealState.pool? at hp
-      simp [nextDeals, DealAction.apply, hd, hres, ha, DealState.pool?, hp, guard]
+  · simp [nextDeals, DealAction.apply, hd, hres, guard]
   · rw [Deal.split_sum g res (Deal.result_share_le g hres)]
     exact held_le_court h hd
 
@@ -302,25 +299,132 @@ theorem close_pays_what_is_held (cfg : RuntimeConfig) (hguard : CourtGuardedPoli
     (p : ReplayPoint) (log : List (Nat × LedgerAction)) (h_empty : p.state.deals = .empty)
     (h_fits : (runtimeFold cfg p log).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
     (hd : (runtimeFold cfg p log).state.deals.deal? n = some d) {now : Turn} {signer : ActorId}
-    {pool : PoolId} {resource : ResourceId} {payee appellant : ActorId}
+    {resource : ResourceId} {payee appellant : ActorId}
     {toPayer toPayee toAppellant : Amount}
-    (h_close : (nextDeals now (.deal (.close n pool resource payee appellant toPayer toPayee
+    (h_close : (nextDeals now (.deal (.close n resource payee appellant toPayer toPayee
       toAppellant)) signer (runtimeFold cfg p log).state.deals).isSome) :
     resource = d.terms.resource ∧ toPayer + toPayee + toAppellant = d.held := by
-  obtain ⟨g, _, _⟩ := (runtimeFold_courtBooks cfg hguard p log h_empty h_fits).kept n d hd
+  obtain ⟨g, _⟩ := (runtimeFold_courtBooks cfg hguard p log h_empty h_fits).kept n d hd
   obtain ⟨s', h_close⟩ := Option.isSome_iff_exists.mp h_close
   simp only [nextDeals, DealAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
     guard_eq_some] at h_close
-  obtain ⟨e, he, res, hres, _, ⟨_, h_resource, _, _, h_split⟩, _⟩ := h_close
+  obtain ⟨e, he, res, hres, _, ⟨h_resource, _, _, h_split⟩, _⟩ := h_close
   cases hd.symm.trans he
   refine ⟨h_resource, ?_⟩
   rw [← Deal.split_sum g res (Deal.close_share_le g hres), ← h_split]
 
 /-! ## The jurors -/
 
+/-- A step keeps the places numbered, and does to the jurors of open deals
+    what `sits_apply` says. -/
+private theorem runtimeStep_sits {cfg : RuntimeConfig} {es es' : ExtendedState} {idx : Nat}
+    {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es') (h : es.deals.Numbered) :
+    es'.deals.Numbered ∧ ∀ q i,
+      (∀ m', es'.deals.place? q i = some m' → ∀ {opened start : Turn}, opened ≤ turnOf idx →
+        m'.sits opened start = true →
+          ∃ m, es.deals.place? q i = some m ∧ m.actor = m'.actor ∧ m.sits opened start = true) ∧
+      ∀ m, es.deals.place? q i = some m → ∃ m', es'.deals.place? q i = some m' ∧ m'.actor = m.actor ∧
+        ∀ {opened start : Turn}, opened ≤ turnOf idx → m.sits opened start = true →
+          m'.sits opened start = true ∨
+            st.signer = m.actor ∧ st.action = .deal (.setPlace q i 0) := by
+  obtain ⟨_, _, _, _, _, _, _, _, hd⟩ := runtimeStep_fields cfg es es' idx st hok
+  by_cases h_deal : ∃ a, st.action = .deal a
+  · obtain ⟨a, h_a⟩ := h_deal
+    rw [h_a] at hd ⊢
+    simpa only [Action.deal.injEq] using sits_apply h hd
+  -- Whatever else happens, the pools and the places stay.
+  have h_same : es'.deals.pools = es.deals.pools ∧ es'.deals.places = es.deals.places := by
+    by_cases h_room : ∃ room n t, st.action = .room (.enact room n (.deal t))
+    · obtain ⟨room, n, t, h_r⟩ := h_room
+      rw [h_r] at hd
+      simp only [nextDeals] at hd
+      split at hd
+      · simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff,
+          Option.pure_def, Option.some.injEq] at hd
+        obtain ⟨_, _, _, _, hd⟩ := hd
+        rw [← hd]; exact ⟨rfl, rfl⟩
+      · cases hd
+    · rw [nextDeals_other hd (fun a h => h_deal ⟨a, h⟩) fun _ _ _ h => h_room ⟨_, _, _, h⟩]
+      exact ⟨rfl, rfl⟩
+  unfold DealState.Numbered DealState.place? DealState.pool? at *
+  rw [h_same.1, h_same.2]
+  exact ⟨h, fun q i => ⟨fun m hm _ _ _ hs => ⟨m, hm, rfl, hs⟩,
+    fun m hm => ⟨m, hm, rfl, fun _ hs => .inl hs⟩⟩⟩
+
+/-- **Who may judge a deal is fixed when it is opened.**  Take any deal that is
+    open after a run, and any run after it, whatever the pool's keeper does in
+    it.  Whoever may sit on the deal's juries at its end could already; and
+    whoever could still may, or has left the pool by their own action.
+    Strategy: `sits_apply` at every step, whose turn is after the deal's. -/
+@[headline "JL" "Who may judge a deal is fixed when it is opened"]
+theorem jury_fixed_at_opening (cfg : RuntimeConfig) (hguard : CourtGuardedPolicy cfg.policy)
+    (p : ReplayPoint) (before later : List (Nat × LedgerAction))
+    (h_empty : p.state.deals = .empty) {q : ReplayPoint} (h_q : q = runtimeFold cfg p before)
+    (h_fits : (runtimeFold cfg q later).idx ≤ 2 ^ 64) {n : DealId} {d : Deal}
+    (hd : q.state.deals.deal? n = some d) (place : UInt64) (start : Turn) :
+    (∀ m', (runtimeFold cfg q later).state.deals.place? d.terms.pool place = some m' →
+      m'.sits d.opened start = true →
+        ∃ m, q.state.deals.place? d.terms.pool place = some m ∧ m.actor = m'.actor ∧
+          m.sits d.opened start = true) ∧
+    ∀ m, q.state.deals.place? d.terms.pool place = some m → m.sits d.opened start = true →
+      ∃ m', (runtimeFold cfg q later).state.deals.place? d.terms.pool place = some m' ∧
+        m'.actor = m.actor ∧ (m'.sits d.opened start = true ∨
+          ∃ st ∈ runtimeFoldLogged cfg q later, st.signer = m.actor ∧
+            st.action = .deal (.setPlace d.terms.pool place 0)) := by
+  have h_idx : q.idx ≤ (runtimeFold cfg q later).idx :=
+    Nat.le_trans (Nat.le_add_right _ _) (runtimeFold_idx_ge cfg q later)
+  have h_books := runtimeFold_courtBooks cfg hguard p before h_empty (by rw [← h_q]; omega)
+  rw [← h_q] at h_books
+  have h_opened := (h_books.kept n d hd).1.begun
+  have h_numbered : q.state.deals.Numbered := by
+    rw [h_q]
+    refine runtimeFold_induction (cfg := cfg)
+      (motive := fun p q _ => p.state.deals.Numbered → q.state.deals.Numbered)
+      (fun _ h => h) (fun _ _ _ _ _ _ _ hok ih h => ih (runtimeStep_sits hok h).1) p before ?_
+    rw [h_empty]
+    intro q i h
+    simp [DealState.place?, DealState.empty] at h
+  clear hd h_q h_books h_idx
+  have h := (runtimeFold_induction (cfg := cfg)
+    (motive := fun q r logged => q.idx ≤ r.idx ∧ (r.idx ≤ 2 ^ 64 →
+      d.opened.toNat ≤ q.idx / slotsPerTurn → q.state.deals.Numbered →
+      (∀ m', r.state.deals.place? d.terms.pool place = some m' → m'.sits d.opened start = true →
+        ∃ m, q.state.deals.place? d.terms.pool place = some m ∧ m.actor = m'.actor ∧
+          m.sits d.opened start = true) ∧
+      ∀ m, q.state.deals.place? d.terms.pool place = some m →
+        ∃ m', r.state.deals.place? d.terms.pool place = some m' ∧ m'.actor = m.actor ∧
+          (m.sits d.opened start = true → m'.sits d.opened start = true ∨ ∃ st ∈ logged, st.signer = m.actor ∧
+            st.action = .deal (.setPlace d.terms.pool place 0))))
+    ?_ ?_ q later).2 h_fits h_opened h_numbered
+  · exact ⟨h.1, fun m hm hs => let ⟨m', hm', e, h_keep⟩ := h.2 m hm; ⟨m', hm', e, h_keep hs⟩⟩
+  · exact fun q => ⟨Nat.le_refl _, fun _ _ _ =>
+      ⟨fun m h hs => ⟨m, h, rfl, hs⟩, fun m h => ⟨m, h, rfl, .inl⟩⟩⟩
+  · intro q pos st es' r logged h_pos hok ⟨h_le, ih⟩
+    have h_le : pos + 1 ≤ r.idx := h_le
+    refine ⟨by omega, fun h_fits h_opened h_numbered => ?_⟩
+    have h_now : d.opened.toNat ≤ pos / slotsPerTurn :=
+      Nat.le_trans h_opened (Nat.div_le_div_right h_pos)
+    have h_turn : d.opened ≤ turnOf pos := by
+      rw [UInt64.le_iff_toNat_le, turnOf_toNat (by omega)]; exact h_now
+    obtain ⟨h_numbered', h_step⟩ := runtimeStep_sits hok h_numbered
+    obtain ⟨h_back, h_on⟩ := h_step d.terms.pool place
+    obtain ⟨ih_back, ih_on⟩ := ih h_fits
+      (Nat.le_trans h_now (Nat.div_le_div_right (Nat.le_succ pos))) h_numbered'
+    refine ⟨fun m' hm' hs => ?_, fun m hm => ?_⟩
+    · obtain ⟨m₁, hm₁, e₁, hs₁⟩ := ih_back m' hm' hs
+      obtain ⟨m, hm, e, hs⟩ := h_back m₁ hm₁ h_turn hs₁
+      exact ⟨m, hm, e.trans e₁, hs⟩
+    · obtain ⟨m₁, hm₁, e₁, h_keep⟩ := h_on m hm
+      obtain ⟨m', hm', e, h⟩ := ih_on m₁ hm₁
+      refine ⟨m', hm', e.trans e₁, fun hs => ?_⟩
+      rcases h_keep h_turn hs with hs₁ | h_left
+      · exact (h hs₁).imp_right fun ⟨st, h_mem, h_s, h_a⟩ =>
+          ⟨st, List.mem_cons_of_mem _ h_mem, h_s.trans e₁, h_a⟩
+      · exact .inr ⟨st, List.mem_cons_self, h_left⟩
+
 /-- **Nobody chooses a juror, and no side judges its own case.**  An accepted
     ballot is from the juror of the place drawn for its seat, in the pool the
-    deal's terms name, who was there 28 days before the case; the draw is one
+    deal's terms name, who was there 28 days before the deal; the draw is one
     L1 made after the case began; the juror is no side of the deal, and has
     not voted in it. -/
 @[headline "JL" "Only a drawn juror votes, and never in its own case"]
@@ -331,8 +435,8 @@ theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat
     (hok : runtimeStep cfg es idx st = .ok es') :
     ∃ d r m, es.deals.deal? n = some d ∧ d.round ap = some r ∧
       es.deals.place? d.terms.pool place = some m ∧ m.actor = st.signer ∧
-      m.since.toNat + standingTurns ≤ r.start.toNat ∧
-      pick random n ap seat % r.places.toNat = place.toNat ∧
+      m.since.toNat + standingTurns ≤ d.opened.toNat ∧
+      pick random n ap seat % d.places.toNat = place.toNat ∧
       r.start.toNat / drawTurns + 1 < period.toNat ∧
       st.signer ≠ d.terms.payer ∧ st.signer ≠ d.terms.agent ∧ st.signer ≠ d.terms.payee ∧
       es.deals.ballot? n st.signer = none ∧ es'.deals.ballot? n st.signer = some choice := by
@@ -342,15 +446,15 @@ theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat
     guard_eq_some, Option.pure_def, Option.some.injEq] at hd
   obtain ⟨d, hd, r, hr, m, hm, _, ⟨rfl, _, _, _, _, h_period, _, _, _, _, h_pick, h_actor, h_sits,
     h_side, h_payer, h_none⟩, hs⟩ := hd
-  have h_since : m.since.toNat + standingTurns ≤ r.start.toNat := by
-    simp only [Place.sits, Bool.and_eq_true, decide_eq_true_eq] at h_sits; exact h_sits.1
+  have h_since : m.since.toNat + standingTurns ≤ d.opened.toNat := by
+    simp only [Place.sits, Bool.and_eq_true, decide_eq_true_eq] at h_sits; exact h_sits.1.1
   refine ⟨d, r, m, hd, hr, hm, h_actor, h_since, h_pick, ?_, h_payer, ?_, ?_, h_none, ?_⟩
   · rw [h_period]; exact Nat.lt_succ_self _
   · rintro h; simp [Deal.sideOf, h] at h_side
   · rintro h; simp only [Deal.sideOf, h] at h_side; split at h_side <;> simp at h_side
   · rw [← hs]; simp [DealState.ballot?]
 
-/-- **A ballot names a draw L1 still has.**  A case is over 8 days after it
+/-- **A ballot names a draw L1 still has.**  A case is over 11 days after it
     began, and its draw is one of the two periods after. -/
 @[api] theorem ballot_draw_recent {s s' : DealState} {now : Turn} {signer : ActorId}
     (h : Kept s now.toNat) {n : DealId} {pool : PoolId} {ap : Bool}
@@ -382,11 +486,12 @@ theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat
       dsimp only at h_open
       rw [h_dec, hr] at h_open
       dsimp only at h_open
-      split at h_open
+      split at h_open <;> split at h_open
       · cases h_open
-      · split at h_open
-        · cases h_open
-        · next h => exact Nat.lt_of_lt_of_le (Nat.not_le.mp h) (Nat.le_add_right _ _)
+      · next h =>
+        exact Nat.lt_of_lt_of_le (Nat.not_le.mp fun h' => h (.inr (.inr h'))) (Nat.le_add_right _ _)
+      · cases h_open
+      · next h => exact Nat.lt_of_lt_of_le (Nat.not_le.mp h) (Nat.le_add_right _ _)
   rw [h_period]
   unfold JuryRound.drawPeriod periodTurns drawPeriods drawTurns juryTurns dayTurns at *
   omega
@@ -424,7 +529,7 @@ theorem juror_votes_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Na
       split at hd
       · simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff,
           Option.pure_def, Option.some.injEq] at hd
-        obtain ⟨_, _, h⟩ := hd
+        obtain ⟨_, _, _, _, h⟩ := hd
         rw [← h]; exact hk
       · cases hd
     · rw [nextDeals_other hd (fun a h => h_deal ⟨a, h⟩) fun _ _ _ h => h_room ⟨_, _, _, h⟩]
@@ -519,7 +624,7 @@ private theorem runtimeStep_tallied {cfg : RuntimeConfig} (hguard : CourtGuarded
     have h_cast := cast_openDeal hd
     simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at hd
-    obtain ⟨_, _, hd⟩ := hd
+    obtain ⟨_, _, _, _, hd⟩ := hd
     have h_deals (n : DealId) (h_n : (es'.deals.deal? n).isSome) :
         n = (treasuryOf room, number) ∨ (es.deals.deal? n).isSome := by
       rw [← hd] at h_n

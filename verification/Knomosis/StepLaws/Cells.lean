@@ -31,7 +31,7 @@ set_option maxRecDepth 4000 in
 theorem effectText_enter {e : Nat} (hf : Free m p) (hp : p + 128 < 2 ^ 64) (he : e < 2 ^ 64)
     (hQ : ∀ m' p', Grown m m' p p' → p' ≤ p + 64 → p + 32 + (effectLetters e).length ≤ p' →
       Text m' p (effectLetters e) → Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-    Enter prog ctx 294 ⟨e.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 299 ⟨e.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hroom {M : Memory} {n : Nat} (hn : n ≤ 64) {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := n) (ret := r) (s := s') (Q := Q') (p := p) (by omega)
@@ -49,7 +49,7 @@ theorem effectText_enter {e : Nat} (hf : Free m p) (hp : p + 128 < 2 ^ 64) (he :
     have n2 : ¬ Nat.toU256 e = 0 := by
       rw [← word_zero, word_inj (by omega) (by omega)]; omega
     have hn : effectLetters e = [] := ite_eq_right (by omega)
-    steps_mem [code 294, low64' he, low64 he, n0, n1, n3, U256.eqCheck_eq_zero_iff, hf.ptr, hroom (show 32 ≤ 64 by omega)]
+    steps_mem [code 299, low64' he, low64 he, n0, n1, n3, U256.eqCheck_eq_zero_iff, hf.ptr, hroom (show 32 ≤ 64 by omega)]
     rw [ite_eq_left n2]
     refine hQ _ (p + (32 + 31) / 32 * 32) (hf.grow (by omega) (by omega) ?_ ?_) (by omega) (by rw [hn]; simp) ⟨?_, ?_⟩
     · simp (disch := omega) only [wordAt_other, wordAt_same]
@@ -57,7 +57,7 @@ theorem effectText_enter {e : Nat} (hf : Free m p) (hp : p + 128 < 2 ^ 64) (he :
     · rw [hn]; simp (disch := omega) only [wordAt_same]; rfl
     · rw [hn]; intro t ht; simp at ht
   all_goals
-    steps_mem [code 294, low64' (show 0 < 2 ^ 64 by omega), low64' (show 1 < 2 ^ 64 by omega),
+    steps_mem [code 299, low64' (show 0 < 2 ^ 64 by omega), low64' (show 1 < 2 ^ 64 by omega),
       low64' (show 2 < 2 ^ 64 by omega), low64' (show 3 < 2 ^ 64 by omega), hf.ptr, hroom (show 64 ≤ 64 by omega)]
     refine (fun gt => hQ _ (p + 64) gt.1 (by omega) (by simp [effectLetters, effectText]) gt.2) (lit ?_ ?_ ?_)
     · rfl
@@ -71,7 +71,7 @@ theorem concat_enter {a b : List UInt8} (hf : Free m p) (hp : p + (a.length + b.
     (hQ : ∀ m' p', Grown m m' p p' → p' ≤ p + (a.length + b.length) + 63 →
       p + 32 + (a.length + b.length) ≤ p' → Text m' p (a ++ b) →
       Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-    Enter prog ctx 244 ⟨L.toU256 :: L'.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 285 ⟨L.toU256 :: L'.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 32 + (a.length + b.length)) (ret := r) (s := s') (Q := Q')
@@ -82,7 +82,7 @@ theorem concat_enter {a b : List UInt8} (hf : Free m p) (hp : p + (a.length + b.
     eq_word (by
       rw [show ~~~ Nat.toU256 31 = Nat.toU256 (2 ^ 256 - 32) by decide +kernel, U256.toNat_add,
         toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]; omega)
-  steps_mem [code 244, hf.ptr, ha.len, hb.len, wordAt_below, e1, e2, hroom]
+  steps_mem [code 285, hf.ptr, ha.len, hb.len, wordAt_below, e1, e2, hroom]
   rw [(ha.same (q := p) ?_ hL hLa).read, (hb.same (q := p) ?_ hL' hLb).read]
   · refine hQ _ _ (hf.grow (p' := p + (32 + (a.length + b.length) + 31) / 32 * 32) (by omega) (by omega)
       ?_ ?_) (by omega) (by omega) ⟨?_, fun t ht => ?_⟩
@@ -135,7 +135,7 @@ set_option maxRecDepth 4000 in
 theorem requireCell_enter {kind : Nat} (hk : 15 ≤ kind) (hk' : kind ≤ 18) (h : BytesIn ctx d xs)
     (hf : Free m p) (ht : p + 8192 < 2 ^ 64) (no : ¬ Stored kind xs → ∀ z, Q (.reverted z))
     (yes_ : Stored kind xs → ∀ m' p', Grown m m' p p' → p' ≤ p + 4096 → Q (.returned ⟨s, m'⟩)) :
-    Enter prog ctx 197 ⟨kind.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 203 ⟨kind.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hh := h.high
   have hs := h.short
@@ -147,7 +147,7 @@ theorem requireCell_enter {kind : Nat} (hk : 15 ≤ kind) (hk' : kind ≤ 18) (h
     rw [← word_zero, word_inj (by omega) (by omega), List.length_eq_zero_iff]
   by_cases hx : xs = []
   · have hx' := hzero.2 hx
-    steps_mem [code 197, hx']
+    steps_mem [code 203, hx']
     rw [ite_eq_right (show ¬ U256.eqCheck 0 0 = 0 by decide +kernel)]
     exact yes_ (.inl hx) m p ⟨hf, by omega, fun _ _ _ => rfl⟩ (by omega)
   have hx' : ¬ xs.length.toU256 = 0 := fun h => hx (hzero.1 h)
@@ -158,13 +158,13 @@ theorem requireCell_enter {kind : Nat} (hk : 15 ≤ kind) (hk' : kind ≤ 18) (h
       (hcs : ∀ c ∈ cs, c ∈ letters) (no' : (¬ ∃ fs, Fielded xs 0 cs fs) → ∀ z, Q' (.reverted z))
       (yes' : (∃ fs, Fielded xs 0 cs fs) → ∀ m' p', Grown m m' p p' → p' ≤ p + 4096 →
         Q' (.returned ⟨q.toU256 :: s', m'⟩)) :
-      Enter prog ctx 208 ⟨d :: xs.length.toU256 :: L.toU256 :: r :: s', M⟩ Q' :=
+      Enter prog ctx 214 ⟨d :: xs.length.toU256 :: L.toU256 :: r :: s', M⟩ Q' :=
     words_enter h g.free hL hLq (by omega) (by omega) t.len
       (fun i hi => (t.byte i hi).trans (List.getD_eq_getElem _ _ hi)) hcs no'
       fun he m' p' g' hp' => yes' he m' p' (g.trans hf g') (by omega)
   obtain rfl | rfl | rfl | rfl : kind = 15 ∨ kind = 16 ∨ kind = 17 ∨ kind = 18 := by omega
   all_goals
-    steps_mem [code 197, code 10, U256.eqCheck_eq_zero_iff, hf.ptr, hroom (show 64 ≤ 64 by omega)]
+    steps_mem [code 203, code 10, U256.eqCheck_eq_zero_iff, hf.ptr, hroom (show 64 ≤ 64 by omega)]
     rw [ite_eq_left hx']
   · obtain ⟨g, t⟩ := lit (cs := roomLetters) (w := Nat.toU256 0x7575686175757575757575757575757575 <<< 120) rfl (by decide) (by decide +kernel)
     refine last g (by omega) (by omega) (by simp [roomLetters]) t (by decide) (by decide)

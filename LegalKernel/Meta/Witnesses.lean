@@ -481,29 +481,34 @@ theorem queued_acts_only_as_caller_witness : witness_type% Inbox.queued_acts_onl
 /-! ## SQ.1: the action list -/
 
 /-- The bridge is address 1, and every draw gives the first place. -/
-def listWitnessRules : Runtime.InboxRules := ⟨⟨1, by decide⟩, fun _ _ _ => 0, fun _ => false⟩
+def listWitnessRules : Runtime.InboxRules := ⟨⟨1, by decide⟩, fun _ _ _ => 0, id, fun _ => false⟩
 
 /-- Address 20 takes a seat, somebody draws for period 2, and turn 120 gets
     an action, a deposit, a relayed batch and a posting. -/
 def listWitnessCalls : List Runtime.L1Call :=
-  [⟨⟨20, by decide⟩, 10, 0, 10 ^ 9, 1, .seat (.enter 0)⟩,
-    ⟨⟨9, by decide⟩, 1900, 5, 10 ^ 9, 1, .draw⟩,
-    ⟨⟨11, by decide⟩, 3530, 0, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩,
-    ⟨⟨1, by decide⟩, 3531, 0, 10 ^ 9, 1, .deposit ⟨12, by decide⟩ 0 7 0 0⟩,
-    ⟨⟨13, by decide⟩, 3532, 0, 10 ^ 9, 1, .relay [[0]] 200⟩,
-    ⟨⟨20, by decide⟩, 3601, 0, 10 ^ 9, 1, .post 120 (List.replicate 8 [0])⟩]
+  [⟨⟨20, by decide⟩, 10, 10 ^ 9, 1, .seat (.enter 0)⟩,
+    ⟨⟨9, by decide⟩, 2200, 10 ^ 9, 1, .draw⟩,
+    ⟨⟨11, by decide⟩, 3530, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩,
+    ⟨⟨1, by decide⟩, 3531, 10 ^ 9, 1, .deposit ⟨12, by decide⟩ 0 7 0 0⟩,
+    ⟨⟨13, by decide⟩, 3532, 10 ^ 9, 1, .relay [[0]] 200⟩,
+    ⟨⟨20, by decide⟩, 3601, 10 ^ 9, 1, .post 120 (List.replicate 8 [0])⟩]
 
 /-- A call after turn 120 has closed. -/
 @[witness_for Runtime.L1Inbox.order_from_l1]
 theorem order_from_l1_witness : witness_type% Runtime.L1Inbox.order_from_l1 :=
   ⟨listWitnessRules, listWitnessCalls,
-    [⟨⟨11, by decide⟩, 3655, 0, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩], 120, by decide, trivial⟩
+    [⟨⟨11, by decide⟩, 3655, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩], 120, by decide, trivial⟩
 
 /-- The same history with its three calls of sequencers. -/
 @[witness_for Runtime.L1Inbox.entries_ignore_sequencers]
 theorem entries_ignore_sequencers_witness :
     witness_type% Runtime.L1Inbox.entries_ignore_sequencers :=
   ⟨listWitnessRules, listWitnessCalls, trivial⟩
+
+/-- The draw for period 2, which block 2100 gives. -/
+@[witness_for Runtime.L1Inbox.draw_from_fixed_block]
+theorem draw_from_fixed_block_witness : witness_type% Runtime.L1Inbox.draw_from_fixed_block :=
+  ⟨listWitnessRules, listWitnessCalls, 2, 2100, .head _, trivial⟩
 
 /-- The queued action. -/
 @[witness_for Runtime.L1Inbox.queued_runs]

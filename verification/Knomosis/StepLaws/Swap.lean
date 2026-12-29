@@ -35,7 +35,7 @@ theorem swap_drawn (h : Question ctx k xs signer pos cs n room) (hv : ctx.value 
     (unfit : ¬ room → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
     (hQ : room → ∀ m M p f P q r a, Table m p 128 P (valuesOf cs n) → Same m M 96 (p - 96) → (∀ i < n, (cs i).1.1.toNat = 0 → ∃ v, amountOf (cs i).2 = some v) →
       Drew cs n (q, r, a) → Drafted M p q r.round → Free M f → p + 384 ≤ f → f ≤ 2 ^ 35 →
-      Enter prog ctx 201 ⟨reading xs.length n pos signer k p n r.orders.toNat a awaited, M⟩ (Then prog ctx t_00b5_c0 Q)) :
+      Enter prog ctx 207 ⟨reading xs.length n pos signer k p n r.orders.toNat a awaited, M⟩ (Then prog ctx t_00b5_c0 Q)) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   have small (i : Nat) (hi : i < n) : (cs i).1.1.toNat < 27 ∧ ((cs i).1.1.toNat < 15 ∨ 19 ≤ (cs i).1.1.toNat) := by
     obtain ⟨j, h1, h2, h3⟩ := hj i hi
@@ -60,10 +60,10 @@ theorem now_word (h : pos < 2 ^ 64) :
 set_option maxRecDepth 8000 in
 /-- **To the order's law**, and its answer. -/
 theorem to_order {p a : Nat} {orders : UInt64} {m : Memory} (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
-    (go : Enter prog ctx 192 ⟨Nat.toU256 128 :: p.toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 ::
-      (roundOf (Governance.turnOf pos)).toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 889 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0379_c201 Q)) :
-    Enter prog ctx 201 ⟨reading xs.length n pos signer 33 p n orders.toNat a awaited, m⟩ Q := by
-  refine (code 201).2 ?_
+    (go : Enter prog ctx 198 ⟨Nat.toU256 128 :: p.toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 ::
+      (roundOf (Governance.turnOf pos)).toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 919 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0397_c207 Q)) :
+    Enter prog ctx 207 ⟨reading xs.length n pos signer 33 p n orders.toNat a awaited, m⟩ Q := by
+  refine (code 207).2 ?_
   steps [reading, turning]
   rw [ite_eq_left (by rw [lt_zero (by omega) (by omega)]), ite_eq_left (by decide), now_word hpos]
   exact go
@@ -71,24 +71,24 @@ theorem to_order {p a : Nat} {orders : UInt64} {m : Memory} (hn : n ≤ 64) (hpo
 set_option maxRecDepth 8000 in
 /-- **To the settlement's law**, and its answer. -/
 theorem to_settle {p a : Nat} {orders : UInt64} {m : Memory} (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
-    (go : Enter prog ctx 193 ⟨Nat.toU256 128 :: p.toU256 :: (p + 256).toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 ::
-      (roundOf (Governance.turnOf pos)).toNat.toU256 :: Nat.toU256 889 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0379_c201 Q)) :
-    Enter prog ctx 201 ⟨reading xs.length n pos signer 34 p n orders.toNat a awaited, m⟩ Q := by
-  refine (code 201).2 ?_
+    (go : Enter prog ctx 199 ⟨Nat.toU256 128 :: p.toU256 :: (p + 256).toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 ::
+      (roundOf (Governance.turnOf pos)).toNat.toU256 :: Nat.toU256 919 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0397_c207 Q)) :
+    Enter prog ctx 207 ⟨reading xs.length n pos signer 34 p n orders.toNat a awaited, m⟩ Q := by
+  refine (code 207).2 ?_
   steps [reading, turning]
   rw [ite_eq_left (by rw [lt_zero (by omega) (by omega)]), ite_eq_right (by decide), now_word hpos]
   exact go
 
 /-- Back from a swap's law. -/
 theorem swap_back {w : U256} {m : Memory} (h : Q (.returned ⟨[Nat.toU256 128, w, yes True], m⟩)) :
-    Then prog ctx t_0379_c201 Q (.returned ⟨w :: Nat.toU256 128 :: awaited, m⟩) := by
+    Then prog ctx t_0397_c207 Q (.returned ⟨w :: Nat.toU256 128 :: awaited, m⟩) := by
   steps_mem []
   exact h
 
 /-- The law's word is the answer's flag, with the values after it. -/
 theorem swap_ends {ok : Prop} [Decidable ok] {m : Memory} {f : Nat} {P : Nat → Nat} {w : Nat → List UInt8} (hf : f < 2 ^ 39) (t : Table m f 128 P w)
     (hw : ∀ i < 12, (w i).length < 2 ^ 34) (hQ : (reply True ok w).length < 2 ^ 40 → Q (.finished (reply True ok w))) :
-    Then prog ctx t_0379_c201 (Then prog ctx t_00b5_c0 Q) (.returned ⟨yes ok :: Nat.toU256 128 :: awaited, m⟩) :=
+    Then prog ctx t_0397_c207 (Then prog ctx t_00b5_c0 Q) (.returned ⟨yes ok :: Nat.toU256 128 :: awaited, m⟩) :=
   swap_back (answer_enter t (by omega) hw hQ)
 
 /-- How long a pool's encoding is. -/

@@ -27,7 +27,7 @@ theorem search_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (h
     (hj : ∀ i < n, (cs i).1.1.toNat < 256) (no : (∀ i < n, ¬ Reserved cs r i) → Q (.returned ⟨~~~ Nat.toU256 0 :: s, m⟩))
     (yes : ∀ j < n, Reserved cs r j → (∀ i < j, ¬ Reserved cs r i) → Q (.returned ⟨j.toU256 :: s, m⟩)) :
     ∀ d i, d + i = n → (∀ j < i, ¬ Reserved cs r j) →
-      Enter prog ctx 291 ⟨i.toU256 :: (cellsAt l).toU256 :: r.toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
+      Enter prog ctx 296 ⟨i.toU256 :: (cellsAt l).toU256 :: r.toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   subst hl
   have hs := h.short
   intro d
@@ -35,7 +35,7 @@ theorem search_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (h
   | zero =>
     intro i hd hi
     obtain rfl : i = n := by omega
-    steps_mem [code 291]
+    steps_mem [code 296]
     rw [ite_eq_left (by rw [ite_eq_right (Nat.lt_irrefl _)]; decide)]
     exact no hi
   | succ d ih =>
@@ -47,7 +47,7 @@ theorem search_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (h
     have kA : wordOf ctx (cellPlace xs.length cs n i + 32) = _ := h.keyA i hin
     have kB : wordOf ctx (cellPlace xs.length cs n i + 64) = _ := h.keyB i hin
     have nx {r' : U256} {s' : List U256} {Q' : Res → Prop} := next_enter (ctx := ctx) (m := m) (ret := r') (s := s') (Q := Q') (i := i) (by omega)
-    steps [code 291]
+    steps [code 296]
     rw [ite_eq_right (by rw [lt_zero (by omega) (by omega)]; omega)]
     steps_mem [h.opened hin, kind, kind_byte' (hj i hin), kA, kB, nx]
     rw [Nat.add_comm 1 i]
@@ -59,12 +59,12 @@ theorem search_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (h
     · simp only [h0, z0, ite_eq_right same]
       by_cases h1 : (cs i).1.2.1 = r.toU256
       · by_cases h2 : (cs i).1.2.2 = Nat.toU256 3
-        · steps_mem [code 182, code 183, code 181, h.opened hin, kB, nx, h1, h2, ite_eq_right same]
+        · steps_mem [code 188, code 189, code 186, h.opened hin, kB, nx, h1, h2, ite_eq_right same]
           exact yes i hin ⟨h0, h1, h2⟩ hi
-        · steps_mem [code 182, code 183, h.opened hin, kB, nx, h1, other h2, ite_eq_right same, ite_true]
+        · steps_mem [code 188, code 189, h.opened hin, kB, nx, h1, other h2, ite_eq_right same, ite_true]
           rw [Nat.add_comm 1 i]
           exact next fun h => h2 h.2.2
-      · steps_mem [code 182, code 183, h.opened hin, kB, nx, other h1, ite_true]
+      · steps_mem [code 188, code 189, h.opened hin, kB, nx, other h1, ite_true]
         rw [Nat.add_comm 1 i]
         exact next fun h => h1 h.2.1
     · have hk : (cs i).1.1.toNat.toU256.eqCheck 0 = 0 :=
@@ -76,9 +76,9 @@ theorem search_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (h
 theorem found_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (hl : l = xs.length) (hn : n ≤ 64)
     (hj : ∀ i < n, (cs i).1.1.toNat < 256) (no : (∀ i < n, ¬ Reserved cs r i) → Q (.returned ⟨~~~ Nat.toU256 0 :: s, m⟩))
     (yes : ∀ j < n, Reserved cs r j → (∀ i < j, ¬ Reserved cs r i) → Q (.returned ⟨j.toU256 :: s, m⟩)) :
-    Enter prog ctx 283 ⟨(cellsAt l).toU256 :: n.toU256 :: r.toU256 :: ret :: s, m⟩ Q := by
-  have at125 {q : St} : Ends prog ctx t_51f7_c283 q Q ↔ Enter prog ctx 291 q Q := (code 291).symm
-  refine (code 283).2 ?_
+    Enter prog ctx 287 ⟨(cellsAt l).toU256 :: n.toU256 :: r.toU256 :: ret :: s, m⟩ Q := by
+  have at125 {q : St} : Ends prog ctx t_5304_c287 q Q ↔ Enter prog ctx 296 q Q := (code 296).symm
+  refine (code 287).2 ?_
   steps [↓at125]
   exact search_enter h hl hn hj no yes n 0 (by omega) fun j hj => absurd hj (by omega)
 
@@ -94,16 +94,16 @@ theorem grown_after {M : Memory} {f f' : Nat} (hf : Free m f) (g : Grown m m' f 
 
 /-- **`_less`** of a word from another. -/
 theorem less_words {x y : Nat} (hx : x < 2 ^ 256) (hy : y < 2 ^ 256) (h : y ≤ x) :
-    Enter prog ctx 256 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(x - y).toU256 :: s, m⟩) := by
+    Enter prog ctx 263 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(x - y).toU256 :: s, m⟩) := by
   have e : x.toU256 - y.toU256 = (x - y).toU256 := eq_word (by
     rw [U256.toNat_sub, toNat_word hx, toNat_word hy, Nat.lowBits_eq]; omega)
-  steps [code 256, e]
+  steps [code 263, e]
   rw [ite_eq_left (by rw [gt_zero (by omega) hx]; omega)]
 
 /-- **The cell of the reserve's balance.** -/
 theorem owned_enter {r x l : Nat} (h : Question ctx k xs signer pos cs n room) (hl : l = xs.length) (hn : n ≤ 64)
     (hj : ∀ i < n, (cs i).1.1.toNat < 256) (ho : Owns cs n r x) (hQ : ∀ j < n, amountOf (cs j).2 = some x → Q (.returned ⟨j.toU256 :: s, m⟩)) :
-    Enter prog ctx 283 ⟨(cellsAt l).toU256 :: n.toU256 :: r.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 287 ⟨(cellsAt l).toU256 :: n.toU256 :: r.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨j, h1, h2, h3, h4⟩ := ho
   refine found_enter h hl hn hj (fun hno => absurd h2 (hno j h1)) fun i hi hr hf => ?_
   obtain rfl : i = j := by

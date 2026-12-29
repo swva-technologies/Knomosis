@@ -88,7 +88,7 @@ theorem bytesArg_length (xs : Bytes) : (bytesArg xs).length = 32 + (xs.length + 
 
 /-- The head of a `bytes` in the call data, checked. -/
 theorem taken_enter {x b ret : U256} :
-    Enter prog ctx 194 ⟨b :: x :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 197 ⟨b :: x :: ret :: s, m⟩ Q ↔
       if InData ctx b x 0 then Q (.returned ⟨lenOf ctx b x :: dataOf ctx b x :: s, m⟩)
       else Q (.reverted (m.read 0 0).1) := by
   have e1 : wordOf ctx x.toNat + b = headOf ctx b x := U256.add_comm
@@ -96,31 +96,31 @@ theorem taken_enter {x b ret : U256} :
   have e3 : (lenOf ctx b x) <<< 0 = lenOf ctx b x := by
     refine U256.toNat_inj _ _ ?_
     rw [U256.toNat_shiftLeft, Nat.shiftLeft_zero, Nat.mod_eq_of_lt (U256.toNat_lt _)]
-  steps [code 194, e1, e2]
+  steps [code 197, e1, e2]
   rw [← inData_checks, e3]
   rfl
 
 /-- A byte in the call data. -/
 theorem byteArg_enter {x ret : U256} {k : Nat} (h : wordOf ctx x.toNat = k.toU256) (hk : k < 256) :
-    Enter prog ctx 193 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
+    Enter prog ctx 196 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
   have e : k.toU256 - k.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 193, h, kind_byte' hk, kind_byte hk, e, ite_true]
+  steps [code 196, h, kind_byte' hk, kind_byte hk, e, ite_true]
 
 /-- An account in the call data. -/
 theorem accountArg_enter {x ret : U256} {k : Nat} (h : wordOf ctx x.toNat = k.toU256) (hk : k < 2 ^ 64) :
-    Enter prog ctx 196 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
+    Enter prog ctx 199 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
   have e : k.toU256 - k.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 196, h, low64 hk, low64' hk, e, ite_true]
+  steps [code 199, h, low64 hk, low64' hk, e, ite_true]
 
 /-- A truth value in the call data. -/
 theorem flagArg_enter {x ret : U256} {p : Prop} [Decidable p] (h : wordOf ctx x.toNat = yes p) :
-    Enter prog ctx 197 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨yes p :: s, m⟩) := by
+    Enter prog ctx 200 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨yes p :: s, m⟩) := by
   have e : yes p - yes p = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 197, h, yes_not, not_not, e, ite_true]
+  steps [code 200, h, yes_not, not_not, e, ite_true]
 
 /-- **A `bytes` handed over**: its length at `p`, its bytes, and zeros. -/
 theorem putBytes_enter {d ret : U256} {l p : Nat} (hl : l < 2 ^ 32) (hp : p < 2 ^ 64) :
-    Enter prog ctx 195 ⟨d :: l.toU256 :: p.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 198 ⟨d :: l.toU256 :: p.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(p + 32 + (l + 31) / 32 * 32).toU256 :: s,
         ((m.write p l.toU256.toBytes).write (p + 32) (ctx.calldata.sliceD d.toNat l 0)).write (p + 32 + l)
           (Nat.toU256 0).toBytes⟩) := by
@@ -136,7 +136,7 @@ theorem putBytes_enter {d ret : U256} {l p : Nat} (hl : l < 2 ^ 32) (hp : p < 2 
     rw [Nat.toU256_add_toU256, toNat_word (by omega)]
   have e3 : (Nat.toU256 32 + (l.toU256 + p.toU256)).toNat = p + 32 + l := by
     rw [Nat.toU256_add_toU256, Nat.toU256_add_toU256, toNat_word (by omega)]; omega
-  steps [code 195, e1, e2, e3, toNat_word (show p < 2 ^ 256 by omega), toNat_word (show l < 2 ^ 256 by omega)]
+  steps [code 198, e1, e2, e3, toNat_word (show p < 2 ^ 256 by omega), toNat_word (show l < 2 ^ 256 by omega)]
 
 /-- The two truth values of an action. -/
 structure FlagsIn (ctx : CallContext) (a : U256) (queued relayed : Bool) : Prop where
@@ -306,13 +306,13 @@ theorem question_loop {laws : U256} {n e f : Nat} {o : U256} {V : Prop} [Decidab
     (h : ∀ m' M cur, Listed m0 m' (passed ctx o) e n n → cur = e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) n).length →
       (∀ j < n, (valueAt ctx o j).length ≤ ctx.calldata.length) → Alike (m'.write (f + 100) (yes V).toBytes) M →
       Q (.asks (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
-          (.next (.push [14, 30] (by decide)) (.branch t_2ca9_c201 t_0e1e_c201)))))
+          (.next (.push [14, 134] (by decide)) (.branch t_2d70_c204 t_0e86_c204)))))
         ⟨(Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws :: f.toU256 :: (cur.toU256 - f.toU256) :: f.toU256 ::
           Nat.toU256 0 :: s, M⟩ [])) :
     ∀ (d i : Nat) (m : Memory) (cur : Nat), i + d = n → Listed m0 m (passed ctx o) e n i →
       cur = e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) i).length →
       (∀ j < i, (valueAt ctx o j).length ≤ ctx.calldata.length) →
-      Enter prog ctx 201 ⟨i.toU256 :: (e + 32 + 32 * i).toU256 :: e.toU256 :: Nat.toU256 1 :: yes V :: laws ::
+      Enter prog ctx 204 ⟨i.toU256 :: (e + 32 + 32 * i).toU256 :: e.toU256 :: Nat.toU256 1 :: yes V :: laws ::
         cur.toU256 :: (o + (32 * i).toU256) :: s, m⟩ Q := by
   intro d
   induction d with
@@ -323,7 +323,7 @@ theorem question_loop {laws : U256} {n e f : Nat} {o : U256} {V : Prop} [Decidab
     obtain rfl : i = n := by omega
     have hlt : (Nat.toU256 i).ltCheck (Nat.toU256 i) = 0 :=
       U256.ltCheck_eq_zero_of_toNat_le (Nat.le_refl _)
-    steps_mem [code 201, W2, W3, hlt, ite_true, yes_not, not_not]
+    steps_mem [code 204, W2, W3, hlt, ite_true, yes_not, not_not]
     exact h m _ cur hm hcur hsz (by alike)
   | succ d ih =>
     intro i m cur hi hm hcur hsz
@@ -336,13 +336,13 @@ theorem question_loop {laws : U256} {n e f : Nat} {o : U256} {V : Prop} [Decidab
     have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 :=
       U256.ltCheck_ne_zero_of_toNat_lt (by
         rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-    steps_mem [code 201, W2, W4, hlt, ite_false, e1, U256.eqCheck_eq_zero_iff]
+    steps_mem [code 204, W2, W4, hlt, ite_false, e1, U256.eqCheck_eq_zero_iff]
     split
     swap
     · next hc => exact hbad (fun hf => hc (U256.sltCheck_ne_zero_iff.2 hf.place)) _
     by_cases hk : (kindAt ctx o i).toNat < 256
     swap
-    · steps_mem [W4, code 193, e1]
+    · steps_mem [W4, code 196, e1]
       split
       · next hc => exact absurd (byte_check.1 hc) hk
       · exact hbad (fun hf => hk hf.kind) _
@@ -424,17 +424,17 @@ theorem question_enter {laws a pos o ret p d z1 z2 z3 z4 : U256} {k signer charg
       q = question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n V →
       Wrote m' f q → Same m m' 0 224 → Same m m' 256 (f - 256) → m'.wordAt 224 = f.toU256 → q.length < 2 ^ 55 →
       Q (.asks (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
-          (.next (.push [14, 30] (by decide)) (.branch t_2ca9_c201 t_0e1e_c201)))))
+          (.next (.push [14, 134] (by decide)) (.branch t_2d70_c204 t_0e86_c204)))))
         ⟨(Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws :: f.toU256 :: q.length.toU256 :: f.toU256 ::
           Nat.toU256 0 :: z1 :: z2 :: z3 :: z4 :: Nat.toU256 384 :: a :: ret :: p :: s, m'⟩ [])) :
-    Ends prog ctx t_2b63_c58
+    Ends prog ctx t_2c2a_c63
       ⟨yes V :: laws :: pos :: Nat.toU256 384 :: z1 :: z2 :: z3 :: z4 :: Nat.toU256 1 :: a :: ret :: p :: s, m⟩ Q := by
   have hl : xs.length < 2 ^ 32 := by have := hA.fields.high; omega
   have h1 := hA.signer_lt
   have h2 := hA.poster_lt
   have h32 {w : U256} : w.toBytes.length = 32 := U256.length_toBytes w
-  have at_x {q' : St} : Ends prog ctx t_2c70_c58 q' Q ↔ Enter prog ctx 201 q' Q :=
-    (Enter.of (show prog[201]? = some t_2c70_c58 from rfl)).symm
+  have at_x {q' : St} : Ends prog ctx t_2d37_c63 q' Q ↔ Enter prog ctx 204 q' Q :=
+    (Enter.of (show prog[204]? = some t_2d37_c63 from rfl)).symm
   have hxs : ctx.calldata.sliceD d.toNat xs.length 0 = xs := hA.fields.slice
   have e1 : (f + 388 + 32 + (xs.length + 31) / 32 * 32).toU256 - f.toU256 + ~~~Nat.toU256 3 =
       (128 + (actionArg k xs signer queued charge poster pay relayed).length).toU256 := by

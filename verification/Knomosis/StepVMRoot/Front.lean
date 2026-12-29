@@ -34,7 +34,7 @@ theorem inWords_of_bounded {a : Action} (h : Action.fieldsBounded a) : InWords a
   | replaceKey => trivial
   | deal a =>
     cases a with
-    | openPool => exact ⟨Nat.lt_trans h.1 (of_decide_eq_true rfl), Nat.lt_trans h.2 (of_decide_eq_true rfl)⟩
+    | openPool => exact Nat.lt_trans h (of_decide_eq_true rfl)
     | openDeal => exact ⟨h.1, Nat.lt_trans h.2.1 (of_decide_eq_true rfl), Nat.lt_trans h.2.2.1 (of_decide_eq_true rfl), Nat.lt_trans h.2.2.2 (of_decide_eq_true rfl)⟩
     | _ => exact h
   | _ => exact h
@@ -145,8 +145,8 @@ theorem action_place {k : Nat} : Nat.toU256 4 + act + Nat.toU256 k = act + Nat.t
 
 /-- L1 does not judge the two bulk actions. -/
 theorem bulk_enter {k : Nat} {signer poster l i : U256} (hk : k = 6 ∨ k = 7) (h : ∀ z, Q (.reverted z)) :
-    Ends prog ctx t_0f05_c283 ⟨poster :: k.toU256 :: d :: signer :: i :: l :: x :: act :: a :: s, m⟩ Q := by
-  rcases hk with rfl | rfl <;> steps_lit [lit_sub, code 15, code 16, code 49, code 160, code 160, code 133, code 47, code 48, code 51] <;> exact h _
+    Ends prog ctx t_0f6d_c287 ⟨poster :: k.toU256 :: d :: signer :: i :: l :: x :: act :: a :: s, m⟩ Q := by
+  rcases hk with rfl | rfl <;> steps_lit [lit_sub, code 18, code 19, code 54, code 163, code 163, code 134, code 52, code 53, code 56] <;> exact h _
 
 /-- The action, where the first half of the contract looks for it. -/
 theorem Asked.at (A : Asked ctx x act pf d n st position queued relayed) :
@@ -177,7 +177,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
       verifierPostRootMultiWith keccak (wordBytes pre) st position (bundleOf ctx (x + Nat.toU256 36) pf n tag) = some (wordBytes r) →
       ap < 2 → (ap = 1 ↔ stepApplies (bundleOf ctx (x + Nat.toU256 36) pf n tag) st position) →
       Q (.finished (r.toBytes ++ ap.toU256.toBytes))) :
-    Ends prog ctx t_0ebc_c283 ⟨x :: act :: a :: s, m⟩ Q' := by
+    Ends prog ctx t_0f24_c287 ⟨x :: act :: a :: s, m⟩ Q' := by
   have hn := A.few
   have hd := A.data
   have hrev' (h : ∀ tag, Called ctx x act pf d n tag st position queued relayed →
@@ -187,8 +187,8 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
   -- Once the counter is known, the rest is the same for all.
   have key (m' : Memory) (f' id : Nat) (hm' : Free m' f') (hlow : 288 ≤ f') (hf' : f' ≤ 2 ^ 35) (hid : id < 2 ^ 64)
       (h : Counter ctx (x + Nat.toU256 36) n id) :
-      Enter prog ctx 121 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xed9 :: act :: x :: id.toU256 :: a :: s, m'⟩
-        (Then prog ctx t_0ed9_c283 Q') := by
+      Enter prog ctx 122 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xf41 :: act :: x :: id.toU256 :: a :: s, m'⟩
+        (Then prog ctx t_0f41_c287 Q') := by
     have hA := A.at
     rw [hA.kind_enter, then_returned]
     steps [hA.fields_enter, hA.signer_enter A.action.signer_lt]
@@ -199,7 +199,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
     · have hcells := cells_bounded hw hid
       refine writes_of (id := id) ⟨hm', by omega, A.action.fields, A.action.signer_lt⟩ hj (inWords_of_bounded hw) fun m1 p f1 k1 hf1 => ?_
       refine first_place hm' k1 (by have := k1.grown.le; omega) hA A.action.signer_lt A.action.poster_lt fun m2 k2 => ?_
-      refine reads_of ⟨k2.grown.free, by have := k2.grown.le; omega, A.action.fields, A.action.signer_lt⟩ hj fun m3 rp f3 k3 hf3 => ?_
+      refine reads_of ⟨k2.grown.free, by have := k2.grown.le; omega, A.action.fields, A.action.signer_lt⟩ hj (inWords_of_bounded hw) fun m3 rp f3 k3 hf3 => ?_
       have hcs : (some (raw 13 st.terms.poster.toNat 0) :: (tailCells st.action st.signer id).map fun t => some (rawOf t)) =
           ((verifierWriteCells st id).map rawOf).map some := by
         rw [write_cells, List.map_map]; rfl

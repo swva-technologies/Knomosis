@@ -21,7 +21,7 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256}
 
 /-- A new `Cell` of zeros. -/
-abbrev zeroFn : Nat := 170
+abbrev zeroFn : Nat := 173
 
 /-- **A new cell of zeros** at `p`, where free memory began. -/
 theorem zero_enter {p : Nat} {ret : U256} (h64 : m.wordAt 64 = p.toU256) (h0 : 96 ≤ p)
@@ -54,7 +54,7 @@ theorem size_enter {n : Nat} {ret : U256} (hn : n < 2 ^ 32) :
   rw [word_shl (by omega), Nat.toU256_add_toU256, show 32 + 2 ^ 5 * n = 32 * n + 32 by omega]
 
 /-- Room for whole words. -/
-abbrev reserveFn : Nat := 132
+abbrev reserveFn : Nat := 133
 
 /-- **Room for `k` words** at `p`, where free memory began. -/
 theorem reserve_enter {p k : Nat} {ret : U256} (hp : p + 32 * k < 2 ^ 64) :
@@ -111,11 +111,11 @@ theorem fill_loop {p n : Nat} {ret : U256} (h0 : 96 ≤ p) (hp : p + 32 + 128 * 
     · exact (h3.part (by omega) (by omega)).trans ((Same.word (by omega)).trans h5)
 
 /-- The head of that loop, where `arrayFn` runs into it. -/
-theorem at_fill {q : St} : Ends prog ctx t_26b6_c135 q Q ↔ Enter prog ctx fillLoop q Q :=
-  (Enter.of (show prog[fillLoop]? = some t_26b6_c135 from rfl)).symm
+theorem at_fill {q : St} : Ends prog ctx t_277d_c137 q Q ↔ Enter prog ctx fillLoop q Q :=
+  (Enter.of (show prog[fillLoop]? = some t_277d_c137 from rfl)).symm
 
 /-- A new array of `Cell`s. -/
-abbrev arrayFn : Nat := 135
+abbrev arrayFn : Nat := 137
 
 /-- **A new array of `n` cells** at `p`, where free memory began. -/
 theorem array_enter {p n : Nat} {ret : U256} (h64 : m.wordAt 64 = p.toU256) (h0 : 96 ≤ p)

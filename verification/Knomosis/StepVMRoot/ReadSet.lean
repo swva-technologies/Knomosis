@@ -8,6 +8,7 @@
 -/
 
 import Knomosis.StepVMRoot.Deals
+import Knomosis.StepVMRoot.Terms
 
 /-!
 Knomosis.StepVMRoot.ReadSet: `StepWrites.deriveReadSet`, from the deployed
@@ -40,38 +41,38 @@ structure ActionAt (ctx : CallContext) (act : U256) (k : Nat) (d : U256) (xs : L
 
 /-- The kind, read again. -/
 theorem ActionAt.kind_enter {ret : U256} (h : ActionAt ctx act k d xs signer) :
-    Enter prog ctx 121 ⟨(Nat.toU256 4 + act) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 122 ⟨(Nat.toU256 4 + act) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨k.toU256 :: s, m⟩) := by
   have h1 := h.small
   have hb : k.toU256.and (Nat.toU256 255) = k.toU256 := eq_word (by
     rw [U256.toNat_and, toNat_word (by omega), toNat_word (by omega), show 255 = 2 ^ 8 - 1 from rfl,
       Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (by omega)])
   have hz : k.toU256 - k.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 121, h.kind, hb, hz, ite_true]
+  steps [code 122, h.kind, hb, hz, ite_true]
 
 /-- The fields, found again. -/
 theorem ActionAt.fields_enter {ret : U256} (h : ActionAt ctx act k d xs signer) :
-    Enter prog ctx 122 ⟨(Nat.toU256 4 + act) :: (act + Nat.toU256 36) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 123 ⟨(Nat.toU256 4 + act) :: (act + Nat.toU256 36) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨xs.length.toU256 :: d :: s, m⟩) := by
   rw [bytes_enter, ite_eq_left h.inside, h.len, h.data]
 
 /-- The signer, read again. -/
 theorem ActionAt.signer_enter {ret : U256} (h : ActionAt ctx act k d xs signer)
     (hs : signer < 2 ^ 64) :
-    Enter prog ctx 123 ⟨(act + Nat.toU256 68) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 124 ⟨(act + Nat.toU256 68) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨signer.toU256 :: s, m⟩) := by
   have hz : signer.toU256 - signer.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 123, h.signer, low64 hs, low64' hs, hz, ite_true]
+  steps [code 124, h.signer, low64 hs, low64' hs, hz, ite_true]
 
 /-- **The first place of the write set** is the poster's budget cell. -/
 theorem first_place {x64 a : U256} (hf : Free m₀ f₀) (h : Making m₀ f₀ m f p (none :: cs))
     (ht : f + 96 < 2 ^ 64) (hA : ActionAt ctx act k d xs signer)
     (hs : signer < 2 ^ 64) (hp : poster < 2 ^ 64)
     (hQ : ∀ m', Making m₀ f₀ m' (f + 96) p (some (raw 13 poster 0) :: cs) →
-      Ends prog ctx t_1019_c26 ⟨signer.toU256 :: Nat.toU256 255 :: d ::
+      Ends prog ctx t_1081_c29 ⟨signer.toU256 :: Nat.toU256 255 :: d ::
         xs.length.toU256 :: k.toU256 :: act :: x64 :: p.toU256 :: a :: s, m'⟩ Q) :
-    Enter prog ctx 26 ⟨poster.toU256 :: act :: x64 :: p.toU256 :: a :: s, m⟩ Q := by
-  steps [code 26]
+    Enter prog ctx 29 ⟨poster.toU256 :: act :: x64 :: p.toU256 :: a :: s, m⟩ Q := by
+  steps [code 29]
   have hz : f.toU256.toNat = f := toNat_word (by omega)
   cell_into h, 0, index0, (raw 13 poster 0), [low64 hp, hz] => h1
   steps [hA.kind_enter, hA.fields_enter]
@@ -83,8 +84,8 @@ def ReadsOnly (ctx : Env) (m : Memory) (f : Nat) (d : U256) (len signer k : Nat)
     (rs : List Raw) : Prop :=
   ∀ {Q : Res → Prop} {p x64 act a : U256} {s : List U256},
     (∀ m' p' f', Making m f m' f' p' (rs.map some) → f' ≤ f + 1024 →
-      Enter prog ctx 27 ⟨p'.toU256 :: act :: x64 :: p :: a :: s, m'⟩ Q) →
-    Ends prog ctx t_1019_c26 ⟨signer.toU256 :: Nat.toU256 255 :: d ::
+      Enter prog ctx 31 ⟨p'.toU256 :: act :: x64 :: p :: a :: s, m'⟩ Q) →
+    Ends prog ctx t_1081_c29 ⟨signer.toU256 :: Nat.toU256 255 :: d ::
       len.toU256 :: k.toU256 :: act :: x64 :: p :: a :: s, m⟩ Q
 
 /-- What every kind's list begins with: the signer's key and its policy. The kind is a number, and
@@ -93,7 +94,7 @@ macro "two_reads" h:term "," signer:term "," n:num "=>" h':ident : tactic => `(t
   have hf := ($h).free
   have := ($h).room
   have hlo := hf.low
-  steps_lit [lit_sub, code 42, code 43, code 44, code 45, pick_enter]
+  steps_lit [lit_sub, code 30, code 45, code 46, code 47, code 48, code 49, code 50, pick_enter]
   refine newArray (n := $n) hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   cell_into k0, 0, index0, (raw 2 $signer 0), [low64 ($h).signer] => k1
@@ -102,14 +103,25 @@ macro "two_reads" h:term "," signer:term "," n:num "=>" h':ident : tactic => `(t
 
 /-- Most kinds read those two and no more. -/
 theorem plain_reads (h : ReadyToWrite ctx m f d xs signer)
-    (hk : k ∈ [0, 1, 2, 3, 4, 5, 13, 14, 15, 16, 19, 26, 27, 31, 32, 34, 35, 36, 37,
-      38, 42]) :
+    (hk : k ∈ [0, 1, 2, 3, 4, 5, 13, 14, 15, 16, 19, 26, 27, 32, 34, 35, 36,
+      38, 39, 41, 42]) :
     ReadsOnly ctx m f d xs.length signer k [raw 2 signer 0, raw 3 signer 0] := fun hQ => by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
   rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
   · two_reads h, signer, 2 => k2
-    try steps_lit [lit_sub, code 37, code 38, code 39, code 40]
+    steps_lit [lit_sub, code 41, code 42, code 43, code 44]
+    exact hQ _ _ _ (k2.extend h.free) (by omega)
+
+/-- The enactment of an effect that is no deal reads no more either. -/
+theorem enact_reads {e : Nat} (h : ReadyToWrite ctx m f d xs signer)
+    (h0 : Has xs 18 (Encodable.encode (T := Nat) e)) (b0 : e < 3) :
+    ReadsOnly ctx m f d xs.length signer 31 [raw 2 signer 0, raw 3 signer 0] := fun hQ => by
+  have : e = 0 ∨ e = 1 ∨ e = 2 := by omega
+  rcases this with rfl | rfl | rfl <;>
+  · steps_lit [lit_sub, readUint18 h.fields h0 (by omega)]
+    two_reads h, signer, 2 => k2
+    steps_lit [lit_sub, code 41, code 42, code 43, code 44]
     exact hQ _ _ _ (k2.extend h.free) (by omega)
 
 /-- Buying a budget for an account reads that account's policy. -/
@@ -157,11 +169,11 @@ theorem propose_reads {room : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 28
       [raw 2 signer 0, raw 3 signer 0, raw 16 room signer, raw 15 room 0] := fun hQ => by
   two_reads h, signer, 4 => k2
-  steps_lit [lit_sub, code 37, readFirst_enter h.fields h0 b0]
+  steps_lit [lit_sub, code 41, readFirst_enter h.fields h0 b0]
   cell_into k2, 2, index2, (raw 16 room signer), [low64 b0, low64 h.signer] => k3
-  steps_lit [lit_sub, code 38]
+  steps_lit [lit_sub, code 42]
   room_last k3, f, 3, room, b0 => k4
-  steps_lit [lit_sub, code 40, code 190]
+  steps_lit [lit_sub, code 44, code 193]
   exact hQ _ _ _ (k4.extend h.free) (by omega)
 
 /-- A vote reads the signer's role. -/
@@ -170,9 +182,9 @@ theorem castVote_reads {room : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 29
       [raw 2 signer 0, raw 3 signer 0, raw 16 room signer] := fun hQ => by
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 37, readFirst_enter h.fields h0 b0]
+  steps_lit [lit_sub, code 41, readFirst_enter h.fields h0 b0]
   cell_into k2, 2, index2, (raw 16 room signer), [low64 b0, low64 h.signer] => k3
-  steps_lit [lit_sub, code 38, code 40]
+  steps_lit [lit_sub, code 42, code 44]
   exact hQ _ _ _ (k3.extend h.free) (by omega)
 
 /-- A cancellation reads the room. -/
@@ -181,22 +193,53 @@ theorem cancel_reads {room : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 30
       [raw 2 signer 0, raw 3 signer 0, raw 15 room 0] := fun hQ => by
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 37, readFirst_enter h.fields h0 b0]
+  steps_lit [lit_sub, code 41, readFirst_enter h.fields h0 b0]
   room_last k2, f, 2, room, b0 => k3
-  steps_lit [lit_sub, code 40, code 190]
+  steps_lit [lit_sub, code 44, code 193]
   exact hQ _ _ _ (k3.extend h.free) (by omega)
 
-/-- An offer and an appeal read the pool, which says how many places it has. -/
-theorem pool_reads {pool : Nat} (h : ReadyToWrite ctx m f d xs signer) (hk : k = 39 ∨ k = 41)
-    (h0 : Has xs 18 (Encodable.encode (T := Nat) pool)) (b0 : pool < 2 ^ 64) :
-    ReadsOnly ctx m f d xs.length signer k
+/-- The terms stand in the fields from here on. -/
+macro "terms_at" h:term "," o:num "=>" hg:ident hz:ident hsub:ident hd:ident : tactic => `(tactic| (
+  have hs := ($h).fields.short
+  have hh := ($h).fields.high
+  have $hg : (Nat.toU256 $o).gtCheck xs.length.toU256 = 0 :=
+    U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
+  have $hz : xs.length.toU256.gtCheck xs.length.toU256 = 0 :=
+    U256.gtCheck_eq_zero_of_toNat_le (Nat.le_refl _)
+  have $hsub : xs.length.toU256 - Nat.toU256 $o = (xs.drop $o).length.toU256 := eq_word (by
+    rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq, List.length_drop]; omega)
+  have $hd : Nat.toU256 $o + d = d + Nat.toU256 $o :=
+    U256.toNat_inj _ _ (by rw [U256.toNat_add, U256.toNat_add, Nat.add_comm])))
+
+/-- A new deal reads the pool that its terms name. -/
+theorem openDeal_reads {pool : Nat} (h : ReadyToWrite ctx m f d xs signer)
+    (h0 : Has xs 86 (Encodable.encode (T := Nat) pool)) (b0 : pool < 2 ^ 64) :
+    ReadsOnly ctx m f d xs.length signer 37
       [raw 2 signer 0, raw 3 signer 0, raw 22 pool 0] := fun hQ => by
-  rcases hk with rfl | rfl <;>
-  · two_reads h, signer, 3 => k2
-    steps_lit [lit_sub, code 37, code 39, readUint18 h.fields h0 b0]
-    cell_into k2, 2, index2, (raw 22 pool 0), [low64 b0, code 41] => k3
-    steps_lit [lit_sub, code 40]
-    exact hQ _ _ _ (k3.extend h.free) (by omega)
+  have hl := (gather_uint h.fields h0 b0).2.2
+  terms_at h, 9 => hg hz hsub hd
+  have hp {M : Memory} {ret : U256} {s' : List U256} {Q' : Res → Prop} :=
+    @readUint77 ctx Q' M s' _ ret _ _ (h.fields.drop (o := 9) (by omega)) (Has.drop (o := 9) h0) b0
+  two_reads h, signer, 3 => k2
+  steps_lit [lit_sub, code 41, code 43, code 145, hg, hz, hsub, hd, hp]
+  cell_into k2, 2, index2, (raw 22 pool 0), [low64 b0, code 44] => k3
+  exact hQ _ _ _ (k3.extend h.free) (by omega)
+
+/-- And so does the enactment of one. -/
+theorem enactDeal_reads {pool : Nat} (h : ReadyToWrite ctx m f d xs signer)
+    (h1 : Has xs 18 (Encodable.encode (T := Nat) 3))
+    (h0 : Has xs 104 (Encodable.encode (T := Nat) pool)) (b0 : pool < 2 ^ 64) :
+    ReadsOnly ctx m f d xs.length signer 31
+      [raw 2 signer 0, raw 3 signer 0, raw 22 pool 0] := fun hQ => by
+  have hl := (gather_uint h.fields h0 b0).2.2
+  terms_at h, 27 => hg hz hsub hd
+  have hp {M : Memory} {ret : U256} {s' : List U256} {Q' : Res → Prop} :=
+    @readUint77 ctx Q' M s' _ ret _ _ (h.fields.drop (o := 27) (by omega)) (Has.drop (o := 27) h0) b0
+  steps_lit [lit_sub, readUint18 h.fields h1 (by omega), low64 (show 3 < 2 ^ 64 by omega)]
+  two_reads h, signer, 3 => k2
+  steps_lit [lit_sub, code 41, code 42, code 43, code 145, hg, hz, hsub, hd, hp]
+  cell_into k2, 2, index2, (raw 22 pool 0), [low64 b0, code 44] => k3
+  exact hQ _ _ _ (k3.extend h.free) (by omega)
 
 /-- A ballot reads its juror's place in the pool. -/
 theorem ballot_reads {pool place : Nat} (h : ReadyToWrite ctx m f d xs signer)
@@ -205,10 +248,9 @@ theorem ballot_reads {pool place : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 40
       [raw 2 signer 0, raw 3 signer 0, raw 23 (pool <<< 64 ||| place) 0] := fun hQ => by
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 37, code 39, readUint18 h.fields h0 b0, readUint45 h.fields h1 b1]
+  steps_lit [lit_sub, code 41, readUint18 h.fields h0 b0, readUint45 h.fields h1 b1]
   cell_into k2, 2, index2, (raw 23 (pool <<< 64 ||| place) 0),
-    [low64 b1, low8 (show 23 < 256 by decide), pair_word b0 b1, code 41] => k3
-  steps_lit [lit_sub, code 40]
+    [low64 b1, low8 (show 23 < 256 by decide), pair_word b0 b1] => k3
   exact hQ _ _ _ (k3.extend h.free) (by omega)
 
 end Knomosis.StepVMRoot

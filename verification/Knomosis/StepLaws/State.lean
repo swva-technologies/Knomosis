@@ -22,14 +22,14 @@ variable {now : Turn} {signer : ActorId} {g : GovernanceState} {ds : Deals.DealS
 
 /-- What the opened cells of a room action hold in a state. -/
 def roomCellsOf (g : GovernanceState) (ds : Deals.DealState) (signer : ActorId) : RoomAction → RoomCells
-  | .openRoom room .. => ⟨g.room? room, none, none, none, none⟩
-  | .setRole room actor _ => ⟨g.room? room, g.role? room actor, none, none, none⟩
-  | .propose room n _ => ⟨g.room? room, g.role? room signer, g.proposal? room n, none, none⟩
-  | .castVote room n _ => ⟨none, g.role? room signer, g.proposal? room n, g.vote? room n signer, none⟩
-  | .cancelProposal room n => ⟨g.room? room, none, g.proposal? room n, none, none⟩
-  | .enact room n (.payout ..) => ⟨none, none, g.proposal? room n, none, none⟩
-  | .enact room n (.deal ..) => ⟨none, none, g.proposal? room n, none, ds.deal? (treasuryOf room, n)⟩
-  | .enact room n _ => ⟨g.room? room, none, g.proposal? room n, none, none⟩
+  | .openRoom room .. => ⟨g.room? room, none, none, none, none, none⟩
+  | .setRole room actor _ => ⟨g.room? room, g.role? room actor, none, none, none, none⟩
+  | .propose room n _ => ⟨g.room? room, g.role? room signer, g.proposal? room n, none, none, none⟩
+  | .castVote room n _ => ⟨none, g.role? room signer, g.proposal? room n, g.vote? room n signer, none, none⟩
+  | .cancelProposal room n => ⟨g.room? room, none, g.proposal? room n, none, none, none⟩
+  | .enact room n (.payout ..) => ⟨none, none, g.proposal? room n, none, none, none⟩
+  | .enact room n (.deal t) => ⟨none, none, g.proposal? room n, none, ds.pool? t.pool, ds.deal? (treasuryOf room, n)⟩
+  | .enact room n _ => ⟨g.room? room, none, g.proposal? room n, none, none, none⟩
 
 /-- Two tests of one fact, with what follows each. -/
 theorem guard_map {α β : Type} {p q : Prop} [Decidable p] [Decidable q] {x : Option α} {y : Option β} {k : α → β} (h : p ↔ q)
@@ -38,15 +38,30 @@ theorem guard_map {α β : Type} {p q : Prop} [Decidable p] [Decidable q] {x : O
   · simp only [guard, h, hq, ite_true]; exact hx hq
   · simp only [guard, h, hq, ite_false]; rfl
 
-/-- **What an action does to the deals** is what `roomDeal` does to the deal's cell. -/
+/-- **What opening a deal does to the cells** is what `begunDeal` says; the pool's stays. -/
+theorem begun_cells (now : Turn) (n : UInt64) (t : Deals.DealTerms) (ds : Deals.DealState) :
+    (ds.openDeal now n t).map (fun ds' => (ds'.pool? t.pool, ds'.count? signer, ds'.deal? (t.payer, n))) =
+      (begunDeal now (ds.pool? t.pool) (ds.deal? (t.payer, n)) t).map fun d => (ds.pool? t.pool, ds.count? signer, some d) := by
+  simp only [Deals.DealState.openDeal, begunDeal, Option.bind_eq_bind]
+  cases hp : ds.pool? t.pool with
+  | none => rfl
+  | some p =>
+    simp only [Option.bind_some]
+    by_cases h : t.valid ∧ now < t.last ∧ ds.deal? (t.payer, n) = none ∧ t.resource = p.resource ∧ t.amount ≤ p.maxDeal
+    · simp only [Deals.DealState.pool?] at hp
+      simp [guard, h, Deals.DealState.pool?, Deals.DealState.count?, Deals.DealState.deal?, hp]
+    · simp only [guard, h, ite_false]; rfl
+
+/-- **What an action does to the deals** is what `roomDeal` does to the deal's cell; the pool's stays. -/
 theorem deal_cells (a : RoomAction) :
-    (nextDeals now (.room a) signer ds).map (fun ds' => (roomCellsOf g ds' signer a).deal) =
-      roomDeal now (roomCellsOf g ds signer a).deal a := by
+    (nextDeals now (.room a) signer ds).map (fun ds' => ((roomCellsOf g ds' signer a).pool, (roomCellsOf g ds' signer a).deal)) =
+      (roomDeal now (roomCellsOf g ds signer a).pool (roomCellsOf g ds signer a).deal a).map ((roomCellsOf g ds signer a).pool, ·) := by
   rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | _ | terms⟩ <;> try rfl
-  simp only [nextDeals, roomDeal, openedDeal, roomCellsOf, Deals.DealState.openDeal]
+  simp only [nextDeals, roomDeal, openedDeal, roomCellsOf]
   by_cases h : terms.payer = treasuryOf room
-  · by_cases h1 : terms.valid = true <;> by_cases h2 : now < terms.last <;> by_cases h3 : (treasuryOf room, n) ∈ ds.deals <;>
-      simp [guard, h, h1, h2, h3, Deals.DealState.deal?] <;> split <;> rfl
+  · have b := congrArg (Option.map fun x => (x.1, x.2.2)) (begun_cells (signer := signer) now n terms ds)
+    simp only [h, ite_true, Option.map_map] at b ⊢
+    exact b
   · simp [h]
 
 /-- **The law on the opened cells** is the ledger's law of the action. -/

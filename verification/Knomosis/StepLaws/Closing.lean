@@ -55,12 +55,12 @@ theorem close_words {u x y tx ty ox oy : Nat} (hf : Free m f) (hff : f + 128 < 2
     (no : ¬ (ox + outX < 2 ^ 256 ∧ oy + outY < 2 ^ 256) → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (yes : ox + outX < 2 ^ 256 → oy + outY < 2 ^ 256 → ∀ M, Free M (f + 128) → Four M p u f (ox + outX) (oy + outY) → Four M f 0 0 0 0 →
       Same m M 96 (p - 96) → Same m M (p + 128) (f - (p + 128)) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 276 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 279 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   have oX := payment_lt (a := ty) (num := x + 2 * tx) (den := y + 2 * ty) (by omega) (by omega)
   have oY := payment_lt (a := tx) (num := y + 2 * ty) (den := x + 2 * tx) (by omega) (by omega)
   rw [← hX] at oX
   rw [← hY] at oY
-  steps_mem [code 276, hp.two, hr.four]
+  steps_mem [code 279, hp.two, hr.four]
   refine price_enter hr.extend.extend (by omega) (by omega) (by omega) (by omega) (by omega) fun M1 l1 => ?_
   have k1 : Like m M1 := fun i a b => (l1 i a b).trans ((Same.extend.trans Same.extend) i a b)
   steps_mem [payment_enter (ctx := ctx) (show ty < 2 ^ 112 by omega) (show x + 2 * tx < 2 ^ 128 by omega) (show y + 2 * ty < 2 ^ 128 by omega),
@@ -73,15 +73,15 @@ theorem close_words {u x y tx ty ox oy : Nat} (hf : Free m f) (hff : f + 128 < 2
   by_cases hx : ox + outX < 2 ^ 256
   swap
   · rw [ite_eq_left hx, ite_eq_right hx]
-    steps [code 35]
+    steps [code 34]
     exact no (fun h => hx h.1) _ k2.extend
   rw [ite_eq_right (not_not.2 hx)]
-  refine (code 169).2 ?_
+  refine (code 174).2 ?_
   by_cases hy : oy + outY < 2 ^ 256
   swap
   · steps [yes_eq_zero]
     rw [ite_eq_right (not_not.2 hy)]
-    steps [code 35]
+    steps [code 34]
     exact no (fun h => hy h.2) _ k2.extend.extend
   have k3 : Like m ((M2.extend (p + 64) 32).extend (p + 96) 32) := k2.extend.extend
   generalize (M2.extend (p + 64) 32).extend (p + 96) 32 = M3 at *
@@ -102,7 +102,7 @@ theorem shut_enter (hf : Free m f) (hff : f + 128 < 2 ^ 64) (h : PoolAt m f p r 
     (no : ¬ q.close.fits → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (yes : q.close.fits → ∀ M, Free M (f + 128) → PoolAt M (f + 128) p f q.close → Same m M 96 (p - 96) → Same m M (p + 128) (f - (p + 128)) →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 276 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 279 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   have := h.low; have := h.after; have := h.high
   obtain ⟨⟨bx, by', btx, bty⟩, box, boy⟩ := hq
   exact close_words hf hff h.pool h.last h.low h.after h.high bx by' btx bty box boy rfl rfl no fun a b M g1 g2 g3 g4 g5 =>

@@ -355,7 +355,7 @@ private theorem openDeal_cases {now : Governance.Turn} {n : UInt64} {t : Deals.D
     s'.pools = s.pools ∧ ∀ (k : Deals.DealId) (d : Deals.Deal), s'.deals[k]? = some d → Deal.fieldsBounded d := by
   simp only [Deals.DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff,
     Option.pure_def, Option.some.injEq] at h
-  obtain ⟨_, _, rfl⟩ := h
+  obtain ⟨_, _, _, _, rfl⟩ := h
   refine ⟨rfl, fun k d h => ?_⟩
   rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
   · exact ⟨ht, nofun, nofun⟩
@@ -390,11 +390,14 @@ private theorem deals_cases {now : Governance.Turn} {action : Action} {signer : 
         guard_eq_some, Option.pure_def, Option.some.injEq] at h
     case openPool =>
       obtain ⟨_, _, rfl⟩ := h
-      exact ⟨hpool ⟨hb.1, hb.2, (by decide : (0 : Nat) < Swaps.sizeLimit)⟩, hd⟩
+      exact ⟨hpool (p₀ := ⟨_, _, _, _⟩) hb, hd⟩
     case setPlace =>
       obtain ⟨p, h₀, h⟩ := h
       split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-      · obtain ⟨_, _, _, _, rfl⟩ := h; exact ⟨hp, hd⟩
+      · obtain ⟨_, _, h⟩ := h
+        split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+        · subst h; exact ⟨hp, hd⟩
+        · obtain ⟨_, _, rfl⟩ := h; exact ⟨hp, hd⟩
       · obtain ⟨_, _, rfl⟩ := h
         exact ⟨hpool (p₀ := { p with places := _ }) (hp _ p h₀), hd⟩
     case openDeal =>
@@ -402,18 +405,13 @@ private theorem deals_cases {now : Governance.Turn} {action : Action} {signer : 
       obtain ⟨hpools, hdeals⟩ := openDeal_cases hb h₁ hd
       exact ⟨fun k p h => hp k p (hpools ▸ h), hdeals⟩
     case accept =>
-      obtain ⟨d, h₀, p, h₁, _, ⟨_, _, _, _, _, hopen⟩, rfl⟩ := h
-      have hfit := hp _ p h₁
-      exact ⟨hpool ⟨hfit.1, hfit.2.1, Nat.lt_of_le_of_lt hopen hfit.2.1⟩,
-        hdeal (d₀ := { d with accepted := true }) (hd _ d h₀)⟩
+      obtain ⟨d, h₀, _, _, rfl⟩ := h
+      exact ⟨hp, hdeal (d₀ := { d with accepted := true }) (hd _ d h₀)⟩
     case offer =>
-      obtain ⟨d, h₀, side, _, p, _, _, ⟨_, _, _, _, hshare, _⟩, rfl⟩ := h
+      obtain ⟨d, h₀, side, _, _, ⟨_, _, _, hshare, _⟩, rfl⟩ := h
       have hfit := hd _ d h₀
       have hs := Nat.lt_of_le_of_lt hshare hfit.1.2.1
       refine ⟨hp, hdeal ?_⟩
-      have key (d' : Deals.Deal) (h : Deal.fieldsBounded d') (now places) :
-          Deal.fieldsBounded { d' with offered := now } ∧
-            Deal.fieldsBounded { d' with first := some (.begin now places) } := ⟨h, h⟩
       unfold Deals.Deal.afterOffer
       cases side <;> dsimp only <;> (repeat' split) <;>
         first
@@ -425,16 +423,11 @@ private theorem deals_cases {now : Governance.Turn} {action : Action} {signer : 
       unfold Deals.Deal.afterBallot
       split <;> exact hd _ d h₀
     case appeal =>
-      obtain ⟨d, h₀, _, _, _, _, _, _, _, _, _, _, rfl⟩ := h
+      obtain ⟨d, h₀, _, _, _, _, _, _, _, _, rfl⟩ := h
       exact ⟨hp, hdeal (d₀ := { d with appeal := _ }) (hd _ d h₀)⟩
-    case close id _ _ _ _ _ _ _ =>
-      obtain ⟨d, _, _, _, _, _, h⟩ := h
-      have hrest := fun k d (h : (s.deals.erase id)[k]? = some d) => hd k d (get_erase _ _ _ _ h)
-      split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-      · obtain ⟨p, h₁, rfl⟩ := h
-        have hfit := hp _ p h₁
-        exact ⟨hpool ⟨hfit.1, hfit.2.1, Nat.lt_of_le_of_lt (Nat.sub_le _ _) hfit.2.2⟩, hrest⟩
-      · subst h; exact ⟨hp, hrest⟩
+    case close id _ _ _ _ _ _ =>
+      obtain ⟨d, _, _, _, _, _, rfl⟩ := h
+      exact ⟨hp, fun k d h => hd k d (get_erase _ _ _ _ h)⟩
   | room a =>
     unfold nextDeals at h
     split at h

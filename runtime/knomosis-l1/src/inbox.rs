@@ -22,6 +22,8 @@ use knomosis_kernel_process::wire::{
 use serde_json::{json, Value};
 use sha3::{Digest, Keccak256};
 
+use crate::abi;
+use crate::header::header;
 use crate::rpc::{bytes, quantity, L1Error, Rpc};
 
 /// L1 blocks in a turn (`ClaimClock.TURN_BLOCKS`).
@@ -52,7 +54,11 @@ pub const PERIOD_TURNS: u64 = 60;
 
 /// The oldest draw a ballot may name, in periods before its own
 /// (`ClaimClock.DRAW_PERIODS`).
-const DRAW_PERIODS: u64 = 32;
+const DRAW_PERIODS: u64 = 48;
+
+/// The block of a period whose randomness is drawn for the next one
+/// (`ClaimClock.DRAW_BLOCK`).
+pub const DRAW_BLOCK: u64 = 300;
 
 /// A 32-byte word of a log.
 pub type Word = [u8; 32];
@@ -688,13 +694,30 @@ impl Inbox {
         self.block_hash(turn * TURN_BLOCKS)
     }
 
+    /// The call that draws for the period after `period`: it shows the header
+    /// of the block that does.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or does not have the block.
+    pub fn drawing(&self, period: u64) -> Result<Vec<u8>, L1Error> {
+        let block = self.block(period * PERIOD_TURNS * TURN_BLOCKS + DRAW_BLOCK)?;
+        let header = header(&block).ok_or(L1Error::Answer("a block's header"))?;
+        let mut data = call_data("draw(bytes)", &[]);
+        data.extend(abi::tuple(&[abi::bytes(&header)]));
+        Ok(data)
+    }
+
+    /// A block, counted from the opening of turn 0.
+    fn block(&self, number: u64) -> Result<Value, L1Error> {
+        let number = format!("{:#x}", self.start + number);
+        self.rpc
+            .call("eth_getBlockByNumber", &json!([number, false]))
+    }
+
     /// The hash of a block, counted from the opening of turn 0.
     pub(crate) fn block_hash(&self, number: u64) -> Result<Word, L1Error> {
-        let number = format!("{:#x}", self.start + number);
-        let block = self
-            .rpc
-            .call("eth_getBlockByNumber", &json!([number, false]))?;
-        bytes(&block["hash"])
+        bytes(&self.block(number)?["hash"])
             .and_then(|hash| hash.try_into().ok())
             .ok_or(L1Error::Answer("a block's hash"))
     }

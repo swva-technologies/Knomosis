@@ -113,7 +113,7 @@ macro "room_first" h:term "," h0:term "," b0:term "," room:term "=>" g:ident hr:
     alloc_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q') (show f + 96 < 2 ^ 64 by have := ($h).room; omega)
   have hroom := ($h).room
   have hlo := ($h).free.low
-  steps_lit [lit_sub, code 47, code 48, code 49, code 51, code 55, code 159,
+  steps_lit [lit_sub, code 52, code 53, code 54, code 56, code 60, code 162,
     readFirst_enter ($h).fields $h0 $b0, ($h).free.ptr, ha, Nat.toU256_add_toU256, low64 $b0,
     toNat_word (show f < 2 ^ 256 by omega), toNat_word (show f + 32 < 2 ^ 256 by omega),
     toNat_word (show f + 64 < 2 ^ 256 by omega)]
@@ -132,7 +132,7 @@ macro "proposal_next" h:term "," h1:term "," b0:term "," b1:term "," g:term "," 
     alloc_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
       (show f + 96 + 96 < 2 ^ 64 by omega)
   steps_lit [readUint_enter ($h).fields $h1 $b1, ($g).free.ptr, ha, Nat.toU256_add_toU256,
-    low64' $b1, pair_word $b0 $b1, code 96,
+    low64' $b1, pair_word $b0 $b1, code 98,
     toNat_word (show f + 96 < 2 ^ 256 by omega), toNat_word (show f + 96 + 32 < 2 ^ 256 by omega),
     toNat_word (show f + 96 + 64 < 2 ^ 256 by omega)]
   refine Free.cell ($g).free $c (by omega) (by read_word) (And.intro ?_ (And.intro ?_ ?_)) ?_
@@ -286,8 +286,8 @@ theorem low8 {k : Nat} (h : k < 256) : k.toU256.and (Nat.toU256 255) = k.toU256 
 
 /-- One of two array sizes, cut to a byte. -/
 theorem pick_enter {a b ret : U256} :
-    Enter prog ctx 145 ⟨a :: b :: ret :: s, m⟩ Q ↔ Enter prog ctx 135 ⟨a.and b :: ret :: s, m⟩ Q := by
-  steps [code 145]
+    Enter prog ctx 148 ⟨a :: b :: ret :: s, m⟩ Q ↔ Enter prog ctx 137 ⟨a.and b :: ret :: s, m⟩ Q := by
+  steps [code 148]
 
 /-- `enact` of a payment from the room's treasury. -/
 theorem enactPayout_writes {room num r acc amt : Nat} (h : ReadyToWrite ctx m f d xs signer)

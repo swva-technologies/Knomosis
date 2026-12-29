@@ -102,7 +102,12 @@ fn post_long_turn(l1: &L1, sequencer: &ActionKey) {
     let turn = BUSY * PERIOD_TURNS;
     l1.mine_to((turn - PERIOD_TURNS / 2) * TURN_BLOCKS);
     if l1.inbox.draw(BUSY).unwrap() == [0; 32] {
-        l1.send(anybody, "KnomosisInbox", &call_data("draw()", &[]), 0);
+        l1.send(
+            anybody,
+            "KnomosisInbox",
+            &l1.inbox.drawing(BUSY - 1).unwrap(),
+            0,
+        );
     }
     l1.mine_to((turn + 1) * TURN_BLOCKS);
     let blank = || BlobProver::new(&vec![0; BLOB_BYTES]).unwrap();

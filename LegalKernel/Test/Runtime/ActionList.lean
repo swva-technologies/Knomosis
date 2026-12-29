@@ -36,12 +36,13 @@ open LegalKernel.Test
 def address (n : Nat) : EthAddress :=
   ⟨n % ethAddressBound, Nat.mod_lt _ (by unfold ethAddressBound; exact Nat.two_pow_pos 160)⟩
 
-/-- The bridge is address 1, and a try looks one place further. -/
-def rules : InboxRules := ⟨address 1, fun random turn i => random + turn + i, (· = 125)⟩
+/-- The bridge is address 1, and a try looks one place further.  Block 2100,
+    which draws for period 2, has the randomness 5. -/
+def rules : InboxRules :=
+  ⟨address 1, fun random turn i => random + turn + i, (· / 420), (· = 125)⟩
 
 /-- A call of address `n`. -/
-def call (n block : Nat) (msg : L1Msg) (random : Nat := 5) : L1Call :=
-  ⟨address n, block, random, 10 ^ 9, 1, msg⟩
+def call (n block : Nat) (msg : L1Msg) : L1Call := ⟨address n, block, 10 ^ 9, 1, msg⟩
 
 /-- `n` slots that hold nothing. -/
 def blank (n : Nat) : List Stream := List.replicate n [0]
@@ -49,7 +50,7 @@ def blank (n : Nat) : List Stream := List.replicate n [0]
 /-- Addresses 20 and 21 take a seat in period 0, and period 2 is drawn for
     in period 1.  Turn 120 is address 21's, turn 121 address 20's. -/
 def seated : List L1Call :=
-  [call 20 10 (.seat (.enter 0)), call 21 20 (.seat (.enter 1)), call 9 1900 .draw]
+  [call 20 10 (.seat (.enter 0)), call 21 20 (.seat (.enter 1)), call 9 2200 .draw]
 
 /-- An action and a deposit for turn 120, which its holder posts. -/
 def filled : List L1Call :=
@@ -171,7 +172,7 @@ def pricing : TestCase := {
     assertEq ((fees 4).rates 100) (ratesOf known 100) "one with an account"
     assertThat ((ratesOf known 1).price > (ratesOf known 100).price) "slots share the cost"
     let inbox := L1Inbox.ofCalls rules
-      (known ++ [call 21 3601 (.post 120 (blank 100)), ⟨address 9, 3602, 5, 10 ^ 12, 10 ^ 12, .draw⟩])
+      (known ++ [call 21 3601 (.post 120 (blank 100)), ⟨address 9, 3950, 10 ^ 12, 10 ^ 12, .draw⟩])
     assertEq ((fees 4).rates 100) (inbox.postedIn 120).rates "later fees do not touch it"
 }
 
@@ -207,18 +208,18 @@ def seats : TestCase := {
     let after (calls : List L1Call) : List (Option Nat) :=
       [120, 121, 122].map (holderAfter (seated ++ calls))
     assertEq [some 21, some 20, some 21] (after []) "in turn"
-    assertEq (after []) (after [call 22 1950 (.seat (.enter 2))]) "a seat taken too late"
-    assertEq (after []) (after [call 21 1950 (.seat (.leave 1))]) "one given up"
-    assertEq (after []) (after [call 9 1950 .draw 6]) "a second draw"
-    assertEq (after []) (after [call 22 1950 (.seat (.enter 7))]) "a place past the end"
+    assertEq (after []) (after [call 22 2250 (.seat (.enter 2))]) "a seat taken too late"
+    assertEq (after []) (after [call 21 2250 (.seat (.leave 1))]) "one given up"
+    assertEq (after []) (after [call 9 2300 .draw]) "a second draw"
+    assertEq (after []) (after [call 22 2250 (.seat (.enter 7))]) "a place past the end"
     assertEq [none, some 20, none] (after [call 9 3500 (.seat (.slash 1))]) "one slashed"
     -- Address 21 leaves in period 1, so it is drawn in period 2 and not in 3.
-    let left := [call 21 1950 (.seat (.leave 1)), call 9 3700 .draw]
+    let left := [call 21 2250 (.seat (.leave 1)), call 9 4000 .draw]
     assertEq (List.replicate 3 (some 20))
       ([180, 181, 182].map (holderAfter (seated ++ left))) "a vacant place is passed over"
     -- Its place is free a week after period 2, its last, for the draw of
     -- period 33.
-    let taken (block : Nat) := left ++ [call 22 block (.seat (.enter 1)), call 9 57600 .draw]
+    let taken (block : Nat) := left ++ [call 22 block (.seat (.enter 1)), call 9 58000 .draw]
     let place (block : Nat) : Option Nat :=
       (L1Inbox.ofCalls rules (seated ++ taken block)).seats[1]?.map (·.owner.val)
     assertEq (some 21, some 22) (place 55799, place 55800) "whose place it is"
@@ -226,10 +227,30 @@ def seats : TestCase := {
       ([1980, 1981].map (holderAfter (seated ++ taken 55800))) "it is drawn again"
 }
 
+/-- When a draw is taken, and what it is. -/
+def draws : TestCase := {
+  name := "a period's draw is that of one block, whoever shows it and when"
+  body := do
+    let drawn (blocks : List Nat) : List (Nat × Nat) :=
+      (L1Inbox.ofCalls rules (blocks.map (call 9 · .draw))).draws
+    assertEq [] (drawn [1800, 2100]) "its block is not there yet"
+    for block in [2101, 2200, 3599] do assertEq [(2, 5)] (drawn [block]) s!"shown in {block}"
+    assertEq [(2, 5)] (drawn [2101, 2102]) "once"
+    assertEq [] (drawn [3600]) "the period it was for has begun"
+    assertEq [(3, 9), (2, 5)] (drawn [2101, 3901]) "the next one"
+    let others := [call 11 2200 (.queue .revokeLocalPolicy 200), call 1 2200 (.deposit (address 12) 0 7 0 0)]
+    assertEq [] (L1Inbox.ofCalls rules others).draws "no other call draws"
+}
+
 /-- The statements downstream units rely on. -/
 def apiPins : TestCase := {
   name := "API pins"
   body := do
+    let _ : ∀ (R : InboxRules) (calls : List L1Call) {period random : Nat},
+        (period, random) ∈ (L1Inbox.ofCalls R calls).draws →
+        ∃ before, period = before + 1 ∧ random = R.random (L1Inbox.drawBlock before) ∧
+          ∃ c ∈ calls, L1Inbox.drawBlock before < c.block ∧ c.block < turnOpens (period * periodTurns) :=
+      @L1Inbox.draw_from_fixed_block
     let _ : ∀ (R : InboxRules) (calls : List L1Call) (turns : Nat),
         (depositIds ((L1Inbox.ofCalls R calls).actionList turns)).Nodup :=
       @L1Inbox.actionList_deposits_nodup
@@ -259,7 +280,7 @@ def apiPins : TestCase := {
 }
 
 /-- The suite. -/
-def tests : List TestCase := [ranges, relayed, relayPricing, refusals, pricing, posterPay, seats, apiPins]
+def tests : List TestCase := [ranges, relayed, relayPricing, refusals, pricing, posterPay, seats, draws, apiPins]
 
 end ActionListTests
 end LegalKernel.Test.Runtime

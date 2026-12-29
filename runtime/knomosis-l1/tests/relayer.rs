@@ -26,13 +26,13 @@ use knomosis_kernel_process::wire::{
     SettleRequest, Status, MAX_REQUEST_BYTES, SLOT_BYTES,
 };
 use knomosis_l1::follower::follow;
-use knomosis_l1::inbox::{call_data, word, PERIOD_TURNS, TURN_BLOCKS};
+use knomosis_l1::inbox::{call_data, word, DRAW_BLOCK, TURN_BLOCKS};
 use knomosis_l1::poster::Poster;
 use knomosis_l1::transaction::{Fees, Transaction};
 
-/// The open turn at the start.  In the turn after the next, whoever holds no
-/// seat draws for the next period if nobody did.
-const TURN: u64 = PERIOD_TURNS / 2 - 2;
+/// The open turn at the start.  By then every key that posts draws for the next
+/// period if nobody did.
+const TURN: u64 = DRAW_BLOCK / TURN_BLOCKS + 16;
 
 /// What a segment's place costs.
 const PLACE_FEE: u64 = 1_000_000;

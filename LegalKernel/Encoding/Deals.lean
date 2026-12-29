@@ -30,7 +30,7 @@ open LegalKernel.Swaps (sizeLimit)
 
 /-- What a pool must satisfy to be stored. -/
 def JuryPool.fieldsBounded (p : JuryPool) : Prop :=
-  p.maxDeal < sizeLimit ∧ p.maxOpen < sizeLimit ∧ p.opened < sizeLimit
+  p.maxDeal < sizeLimit
 
 /-- `JuryPool.fieldsBounded` is decidable. -/
 instance JuryPool.decidableFieldsBounded (p : JuryPool) : Decidable (JuryPool.fieldsBounded p) := by
@@ -55,24 +55,26 @@ def Codec.side : Codec Side :=
 
 /-- A jury pool. -/
 def Codec.juryPool : Codec JuryPool :=
-  .record (word ⊹ word ⊹ smallAmount ⊹ smallAmount ⊹ smallAmount)
-    (fun p => (p.keeper, p.places, p.maxDeal, p.maxOpen, p.opened))
-    (fun (keeper, places, maxDeal, maxOpen, opened) => { keeper, places, maxDeal, maxOpen, opened })
-    JuryPool.fieldsBounded (fun _ => rfl) (fun _ => rfl) fun _ => ⟨fun h => ⟨⟨⟩, ⟨⟩, h⟩, (·.2.2)⟩
+  .record (word ⊹ word ⊹ word ⊹ smallAmount)
+    (fun p => (p.keeper, p.places, p.resource, p.maxDeal))
+    (fun (keeper, places, resource, maxDeal) => { keeper, places, resource, maxDeal })
+    JuryPool.fieldsBounded (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun h => ⟨⟨⟩, ⟨⟩, ⟨⟩, h⟩, (·.2.2.2)⟩
 
 /-- A juror's place. -/
 def Codec.place : Codec Place :=
-  .record (word ⊹ word ⊹ option word) (fun p => (p.actor, p.since, p.left))
-    (fun (actor, since, left) => { actor, since, left })
-    (fun _ => True) (fun _ => rfl) (fun _ => rfl) fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, fun _ _ => ⟨⟩⟩, fun _ => ⟨⟩⟩
+  .record (word ⊹ word ⊹ option word ⊹ option word) (fun p => (p.actor, p.since, p.left, p.removed))
+    (fun (actor, since, left, removed) => { actor, since, left, removed })
+    (fun _ => True) (fun _ => rfl) (fun _ => rfl)
+    fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, fun _ _ => ⟨⟩, fun _ _ => ⟨⟩⟩, fun _ => ⟨⟩⟩
 
 /-- A jury's round. -/
 def Codec.juryRound : Codec JuryRound :=
-  .record (word ⊹ word ⊹ word ⊹ word ⊹ option (word ⊹ side))
-    (fun r => (r.start, r.places, r.forPayer, r.forPayee, r.decided))
-    (fun (start, places, forPayer, forPayee, decided) => { start, places, forPayer, forPayee, decided })
+  .record (word ⊹ word ⊹ word ⊹ option (word ⊹ side))
+    (fun r => (r.start, r.forPayer, r.forPayee, r.decided))
+    (fun (start, forPayer, forPayee, decided) => { start, forPayer, forPayee, decided })
     (fun _ => True) (fun _ => rfl) (fun _ => rfl)
-    fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, fun _ _ => ⟨⟨⟩, ⟨⟩⟩⟩, fun _ => ⟨⟩⟩
+    fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, ⟨⟩, fun _ _ => ⟨⟨⟩, ⟨⟩⟩⟩, fun _ => ⟨⟩⟩
 
 /-- An offer: 0 where there is none, and one more than it otherwise. -/
 def Codec.offer : Codec (Option Amount) where
@@ -103,13 +105,15 @@ def Codec.offer : Codec (Option Amount) where
 
 /-- A deal. -/
 def Codec.deal : Codec Deal :=
-  .record (dealTerms ⊹ bool ⊹ offer ⊹ offer ⊹ word ⊹ option juryRound ⊹ option (juryRound ⊹ word))
-    (fun d => (d.terms, d.accepted, d.byPayer, d.byPayee, d.offered, d.first, d.appeal))
-    (fun (terms, accepted, byPayer, byPayee, offered, first, appeal) =>
-      { terms, accepted, byPayer, byPayee, offered, first, appeal })
+  .record (dealTerms ⊹ word ⊹ word ⊹ bool ⊹ offer ⊹ offer ⊹ word ⊹ option juryRound ⊹
+      option (juryRound ⊹ word))
+    (fun d => (d.terms, d.opened, d.places, d.accepted, d.byPayer, d.byPayee, d.offered, d.first,
+      d.appeal))
+    (fun (terms, opened, places, accepted, byPayer, byPayee, offered, first, appeal) =>
+      { terms, opened, places, accepted, byPayer, byPayee, offered, first, appeal })
     Deal.fieldsBounded (fun _ => rfl) (fun _ => rfl)
-    fun _ => ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, ⟨⟩, h2, h3, ⟨⟩, fun _ _ => ⟨⟩, fun _ _ => ⟨⟨⟩, ⟨⟩⟩⟩,
-      fun ⟨h1, _, h2, h3, _⟩ => ⟨h1, h2, h3⟩⟩
+    fun _ => ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, ⟨⟩, ⟨⟩, ⟨⟩, h2, h3, ⟨⟩, fun _ _ => ⟨⟩, fun _ _ => ⟨⟨⟩, ⟨⟩⟩⟩,
+      fun ⟨h1, _, _, _, h2, h3, _⟩ => ⟨h1, h2, h3⟩⟩
 
 
 instance instEncodableSide : Encodable Side := Codec.side.toEncodable
@@ -138,14 +142,14 @@ The kind is written by the two action codecs, as for a room action. -/
 
 /-- What a deal action must satisfy to be encoded. -/
 def DealAction.fieldsBounded : DealAction → Prop
-  | .openPool _ maxDeal maxOpen => maxDeal < sizeLimit ∧ maxOpen < sizeLimit
+  | .openPool _ _ maxDeal => maxDeal < sizeLimit
   | .openDeal _ terms => DealTerms.fieldsBounded terms
-  | .offer _ _ share file _ deposit => share < 256 ^ 32 ∧ file.size = 32 ∧ deposit < 256 ^ 32
+  | .offer _ share file _ deposit => share < 256 ^ 32 ∧ file.size = 32 ∧ deposit < 256 ^ 32
   | .ballot _ _ _ _ _ _ _ _ _ pay => pay < 256 ^ 32
-  | .appeal _ _ _ bond => bond < 256 ^ 32
-  | .close _ _ _ _ _ toPayer toPayee toAppellant =>
+  | .appeal _ _ bond => bond < 256 ^ 32
+  | .close _ _ _ _ toPayer toPayee toAppellant =>
     toPayer < 256 ^ 32 ∧ toPayee < 256 ^ 32 ∧ toAppellant < 256 ^ 32
-  | .setPlace _ _ _ | .accept _ _ => True
+  | .setPlace _ _ _ | .accept _ => True
 
 instance DealAction.decidableFieldsBounded (a : DealAction) : Decidable (DealAction.fieldsBounded a) := by
   cases a <;> unfold DealAction.fieldsBounded <;> infer_instance
@@ -159,40 +163,39 @@ def Codec.dealAction : Variants DealAction where
   kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
   Fits := DealAction.fieldsBounded
   variant
-    | 35 => some ⟨_, word ⊹ smallAmount ⊹ smallAmount,
-        fun | .openPool p x y => some (p, x, y) | _ => none,
-        fun (p, x, y) => .openPool p x y, fun _ h => h.2⟩
+    | 35 => some ⟨_, word ⊹ word ⊹ smallAmount,
+        fun | .openPool p r x => some (p, r, x) | _ => none,
+        fun (p, r, x) => .openPool p r x, fun _ h => h.2.2⟩
     | 36 => some ⟨_, word ⊹ word ⊹ word,
         fun | .setPlace p i j => some (p, i, j) | _ => none,
         fun (p, i, j) => .setPlace p i j, fun _ _ => ⟨⟩⟩
     | 37 => some ⟨_, word ⊹ dealTerms,
         fun | .openDeal n t => some (n, t) | _ => none, fun (n, t) => .openDeal n t, fun _ h => h.2⟩
-    | 38 => some ⟨_, dealId ⊹ word,
-        fun | .accept d p => some (d, p) | _ => none, fun (d, p) => .accept d p, fun _ _ => ⟨⟩⟩
-    | 39 => some ⟨_, dealId ⊹ word ⊹ amount ⊹ hash ⊹ word ⊹ amount,
-        fun | .offer d p s f r x => some (d, p, s, f, r, x) | _ => none,
-        fun (d, p, s, f, r, x) => .offer d p s f r x, fun _ ⟨_, _, h1, h2, _, h3⟩ => ⟨h1, h2, h3⟩⟩
+    | 38 => some ⟨_, dealId, fun | .accept d => some d | _ => none, .accept, fun _ _ => ⟨⟩⟩
+    | 39 => some ⟨_, dealId ⊹ amount ⊹ hash ⊹ word ⊹ amount,
+        fun | .offer d s f r x => some (d, s, f, r, x) | _ => none,
+        fun (d, s, f, r, x) => .offer d s f r x, fun _ ⟨_, h1, h2, _, h3⟩ => ⟨h1, h2, h3⟩⟩
     | 40 => some ⟨_, dealId ⊹ word ⊹ bool ⊹ word ⊹ word ⊹ word ⊹ word ⊹ side ⊹ word ⊹ amount,
         fun | .ballot d p a s i t x c r v => some (d, p, a, s, i, t, x, c, r, v) | _ => none,
         fun (d, p, a, s, i, t, x, c, r, v) => .ballot d p a s i t x c r v,
         fun _ h => h.2.2.2.2.2.2.2.2.2⟩
-    | 41 => some ⟨_, dealId ⊹ word ⊹ word ⊹ amount,
-        fun | .appeal d p r b => some (d, p, r, b) | _ => none,
-        fun (d, p, r, b) => .appeal d p r b, fun _ h => h.2.2.2⟩
-    | 42 => some ⟨_, dealId ⊹ word ⊹ word ⊹ word ⊹ word ⊹ amount ⊹ amount ⊹ amount,
-        fun | .close d p r a b x y z => some (d, p, r, a, b, x, y, z) | _ => none,
-        fun (d, p, r, a, b, x, y, z) => .close d p r a b x y z, fun _ h => h.2.2.2.2.2⟩
+    | 41 => some ⟨_, dealId ⊹ word ⊹ amount,
+        fun | .appeal d r b => some (d, r, b) | _ => none,
+        fun (d, r, b) => .appeal d r b, fun _ h => h.2.2⟩
+    | 42 => some ⟨_, dealId ⊹ word ⊹ word ⊹ word ⊹ amount ⊹ amount ⊹ amount,
+        fun | .close d r a b x y z => some (d, r, a, b, x, y, z) | _ => none,
+        fun (d, r, a, b, x, y, z) => .close d r a b x y z, fun _ h => h.2.2.2.2⟩
     | _ => none
   maxLength := 203
   covers
-    | .openPool .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, h⟩, by decide⟩
+    | .openPool .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
     | .setPlace .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
     | .openDeal .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, h⟩, by decide⟩
-    | .accept .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩⟩, by decide⟩
-    | .offer .., ⟨h1, h2, h3⟩ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, h1, h2, ⟨⟩, h3⟩, by decide⟩
+    | .accept .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩⟩, by decide⟩
+    | .offer .., ⟨h1, h2, h3⟩ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, h1, h2, ⟨⟩, h3⟩, by decide⟩
     | .ballot .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
-    | .appeal .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
-    | .close .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
+    | .appeal .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, h⟩, by decide⟩
+    | .close .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
 
 end Encoding
 end LegalKernel

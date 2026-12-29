@@ -56,10 +56,11 @@ Turn `t` can be posted from the block after its opening block until 25 blocks
 after its end.
 
 **The first period has no holders.**  The holders of a period are drawn from
-L1's randomness in the period before it, by the first posting of that period
-or by anyone who calls `draw()`.  So call `draw()` once after deploying, and
-again in any period in which nobody posts.  A period nobody drew for stays
-empty and settles by itself.
+the randomness of one fixed block of the period before it, its 300th, once
+anyone shows the inbox that block's header (`draw`).  A node that posts for a
+seat does so by itself in every period, one to three hours after its start, so run one
+from the deployment on.  A period nobody drew for stays empty and settles by
+itself.
 
 ## 4. Posting a turn
 

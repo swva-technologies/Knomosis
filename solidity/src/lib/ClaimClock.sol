@@ -52,7 +52,12 @@ library ClaimClock {
 
     /// @dev The oldest draw a ballot may name, in periods before its own.
     ///      Mirrors Lean's `Bridge.drawPeriods`.
-    uint256 internal constant DRAW_PERIODS = 32;
+    uint256 internal constant DRAW_PERIODS = 48;
+
+    /// @dev The block of a period whose randomness draws for the next one: an
+    ///      hour after the last turn before it closed, so that nobody who still
+    ///      had a say in that turn knew the number.
+    uint256 internal constant DRAW_BLOCK = 300;
 
     /// @dev Periods L1 keeps records for.  A dispute about a ballot in any
     ///      open period finds the draw that the ballot names.
@@ -72,6 +77,11 @@ library ClaimClock {
 
     function periodOpens(uint256 period) internal pure returns (uint256) {
         return period * PERIOD_BLOCKS;
+    }
+
+    /// @dev The block in a period that draws for the next.
+    function drawBlock(uint256 period) internal pure returns (uint256) {
+        return periodOpens(period) + DRAW_BLOCK;
     }
 
     /// @dev The block from which nothing enters a turn any more.

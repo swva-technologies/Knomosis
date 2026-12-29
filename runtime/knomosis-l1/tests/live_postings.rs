@@ -34,7 +34,7 @@ use knomosis_kernel_process::peers::Promise;
 use knomosis_kernel_process::wire::EventsRequest;
 use knomosis_kernel_process::Query;
 use knomosis_l1::inbox::{
-    call_data, word, Address, Word, CLOSING_BLOCKS, PERIOD_TURNS, TURN_BLOCKS,
+    call_data, word, Address, Word, CLOSING_BLOCKS, DRAW_BLOCK, PERIOD_TURNS, TURN_BLOCKS,
 };
 use knomosis_l1::poster::Poster;
 use knomosis_l1::promises::Store;
@@ -242,11 +242,13 @@ fn every_slot_does_what_it_may() {
         l1.announce(owners[i], &nodes[i].peers.to_string());
         l1.follow(dirs[i].path(), Some(Poster::new(seat)));
     }
-    // The nodes would draw in the second half of the period before.
+    // The nodes would show the block that draws a turn after it.
     let first_turn = 2 * PERIOD_TURNS;
-    l1.mine_to((first_turn - PERIOD_TURNS) * TURN_BLOCKS);
+    let draws = (first_turn - PERIOD_TURNS) * TURN_BLOCKS + DRAW_BLOCK;
+    l1.mine_to(draws - 1);
     l1.tell("anvil_setNextBlockPrevRandao", &json!([hex(&word(DRAW))]));
-    l1.send(DEPLOYER, "KnomosisInbox", &call_data("draw()", &[]), 0);
+    l1.mine_to(draws);
+    l1.send(DEPLOYER, "KnomosisInbox", &inbox.drawing(1).unwrap(), 0);
     assert_eq!(inbox.draw(2).unwrap(), word(DRAW));
 
     // Everybody has a key, and two of them have budget.

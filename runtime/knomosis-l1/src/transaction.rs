@@ -59,13 +59,13 @@ fn rlp_head(short: u8, length: usize) -> Vec<u8> {
 }
 
 /// A number's bytes without the zeros before it.
-fn trimmed(bytes: &[u8]) -> &[u8] {
+pub(crate) fn trimmed(bytes: &[u8]) -> &[u8] {
     let zeros = bytes.iter().take_while(|byte| **byte == 0).count();
     &bytes[zeros..]
 }
 
 /// A string in RLP.
-fn string(bytes: &[u8]) -> Vec<u8> {
+pub(crate) fn string(bytes: &[u8]) -> Vec<u8> {
     match bytes {
         [byte] if *byte < 0x80 => vec![*byte],
         _ => [&rlp_head(0x80, bytes.len()), bytes].concat(),
@@ -78,7 +78,7 @@ fn number(n: u128) -> Vec<u8> {
 }
 
 /// A list in RLP, of items that are.
-fn list(items: &[Vec<u8>]) -> Vec<u8> {
+pub(crate) fn list(items: &[Vec<u8>]) -> Vec<u8> {
     let body = items.concat();
     [rlp_head(0xc0, body.len()), body].concat()
 }

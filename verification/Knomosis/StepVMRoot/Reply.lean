@@ -95,7 +95,7 @@ theorem word_sub {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 256) : a.toU256 - b.toU
 
 /-- The size of a `bytes` of `l` bytes. -/
 theorem sizeOf_enter {l : Nat} {ret : U256} (hl : l < 2 ^ 63) :
-    Enter prog ctx 199 ⟨l.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 202 ⟨l.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(32 + (l + 31) / 32 * 32).toU256 :: s, m⟩) := by
   have h1 : (Nat.toU256 l).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = 0 := by
     rw [gt_mask64, toNat_word (by omega)]; omega
@@ -107,7 +107,7 @@ theorem sizeOf_enter {l : Nat} {ret : U256} (hl : l < 2 ^ 63) :
       toNat_word (by omega), toNat_word (by omega), and_block (by omega) (by omega),
       Nat.lowBits_eq]
     omega
-  steps [code 199, h1, ite_true, Nat.toU256_add_toU256, h2]
+  steps [code 202, h1, ite_true, Nat.toU256_add_toU256, h2]
 
 /-- The first `i` records, taken in: their places at `e`, and they past those. -/
 def TakenIn (M : Memory) (e g : Nat) (rs : Nat → Bytes) (i : Nat) : Prop :=
@@ -163,11 +163,11 @@ theorem reply_round {z1 z2 z3 z4 : U256} {E ok : Prop} [Decidable E] [Decidable 
     (hg : e ≤ g) (hg' : g < 2 ^ 63) (hp : M.wordAt 64 = g.toU256)
     (w1 : M.wordAt (f + 96 + 32 * i) = (384 + c).toU256) (hstr : Str M (f + 96 + (384 + c)) xs)
     (hin : f + 96 + (384 + c) + 32 + xs.length ≤ e)
-    (h : Enter prog ctx 200 ⟨(e + 32 * (i + 1)).toU256 :: (f + 96).toU256 :: (f + 96 + 32 * (i + 1)).toU256 ::
+    (h : Enter prog ctx 203 ⟨(e + 32 * (i + 1)).toU256 :: (f + 96).toU256 :: (f + 96 + 32 * (i + 1)).toU256 ::
         (f + 96 + 384).toU256 :: e.toU256 :: yes E :: e.toU256 :: z1 :: z2 :: z3 :: z4 :: yes ok :: s,
         tookIn (((M.extend (f + 96 + 32 * i) 32).extend (f + 96 + (384 + c)) 32).extend 64 32) g
           (g + (32 + (xs.length + 31) / 32 * 32)) (e + 32 * i) (f + 96 + (384 + c) + 32) xs⟩ Q) :
-    Enter prog ctx 200 ⟨(e + 32 * i).toU256 :: (f + 96).toU256 :: (f + 96 + 32 * i).toU256 ::
+    Enter prog ctx 203 ⟨(e + 32 * i).toU256 :: (f + 96).toU256 :: (f + 96 + 32 * i).toU256 ::
         (f + 96 + 384).toU256 :: e.toU256 :: yes E :: e.toU256 :: z1 :: z2 :: z3 :: z4 :: yes ok :: s, M⟩ Q := by
   have hlt : ¬ (f + 96 + 32 * i).toU256.ltCheck (f + 96 + 384).toU256 = 0 :=
     U256.ltCheck_ne_zero_of_toNat_lt (by
@@ -185,7 +185,7 @@ theorem reply_round {z1 z2 z3 z4 : U256} {E ok : Prop} [Decidable E] [Decidable 
   have hbytes : Wrote M (f + 96 + (384 + c) + 32) xs := hstr.2
   have hround : (32 + (xs.length + 31) / 32 * 32 + 31) / 32 * 32 = 32 + (xs.length + 31) / 32 * 32 := by
     omega
-  steps_mem [code 200, hlt, ite_false, w1, c1, c2, ite_true, hstr.1]
+  steps_mem [code 203, hlt, ite_false, w1, c1, c2, ite_true, hstr.1]
   steps_mem [c3, ite_true, sizeOf_enter (ctx := ctx) (show xs.length < 2 ^ 63 by omega),
     hp, hroom, hround]
   rw [Wrote.read (p := f + 96 + (384 + c) + 32) ?_]
@@ -214,10 +214,10 @@ theorem reply_item {E ok : Prop} [Decidable E] [Decidable ok] {rs : Nat → Byte
 theorem reply_loop {z1 z2 z3 z4 : U256} {E ok : Prop} [Decidable E] [Decidable ok] {rs : Nat → Bytes} {f e : Nat} (hf : Free m f)
     (hf' : f < 2 ^ 62) (he : e = f + (reply E ok rs).length) (hl : (reply E ok rs).length < 2 ^ 40)
     (h : ∀ M f', Grown m M f f' → f' ≤ e + (reply E ok rs).length → RecordsAt M f f' e rs →
-      Enter prog ctx 64 ⟨Nat.toU256 0 :: e.toU256 :: yes ok :: z1 :: z2 :: z3 :: z4 :: yes E :: s, M⟩ Q) :
+      Enter prog ctx 69 ⟨Nat.toU256 0 :: e.toU256 :: yes ok :: z1 :: z2 :: z3 :: z4 :: yes E :: s, M⟩ Q) :
     ∀ (d i : Nat) (M : Memory) (g : Nat), i + d = 12 → g = e + 384 + (itemBytes (fun j => bytesArg (rs j)) i).length →
       Grown m M f g → Wrote M f (reply E ok rs) → TakenIn M e g rs i →
-      Enter prog ctx 200 ⟨(e + 32 * i).toU256 :: (f + 96).toU256 :: (f + 96 + 32 * i).toU256 ::
+      Enter prog ctx 203 ⟨(e + 32 * i).toU256 :: (f + 96).toU256 :: (f + 96 + 32 * i).toU256 ::
         (f + 96 + 384).toU256 :: e.toU256 :: yes E :: e.toU256 :: z1 :: z2 :: z3 :: z4 :: yes ok :: s, M⟩ Q := by
   have h0 := hf.low
   have hlen := reply_length (E := E) (ok := ok) (rs := rs)
@@ -227,7 +227,7 @@ theorem reply_loop {z1 z2 z3 z4 : U256} {E ok : Prop} [Decidable E] [Decidable o
     intro i M g hi hg hG hw hrec
     obtain rfl : i = 12 := by omega
     have hlt : (f + 96 + 32 * 12).toU256.ltCheck (f + 96 + 384).toU256 = 0 := U256.ltCheck_eq_zero_of_toNat_le (Nat.le_refl _)
-    steps_mem [code 200, hlt, ite_true]
+    steps_mem [code 203, hlt, ite_true]
     refine h M g hG (by omega) ⟨by omega, by omega, fun j hj => ?_⟩
     obtain ⟨t, a1, a2, a3⟩ := hrec j hj
     exact ⟨t, a1, a2, .inr (by omega)⟩
@@ -260,17 +260,17 @@ theorem store_reply {E ok : Prop} [Decidable E] [Decidable ok] {z2 z3 z4 a ret o
     (hr : RecordsAt M (p + 480) f' r' rs')
     (h : ∀ M', Planned m M' f p f' r' (fun _ => 0) (if E then 1 else 0) 0
         recipient units signer charge poster pay rs' len no o →
-      Enter prog ctx 59 ⟨Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: p.toU256 :: z2 :: z3 :: z4 ::
+      Enter prog ctx 64 ⟨Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: p.toU256 :: z2 :: z3 :: z4 ::
         yes ok :: a :: ret :: p.toU256 :: s, M'⟩ Q) :
-    Enter prog ctx 64 ⟨Nat.toU256 0 :: r'.toU256 :: yes ok :: p.toU256 :: z2 :: z3 :: z4 :: yes E :: a :: ret ::
+    Enter prog ctx 69 ⟨Nat.toU256 0 :: r'.toU256 :: yes ok :: p.toU256 :: z2 :: z3 :: z4 :: yes E :: a :: ret ::
       p.toU256 :: s, M⟩ Q := by
   have c1 := P.high
   have c2 := P.spilled.free.top
-  have at_59 {q' : St} : Ends prog ctx t_298e_c59 q' Q ↔ Enter prog ctx 59 q' Q :=
-    (Enter.of (show prog[59]? = some t_298e_c59 from rfl)).symm
+  have at_59 {q' : St} : Ends prog ctx t_2a55_c64 q' Q ↔ Enter prog ctx 64 q' Q :=
+    (Enter.of (show prog[64]? = some t_2a55_c64 from rfl)).symm
   have key := h _ (P.recorded hr).fitted
   rw [show (if E then 1 else 0 : Nat).toU256 = yes E by unfold yes; split <;> rfl] at key
-  steps_mem [code 64, yes_not, not_not, ↓at_59]
+  steps_mem [code 69, yes_not, not_not, ↓at_59]
   exact key
 
 /-- **The answer of the laws, taken in**: the plan has the records of the answer, and what it says fits. -/
@@ -280,19 +280,19 @@ theorem reply_enter {E ok : Prop} [Decidable E] [Decidable ok] {rs rs' : Nat →
     (hq : m.wordAt 224 = f.toU256) (hf' : f < 2 ^ 62) (hl : (reply E ok rs).length < 2 ^ 40)
     (h : ∀ M f' r', f' ≤ f + 2 ^ 41 → Planned m0 M f0 p f' r' (fun _ => 0) (if E then 1 else 0) 0
         recipient units signer charge poster pay rs len no o →
-      Enter prog ctx 59 ⟨Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: p.toU256 :: z2 :: z3 :: z4 ::
+      Enter prog ctx 64 ⟨Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: p.toU256 :: z2 :: z3 :: z4 ::
         yes ok :: a :: ret :: p.toU256 :: s, M⟩ Q) :
     EndsWith prog ctx (reply E ok rs) (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
-          (.next (.push [14, 30] (by decide)) (.branch t_2ca9_c201 t_0e1e_c201)))))
+          (.next (.push [14, 134] (by decide)) (.branch t_2d70_c204 t_0e86_c204)))))
       ⟨1 :: p.toU256 :: z2 :: z3 :: z4 :: Nat.toU256 384 :: a :: ret :: p.toU256 :: s, m⟩ Q := by
   have hf := P.spilled.free
   have h0 := hf.low
   have h288 : 288 ≤ f := by have := P.base; have := P.low; have := P.high; omega
   refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.zero (by rfl) ?_))))
-  unfold t_2ca9_c201
+  unfold t_2d70_c204
   refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
     (.next nofun rfl (.next nofun rfl (.succ (show (1 : U256) ≠ 0 by decide) ?_)))))))
-  unfold t_2cca_c201
+  unfold t_2d91_c204
   refine .dest (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
     (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
       (.copy (toNat_word (Nat.lt_trans hl (by omega))) (.of ?_)))))))))))
@@ -325,9 +325,9 @@ theorem reply_enter {E ok : Prop} [Decidable E] [Decidable ok] {rs rs' : Nat →
   have c5 : (f + 96 + 384).toU256.gtCheck (f + R).toU256 = 0 := by
     refine U256.gtCheck_eq_zero_of_toNat_le ?_
     rw [toNat_word (by omega), toNat_word (by omega)]; omega
-  have at_x {q' : St} : Ends prog ctx t_2d4d_c201 q' Q ↔ Enter prog ctx 200 q' Q :=
-    (Enter.of (show prog[200]? = some t_2d4d_c201 from rfl)).symm
-  steps_mem [code 198, w0, w1, w2, w3, yes_not, not_not, c1, c2, c3, c4, c5, ite_true, hroom, ↓at_x]
+  have at_x {q' : St} : Ends prog ctx t_2e14_c204 q' Q ↔ Enter prog ctx 203 q' Q :=
+    (Enter.of (show prog[203]? = some t_2e14_c204 from rfl)).symm
+  steps_mem [code 201, w0, w1, w2, w3, yes_not, not_not, c1, c2, c3, c4, c5, ite_true, hroom, ↓at_x]
   have g1 : Grown m M f f := ⟨⟨(hS.wordAt (by omega) (by omega)).trans hf.ptr, hf.low, hf.top,
     (hS.wordAt (by omega) (by omega)).trans hf.zero⟩, Nat.le_refl _, hS.part (by omega) (by omega)⟩
   have P1 := P.over g1.free (Nat.le_refl _) (hS.part (by omega) (by omega)) (hS.part (by omega) (by omega))
@@ -353,10 +353,10 @@ theorem reply_enter {E ok : Prop} [Decidable E] [Decidable ok] {rs rs' : Nat →
 /-- **A call that failed** ends the step. -/
 theorem reply_fail {rd : Bytes} {z1 z2 z3 z4 z5 : U256} (h : ∀ z, Q (.reverted z)) :
     EndsWith prog ctx rd (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
-          (.next (.push [14, 30] (by decide)) (.branch t_2ca9_c201 t_0e1e_c201)))))
+          (.next (.push [14, 134] (by decide)) (.branch t_2d70_c204 t_0e86_c204)))))
       ⟨0 :: z1 :: z2 :: z3 :: z4 :: z5 :: s, m⟩ Q := by
   refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.succ (show (1 : U256) ≠ 0 by decide) ?_))))
-  unfold t_0e1e_c201
+  unfold t_0e86_c204
   refine .dest (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
     (.copySome ?_ fun m' => .next nofun rfl (.next nofun rfl (.revert h))))))))
   change rd.length.toU256.toNat ≤ rd.length
@@ -382,9 +382,9 @@ theorem law_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res
     (h : ∀ (E ok : Prop) [Decidable E] [Decidable ok] rs M f' r', Law E ok rs → f' ≤ f + 2 ^ 41 →
       Planned m0 M f0 p f' r' (fun _ => 0) (if E then 1 else 0) 0 recipient units signer sum poster pay rs xs.length
         n.toU256 o →
-      Enter prog ctx 59 ⟨Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: p.toU256 :: z2 :: d ::
+      Enter prog ctx 64 ⟨Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: p.toU256 :: z2 :: d ::
         k.toU256 :: yes ok :: a :: ret :: p.toU256 :: s, M⟩ Q) :
-    Ends prog ctx t_2b63_c58
+    Ends prog ctx t_2c2a_c63
       ⟨yes V :: laws :: pos :: Nat.toU256 384 :: p.toU256 :: z2 :: d :: k.toU256 :: Nat.toU256 1 :: a :: ret ::
         p.toU256 :: s, m⟩ Q' := by
   have hf := P.spilled.free
@@ -414,11 +414,11 @@ def LawSays (Law : Prop → Prop → Prop → (Nat → Bytes) → Prop) (k : Nat
   if HasLaw k then Law V E ok rs else (E ↔ V) ∧ ok ∧ rs = fun _ => []
 
 /-- An action whose law is in a contract of its own goes there. -/
-theorem enter_law {k : Nat} (hk : HasLaw k) (h : Ends prog ctx t_2b63_c58 ⟨s, m⟩ Q) :
-    Enter prog ctx 58 ⟨yes (HasLaw k) :: s, m⟩ Q := by
-  rw [Enter.of (show prog[58]? = some t_2989_c58 from rfl)]
-  unfold t_2989_c58
-  generalize t_2b63_c58 = g at h ⊢
+theorem enter_law {k : Nat} (hk : HasLaw k) (h : Ends prog ctx t_2c2a_c63 ⟨s, m⟩ Q) :
+    Enter prog ctx 63 ⟨yes (HasLaw k) :: s, m⟩ Q := by
+  rw [Enter.of (show prog[63]? = some t_2a50_c63 from rfl)]
+  unfold t_2a50_c63
+  generalize t_2c2a_c63 = g at h ⊢
   steps [yes_eq_zero, hk, not_true, ite_false]
   exact h
 
@@ -467,7 +467,7 @@ theorem plan_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Re
         (if ((F v).1 = 1 ∧ ok) ∧ charge + sold ≤ c + (if acc = signer then units else 0) then 1 else 0)
         acc units signer (charge + sold) poster pay rs xs.length n.toU256 o →
       Q (.returned ⟨f.toU256 :: s, M'⟩)) :
-    Enter prog ctx 169 ⟨laws :: a :: pos :: q.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q' := by
+    Enter prog ctx 172 ⟨laws :: a :: pos :: q.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q' := by
   have hu {v1 v2} (h : AllFit W acc units poster pay v1 v2) : units < 2 ^ 64 := by
     rcases h.2.1 with h | h
     · omega
@@ -478,7 +478,7 @@ theorem plan_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Re
       (hg : g ≤ f + 2 ^ 34 + 2 ^ 41)
       (P : Planned m M f f g r (fun _ => 0) (if E then 1 else 0) 0 acc units signer (charge + sold) poster pay rs xs.length
         n.toU256 o) :
-      Enter prog ctx 59 ⟨j1 :: j2 :: j3 :: j4 :: f.toU256 :: q.toU256 :: d :: k.toU256 :: yes ok :: a :: ret ::
+      Enter prog ctx 64 ⟨j1 :: j2 :: j3 :: j4 :: f.toU256 :: q.toU256 :: d :: k.toU256 :: yes ok :: a :: ret ::
         f.toU256 :: s, M⟩ Q := by
     have hEV : E → AllFit W acc units poster pay v1 v2 := by
       intro hE
@@ -500,9 +500,9 @@ theorem plan_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Re
     refine law_enter (Law := Law (AllFit W acc units poster pay v1 v2)) hQ P (by omega) hn hcd hA hFl
       (fun hc z => hQ' _ (hr hc z)) (h0 hk v1 v2 hB) (h1 hk v1 v2 hB) fun E ok _ _ rs M' g' r' hsay hg' P' => ?_
     exact fin hnr v1 v2 hB E ok rs (by rwa [LawSays, ite_eq_left hk]) M' g' r' (by omega) P'
-  · have at_59 {q' : St} : Ends prog ctx t_298e_c59 q' Q' ↔ Enter prog ctx 59 q' Q' :=
-      (Enter.of (show prog[59]? = some t_298e_c59 from rfl)).symm
-    rw [code 58]
+  · have at_59 {q' : St} : Ends prog ctx t_2a55_c64 q' Q' ↔ Enter prog ctx 64 q' Q' :=
+      (Enter.of (show prog[64]? = some t_2a55_c64 from rfl)).symm
+    rw [code 63]
     steps [yes_eq_zero, hk, not_false_eq_true, ite_true, ↓at_59]
     have key := fin (j1 := yes (AllFit W acc units poster pay v1 v2)) (j2 := laws) (j3 := pos) (j4 := Nat.toU256 384) hnr v1 v2 hB
       (AllFit W acc units poster pay v1 v2) True (fun _ => []) (by rw [LawSays, ite_eq_right hk]; exact ⟨.rfl, trivial, rfl⟩)

@@ -90,13 +90,13 @@ theorem hand_enter (hv : ∀ i < 12, (v i).length < 2 ^ 34) (hf : f < 2 ^ 40) (t
     (hQ : Q (.finished (reply E ok v))) {s : List U256} :
     ∀ (r i l : Nat) (M : Memory), r + i = 12 → l = (itemBytes (fun j => bytesArg (v j)) i).length → l ≤ 2 ^ 35 * i → Same m M 96 (f - 96) →
       Answered M f E ok v i →
-      Enter prog ctx 185 ⟨i.toU256 :: (f + 96 + 32 * i).toU256 :: (C + 32 * i).toU256 :: (f + 480 + l).toU256 :: f.toU256 :: f.toU256 :: s, M⟩ Q := by
+      Enter prog ctx 191 ⟨i.toU256 :: (f + 96 + 32 * i).toU256 :: (C + 32 * i).toU256 :: (f + 480 + l).toU256 :: f.toU256 :: f.toU256 :: s, M⟩ Q := by
   intro r
   induction r with
   | zero =>
     intro i l M hi hl hb hs a
     obtain rfl : i = 12 := by omega
-    refine (code 185).2 ?_
+    refine (code 191).2 ?_
     steps_mem []
     have e : ((f + 480 + l).toU256 - f.toU256).toNat = 480 + l := by
       rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]; omega
@@ -113,7 +113,7 @@ theorem hand_enter (hv : ∀ i < 12, (v i).length < 2 ^ 34) (hf : f < 2 ^ 40) (t
     exact hQ
   | succ r ih =>
     intro i l M hi hl hb hs a
-    refine (code 185).2 ?_
+    refine (code 191).2 ?_
     steps_mem []
     have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 12) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
     have i7 : i < 12 := by omega
@@ -159,7 +159,7 @@ theorem answer_enter (t : Table m f C P v) (hf : f < 2 ^ 40) (hv : ∀ i < 12, (
     have := sum 12 (Nat.le_refl _)
     rw [reply_length]; omega
   replace hQ := hQ hlen
-  have at80 {q : St} : Ends prog ctx t_00db_c0 q Q ↔ Enter prog ctx 185 q Q := (code 185).symm
+  have at80 {q : St} : Ends prog ctx t_00db_c0 q Q ↔ Enter prog ctx 191 q Q := (code 191).symm
   steps_mem [t.free.ptr, ↓at80, yes_not, not_not]
   have hi : (itemBytes (fun j => bytesArg (v j)) 0).length = 0 := rfl
   refine hand_enter hv hf t.ptr t.low t.high t.held hQ 12 0 0 _ rfl rfl (Nat.zero_le _) ?_ ⟨?_, nofun⟩

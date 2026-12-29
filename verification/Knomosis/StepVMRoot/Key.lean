@@ -19,7 +19,7 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm LegalKernel.FaultProof
 
 /-- `SmtMultiVerifier.pathIndex`. -/
-abbrev pathFn : Nat := 187
+abbrev pathFn : Nat := 190
 
 /-- `pathIndex` returns a word whose bits are the key's from the other end. -/
 theorem pathIndex_exists (x : U256) : ∃ y : U256,
