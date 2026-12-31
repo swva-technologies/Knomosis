@@ -159,7 +159,7 @@ structure Placed (im : Nat → U256) (ctx : Env) (setup : ByteArray) : Prop wher
   /-- The order, read with `CODECOPY`. -/
   order : ctx.code.sliceD 3713 32 0 = orderWord.toBytes
   /-- The setup, read with `EXTCODECOPY`. -/
-  setup : ctx.codes ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (im 0)) = some setup
+  setup : ctx.codes (im 0) = some setup
 
 /-! ### Small functions -/
 

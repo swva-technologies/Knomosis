@@ -55,12 +55,12 @@ theorem sums_ends (P : Placed im ctx setup) (ho : o = ctx.calldata.sliceD W.at' 
     (hlen : W.len = 128 * (W.cells + 1) + 2048 * W.cells) (hat : W.at' + W.len < 2 ^ 64) {x1 x2 x3 x4 x5 x6 x7 x8 ret : U256}
     (H : Held W (leftTerm o first) (rightTerm o first) m f (factors o first W.cells) (partials o first W.cells W.cells) W.cells)
     (hf : f ≤ W.stop + 2144 * W.cells) (hs : W.stop + 2 ^ 20 < 2 ^ 60)
-    (hset : W.setup = (Nat.toU256 1 <<< 160 - Nat.toU256 1).and (im 0))
+    (hset : W.setup = im 0)
     (a3 : Asking (prog im) ctx answers Q3 Q2) (a2 : Asking (prog im) ctx answers Q2 Q1) (a1 : Asking (prog im) ctx answers Q1 Q0)
     (n1 : ∀ r, Q0 r → Q1 r) (n2 : ∀ r, Q1 r → Q2 r)
     (hA : ∀ t i o, answers t i (some o) → pre t i = some o ∧ o.length < 2 ^ 40)
     (good : PairingHolds pre (leftTerms o first W.cells setup) (rightTerms o first W.cells) →
-      ∀ M f', M.wordAt 64 = Nat.toU256 f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
+      ∀ M f', M.wordAt 64 = Nat.toU256 f' → 384 ≤ f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
     (bad : ¬ PairingHolds pre (leftTerms o first W.cells setup) (rightTerms o first W.cells) ∨ (∃ t i, answers t i none) →
       (∀ M, Q0 (.returned ⟨Nat.toU256 0 :: s, M⟩)) ∧ ∀ z, Q0 (.reverted z)) :
     Ends (prog im) ctx t_0536_c33 ⟨x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: x8 :: ret :: s, m⟩ Q3 := by
@@ -96,7 +96,7 @@ theorem sums_ends (P : Placed im ctx setup) (ho : o = ctx.calldata.sliceD W.at' 
     exact p1.append p2 (by rw [hz'])
   have Lf := left_laid (m := M1) (fun i hi => (hL i hi).same (g2.part (by omega) (by rw [term_length setupPoint_length]; omega))) hc hl hz H1.lefts
   have ⟨c1, c2⟩ := laid_pieces (m := M1) (a := W.right + 32) hr W.cells H1.rights
-  refine pairing_enter a3.call a2.call a1.call (then_imp n1) (then_imp n2) hA (left := leftTerms o first W.cells setup) (right := rightTerms o first W.cells) (f := f) ?_ (fun h M f' h1 h2 => ?_) fun h => ⟨fun M => ?_, fun z => (bad h).2 z⟩
+  refine pairing_enter a3.call a2.call a1.call (then_imp n1) (then_imp n2) hA (left := leftTerms o first W.cells setup) (right := rightTerms o first W.cells) (f := f) ?_ (fun h M f' h1 h0 h2 => ?_) fun h => ⟨fun M => ?_, fun z => (bad h).2 z⟩
   · exact {
       free := H1.free, zero := H1.zero, high := by omega
       left := ⟨H1.leftLen.trans (congrArg _ Lf.2.symm), Lf.1⟩
@@ -106,7 +106,7 @@ theorem sums_ends (P : Placed im ctx setup) (ho : o = ctx.calldata.sliceD W.at' 
       rightLow := by omega
       rightHigh := by rw [rightTerms]; exact c2 ▸ by omega }
   · steps_in [t_0574_c29]
-    exact good h M f' h1 h2
+    exact good h M f' h1 h0 h2
   · steps_in [t_0574_c29]
     exact (bad h).1 M
 

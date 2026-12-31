@@ -288,7 +288,7 @@ theorem pairing_enter {ret : U256}
     (a3 : Asking (prog im) ctx answers Q3 Q2) (a2 : Asking (prog im) ctx answers Q2 Q1) (a1 : Asking (prog im) ctx answers Q1 Q0)
     (n1 : ∀ r, Q0 r → Q1 r) (n2 : ∀ r, Q1 r → Q2 r) (hA : ∀ t i o, answers t i (some o) → pre t i = some o ∧ o.length < 2 ^ 40)
     (S : Sums m f L R left right)
-    (good : PairingHolds pre left right → ∀ M f', M.wordAt 64 = Nat.toU256 f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
+    (good : PairingHolds pre left right → ∀ M f', M.wordAt 64 = Nat.toU256 f' → 384 ≤ f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
     (bad : ¬ PairingHolds pre left right ∨ (∃ t i, answers t i none) → (∀ M, Q0 (.returned ⟨Nat.toU256 0 :: s, M⟩)) ∧ ∀ z, Q0 (.reverted z)) :
     Enter (prog im) ctx 28 ⟨L.toU256 :: R.toU256 :: ret :: s, m⟩ Q3 := by
   have h1 := S.leftLow
@@ -382,13 +382,13 @@ theorem pairing_enter {ret : U256}
         generalize Memory.write _ _ _ = m4 at hm3
         steps_in []
         refine answer_enter (hm3.wordAt.trans k1) (hm3.wordAt.trans (k2.trans (hM3.wordAt.trans zero2))) (by omega) (by omega) ho'
-          fun M5 p5 f5 _ hf5 _ h14 v5 _ _ => ?_
+          fun M5 p5 f5 _ hf5 h15 h14 v5 _ _ => ?_
         refine said_ends v5 (by omega) ho' (fun hne M => ?_) fun he M hM => ?_
         · refine (bad (.inl ?_)).1 _
           rintro ⟨l', r', b1, _, b3, _, b5⟩
           rw [pre1] at b1; rw [pre2] at b3; cases b1; cases b3
           rw [pre3] at b5
           exact hne (Option.some.inj b5)
-        · exact good ⟨l, r, pre1, h, pre2, h', pre3.trans (congrArg _ he)⟩ _ _ (hM.wordAt.trans hf5) (by omega)
+        · exact good ⟨l, r, pre1, h, pre2, h', pre3.trans (congrArg _ he)⟩ _ _ (hM.wordAt.trans hf5) (by omega) (by omega)
 
 end Knomosis.Blob

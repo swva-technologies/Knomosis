@@ -32,9 +32,9 @@ theorem verify_enter {content ret : U256} (hn : ctx.answer = none) (P : Placed i
     (hf : m.wordAt 64 = Nat.toU256 384) (hz : m.wordAt 96 = 0) (hc : cells < 2 ^ 256) (hx : first < 2 ^ 256)
     (ho : o = ctx.calldata.sliceD at' len 0) (hd : at' + len ≤ ctx.calldata.length) (hs : ctx.calldata.length < 2 ^ 64)
     (hK : keccakBytes (commitmentX o) = keccakBytes (List.replicate 48 0) → commitmentX o = List.replicate 48 0)
-    (good : Opens o first cells pre code content → ∀ M f', M.wordAt 64 = Nat.toU256 f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
+    (good : Opens o first cells pre code content → ∀ M f', M.wordAt 64 = Nat.toU256 f' → 384 ≤ f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
     (bad : ¬ Opens o first cells pre code content ∨ (∃ t i, answers t i none) → (∀ M, Q0 (.returned ⟨Nat.toU256 0 :: s, M⟩)) ∧ ∀ z, Q0 (.reverted z)) :
-    Enter (prog im) ctx 22 ⟨(Nat.toU256 1 <<< 160 - Nat.toU256 1).and (im 0) :: content :: first.toU256 :: cells.toU256 :: at'.toU256 :: len.toU256 :: ret :: s, m⟩ Q4 := by
+    Enter (prog im) ctx 22 ⟨im 0 :: content :: first.toU256 :: cells.toU256 :: at'.toU256 :: len.toU256 :: ret :: s, m⟩ Q4 := by
   have hl : o.length = len := by rw [ho, sliceD_eq_map, List.length_map, List.length_range]
   have n3' : ∀ r, Q0 r → Q3 r := fun r h => n3 r (n2 r (n1 r h))
   refine numbers_enter hc hx (by omega) (fun h M => n4 _ (n3' _ ((bad (.inl fun O => h ⟨O.some, O.data, hl ▸ O.length⟩)).1 M))) fun c1 c2 c3 M h1 B => ?_
@@ -47,7 +47,7 @@ theorem verify_enter {content ret : U256} (hn : ctx.answer = none) (P : Placed i
     rw [compressed, List.length_cons, List.length_tail, hX]
   refine seed_ends (B2.same (h8.part (by decide) (by omega))) ((h8.wordAt (by decide) (by omega)).trans h4) h2 h3 ho (by omega) c3 (by omega) fun M4 e1 e2 e3 B4 => ?_
   refine arrays_ends P B4 e1 e2 (by omega) (by omega) (by omega) (e3.trans ((h8.wordAt (by decide) (by omega)).trans hz2)) hs fun M5 H => ?_
-  have hW : (Work.mk len at' cells ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and (im 0)) (f + len + 64)).stop = f + len + 64 + 13536 + 320 * cells := rfl
+  have hW : (Work.mk len at' cells (im 0) (f + len + 64)).stop = f + len + 64 + 13536 + 320 * cells := rfl
   refine cells_enter (W := ⟨len, at', cells, _, f + len + 64⟩) P ho c2 c3 (by show at' + len < _; omega) (fun h M => ?_) (fun h M6 f6 h9 H6 => ?_) cells 0 M5 _ (Nat.zero_add _)
     (fun j hj => absurd hj (Nat.not_lt_zero j)) (Nat.le_refl _) H
   · exact n3' _ ((bad (.inl fun O => h O.scalars)).1 M)
