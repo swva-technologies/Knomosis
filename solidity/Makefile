@@ -155,11 +155,12 @@ e2e:
 # writes `deployments/<network>.json`.  A real one needs SEPOLIA_RPC_URL,
 # ETHERSCAN_API_KEY and a signer; `deploy.sepolia.env.example` lists the rest.
 #
-# The step verifier and its laws are compiled alone, and the script refuses
-# them unless their bytes are those that `verification/` proves.
+# The contracts that refute a claim are compiled apart from the others, and the
+# script refuses the step verifier and its laws unless their bytes are those
+# that `verification/` proves.
 .PHONY: step-verifier
 step-verifier:
-	FOUNDRY_PROFILE=deploy forge build --force src/contracts/KnomosisStepVMRoot.sol
+	FOUNDRY_PROFILE=deploy forge build --force src/contracts/KnomosisRefuter.sol src/contracts/BlobActionSource.sol
 
 DEPLOY := FOUNDRY_PROFILE=deploy forge script script/
 

@@ -10,9 +10,9 @@
 # Turn the runtime bytes of the contracts that the proofs are about, as a
 # deployment compiles them, into programs.
 #
-# `lift.py` proposes each program and a certificate for it, and Lean's kernel
+# `lift_contract.py` proposes each program and a certificate for it, and Lean's kernel
 # checks the certificate against the bytes when `lake build` runs: neither
-# this script nor `lift.py` is trusted to get it right.  What it writes, under
+# this script nor the lifter is trusted to get it right.  What it writes, under
 # `Knomosis/Lift/`, is not committed.
 #
 # Needs forge, and the `blanc` package that `lake update` or `lake build`
@@ -26,29 +26,6 @@ mkdir -p "$work"
 
 # What a deployment compiles, and deploys.
 make -C ../solidity step-verifier
-for contract in KnomosisStepVMRoot KnomosisStepLaws; do
-    out=Knomosis/Lift/$contract
-    mkdir -p "$out"
-    digest=$(python3 -I - "../solidity/cache/deploy/out/$contract.sol/$contract.json" "$work/$contract.hex" <<'PY'
-import hashlib
-import json
-import sys
-
-artifact, target = sys.argv[1:]
-with open(artifact, encoding="utf-8") as file:
-    runtime = json.load(file)["deployedBytecode"]
-# A value that the constructor fills in would not be in these bytes.
-if runtime.get("immutableReferences") or runtime.get("linkReferences"):
-    sys.exit(f"{artifact}: the deployed bytes differ from the compiled ones")
-code = bytes.fromhex(runtime["object"].removeprefix("0x"))
-with open(target, "w", encoding="utf-8") as file:
-    file.write(code.hex())
-print(hashlib.sha256(code).hexdigest())
-PY
-    )
-    python3 -B .lake/packages/blanc/scripts/lift/lift.py \
-        --hex "$work/$contract.hex" --sha256 "$digest" \
-        --namespace "Knomosis.Lift.$contract" \
-        --cert-out "$out/Cert.lean" --check-out "$out/Check.lean" --report-dir "$work"
-    echo "lift: $contract, $(($(stat -c %s "$work/$contract.hex") / 2)) bytes, sha256 $digest"
+for contract in KnomosisStepVMRoot KnomosisStepLaws BlobActionSource KnomosisAdmission KnomosisRefuter; do
+    python3 -B lift_contract.py "../solidity/cache/deploy/out/$contract.sol/$contract.json" "$contract" "$work"
 done
