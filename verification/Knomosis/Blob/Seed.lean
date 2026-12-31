@@ -34,7 +34,7 @@ theorem versioned_word {w : U256} : (Nat.toU256 1 <<< 248).or ((Nat.toU256 1 <<<
 /-- **The hash of the commitment**, asked. -/
 theorem hash_ends {content ret : U256} (hn : ctx.answer = none) (a1 : Asking (prog im) ctx answers Q1 Q0)
     (hf : m.wordAt 64 = f.toU256) (f1 : 480 ≤ f) (f2 : f ≤ 576) (h1 : m.wordAt 384 = Nat.toU256 48) (h2 : Laid m 416 xs) (hx : xs.length = 48)
-    (hA : ∀ t i o, answers t i (some o) → pre t i = some o ∧ (t = Nat.toU256 2 → o.length = 32))
+    (hA : ∀ t, Used t → ∀ i o, answers t i (some o) → pre t i = some o ∧ (t = Nat.toU256 2 → o.length = 32))
     (no : (¬ ∃ d, pre (Nat.toU256 2) xs = some d ∧ versioned (Bytes.toU256 d) = content) → ∀ M, Q0 (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (gone : (∃ t i, answers t i none) → ∀ z, Q0 (.reverted z))
     (yes : (∃ d, pre (Nat.toU256 2) xs = some d ∧ versioned (Bytes.toU256 d) = content) → ∀ M, Same m M 32 (f - 32) →
@@ -48,7 +48,7 @@ theorem hash_ends {content ret : U256} (hn : ctx.answer = none) (a1 : Asking (pr
     rw [ends_returndatacopy (by rw [toNat_word (by decide), U256.toNat_toU256]; exact Nat.zero_add _ ▸ Nat.mod_le ..)]
     steps_in []
     exact gone ⟨_, _, lost⟩ _
-  · have ⟨hd, hl⟩ := hA _ _ _ hd
+  · have ⟨hd, hl⟩ := hA _ (.inl rfl) _ _ hd
     have hl := hl rfl
     refine Ends.after hn ?_
     have r2 {N : Memory} : (N.write 0 d).wordAt 0 = Bytes.toU256 d := by

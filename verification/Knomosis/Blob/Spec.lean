@@ -112,6 +112,9 @@ def tau64G2 : Bytes := [
   0x00000000000000000000000000000000056e7a04ea62222711a986e4f4f38ba4,
   0x909ea2f4cb8abe56fec9fe9bcfadbcea5fb660bc4b1032ed359261d74d2ba725].flatMap fun n => (Nat.toU256 n).toBytes
 
+/-- The precompiled contracts that the check asks: SHA-256, sums of points, and pairings. -/
+def Used (t : U256) : Prop := t = Nat.toU256 2 ∨ t = Nat.toU256 12 ∨ t = Nat.toU256 15
+
 /-- `e(l, -G2) · e(r, [τ^64]G2) = 1`, for the sums `l` and `r` of the terms. -/
 def PairingHolds (pre : Precompiles) (left right : Bytes) : Prop :=
   ∃ l r, pre (Nat.toU256 12) left = some l ∧ l.length = 128 ∧ pre (Nat.toU256 12) right = some r ∧ r.length = 128 ∧

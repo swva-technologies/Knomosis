@@ -23,7 +23,7 @@ variable {im : Nat → U256} {ctx : Env} {s : List U256} {m : Memory} {o : Bytes
 
 /-- The precompiled contracts' answers: each is what `pre` says, none is too long, and a SHA-256 has 32 bytes. -/
 def Precompiled (answers : U256 → Bytes → Option Bytes → Prop) (pre : Precompiles) : Prop :=
-  ∀ t i o, answers t i (some o) → pre t i = some o ∧ o.length < 2 ^ 40 ∧ (t = Nat.toU256 2 → o.length = 32)
+  ∀ t, Used t → ∀ i o, answers t i (some o) → pre t i = some o ∧ o.length < 2 ^ 40 ∧ (t = Nat.toU256 2 → o.length = 32)
 
 /-- **The opening's check**: it says yes to an opening, and only to one. -/
 theorem verify_enter {content ret : U256} (hn : ctx.answer = none) (P : Placed im ctx code) (hA : Precompiled answers pre)
@@ -41,7 +41,7 @@ theorem verify_enter {content ret : U256} (hn : ctx.answer = none) (P : Placed i
   refine commitment_ends B ((h1.wordAt (by decide) (by decide)).trans hf) ho (by omega) hd hs hK fun M2 f h2 h3 h4 h5 h6 h7 => ?_
   have hz2 : M2.wordAt 96 = 0 := (h7.wordAt (by decide) (by decide)).trans ((h1.wordAt (by decide) (by decide)).trans hz)
   have B2 := B.same h7
-  refine hash_ends hn a4 h4 h2 h3 h5 h6 ?_ (fun t i o h => ⟨(hA t i o h).1, (hA t i o h).2.2⟩)
+  refine hash_ends hn a4 h4 h2 h3 h5 h6 ?_ (fun t u i o h => ⟨(hA t u i o h).1, (hA t u i o h).2.2⟩)
     (fun h M => n3' _ ((bad (.inl fun O => h O.hash)).1 M)) (fun h z => n3' _ ((bad (.inr h)).2 z)) fun hh M3 h8 => ?_
   · have hX : (commitmentX o).length = 48 := by rw [commitmentX, sliceD_eq_map, List.length_map, List.length_range]
     rw [compressed, List.length_cons, List.length_tail, hX]
@@ -51,7 +51,7 @@ theorem verify_enter {content ret : U256} (hn : ctx.answer = none) (P : Placed i
   refine cells_enter (W := ⟨len, at', cells, _, f + len + 64⟩) P ho c2 c3 (by show at' + len < _; omega) (fun h M => ?_) (fun h M6 f6 h9 H6 => ?_) cells 0 M5 _ (Nat.zero_add _)
     (fun j hj => absurd hj (Nat.not_lt_zero j)) (Nat.le_refl _) H
   · exact n3' _ ((bad (.inl fun O => h O.scalars)).1 M)
-  refine sums_ends P ho c3 (by show at' + len < _; omega) H6 h9 (by omega) rfl a3 a2 a1 n1 n2 (fun t i o h => ⟨(hA t i o h).1, (hA t i o h).2.1⟩) (fun h' => ?_) fun h' => ?_
+  refine sums_ends P ho c3 (by show at' + len < _; omega) H6 h9 (by omega) rfl a3 a2 a1 n1 n2 (fun t u i o h => ⟨(hA t u i o h).1, (hA t u i o h).2.1⟩) (fun h' => ?_) fun h' => ?_
   · exact good ⟨c1, c2, hl.trans c3, hh, h, h'⟩
   · exact bad (h'.imp (fun h O => h O.pairing) id)
 

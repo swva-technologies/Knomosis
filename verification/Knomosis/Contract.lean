@@ -6,6 +6,7 @@
   This is free software, and you are welcome to redistribute it
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
+import Knomosis.Evm.Told
 import Knomosis.StepLaws.Bytes
 import Knomosis.StepLaws.Law
 import Knomosis.StepLaws.SwapLaw
@@ -46,11 +47,6 @@ structure LawsInPlace (T : Frame.Run.Node) (ctx : CallContext) (laws : U256) : P
   ran : ∀ input c, Called T ctx (lawsAddress laws) input c → c.ran.isSome
   /-- It ends by itself. -/
   ends : ∀ input c, Called T ctx (lawsAddress laws) input c → ∀ e sg tr, c.result ≠ .ok (.halt e sg tr)
-
-/-- What a run of the step contract was told: a call that it made returned `out`, or failed. -/
-def Told (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input : Bytes) : Option Bytes → Prop
-  | some out => Evm.Asked T ctx target input out
-  | none => Unanswered T ctx target input
 
 /-- The cells of a step with a law of its own are those that admission reads. -/
 theorem law_cells {id : Nat} (hk : HasLaw (kindOf st.action)) : verifierCells st id = admissionCells st := by

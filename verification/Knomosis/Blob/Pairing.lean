@@ -286,7 +286,7 @@ theorem silent_ends {p ret : U256} (hQ : Q (.returned ⟨Nat.toU256 0 :: s, m⟩
 /-- **The pairing check** says whether the equation holds. -/
 theorem pairing_enter {ret : U256}
     (a3 : Asking (prog im) ctx answers Q3 Q2) (a2 : Asking (prog im) ctx answers Q2 Q1) (a1 : Asking (prog im) ctx answers Q1 Q0)
-    (n1 : ∀ r, Q0 r → Q1 r) (n2 : ∀ r, Q1 r → Q2 r) (hA : ∀ t i o, answers t i (some o) → pre t i = some o ∧ o.length < 2 ^ 40)
+    (n1 : ∀ r, Q0 r → Q1 r) (n2 : ∀ r, Q1 r → Q2 r) (hA : ∀ t, Used t → ∀ i o, answers t i (some o) → pre t i = some o ∧ o.length < 2 ^ 40)
     (S : Sums m f L R left right)
     (good : PairingHolds pre left right → ∀ M f', M.wordAt 64 = Nat.toU256 f' → 384 ≤ f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
     (bad : ¬ PairingHolds pre left right ∨ (∃ t i, answers t i none) → (∀ M, Q0 (.returned ⟨Nat.toU256 0 :: s, M⟩)) ∧ ∀ z, Q0 (.reverted z)) :
@@ -318,7 +318,7 @@ theorem pairing_enter {ret : U256}
       refine any_enter (hm2.wordAt.trans hf1) (by omega) (by omega) (fun z => ?_) fun M2 p2 f2 hM2 hf2 h8 h9 => ?_
       · exact n1 _ (bad.2 z)
       exact failed_ends (.inr (.inl ⟨rfl, rfl⟩)) (n1 _ (bad.1 _))
-  · have ⟨hl, hl'⟩ := hA _ _ _ hl
+  · have ⟨hl, hl'⟩ := hA _ (.inr (.inl rfl)) _ _ hl
     have pre1 : pre (Nat.toU256 12) left = some l := by
       rw [← hl, toNat_word (by omega), toNat_word (by omega), e1 _ (fun j => Memory.byteAt_extend ..)]
     have hm1 := like_asked (m := m.extend L 32) (xs := [((Nat.toU256 (L + 32)).toNat, (Nat.toU256 left.length).toNat), ((Nat.toU256 0).toNat, (Nat.toU256 0).toNat)])
@@ -334,7 +334,7 @@ theorem pairing_enter {ret : U256}
       refine any_enter (hm2.wordAt.trans hf1) (by omega) (by omega) (fun z => ?_) fun M2 p2 f2 hM2 hf2 h8 h9 => ?_
       · exact n1 _ (bad.2 z)
       exact failed_ends (.inr (.inr ⟨rfl, rfl⟩)) (n1 _ (bad.1 _))
-    · have ⟨hr, hr'⟩ := hA _ _ _ hr
+    · have ⟨hr, hr'⟩ := hA _ (.inr (.inl rfl)) _ _ hr
       have pre2 : pre (Nat.toU256 12) right = some r := by
         rw [← hr, toNat_word (by omega), toNat_word (by omega), read_extend, laid_read (S.right.same ((hm1.same).trans (hM1.part (by omega) (by omega)))).laid]
       have hm2 := like_asked (m := M1.extend R 32) (xs := [((Nat.toU256 (R + 32)).toNat, (Nat.toU256 right.length).toNat), ((Nat.toU256 0).toNat, (Nat.toU256 0).toNat)])
@@ -371,7 +371,7 @@ theorem pairing_enter {ret : U256}
         steps_in []
         refine any_enter (hm4.wordAt.trans k1) (by omega) (by omega) (fun z => bad.2 z) fun M5 p5 f5 _ _ _ _ => ?_
         exact silent_ends (bad.1 _)
-      · have ⟨ho, ho'⟩ := hA _ _ _ ho
+      · have ⟨ho, ho'⟩ := hA _ (.inr (.inr rfl)) _ _ ho
         have pre3 : pre (Nat.toU256 15) (l ++ negG2 ++ r ++ tau64G2) = some o := by
           rw [← ho]
           have := laid_read k4
