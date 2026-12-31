@@ -39,6 +39,9 @@ instance {w : ℕ → U256} {k : ℕ} : Decidable (Below w k) := inferInstanceAs
 /-- The words from `a` on are the scalars `v`. -/
 def Row64 (m : Memory) (a : Nat) (v : ℕ → Scalar) : Prop := ∀ n < 64, ((m.wordAt (a + 32 * n)).toNat : Scalar) = v n
 
+/-- They are written as numbers below the order. -/
+def Exact64 (m : Memory) (a : Nat) (v : ℕ → Scalar) : Prop := ∀ n < 64, m.wordAt (a + 32 * n) = sw (v n)
+
 /-- The table of the roots. -/
 def Table32 (m : Memory) (a : Nat) : Prop := ∀ j < 32, m.wordAt (a + 32 * j) = sw (twiddle ^ j)
 
@@ -221,8 +224,8 @@ theorem stages_enter (P : Placed im ctx setup) {y : ℕ → Scalar}
 theorem scaled_enter (P : Placed im ctx setup) {I : Nat} {e d : Scalar} {u v : ℕ → Scalar}
     (h32 : 32 ≤ a) (hI : 256 ≤ I) (ha : a + 2048 < 2 ^ 256) (hI' : I + 2048 < 2 ^ 256) (hd : a + 2048 ≤ I ∨ I + 2048 ≤ a) :
     ∀ (k i : Nat) (m : Memory), i + k = 64 → m.wordAt 224 = I.toU256 → Row64 m a u →
-    Row64 m I (fun n => v n + if n < i then u n * (e * d ^ n) else 0) →
-    (∀ M, Only m M I 2048 → Row64 M I (fun n => v n + u n * (e * d ^ n)) →
+    Exact64 m I (fun n => v n + if n < i then u n * (e * d ^ n) else 0) →
+    (∀ M, Only m M I 2048 → Exact64 M I (fun n => v n + u n * (e * d ^ n)) →
       Ends (prog im) ctx t_06d6_c34 ⟨sw (e * d ^ 64) :: a.toU256 :: Nat.toU256 2048 :: sw d :: z1 :: z2 :: z3 :: z4 :: z5 ::
         Nat.toU256 2048 :: s, M⟩ Q) →
     Enter (prog im) ctx 34 ⟨sw (e * d ^ i) :: a.toU256 :: (32 * i).toU256 :: sw d :: z1 :: z2 :: z3 :: z4 :: z5 ::
@@ -251,7 +254,7 @@ theorem scaled_enter (P : Placed im ctx setup) {I : Nat} {e d : Scalar} {u v : �
       simp (disch := omega) only [wordAt_other, wordAt_extend]
     · by_cases h1 : n = i
       · subst h1
-        rw [wordAt_same rfl, cast_sw]
+        rw [wordAt_same rfl]
         simp only [Nat.lt_succ_self, ite_true]
       · have := hv n hn
         simp only [show n < i + 1 ↔ n < i by omega, ← this]

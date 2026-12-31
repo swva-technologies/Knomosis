@@ -108,6 +108,7 @@ structure Held (W : Work) (l r : ℕ → Bytes) (m : Memory) (f : ℕ) (S : Scal
   high : W.stop + 2 ^ 20 < 2 ^ 63
   few : W.cells ≤ 64
   free : m.wordAt 64 = f.toU256
+  zero : m.wordAt 96 = 0
   after : W.stop ≤ f
   len : m.wordAt 128 = W.len.toU256
   cells : m.wordAt 160 = W.cells.toU256
@@ -120,7 +121,7 @@ structure Held (W : Work) (l r : ℕ → Bytes) (m : Memory) (f : ℕ) (S : Scal
   leftLen : m.wordAt W.left = (160 * (65 + W.cells)).toU256
   rightLen : m.wordAt W.right = (160 * W.cells).toU256
   table : Table32 m W.table
-  row : Row64 m W.sums v
+  row : Exact64 m W.sums v
   lefts : ∀ j < k, Laid m (W.left + 32 + 160 * (65 + j)) (l j)
   rights : ∀ j < k, Laid m (W.right + 32 + 160 * j) (r j)
 
@@ -128,13 +129,13 @@ structure Held (W : Work) (l r : ℕ → Bytes) (m : Memory) (f : ℕ) (S : Scal
 that was free. -/
 theorem Held.move {W : Work} {l r : ℕ → Bytes} {f f' : ℕ} {S S' : Scalar} {v v' : ℕ → Scalar} {k : ℕ}
     (hl : ∀ j, (l j).length = 160) (hr : ∀ j, (r j).length = 160) (H : Held W l r m f S v k)
-    (hk : k ≤ W.cells) (h1 : Same m M 128 128) (h2 : Same m M 288 96) (h3 : Same m M (W.sums + 2048) (11488 + 320 * W.cells))
-    (h4 : M.wordAt 64 = f'.toU256) (h5 : f ≤ f') (h7 : M.wordAt 256 = sw S') (h8 : Row64 M W.sums v') :
+    (hk : k ≤ W.cells) (h1 : Same m M 96 160) (h2 : Same m M 288 96) (h3 : Same m M (W.sums + 2048) (11488 + 320 * W.cells))
+    (h4 : M.wordAt 64 = f'.toU256) (h5 : f ≤ f') (h7 : M.wordAt 256 = sw S') (h8 : Exact64 M W.sums v') :
     Held W l r M f' S' v' k := by
   have hs := H.after
   unfold Work.stop at hs
   refine {
-    low := H.low, high := H.high, few := H.few, free := h4, after := H.after.trans h5,
+    low := H.low, high := H.high, few := H.few, free := h4, zero := (h1.wordAt (by omega) (by omega)).trans H.zero, after := H.after.trans h5,
     len := (h1.wordAt (by omega) (by omega)).trans H.len, cells := (h1.wordAt (by omega) (by omega)).trans H.cells,
     setup := (h1.wordAt (by omega) (by omega)).trans H.setup, sums := (h1.wordAt (by omega) (by omega)).trans H.sums,
     sum := h7, left := (h2.wordAt (by omega) (by omega)).trans H.left, right := (h2.wordAt (by omega) (by omega)).trans H.right,
@@ -391,6 +392,7 @@ theorem terms_enter (P : Placed im ctx setup) (hl : ∀ j, (l j).length = 160) (
     high := h2
     few := h3
     free := (c _ (by omega) (by omega) (by omega)).trans H1.free
+    zero := (c _ (by omega) (by omega) (by omega)).trans H1.zero
     after := h8
     len := (c _ (by omega) (by omega) (by omega)).trans H1.len
     cells := (c _ (by omega) (by omega) (by omega)).trans H1.cells
@@ -403,7 +405,7 @@ theorem terms_enter (P : Placed im ctx setup) (hl : ∀ j, (l j).length = 160) (
     leftLen := (c _ (by omega) (by omega) (by omega)).trans H1.leftLen
     rightLen := (c _ (by omega) (by omega) (by omega)).trans H1.rightLen
     table := fun j hj => (c _ (by omega) (by omega) (by omega)).trans (H1.table j hj)
-    row := fun n hn => (congrArg (fun w : U256 => (w.toNat : Scalar)) (c _ (by omega) (by omega) (by omega))).trans (H1.row n hn)
+    row := fun n hn => (c _ (by omega) (by omega) (by omega)).trans (H1.row n hn)
     lefts := fun j hj => by
       rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
       · exact (H1.lefts j hj).same (g _ _ (by omega) (by rw [hl]; omega) (by rw [hl]; omega))

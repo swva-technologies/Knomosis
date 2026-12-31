@@ -21,6 +21,9 @@ open Knomosis.StepLaws hiding prog code room_enter size_enter sum_enter known
 variable {im : Nat → U256} {ctx : Env} {Q : Res → Prop} {setup : ByteArray} {s : List U256} {m M : Memory}
   {W : Work} {l r : ℕ → Bytes} {f : ℕ} {S : Scalar} {v : ℕ → Scalar} {k : ℕ} {o : Bytes} {first : ℕ}
 
+theorem setupPoint_length {i : ℕ} : (setupPoint setup i).length = 128 := by
+  rw [setupPoint, sliceD_eq_map_byteD, List.length_map, List.length_range]
+
 /-- What stays when the left sum's first 65 terms are written. -/
 theorem Held.fill (hl : ∀ j, (l j).length = 160) (hr : ∀ j, (r j).length = 160) (H : Held W l r m f S v k) (hk : k ≤ W.cells)
     (h : ∀ a n, 32 ≤ a → a + n ≤ W.left + 32 ∨ W.left + 10432 ≤ a → Same m M a n) : Held W l r M f S v k := by
@@ -38,6 +41,7 @@ theorem Held.fill (hl : ∀ j, (l j).length = 160) (hr : ∀ j, (r j).length = 1
     high := H.high
     few := h3
     free := (c _ (by omega) (by omega)).trans H.free
+    zero := (c _ (by omega) (by omega)).trans H.zero
     after := h8
     len := (c _ (by omega) (by omega)).trans H.len
     cells := (c _ (by omega) (by omega)).trans H.cells
@@ -50,7 +54,7 @@ theorem Held.fill (hl : ∀ j, (l j).length = 160) (hr : ∀ j, (r j).length = 1
     leftLen := (c _ (by omega) (by omega)).trans H.leftLen
     rightLen := (c _ (by omega) (by omega)).trans H.rightLen
     table := fun j hj => (c _ (by omega) (by omega)).trans (H.table j hj)
-    row := fun n hn => (congrArg (fun w : U256 => (w.toNat : Scalar)) (c _ (by omega) (by omega))).trans (H.row n hn)
+    row := fun n hn => (c _ (by omega) (by omega)).trans (H.row n hn)
     lefts := fun j hj => (H.lefts j hj).same (h _ _ (by omega) (by omega))
     rights := fun j hj => (H.rights j hj).same (h _ _ (by omega) (by omega)) }
 
@@ -88,12 +92,22 @@ theorem setup_enter (hs : ctx.codes W.setup = some setup) (hl : ∀ j, (l j).len
     have h3 := H.few
     have h4 : W.stop = W.sums + 13536 + 320 * W.cells := rfl
     have h6 : W.left = W.sums + 2048 := rfl
-    have hz : (setup.sliceD (1 + 128 * i) 128 0).length = 128 := by sorry
+    have hz : (setup.sliceD (1 + 128 * i) 128 0).length = 128 := setupPoint_length
     rw [fn 29 t_053f_c29]
     steps_in [t_053f_c29, lt_zero]
     rw [ite_eq_right (by rw [ite_eq_left (by omega)]; decide)]
-    steps_in [t_0577_c29, H.setup, H.left, H.sums, ends_extcodecopy hs, Nat.toU256_mul_toU256, word_shl, wordAt_below]
-    trace_state
-    sorry
+    steps_in [t_0577_c29, H.setup, H.left, H.sums, ends_extcodecopy hs, Nat.toU256_mul_toU256, show Nat.toU256 i <<< 7 = (128 * i).toU256 from word_shl (by omega),
+      show Nat.toU256 i <<< 5 = (32 * i).toU256 from word_shl (by omega), wordAt_below, H.row i (by omega)]
+    generalize hM : Memory.write _ _ (sw (v i)).toBytes = M
+    refine ih (i + 1) M (by omega) (H.fill hl hr hk fun a n h0 h' => ?_) fun j hj => ?_
+    · rcases h' with h' | h' <;> subst hM <;> unwritten
+    have h9 := U256.length_toBytes (sw (v i))
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
+    · refine (hL j hj).same ?_
+      rw [term_length setupPoint_length]
+      subst hM; unwritten
+    · refine .append (b := W.left + 160 * j + 160) ?_ ?_ (by rw [setupPoint]; omega) <;> subst hM
+      · rw [show W.left + 32 + 160 * j = W.left + 160 * j + 32 by omega, setupPoint]; still_laid
+      · show Laid _ _ (sw (v j)).toBytes; still_laid
 
 end Knomosis.Blob
