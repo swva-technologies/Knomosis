@@ -469,7 +469,7 @@ entries in the phase sections.
 | PT | Authority policy as data | 1b | none | 1 | Every shipped deployment's policy is a `PolicyTable` with decidable predicates |
 | CB | Chain accounting over all actions | 1b | PT.1, KR.4 | 2.4 | Conservation and solvency proved over runtime traces under a named policy predicate |
 | BD | Canonical bounds and action size | 1b | RX.1 | 2.3 | Every `CanonicalBounds` field discharged or enforced at admission; no admissible action is too large for one dispute transaction |
-| GL | Governance laws for Licio | 1b, 2, 4 | GL.0: LI.0 | 14.3 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
+| GL | Governance laws for Licio | 1b, 2, 4 | GL.0: LI.0 | 17.3 | Proposals, votes, ratification, charter updates, steward rotation and governed payouts are kernel laws, adjudicated by the step verifier on all three stacks, and Licio ratifies through them |
 | DA | Data availability (blobs) and forced inclusion | 2 | DA.0: M1 | 7.0 | A party with only L1 execution and beacon access reconstructs every turn's action list and its per-slot roots |
 | RF | Refutation protocol: model and theorems | 2 | RF.0: DA.0 | 3.6 | Proved in Lean: a claimant that claims only true roots never loses a claim or its bond, a false claim always can be deleted, and every settled root is true if one watcher acts in time |
 | AD | Admission adjudication in the one-step proof | 2 | PT.1, VS.6 | 4.2 | A user-signed `mint` in a committed batch, and every malformed slot, is adjudicated as a no-op on all three stacks |
