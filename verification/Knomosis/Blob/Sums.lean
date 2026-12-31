@@ -57,7 +57,7 @@ theorem sums_ends (P : Placed im ctx setup) (ho : o = ctx.calldata.sliceD W.at' 
     (hf : f ≤ W.stop + 2144 * W.cells) (hs : W.stop + 2 ^ 20 < 2 ^ 60)
     (hset : W.setup = (Nat.toU256 1 <<< 160 - Nat.toU256 1).and (im 0))
     (a3 : Asking (prog im) ctx answers Q3 Q2) (a2 : Asking (prog im) ctx answers Q2 Q1) (a1 : Asking (prog im) ctx answers Q1 Q0)
-    (n1 : ∀ r, Q0 r → Q1 r) (n2 : ∀ r, Q1 r → Q2 r) (n3 : ∀ r, Q2 r → Q3 r)
+    (n1 : ∀ r, Q0 r → Q1 r) (n2 : ∀ r, Q1 r → Q2 r)
     (hA : ∀ t i o, answers t i (some o) → pre t i = some o ∧ o.length < 2 ^ 40)
     (good : PairingHolds pre (leftTerms o first W.cells setup) (rightTerms o first W.cells) →
       ∀ M f', M.wordAt 64 = Nat.toU256 f' → f' < 2 ^ 63 → Q0 (.returned ⟨Nat.toU256 1 :: s, M⟩))
