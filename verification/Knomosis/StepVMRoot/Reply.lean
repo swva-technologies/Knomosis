@@ -384,7 +384,7 @@ theorem law_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res
   have e1 : f.toU256.toNat = f := toNat_word (by omega)
   have e2 : q.length.toU256.toNat = q.length := toNat_word (by omega)
   have e3 : (m'.read f.toU256.toNat q.length.toU256.toNat).1 = q := by rw [e1, e2, hw.read]
-  refine hQ _ _ _ _ _ _ _ _ [] fun hnone => ⟨fun hz rd M => reply_fail (h0 hshort (by rwa [e3, hq] at hz)), fun out ho => ?_⟩
+  refine hQ _ _ _ _ _ _ _ _ [] fun hnone => ⟨fun hz rd M _ => reply_fail (h0 hshort (by rwa [e3, hq] at hz)), fun out ho => ?_⟩
   rw [e3, hq] at ho
   obtain ⟨E, ok, _, _, rs, rfl, hout, hlaw⟩ := h1 hshort out ho
   have hS : Same m' ((m'.extends [(f.toU256.toNat, q.length.toU256.toNat), (f.toU256.toNat, (Nat.toU256 0).toNat)]).write

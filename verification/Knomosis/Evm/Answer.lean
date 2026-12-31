@@ -204,7 +204,8 @@ def Unanswered (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input :
 theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target ii size oi os : U256} {rest : List U256}
     (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest)
     (h : StepIn T ctx s (.message .staticcall) s') :
-    s'.stack = 0 :: rest ∧ Unanswered T ctx target (s.memory.read ii.toNat size.toNat).1 ∨
+    s'.stack = 0 :: rest ∧ Unanswered T ctx target (s.memory.read ii.toNat size.toNat).1 ∧
+        (os.toNat = 0 → ∀ j, s'.memory.byteAt j = s.memory.byteAt j) ∨
       ∃ out, Asked T ctx target (s.memory.read ii.toNat size.toNat).1 out ∧ s'.stack = 1 :: rest ∧ s'.machine.returnData = out ∧
         s'.memory = (s.memory.extends [(ii.toNat, size.toNat), (oi.toNat, os.toNat)]).write oi.toNat (out.take os.toNat) := by
   rcases h.next_or_call with ⟨pc, pc', hnext⟩ | ⟨c, hc, hctx, hst, pending, pc', hspawn, hres⟩
@@ -215,7 +216,7 @@ theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target 
       | ok st =>
         simp only [MessageOp.Outcome.toStep, Step.ofHalt, Step.next.injEq] at hnext
         rw [hnext.2] at ho
-        exact .inl ⟨(staticcall_done hs ho).2, .inl (staticcall_done hs ho).1⟩
+        exact .inl ⟨(staticcall_done hs ho).2.1, .inl (staticcall_done hs ho).1, fun _ => (staticcall_done hs ho).2.2⟩
     · cases hnext
   · have hm : MessageOp.step ctx s .staticcall = .spawn c.child pending := by
       rw [← hctx, ← hst]
@@ -241,8 +242,8 @@ theorem staticcall_leaves {T : Frame.Run.Node} {s s' : Frame.State} {gas target 
         | error e => cases e; cases hres
         | ok st =>
           rw [Except.ok.inj hres] at hr'
-          rcases resume_leaves htgt hr' with ⟨hf, hstk⟩ | ⟨out, g, sg, w', sub, tr, rfl, hstk, hrd, hmem⟩
-          · exact .inl ⟨by rw [hstk, hcps], .inr ⟨c, C, r, hr, hf⟩⟩
+          rcases resume_leaves htgt hr' with ⟨hf, hstk, hmem⟩ | ⟨out, g, sg, w', sub, tr, rfl, hstk, hrd, hmem⟩
+          · exact .inl ⟨by rw [hstk, hcps], .inr ⟨c, C, r, hr, hf⟩, fun h j => (hmem h j).trans (by rw [hcpm, Memory.byteAt_extends])⟩
           · exact .inr ⟨out, ⟨c, C, g, sg, w', sub, tr, hr⟩, by rw [hstk, hcps], hrd, by rw [hmem, hcpm]⟩
 
 /-- **A question, answered.**  Where a run asked, the call was made, and the code went on with a zero
@@ -253,7 +254,7 @@ theorem answer_sound {T : Frame.Run.Node} {target ii size oi os : U256} {rest : 
     (hw : ∀ op s s', StepIn T ctx s (.plain op) s' → ctx.Holds s.world op)
     (h : (Res.asks f ⟨target :: ii :: size :: oi :: os :: rest, m⟩ ks).Of (StepIn T) fs ctx (.halted ex))
     (h0 : Unanswered T ctx target (m.read ii.toNat size.toNat).1 →
-      ∀ rd m', Ends fs (ctx.after rd) f ⟨0 :: rest, m'⟩ (After fs ctx ks Q))
+      ∀ rd m', (os.toNat = 0 → ∀ j, m'.byteAt j = m.byteAt j) → Ends fs (ctx.after rd) f ⟨0 :: rest, m'⟩ (After fs ctx ks Q))
     (h1 : ∀ out, Asked T ctx target (m.read ii.toNat size.toNat).1 out →
       Ends fs (ctx.after out) f ⟨1 :: rest, (m.extends [(ii.toNat, size.toNat), (oi.toNat, os.toNat)]).write oi.toNat
         (out.take os.toNat)⟩ (After fs ctx ks Q)) :
@@ -266,8 +267,8 @@ theorem answer_sound {T : Frame.Run.Node} {target ii size oi os : U256} {rest : 
     obtain ⟨n, r, hr, hq'⟩ := h
     subst hq
     exact goes_sound (rd := some rd) StepIn.run hn hw hg hgo (fun x hx => by cases hx; exact hrd) hr hq'
-  rcases staticcall_leaves hstack hstep with ⟨h, hu⟩ | ⟨out, ho, e1, e2, e3⟩
-  · exact go (q := ⟨_, _⟩) (St.ext h rfl) rfl (h0 (hmem ▸ hu) _ s₁.machine.memory)
+  rcases staticcall_leaves hstack hstep with ⟨h, hu, hm'⟩ | ⟨out, ho, e1, e2, e3⟩
+  · exact go (q := ⟨_, _⟩) (St.ext h rfl) rfl (h0 (hmem ▸ hu) _ s₁.machine.memory (hmem ▸ hm'))
   · exact go (q := ⟨_, _⟩) (St.ext e1 (e3.trans (by rw [hmem]))) e2 (h1 out (hmem ▸ ho))
 
 /-! ### Questions with known answers -/
@@ -282,11 +283,11 @@ theorem after_append {k : SFunc} : ∀ {ks : List SFunc} {r : Res},
     simp only [List.cons_append, After, h]
 
 /-- How `f` goes on for `Q` after a call of `target` with call data `input`: with a zero if `answers`
-allows a failure, and with one of the answers that it allows if not. -/
+allows a failure (memory is as it was, if the call left no room for an answer), and with one of the answers that it allows if not. -/
 def GoesOn (fs : List SFunc) (ctx : Env) (answers : U256 → Bytes → Option Bytes → Prop) (Q : Res → Prop)
     (f : SFunc) (target ii size oi os : U256) (rest : List U256) (m : Memory) (ks : List SFunc) : Prop :=
   (answers target (m.read ii.toNat size.toNat).1 none →
-    ∀ rd m', Ends fs (ctx.after rd) f ⟨0 :: rest, m'⟩ (After fs ctx ks Q)) ∧
+    ∀ rd m', (os.toNat = 0 → ∀ j, m'.byteAt j = m.byteAt j) → Ends fs (ctx.after rd) f ⟨0 :: rest, m'⟩ (After fs ctx ks Q)) ∧
   ∀ out, answers target (m.read ii.toNat size.toNat).1 (some out) →
     Ends fs (ctx.after out) f ⟨1 :: rest, (m.extends [(ii.toNat, size.toNat), (oi.toNat, os.toNat)]).write oi.toNat
       (out.take os.toNat)⟩ (After fs ctx ks Q)
