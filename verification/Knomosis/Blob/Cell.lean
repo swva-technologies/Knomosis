@@ -25,20 +25,6 @@ variable {im : Nat → U256} {ctx : Env} {Q : Res → Prop} {setup : ByteArray} 
 
 /-! ### Small functions -/
 
-/-- A number that fits `k` bits, as Solidity checks a multiplication by a power of two. -/
-theorem fits {x k : Nat} (hx : x < 2 ^ k) (hk : k < 256) :
-    x.toU256 - (x.toU256).and (Nat.toU256 1 <<< k - Nat.toU256 1) = 0 := by
-  have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
-  have h2 : 2 ^ k < 2 ^ 256 := Nat.pow_lt_pow_right (by decide) hk
-  have h : (x.toU256).and (Nat.toU256 1 <<< k - Nat.toU256 1) = x.toU256 := by
-    refine eq_word ?_
-    rw [word_shl (by omega), U256.toNat_and, U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq,
-      show (2 ^ 256 + 2 ^ k * 1 - 1) % 2 ^ 256 = 2 ^ k - 1 by omega, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt hx]
-  rw [h]
-  refine eq_word ?_
-  rw [U256.toNat_sub, Nat.lowBits_eq, toNat_word (by omega)]
-  exact show (2 ^ 256 + x - x) % 2 ^ 256 = 0 by omega
-
 /-- **Room taken** at `p`, for whole words. -/
 theorem room_enter {p n : Nat} {ret : U256} (hn : n % 32 = 0) (hp : p + n + 31 < 2 ^ 64) :
     Enter (prog im) ctx 24 ⟨p.toU256 :: (n).toU256 :: ret :: s, m⟩ Q ↔
