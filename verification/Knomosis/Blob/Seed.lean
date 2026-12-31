@@ -28,8 +28,8 @@ theorem versioned_word {w : U256} : (Nat.toU256 1 <<< 248).or ((Nat.toU256 1 <<<
   have h2 : n % 2 ^ 248 < 2 ^ 248 := Nat.mod_lt _ (Nat.two_pow_pos _)
   rw [word_and_comm, show Nat.toU256 1 <<< 248 - Nat.toU256 1 = Nat.toU256 (2 ^ 248 - 1) by decide +kernel, word_and_mask hn (by decide), versioned, toNat_word hn, word_shl (by decide)]
   refine eq_word ?_
-  rw [U256.toNat_or, toNat_word (by decide), toNat_word (by omega), toNat_word (by omega), Nat.one_mul]
-  exact (Nat.two_pow_add_eq_or_of_lt h2 1).symm
+  rw [U256.toNat_or, toNat_word (by decide), toNat_word (by omega)]
+  exact (Nat.two_pow_add_eq_or_of_lt h2 1).symm.trans (by rw [Nat.mul_one])
 
 /-- **The hash of the commitment**, asked. -/
 theorem hash_ends {content ret : U256} (hn : ctx.answer = none) (a1 : Asking (prog im) ctx answers Q1 Q0)
