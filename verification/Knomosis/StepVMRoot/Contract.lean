@@ -119,7 +119,7 @@ theorem contract_enter {ctx : Env} {st : LedgerAction} {position : Nat} {queued 
         (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
           st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 68) (passed ctx (cellsPlace ctx)) (cellCount ctx) V))
         (bundleIn ctx tag) st position) :
-    Enter prog ctx 0 ⟨[], .empty⟩ (Settled prog ctx answers (Correct ctx st position)) := by
+    Enter prog ctx 0 ⟨[], .empty⟩ (Settled prog ctx answers (Correct ctx st position) 1) := by
   obtain ⟨d, ha⟩ := P.action
   have h4 : 4 ≤ ctx.calldata.length := by
     have := congrArg List.length hsel

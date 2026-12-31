@@ -96,8 +96,8 @@ theorem stepCore_eq (pc : Nat) (ctx : CallContext) (s : Frame.State) (op : Plain
 
 /-- One instruction: what `exec` computes is what the machine did. -/
 theorem exec_sound {ctx : Env} {s t : Frame.State} {n : NextOp}
-    {rd : Option Bytes} (hk : Knows rd s) (hw : n = .plain .sload → ctx.Holds s.world) (hr : NextOp.Run ctx s n t) {r : St}
-    (he : exec ctx rd n (.of s) = some r) : r = .of t ∧ Knows rd t := by
+    (hk : Knows ctx.answer s) (hw : ∀ op, n = .plain op → ctx.Holds s.world op) (hr : NextOp.Run ctx s n t) {r : St}
+    (he : exec ctx n (.of s) = some r) : r = .of t ∧ Knows ctx.answer t := by
   obtain ⟨pc, pc', h | ⟨c, p, _, h, -⟩⟩ := hr
   · cases n with
     | push xs hx =>
@@ -167,7 +167,26 @@ theorem exec_sound {ctx : Env} {s t : Frame.State} {n : NextOp}
             have hmem : m.memory = s.machine.memory := by rw [hm₁]
             refine St.ext ?_ (.symm ((congrArg Machine.memory e).trans hmem))
             refine .symm ((congrArg Machine.stack e).trans ((show m.stack = _ by rw [hm₁]).trans ?_))
-            exact congrArg (· :: rest) (hw rfl k v hv)
+            exact congrArg (· :: rest) (hw _ rfl k v hv)
+          · rename_i a d o k rest hs _ hrow
+            cases hrow
+            obtain ⟨m, tch, hm, rfl⟩ := liftRead_ok h'
+            obtain ⟨-, key, m₁, hp, -, -, hrd, d', o', k', rest', hs', -, hm₁⟩ := ReadRow.step_ok hm
+            simp only [ReadTarget.pop, Machine.popToAddress] at hp
+            split at hp
+            · cases hp
+            · rename_i x mp hpop
+              cases hp
+              obtain ⟨r1, hs1, rfl⟩ := MemoryReadFacts.pop_ok_inversion hpop
+              obtain ⟨rfl, rfl⟩ := List.cons.inj ((show s.machine.stack = _ from hs).symm.trans hs1)
+              cases hs'
+              obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.1 he
+              have e := (Frame.State.applyReadTouch_keeps ctx.block.rules tch (s.withMachine m)).1
+              refine ⟨?_, fun x hx => (congrArg Machine.returnData e).trans (hrd.trans (hk x hx))⟩
+              refine St.ext (.symm ((congrArg Machine.stack e).trans (congrArg Machine.stack hm₁))) ?_
+              refine .symm ((congrArg Machine.memory e).trans ((congrArg Machine.memory hm₁).trans ?_))
+              rw [← hw _ rfl _ _ hv]
+              rfl
           · cases he
         · cases he
     | message _ => cases he
@@ -192,9 +211,9 @@ theorem gas_step {ctx : CallContext} {s t : Frame.State} (hr : NextOp.Run ctx s 
   · exact (ofHalt_spawn h).elim
 
 /-- The instruction that ends a run ends it as `run` says. -/
-theorem last_sound {rd : Option Bytes} {P : CallContext → Frame.State → NextOp → Frame.State → Prop} {ctx : Env} {s : Frame.State} {fs n l e} (hstop : Stops e)
+theorem last_sound {P : CallContext → Frame.State → NextOp → Frame.State → Prop} {ctx : Env} {s : Frame.State} {fs n l e} (hstop : Stops e)
     (h : HaltOp.step ctx s l = .ok e) {r : Res}
-    (he : run fs ctx rd (n + 1) (.last l) (.of s) = some r) : r.Of P fs ctx (.halted e) := by
+    (he : run fs ctx (n + 1) (.last l) (.of s) = some r) : r.Of P fs ctx (.halted e) := by
   cases l with
   | stop => cases he; cases h; rfl
   | selfdestruct => simp [run] at he
@@ -282,40 +301,45 @@ theorem Goes.returns {s'} {o : Outcome} {l : List SFunc} (h : Goes P fs ctx s f 
 
 end Goes
 
+/-- Where a function returned, what was known of the return data still holds. -/
+def Kept (ctx : Env) : Res → Outcome → Prop
+  | .returned _, .returned s => Knows ctx.answer s
+  | _, _ => True
+
 /-- **What the interpreter computes is what happened.** -/
 theorem run_sound {P : CallContext → Frame.State → NextOp → Frame.State → Prop}
     (hP : ∀ {ctx s n t}, P ctx s n t → NextOp.Run ctx s n t) {fs : List SFunc} {ctx : Env}
-    (hw : ∀ s t, P ctx s (.plain .sload) t → ctx.Holds s.world)
+    (hw : ∀ op s t, P ctx s (.plain op) t → ctx.Holds s.world op)
     {s : Frame.State} {f : SFunc} {o : Outcome} (h : SFunc.RunP P fs ctx s f o) (hg : Good o) :
-    ∀ {rd : Option Bytes} (_ : Knows rd s) {n : Nat} {r : Res}, run fs ctx rd n f (.of s) = some r → r.Of P fs ctx o := by
+    ∀ (_ : Knows ctx.answer s) {n : Nat} {r : Res}, run fs ctx n f (.of s) = some r → r.Of P fs ctx o ∧ Kept ctx r o := by
   induction h with
   | zero d hp _ ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n => rw [of_pop hp] at he; exact ih hg (hk.keep hp.machine.returnData) (by simpa [run] using he)
   | succ d w hw hp _ ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n => rw [of_pop hp] at he; exact ih hg (hk.keep hp.machine.returnData) (by simpa [run, hw] using he)
   | toZero d hp _ ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n => rw [of_pop hp] at he; exact ih hg (hk.keep hp.machine.returnData) (by simpa [run] using he)
   | toSucc d w hw hf hp _ ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n => rw [of_pop hp] at he; exact ih hg (hk.keep hp.machine.returnData) (by simpa [run, hw, hf] using he)
   | last hs =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
-    | succ n => exact last_sound hg hs he
+    | succ n => exact ⟨last_sound hg hs he, by cases r <;> trivial⟩
   | @next _ _ op _ _ hn hf ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n =>
@@ -326,65 +350,65 @@ theorem run_sound {P : CallContext → Frame.State → NextOp → Frame.State �
         split at hq <;> cases hq
         cases he
         cases hf with
-        | next hcall hf => exact let ⟨g, hs⟩ := gas_step (hP hn); ⟨g, _, _, hs, hcall, hf⟩
+        | next hcall hf => exact let ⟨g, hs⟩ := gas_step (hP hn); ⟨⟨g, _, _, hs, hcall, hf⟩, trivial⟩
       · obtain ⟨u, hu, he⟩ := Option.bind_eq_some_iff.1 he
-        obtain ⟨rfl, hk'⟩ := exec_sound hk (fun e => hw _ _ (e ▸ hn)) (hP hn) hu
+        obtain ⟨rfl, hk'⟩ := exec_sound hk (fun _ e => hw _ _ _ (e ▸ hn)) (hP hn) hu
         exact ih hg hk' he
   | dest hb _ ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n => rw [of_burn hb] at he; exact ih hg (hk.keep hb.machine.returnData) (by simpa [run] using he)
   | jump d hf hp _ ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n => rw [of_pop hp] at he; exact ih hg (hk.keep hp.machine.returnData) (by simpa [run, hf] using he)
   | ret d hp =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n =>
       rw [of_pop hp] at he
       simp only [run, List.cons_append, List.nil_append] at he
       cases he
-      rfl
+      exact ⟨rfl, hk.keep hp.machine.returnData⟩
   | callHalt d hf hp _ ih =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n =>
       rw [of_pop hp] at he
       simp only [run, hf, List.cons_append, List.nil_append, Option.bind_some] at he
       obtain ⟨u, hu, he⟩ := Option.bind_eq_some_iff.1 he
-      have := ih hg .none hu
+      have := (ih hg (hk.keep hp.machine.returnData) hu).1
       cases u with
       | returned _ => exact this.elim
-      | finished _ => cases he; exact this
-      | reverted _ => cases he; exact this
+      | finished _ => cases he; exact ⟨this, trivial⟩
+      | reverted _ => cases he; exact ⟨this, trivial⟩
       | asks _ _ ks =>
         cases he
         obtain ⟨g₀, s₀, s₁, hs, hp, h⟩ := this
-        exact ⟨g₀, s₀, s₁, hs, hp, h.halts _⟩
+        exact ⟨⟨g₀, s₀, s₁, hs, hp, h.halts _⟩, trivial⟩
   | callRet d hf hp _ hrest ih₁ ih₂ =>
-    intro rd hk n r he
+    intro hk n r he
     cases n with
     | zero => cases he
     | succ n =>
       rw [of_pop hp] at he
       simp only [run, hf, List.cons_append, List.nil_append, Option.bind_some] at he
       obtain ⟨u, hu, he⟩ := Option.bind_eq_some_iff.1 he
-      have := ih₁ trivial .none hu
+      obtain ⟨this, hk'⟩ := ih₁ trivial (hk.keep hp.machine.returnData) hu
       cases u with
-      | returned _ => cases this; exact ih₂ hg .none he
+      | returned _ => cases this; exact ih₂ hg hk' he
       | finished _ => exact this.elim
       | reverted _ => exact this.elim
       | asks _ _ ks =>
         cases he
         obtain ⟨g₀, s₀, s₁, hs, hp, h⟩ := this
-        exact ⟨g₀, s₀, s₁, hs, hp, h.returns (l := []) hrest⟩
+        exact ⟨⟨g₀, s₀, s₁, hs, hp, h.returns (l := []) hrest⟩, trivial⟩
   | pcAt _ _ _ _ =>
-    intro rd hk n r he
+    intro hk n r he
     cases n <;> simp [run] at he
 
 end Knomosis.Evm

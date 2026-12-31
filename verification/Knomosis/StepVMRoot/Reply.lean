@@ -277,27 +277,20 @@ theorem store_reply {E ok : Prop} [Decidable E] [Decidable ok] {z2 z3 z4 a ret o
 theorem reply_enter {E ok : Prop} [Decidable E] [Decidable ok] {rs rs' : Nat → Bytes} {m0 : Memory}
     {f0 f p r fits recipient units signer charge poster pay len : Nat} {no o z2 z3 z4 a ret : U256}
     (P : Planned m0 m f0 p f r (fun _ => 0) fits 0 recipient units signer charge poster pay rs' len no o)
-    (hq : m.wordAt 224 = f.toU256) (hf' : f < 2 ^ 62) (hl : (reply E ok rs).length < 2 ^ 40)
+    (hn : ctx.answer = none) (hq : m.wordAt 224 = f.toU256) (hf' : f < 2 ^ 62) (hl : (reply E ok rs).length < 2 ^ 40)
     (h : ∀ M f' r', f' ≤ f + 2 ^ 41 → Planned m0 M f0 p f' r' (fun _ => 0) (if E then 1 else 0) 0
         recipient units signer charge poster pay rs len no o →
       Enter prog ctx 64 ⟨Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: Nat.toU256 0 :: p.toU256 :: z2 :: z3 :: z4 ::
         yes ok :: a :: ret :: p.toU256 :: s, M⟩ Q) :
-    EndsWith prog ctx (reply E ok rs) (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
+    Ends prog (ctx.after (reply E ok rs)) (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
           (.next (.push [14, 134] (by decide)) (.branch t_2d70_c204 t_0e86_c204)))))
       ⟨1 :: p.toU256 :: z2 :: z3 :: z4 :: Nat.toU256 384 :: a :: ret :: p.toU256 :: s, m⟩ Q := by
   have hf := P.spilled.free
   have h0 := hf.low
   have h288 : 288 ≤ f := by have := P.base; have := P.low; have := P.high; omega
-  refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.zero (by rfl) ?_))))
-  unfold t_2d70_c204
-  refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
-    (.next nofun rfl (.next nofun rfl (.succ (show (1 : U256) ≠ 0 by decide) ?_)))))))
-  unfold t_2d91_c204
-  refine .dest (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
-    (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
-      (.copy (toNat_word (Nat.lt_trans hl (by omega))) (.of ?_)))))))))))
-  change Ends prog ctx _ ⟨(reply E ok rs).length.toU256 :: p.toU256 :: z2 :: z3 :: z4 :: Nat.toU256 384 :: a :: ret ::
-    p.toU256 :: s, (m.extend 224 32).write (m.wordAt 224).toNat (reply E ok rs)⟩ Q
+  steps [show U256.eqCheck 1 0 = 0 from rfl, ite_true, show (1 : U256) ≠ 0 by decide, ite_false]
+  rw [ends_copy (toNat_word (Nat.lt_trans hl (by omega)))]
+  refine Ends.after hn ?_
   rw [hq, toNat_word (show f < 2 ^ 256 by omega)]
   have hw : Wrote ((m.extend 224 32).write f (reply E ok rs)) f (reply E ok rs) := .put
   have hS : Same m ((m.extend 224 32).write f (reply E ok rs)) 0 f := Same.extend.trans (.write (.inl (by omega)))
@@ -352,15 +345,13 @@ theorem reply_enter {E ok : Prop} [Decidable E] [Decidable ok] {rs rs' : Nat →
 
 /-- **A call that failed** ends the step. -/
 theorem reply_fail {rd : Bytes} {z1 z2 z3 z4 z5 : U256} (h : ∀ z, Q (.reverted z)) :
-    EndsWith prog ctx rd (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
+    Ends prog (ctx.after rd) (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
           (.next (.push [14, 134] (by decide)) (.branch t_2d70_c204 t_0e86_c204)))))
       ⟨0 :: z1 :: z2 :: z3 :: z4 :: z5 :: s, m⟩ Q := by
-  refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.succ (show (1 : U256) ≠ 0 by decide) ?_))))
-  unfold t_0e86_c204
-  refine .dest (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
-    (.copySome ?_ fun m' => .next nofun rfl (.next nofun rfl (.revert h))))))))
-  change rd.length.toU256.toNat ≤ rd.length
-  exact U256.toNat_toU256 _ ▸ Nat.mod_le ..
+  steps [show U256.eqCheck 0 0 = 1 from rfl, show (1 : U256) ≠ 0 by decide, ite_false]
+  rw [ends_returndatacopy (by rw [toNat_word (by decide), U256.toNat_toU256]; exact Nat.zero_add _ ▸ Nat.mod_le ..)]
+  steps []
+  exact h _
 
 /-- **The laws of rooms, swaps and deals, asked.**  The plan gets the records of the answer, and what it
 says fits. -/
@@ -393,7 +384,7 @@ theorem law_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res
   have e1 : f.toU256.toNat = f := toNat_word (by omega)
   have e2 : q.length.toU256.toNat = q.length := toNat_word (by omega)
   have e3 : (m'.read f.toU256.toNat q.length.toU256.toNat).1 = q := by rw [e1, e2, hw.read]
-  refine hQ _ _ _ _ _ _ _ _ [] (fun hz rd M => reply_fail (h0 hshort (by rwa [e3, hq] at hz))) fun out ho => ?_
+  refine hQ _ _ _ _ _ _ _ _ [] fun hnone => ⟨fun hz rd M => reply_fail (h0 hshort (by rwa [e3, hq] at hz)), fun out ho => ?_⟩
   rw [e3, hq] at ho
   obtain ⟨E, ok, _, _, rs, rfl, hout, hlaw⟩ := h1 hshort out ho
   have hS : Same m' ((m'.extends [(f.toU256.toNat, q.length.toU256.toNat), (f.toU256.toNat, (Nat.toU256 0).toNat)]).write
@@ -404,7 +395,7 @@ theorem law_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res
   have hS1 := hs.trans (hS.part (Nat.le_refl _) (by omega))
   have hS2 := hs'.trans (hS.part (by omega) (by omega))
   refine reply_enter (P.over ⟨(hS1.wordAt (by omega) (by omega)).trans hf.ptr, hf.low, hf.top,
-    (hS1.wordAt (by omega) (by omega)).trans hf.zero⟩ (Nat.le_refl _) (hS1.part (by omega) (by omega)) hS2)
+    (hS1.wordAt (by omega) (by omega)).trans hf.zero⟩ (Nat.le_refl _) (hS1.part (by omega) (by omega)) hS2) hnone
     ((hS.wordAt (by omega) (by omega)).trans h224) (by omega) hout
     fun M f' r' hle P' => h E ok rs M f' r' hlaw hle P'
 

@@ -28,16 +28,8 @@ def optionHead (b : Bool) : List UInt8 := cborHeadEncode 4 (flagWord b)
 /-- Its length. -/
 theorem optionHead_length (b : Bool) : (optionHead b).length = 9 := cborHeadEncode_length _ _
 
-/-- The byte that `MSTORE8` stores. -/
-def lowByte (w : U256) : UInt8 := w.2.2.toUInt8
-
 /-- The tag that is stored. -/
 theorem lowByte_four : lowByte (Nat.toU256 4) = 4 := rfl
-
-/-- `MSTORE8`. -/
-@[evm_step] theorem ends_mstore8 {fs : List SFunc} {g : SFunc} {x y : U256} :
-    Ends fs ctx (.next (.plain .mstore8) g) ⟨x :: y :: s, m⟩ Q ↔ Ends fs ctx g ⟨s, m.write x.toNat [lowByte y]⟩ Q :=
-  Ends.step fun _ => rfl
 
 /-- A string whose first byte is written anew. -/
 theorem _root_.Knomosis.StepVMRoot.Held.first {F : Nat} {y z : UInt8} {ys : List UInt8} (h : Held m F p (y :: ys)) : Held (m.write (p + 32) [z]) F p (z :: ys) := by

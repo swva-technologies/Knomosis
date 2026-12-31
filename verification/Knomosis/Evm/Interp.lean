@@ -14,8 +14,9 @@ Knomosis.Evm.Interp: a gas-free interpreter for lifted code (MV.1a,
 `docs/planning/evm_verification_design.md` §6).
 
 `blanc` turns a contract's bytes into a program of `SFunc`s.  Our code works on
-the stack, the memory and the call data, and reads one word of storage, so an
-interpreter of those says all there is to say about it.  `Knomosis.Evm.Sound` proves that whatever `run`
+the stack, the memory and the call data, and reads words of storage and the
+code of other contracts where they are known, so an interpreter of those says
+all there is to say about it.  `Knomosis.Evm.Sound` proves that whatever `run`
 computes is what every completed run of the bytes did.
 -/
 
@@ -33,19 +34,29 @@ open Jaune Blanc.Lift
 /-- The interpreter's view of a frame state. -/
 def St.of (s : Frame.State) : St := ⟨s.machine.stack, s.machine.memory⟩
 
-/-- What a run reads besides its stack and memory: the call context, and what is known of the storage. -/
+/-- What a run reads besides its stack and memory: the call context, and what is known of the world and
+of the last call's answer. -/
 structure Env extends CallContext where
   /-- The word in a slot of the contract's storage, where it is known. -/
-  slots : U256 → Option U256
+  slots : U256 → Option U256 := fun _ => none
+  /-- The code at an address, where it is known. -/
+  codes : U256 → Option ByteArray := fun _ => none
+  /-- The return data of the last call, where it is known. -/
+  answer : Option Bytes := none
 
 instance : CoeOut Env CallContext := ⟨Env.toCallContext⟩
 
-/-- A call context, with nothing known of the storage. -/
-def bare (ctx : CallContext) : Env := ⟨ctx, fun _ => none⟩
+/-- A call context, with nothing known of the world. -/
+def bare (ctx : CallContext) : Env := { ctx with }
 
-/-- What is known of the storage holds in the world `w`. -/
-def Env.Holds (ctx : Env) (w : World) : Prop :=
-  ∀ k v, ctx.slots k = some v → (Jaune.State.get w.state ctx.recipient).storage.get k = v
+/-- The same, after a call that returned `rd`. -/
+def Env.after (ctx : Env) (rd : Bytes) : Env := { ctx with answer := some rd }
+
+/-- What the operation reads of the world `w` is what is known of it. -/
+def Env.Holds (ctx : Env) (w : World) : PlainOp → Prop
+  | .sload => ∀ k v, ctx.slots k = some v → (Jaune.State.get w.state ctx.recipient).storage.get k = v
+  | .extcodecopy => ∀ a c, ctx.codes a = some c → (Jaune.State.get w.state a.toAddress).code = c
+  | _ => True
 
 /-- Pop a row's operands. -/
 def popArgs : (a : Fin 4) → List U256 → Option (Words a × List U256)
@@ -77,11 +88,11 @@ def readsAnswer : PlainOp → Bool
 /-- The view that a pure operation is read at: only the call context and the return data count. -/
 def view0 (ctx : CallContext) (rd : Bytes) : Word.View := ⟨⟨0, ctx⟩, 0, rd, 0⟩
 
-/-- One instruction.  `rd` is the return data, where it is known. -/
-def exec (ctx : Env) (rd : Option Bytes) : NextOp → St → Option St
+/-- One instruction. -/
+def exec (ctx : Env) : NextOp → St → Option St
   | .push xs _, s => some ⟨xs.toU256 :: s.stack, s.mem⟩
   | .plain op, s =>
-    if impure op || (readsAnswer op && rd.isNone) then none else
+    if impure op || (readsAnswer op && ctx.answer.isNone) then none else
     match PlainOp.family op with
     | .word row =>
       match popArgs row.arity s.stack with
@@ -89,7 +100,7 @@ def exec (ctx : Env) (rd : Option Bytes) : NextOp → St → Option St
       | some (args, rest) =>
         match row.result with
         | none => some ⟨rest, s.mem⟩
-        | some f => some ⟨f args (view0 ctx (rd.getD [])) :: rest, s.mem⟩
+        | some f => some ⟨f args (view0 ctx (ctx.answer.getD [])) :: rest, s.mem⟩
     | .shuffle row =>
       match row.shuffle with
       | none => none
@@ -98,11 +109,13 @@ def exec (ctx : Env) (rd : Option Bytes) : NextOp → St → Option St
       match popArgs row.arity s.stack with
       | none => none
       | some (args, rest) =>
-        (row.effect.apply ctx.calldata ctx.code (rd.getD []) args s.mem).map
+        (row.effect.apply ctx.calldata ctx.code (ctx.answer.getD []) args s.mem).map
           fun r => ⟨MemoryEffect.stackAfter r.2 rest, r.1⟩
     | .read _ =>
       match op, s.stack with
       | .sload, k :: rest => (ctx.slots k).map (⟨· :: rest, s.mem⟩)
+      | .extcodecopy, a :: d :: o :: n :: rest =>
+        (ctx.codes a).map fun c => ⟨rest, s.mem.write d.toNat (c.sliceD o.toNat n.toNat 0)⟩
       | _, _ => none
     | _ => none
   | _, _ => none
@@ -125,27 +138,26 @@ def asked : NextOp → SFunc → Option SFunc
   | _, _ => none
 
 /-- The interpreter, by fuel.  `none` is no answer: the fuel ran out, the stack
-is too short, or the code reached an instruction the interpreter does not have.
-`rd` is the return data, where it is known; a call of a function forgets it. -/
-def run (fs : List SFunc) (ctx : Env) (rd : Option Bytes) : Nat → SFunc → St → Option Res
+is too short, or the code reached an instruction the interpreter does not have. -/
+def run (fs : List SFunc) (ctx : Env) : Nat → SFunc → St → Option Res
   | 0, _, _ => none
   | n + 1, .branch f g, ⟨_ :: w :: s, m⟩ =>
-    if w = 0 then run fs ctx rd n f ⟨s, m⟩ else run fs ctx rd n g ⟨s, m⟩
+    if w = 0 then run fs ctx n f ⟨s, m⟩ else run fs ctx n g ⟨s, m⟩
   | n + 1, .branchTo f k, ⟨_ :: w :: s, m⟩ =>
-    if w = 0 then run fs ctx rd n f ⟨s, m⟩ else (fs[k]?).bind (run fs ctx rd n · ⟨s, m⟩)
+    if w = 0 then run fs ctx n f ⟨s, m⟩ else (fs[k]?).bind (run fs ctx n · ⟨s, m⟩)
   | _ + 1, .last .stop, _ => some (.finished [])
   | _ + 1, .last .return_, ⟨a :: k :: _, m⟩ => some (.finished (m.read a.toNat k.toNat).1)
   | _ + 1, .last .revert, ⟨a :: k :: _, m⟩ => some (.reverted (m.read a.toNat k.toNat).1)
   | n + 1, .next op f, s =>
     match asked op f with
     | some g => some (.asks g s [])
-    | none => (exec ctx rd op s).bind (run fs ctx rd n f)
-  | n + 1, .dest f, s => run fs ctx rd n f s
-  | n + 1, .jump k, ⟨_ :: s, m⟩ => (fs[k]?).bind (run fs ctx rd n · ⟨s, m⟩)
+    | none => (exec ctx op s).bind (run fs ctx n f)
+  | n + 1, .dest f, s => run fs ctx n f s
+  | n + 1, .jump k, ⟨_ :: s, m⟩ => (fs[k]?).bind (run fs ctx n · ⟨s, m⟩)
   | _ + 1, .ret, ⟨_ :: s, m⟩ => some (.returned ⟨s, m⟩)
   | n + 1, .callNext k f, ⟨_ :: s, m⟩ =>
-    (fs[k]?).bind fun g => (run fs ctx none n g ⟨s, m⟩).bind fun
-      | .returned s' => run fs ctx none n f s'
+    (fs[k]?).bind fun g => (run fs ctx n g ⟨s, m⟩).bind fun
+      | .returned s' => run fs ctx n f s'
       | .asks g s' ks => some (.asks g s' (ks ++ [f]))
       | r => some r
   | _ + 1, _, _ => none

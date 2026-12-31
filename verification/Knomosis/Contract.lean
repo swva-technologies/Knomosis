@@ -26,7 +26,8 @@ open Jaune Blanc.Lift Knomosis.Evm StepVMRoot LegalKernel LegalKernel.FaultProof
 variable {T : Frame.Run.Node} {ctx : CallContext} {st : LedgerAction} {position : Nat} {queued relayed : Bool}
 
 /-- The step contract's storage, as its constructor left it: the laws' contract's address, in slot 0. -/
-def storing (ctx : CallContext) (laws : U256) : Env := ⟨ctx, fun k => if k = Nat.toU256 0 then some laws else none⟩
+def storing (ctx : CallContext) (laws : U256) : Env :=
+  { ctx with slots := fun k => if k = Nat.toU256 0 then some laws else none }
 
 /-- The address in a word. -/
 def lawsAddress (laws : U256) : U256 := (Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws
@@ -206,17 +207,23 @@ theorem contract_correct {x : Frame.Running} {ex : Frame.Exit} {st : LedgerActio
     | .finished out _ => Correct x.context st position (.finished out)
     | .reverted out _ => Correct x.context st position (.reverted out)
     | .halted .. => False := by
-  have hw : ∀ s s', StepIn ⟨x, .ok ex, t⟩ (storing x.context laws) s (.plain .sload) s' → (storing x.context laws).Holds s.world := by
-    intro s s' h k v hv
-    unfold storing at hv
-    dsimp only at hv
-    split at hv
-    · next e => rw [e, ← Option.some.inj hv]; exact L.stored s s' h
-    · exact nomatch hv
+  have hw : ∀ op s s', StepIn ⟨x, .ok ex, t⟩ (storing x.context laws) s (.plain op) s' →
+      (storing x.context laws).Holds s.world op := by
+    intro op s s' h
+    cases op with
+    | sload =>
+      intro k v hv
+      unfold storing at hv
+      dsimp only at hv
+      split at hv
+      · next e => rw [e, ← Option.some.inj hv]; exact L.stored s s' h
+      · exact nomatch hv
+    | extcodecopy => exact fun _ _ h => nomatch h
+    | _ => trivial
   have hword : lawsWord (storing x.context laws) = laws := rfl
-  obtain ⟨r, hr, hs⟩ := of_program (ctx := storing x.context laws) hcode hpc hstack hmem hstops t rfl hw
+  obtain ⟨r, hr, hs⟩ := of_program (ctx := storing x.context laws) hcode hpc hstack hmem hstops t rfl rfl hw
     (contract_enter hl hsel P N rfl fun _ ht hs hlen V _ => hword ▸ laws_answer L hl P N D ht hs hlen)
-  obtain ⟨r, hr, hq⟩ := settled_sound hstops hw hr (fun _ _ _ h => h) (fun _ _ h => h) hs
+  obtain ⟨r, hr, hq⟩ := settled_sound hstops rfl hw (fun _ _ _ h => h) (fun _ _ h => h) hr hs
   cases r with
   | finished out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)
   | reverted out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)

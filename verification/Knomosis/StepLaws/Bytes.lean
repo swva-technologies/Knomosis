@@ -48,7 +48,7 @@ theorem of_call {T : Frame.Run.Node} {ctx : CallContext} {target : U256} {input 
   | ok ex =>
     have hs' : settle c.child ex = .ok r := by rw [← hr, hs]; rfl
     have key (hstops : Stops ex) : ∃ q : Res, q.Of (StepIn ⟨_, .ok ex, t⟩) prog (bare c.child.message.context) (.halted ex) ∧ Q q :=
-      bytes_sound Lift.KnomosisStepLaws.cert_check hcode rfl hstops t rfl (fun _ _ _ _ _ h => nomatch h) h
+      bytes_sound Lift.KnomosisStepLaws.cert_check hcode rfl hstops t rfl (fun op _ _ _ => by cases op <;> first | trivial | exact fun _ _ h => nomatch h) rfl h
     cases ex with
     | finished out s =>
       obtain ⟨q, h1, h2⟩ := key trivial
