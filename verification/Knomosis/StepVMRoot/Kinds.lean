@@ -58,14 +58,31 @@ macro "cell_into" h:term "," i:num "," idx:ident "," c:term "," "[" ls:Lean.Pars
   have hb1 := ($h).cells.low
   have hb2 := ($h).cells.high
   have hb3 : _ = _ := ($h).nat (by omega) 0 (by omega)
-  simp only [List.length_set, List.length_replicate, List.length_cons] at hb2
+  try simp only [List.length_set, List.length_replicate, List.length_cons] at hb2
   steps [wordAt_extend, ($h).grown.free.ptr, ($h).alloc (by omega), Nat.toU256_add_toU256, hb3,
     ($h).nat (by omega) 32 (by omega), ($h).nat (by omega) 64 (by omega), $ls,*]
-  rw [$idx:ident (by read_word; exact ($h).cells.len) $h (by simp)]
-  steps [($h).at $i (by simp)]
+  rw [$idx:ident (by read_word; exact ($h).cells.len) $h (by in_array)]
+  steps [($h).at $i (by in_array)]
   put_cell $h, $i, $c => $h'
-  rw [$idx:ident ($h').cells.len $h' (by simp)]
+  rw [$idx:ident ($h').cells.len $h' (by in_array)]
   steps [↓at_merge, $ls,*]))
+
+/-- More memory in use keeps the array. -/
+theorem Making.more {f' : Nat} (h : Making m₀ f₀ m f p cs) (hf : Free m₀ f₀) (g : Grown m m' f f') :
+    Making m₀ f₀ m' f' p cs :=
+  ⟨h.grown.trans hf g, h.cells.grown g, h.base⟩
+
+/-- Two cells of zeros, which the compiler makes and never uses. -/
+macro "two_zeros" h:term "," hf:term "=>" h':ident : tactic => `(tactic| (
+  have hz1 := ($h).cells.low
+  have hz2 := ($h).cells.high
+  have hz3 := ($h).grown.free.low
+  simp only [List.length_set, List.length_replicate, List.length_cons] at hz2
+  refine zero_enter ($h).grown.free.ptr (by omega) (by omega) fun _ a1 _ b1 => ?_
+  steps []
+  refine zero_enter a1 (by omega) (by omega) fun _ a2 _ b2 => ?_
+  have $h' := ($h).more $hf (($h).grown.free.grow (by omega) (by omega) a2
+    (b1.trans (b2.part (Nat.le_refl _) (by omega))))))
 
 /-- **The write set of kind `k`**: `deriveWriteSet` makes an array of the cells `cs`, whose
 first place is still empty, and goes on to the budget cell. -/

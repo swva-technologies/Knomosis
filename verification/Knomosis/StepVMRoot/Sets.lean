@@ -61,10 +61,14 @@ theorem Making.item {i : Nat} {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
   have h2 := h.grown.free.top
   exact item_enter (by omega) hi hn
 
+/-- A place is in the array. -/
+macro "in_array" : tactic => `(tactic|
+  first | omega | (simp only [List.length_set]; omega) | (simp; done))
+
 /-- After the writes that make a cell and put it in place `i`: the array so far has it. -/
 macro "put_cell" h:term "," i:term "," c:term "=>" h':ident : tactic => `(tactic| (
   refine Making.put $h $i $c ?_ ?_ ?_ (And.intro ?_ (And.intro ?_ ?_)) ?_ ?_ ?_ fun _ $h' => ?_
-  · first | omega | (rw [List.length_set]; omega) | simp
+  · in_array
   · omega
   iterate 5
     · read_word
@@ -191,6 +195,18 @@ index_of 175 3 index3
 index_of 171 4 index4
 index_of 173 5 index5
 index_of 177 7 index7
+
+/-- `out[6]`. -/
+theorem item6 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
+    (h : Making m₀ f₀ m f p cs) (hi : 6 < cs.length) :
+    Enter prog ctx itemFn ⟨p.toU256 :: Nat.toU256 6 :: ret :: s, m'⟩ Q ↔
+      Q (.returned ⟨(p + 32 + 32 * 6).toU256 :: s, m'.extend p 32⟩) := h.item hn hi
+
+/-- `out[7]`. -/
+theorem item7 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
+    (h : Making m₀ f₀ m f p cs) (hi : 7 < cs.length) :
+    Enter prog ctx itemFn ⟨p.toU256 :: Nat.toU256 7 :: ret :: s, m'⟩ Q ↔
+      Q (.returned ⟨(p + 32 + 32 * 7).toU256 :: s, m'.extend p 32⟩) := h.item hn hi
 
 /-- `out[0]`. -/
 theorem index0 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
