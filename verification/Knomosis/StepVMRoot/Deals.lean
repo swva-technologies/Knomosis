@@ -132,7 +132,7 @@ macro "deal_pays" h:term "," h0:term "," b0:term "," h1:term "," b1:term "," h2:
   have hb1 := k0.cells.low
   steps_lit [code 252, readUint_enter ($h).fields $h2 $b2]
   refine $pay k0.grown.free (by omega) $b2 ($h).signer fun m2 g2 p1 p2 => ?_
-  have k0 := k0.after hf g2
+  have k0 := k0.more hf g2
   try steps_lit [code 251]
   place_once k0, 2, index2, $b, p2, [] => k1 keep
   place_once k1, 1, index1, $a,
@@ -140,11 +140,6 @@ macro "deal_pays" h:term "," h0:term "," b0:term "," h1:term "," b1:term "," h2:
   steps_lit [code 85, low64 $b1, low64' $b1, pair_word $b0 $b1]
   cell_into k2, 3, Making.item, $deal, [Nat.reduceAdd] => $k
   steps_lit [code 81, code 82, code 86]))
-
-/-- An array that is being filled stays, when more memory is taken. -/
-theorem Making.after {f' : Nat} (h : Making m₀ f₀ m f p cs) (hf : Free m₀ f₀)
-    (g : Grown m m' f f') : Making m₀ f₀ m' f' p cs :=
-  ⟨h.grown.trans hf g, h.cells.grown g, h.base⟩
 
 /-- `accept`. -/
 theorem accept_writes {payer num : Nat} (h : ReadyToWrite ctx m f d xs signer)
@@ -321,7 +316,7 @@ theorem openDeal_writes {num res payer : Nat} (h : ReadyToWrite ctx m f d xs sig
   refine (gather254 8 0 rfl).mpr ?_
   steps [code 254, last_turn, ↓reduceIte, p1]
   refine payIn_enter k0.grown.free (by omega) b1 h.signer fun m2 g2 c1 c2 => ?_
-  have k0 := k0.after hf g2
+  have k0 := k0.more hf g2
   steps []
   place_once k0, 2, index2, (raw 0 res 2), c2, [] => k1 keep
   place_once k1, 1, index1, (raw 0 res signer),
@@ -359,7 +354,7 @@ theorem close_writes {payer num r payee appellant : Nat} (h : ReadyToWrite ctx m
   simp only [Nat.reduceAdd] at r2 r4 r5
   steps [readUint18 h.fields h2 b2]
   refine payOut_enter k0.grown.free (by omega) b2 b0 fun m2 g2 c1 c2 => ?_
-  have k0 := k0.after hf g2
+  have k0 := k0.more hf g2
   steps []
   place_once k0, 2, index2, (raw 0 r payer), c2, [] => k1 keep
   place_once k1, 1, index1, (raw 0 r 2),

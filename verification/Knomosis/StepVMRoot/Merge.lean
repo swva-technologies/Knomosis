@@ -65,14 +65,14 @@ theorem at_reads {q : St} : Ends prog ctx t_03a3_c152 q Q ↔ Enter prog ctx 138
   (Enter.of (show prog[138]? = some t_03a3_c152 from rfl)).symm
 
 /-- The loop that copies the cells an action writes. -/
-theorem copy_writes {x64 act rp a : U256} (hf : Free m f) (hp : CellsAt m f p (ws.map some))
+theorem copy_writes {a1 a2 a3 a4 act rp b z : U256} (hf : Free m f) (hp : CellsAt m f p (ws.map some))
     (hv : ∀ i (h : i < ws.length), ∃ h' : i < vs.length, vs[i] = ws[i])
     (hQ : ∀ m', Making m f m' f₀ q (filled vs ws.length) →
-      Enter prog ctx 138 ⟨Nat.toU256 0 :: act :: rp :: ws.length.toU256 :: x64 ::
-        q.toU256 :: a :: s, m'⟩ Q) :
+      Enter prog ctx 138 ⟨Nat.toU256 0 :: act :: a1 :: a2 :: a3 :: a4 :: rp :: ws.length.toU256 ::
+        b :: q.toU256 :: z :: s, m'⟩ Q) :
     ∀ (k i : Nat) (m' : Memory), i + k = ws.length → Making m f m' f₀ q (filled vs i) →
-      Enter prog ctx 152 ⟨i.toU256 :: p.toU256 :: act :: rp :: ws.length.toU256 :: x64 ::
-        q.toU256 :: a :: s, m'⟩ Q := by
+      Enter prog ctx 152 ⟨i.toU256 :: p.toU256 :: act :: a1 :: a2 :: a3 :: a4 :: rp ::
+        ws.length.toU256 :: b :: q.toU256 :: z :: s, m'⟩ Q := by
   have hp1 := hp.high
   have hp2 := hp.low
   rw [List.length_map] at hp1
@@ -122,15 +122,15 @@ theorem at_count {q : St} : Ends prog ctx t_03ed_c138 q Q ↔ Enter prog ctx 153
   (Enter.of (show prog[153]? = some t_03ed_c138 from rfl)).symm
 
 /-- The loop that copies the cells an action only reads, after the first `n`. -/
-theorem copy_reads {x64 act a : U256} {n : Nat} (hf : Free m f)
+theorem copy_reads {a1 a2 a3 a4 act b z : U256} {n : Nat} (hf : Free m f)
     (hp : CellsAt m f p (rs.map some)) (hn : vs.length = n + rs.length)
     (hv : ∀ i (h : i < rs.length), vs[n + i] = rs[i])
     (hQ : ∀ m', Making m f m' f₀ q (vs.map some) →
-      Enter prog ctx 153 ⟨Nat.toU256 0 :: x64 :: n.toU256 :: Nat.toU256 0 :: act :: q.toU256 ::
-        rs.length.toU256 :: act :: p.toU256 :: n.toU256 :: x64 :: q.toU256 :: a :: s, m'⟩ Q) :
+      Enter prog ctx 153 ⟨Nat.toU256 0 :: a3 :: b :: act :: a1 :: a2 :: n.toU256 :: Nat.toU256 0 ::
+        a4 :: q.toU256 :: b :: q.toU256 :: z :: s, m'⟩ Q) :
     ∀ (k i : Nat) (m' : Memory), i + k = rs.length → Making m f m' f₀ q (filled vs (n + i)) →
-      Enter prog ctx 138 ⟨i.toU256 :: act :: p.toU256 :: n.toU256 :: x64 :: q.toU256 ::
-        a :: s, m'⟩ Q := by
+      Enter prog ctx 138 ⟨i.toU256 :: act :: a1 :: a2 :: a3 :: a4 :: p.toU256 :: n.toU256 :: b ::
+        q.toU256 :: z :: s, m'⟩ Q := by
   have hp1 := hp.high
   have hp2 := hp.low
   rw [List.length_map] at hp1
@@ -184,14 +184,13 @@ theorem copy_reads {x64 act a : U256} {n : Nat} (hf : Free m f)
     exact ih (i + 1) _ (by omega) (h2.extend hf)
 
 /-- **Both lists in one array**: the cells written, then those only read. -/
-theorem merge {x64 act a : U256} {rp : Nat} (hf : Free m f)
+theorem merge {a1 a2 a3 a4 act b z : U256} {rp : Nat} (hf : Free m f)
     (hw : CellsAt m f p (ws.map some)) (hr : CellsAt m f rp (rs.map some))
     (ht : f + 32 + 128 * (ws.length + rs.length) < 2 ^ 64)
     (hQ : ∀ m' q, Making m f m' (f + 32 + 128 * (ws.length + rs.length)) q ((ws ++ rs).map some) →
-      Enter prog ctx 153 ⟨Nat.toU256 0 :: x64 :: ws.length.toU256 :: Nat.toU256 0 :: act ::
-        q.toU256 :: rs.length.toU256 :: act :: rp.toU256 :: ws.length.toU256 :: x64 :: q.toU256 ::
-        a :: s, m'⟩ Q) :
-    Enter prog ctx 3 ⟨rp.toU256 :: act :: x64 :: p.toU256 :: a :: s, m⟩ Q := by
+      Enter prog ctx 153 ⟨Nat.toU256 0 :: a3 :: b :: act :: a1 :: a2 :: ws.length.toU256 ::
+        Nat.toU256 0 :: a4 :: q.toU256 :: b :: q.toU256 :: z :: s, m'⟩ Q) :
+    Enter prog ctx 3 ⟨a1 :: a2 :: a3 :: a4 :: rp.toU256 :: act :: b :: p.toU256 :: z :: s, m⟩ Q := by
   have h0 := hw.low
   have h1 := hw.high
   have h2 := hr.high

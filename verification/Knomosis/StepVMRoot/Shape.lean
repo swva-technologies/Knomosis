@@ -183,14 +183,15 @@ theorem at_find {q : St} : Ends prog ctx t_0465_c153 q Q ↔ Enter prog ctx 142 
   (Enter.of (show prog[142]? = some t_0465_c153 from rfl)).symm
 
 /-- The loop of `_frontierSize`: how many of the cells are different. -/
-theorem count_loop {x64 w act : U256} {n : Nat}
-    (h : ListAt m f q cells) (hn : wordOf ctx (Nat.toU256 4 + x64).toNat = n.toU256)
+theorem count_loop {a1 a2 a3 a4 b act z w : U256} {n : Nat}
+    (h : ListAt m f q cells) (hn : wordOf ctx (Nat.toU256 4 + a2).toNat = n.toU256)
     (hn' : n < 2 ^ 64) (hr : cells.toFinset.card ≠ n → ∀ o, Q (.reverted o))
     (hQ : ∀ m', Grown m m' f f → cells.toFinset.card = n →
-      Enter prog ctx 142 ⟨Nat.toU256 0 :: act :: x64 :: q.toU256 :: w :: q.toU256 :: s, m'⟩ Q) :
+      Enter prog ctx 142 ⟨Nat.toU256 0 :: a4 :: a3 :: b :: act :: a1 :: a2 :: q.toU256 :: w :: a4 ::
+        q.toU256 :: b :: q.toU256 :: z :: s, m'⟩ Q) :
     ∀ (k i : Nat) (m' : Memory), i + k = cells.length → Grown m m' f f →
-      Enter prog ctx 153 ⟨i.toU256 :: x64 :: w :: ((cells.take i).toFinset.card).toU256 :: act ::
-        q.toU256 :: s, m'⟩ Q := by
+      Enter prog ctx 153 ⟨i.toU256 :: a3 :: b :: act :: a1 :: a2 :: w ::
+        ((cells.take i).toFinset.card).toU256 :: a4 :: q.toU256 :: b :: q.toU256 :: z :: s, m'⟩ Q := by
   have ht := h.free.top
   have hh := h.array.high
   rw [List.length_map] at hh
@@ -272,28 +273,40 @@ structure Opens (ctx : CallContext) (o : U256) (n : Nat) (cells : List Raw) : Pr
 /-- What the contract keeps in storage: the address of the laws' contract. -/
 def lawsWord (ctx : Env) : U256 := (ctx.slots (Nat.toU256 0)).getD 0
 
+/-- And the address of the gate's. -/
+def gateWord (ctx : Env) : U256 := (ctx.slots (Nat.toU256 1)).getD 0
+
+/-- A word of storage that is there. -/
+theorem slot_kept {ctx : Env} {k : U256} (h : (ctx.slots k).isSome) :
+    ctx.slots k = some ((ctx.slots k).getD 0) := by
+  obtain ⟨v, e⟩ := Option.isSome_iff_exists.1 h; rw [e]; rfl
+
 /-- **What comes next**: the plan of the step. -/
 def AtPlan (ctx : Env) (Q : Res → Prop) (m : Memory) (q n : Nat) (act' o : U256)
     (s : List U256) : Prop :=
-  Enter prog ctx 162 ⟨(lawsWord ctx).and (Nat.toU256 1 <<< 160 - Nat.toU256 1) :: act' :: wordOf ctx 0x44 ::
-    q.toU256 :: o :: n.toU256 :: Nat.toU256 0x1258 :: s, m⟩ (Then prog ctx t_0508_c142 Q)
+  Enter prog ctx 143 ⟨(Nat.toU256 1 <<< 160 - Nat.toU256 1).and (lawsWord ctx) ::
+    (Nat.toU256 1 <<< 160 - Nat.toU256 1).and (gateWord ctx) :: act' :: wordOf ctx 0x44 ::
+    q.toU256 :: o :: n.toU256 :: Nat.toU256 0x508 :: s, m⟩ (Then prog ctx t_0508_c142 Q)
 
 /-- The loop of `_requireFrontier`: each cell is among the opened ones. -/
-theorem require_loop {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs : (ctx.slots (Nat.toU256 0)).isSome)
-    (hn : wordOf ctx (Nat.toU256 4 + x64).toNat = n.toU256)
+theorem require_loop {a1 a2 a3 a4 b act z w : U256} {n : Nat} (h : ListAt m f q cells) (hs : (ctx.slots (Nat.toU256 0)).isSome)
+    (hg : (ctx.slots (Nat.toU256 1)).isSome)
+    (hn : wordOf ctx (Nat.toU256 4 + a2).toNat = n.toU256)
     (hn' : n < 2 ^ 64) (hcount : cells.toFinset.card = n)
-    (hf' : (¬ ∀ i < n, Fine ctx (x64 + Nat.toU256 36) i) → ∀ o, Q (.reverted o))
-    (hr : ¬ Opens ctx (x64 + Nat.toU256 36) n cells → ∀ o, Q (.reverted o))
-    (hQ : ∀ m', Grown m m' f f → Opens ctx (x64 + Nat.toU256 36) n cells → AtPlan ctx Q m' q n
-      (Nat.toU256 4 + act) (x64 + Nat.toU256 36) (x64 :: act :: w :: q.toU256 :: q.toU256 :: s)) :
+    (hf' : (¬ ∀ i < n, Fine ctx (a2 + Nat.toU256 36) i) → ∀ o, Q (.reverted o))
+    (hr : ¬ Opens ctx (a2 + Nat.toU256 36) n cells → ∀ o, Q (.reverted o))
+    (hQ : ∀ m', Grown m m' f f → Opens ctx (a2 + Nat.toU256 36) n cells → AtPlan ctx Q m' q n
+      (Nat.toU256 4 + act) (a2 + Nat.toU256 36) (a2 :: act :: a4 :: a3 :: b :: w ::
+        a1 :: q.toU256 :: q.toU256 :: w :: a4 :: q.toU256 :: b :: q.toU256 :: z :: s)) :
     ∀ (k i : Nat) (m' : Memory), i + k = cells.length → Grown m m' f f →
-      (∀ c ∈ cells.take i, ∃ i < n, Is ctx (x64 + Nat.toU256 36) c.1 c.2.1 c.2.2 i) →
-      Enter prog ctx 142 ⟨i.toU256 :: act :: x64 :: q.toU256 :: w :: q.toU256 :: s, m'⟩ Q := by
+      (∀ c ∈ cells.take i, ∃ i < n, Is ctx (a2 + Nat.toU256 36) c.1 c.2.1 c.2.2 i) →
+      Enter prog ctx 142 ⟨i.toU256 :: a4 :: a3 :: b :: act :: a1 :: a2 :: q.toU256 :: w :: a4 ::
+        q.toU256 :: b :: q.toU256 :: z :: s, m'⟩ Q := by
   have ht := h.free.top
   have hh := h.array.high
   rw [List.length_map] at hh
-  have hkept : ctx.slots (Nat.toU256 0) = some (lawsWord ctx) := by
-    unfold lawsWord; obtain ⟨v, e⟩ := Option.isSome_iff_exists.1 hs; rw [e]; rfl
+  have hkept : ctx.slots (Nat.toU256 0) = some (lawsWord ctx) := slot_kept hs
+  have hkept' : ctx.slots (Nat.toU256 1) = some (gateWord ctx) := slot_kept hg
   intro k
   induction k with
   | zero =>
@@ -307,7 +320,8 @@ theorem require_loop {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs :
     rw [List.take_length] at hsofar
     have := hQ _ (g.extend (a := q) (n := 32)) ⟨hcount, hsofar⟩
     rw [AtPlan] at this
-    steps [code 142, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ↓reduceIte, hn, ends_sload hkept]
+    steps [code 142, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ↓reduceIte, hn, ends_sload hkept,
+      ends_sload hkept']
     exact this
   | succ k ih =>
     intro i m' hi g hsofar
@@ -343,15 +357,18 @@ theorem require_loop {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs :
       exact hno j hj hc
 
 /-- **`_requireFrontier`**: both loops, from the merged list on. -/
-theorem shape_enter {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs : (ctx.slots (Nat.toU256 0)).isSome)
-    (hn : wordOf ctx (Nat.toU256 4 + x64).toNat = n.toU256) (hn' : n < 2 ^ 64)
-    (hf' : (¬ ∀ i < n, Fine ctx (x64 + Nat.toU256 36) i) → ∀ o, Q (.reverted o))
-    (hr : ¬ Opens ctx (x64 + Nat.toU256 36) n cells → ∀ o, Q (.reverted o))
-    (hQ : ∀ m', Grown m m' f f → Opens ctx (x64 + Nat.toU256 36) n cells → AtPlan ctx Q m' q n
-      (Nat.toU256 4 + act) (x64 + Nat.toU256 36) (x64 :: act :: w :: q.toU256 :: q.toU256 :: s)) :
-    Enter prog ctx 153 ⟨Nat.toU256 0 :: x64 :: w :: Nat.toU256 0 :: act :: q.toU256 :: s, m⟩ Q :=
+theorem shape_enter {a1 a2 a3 a4 b act z w : U256} {n : Nat} (h : ListAt m f q cells) (hs : (ctx.slots (Nat.toU256 0)).isSome)
+    (hg : (ctx.slots (Nat.toU256 1)).isSome)
+    (hn : wordOf ctx (Nat.toU256 4 + a2).toNat = n.toU256) (hn' : n < 2 ^ 64)
+    (hf' : (¬ ∀ i < n, Fine ctx (a2 + Nat.toU256 36) i) → ∀ o, Q (.reverted o))
+    (hr : ¬ Opens ctx (a2 + Nat.toU256 36) n cells → ∀ o, Q (.reverted o))
+    (hQ : ∀ m', Grown m m' f f → Opens ctx (a2 + Nat.toU256 36) n cells → AtPlan ctx Q m' q n
+      (Nat.toU256 4 + act) (a2 + Nat.toU256 36) (a2 :: act :: a4 :: a3 :: b :: w ::
+        a1 :: q.toU256 :: q.toU256 :: w :: a4 :: q.toU256 :: b :: q.toU256 :: z :: s)) :
+    Enter prog ctx 153 ⟨Nat.toU256 0 :: a3 :: b :: act :: a1 :: a2 :: w :: Nat.toU256 0 ::
+      a4 :: q.toU256 :: b :: q.toU256 :: z :: s, m⟩ Q :=
   count_loop h hn hn' (fun e => hr fun ho => e ho.count)
-    (fun m1 g1 hc => require_loop h hs hn hn' hc hf' hr hQ cells.length 0 m1 (by omega) g1
+    (fun m1 g1 hc => require_loop h hs hg hn hn' hc hf' hr hQ cells.length 0 m1 (by omega) g1
       fun c hc => absurd hc (by simp))
     cells.length 0 m (by omega) ⟨h.free, Nat.le_refl _, fun _ _ _ => rfl⟩
 
