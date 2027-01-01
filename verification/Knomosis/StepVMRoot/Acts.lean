@@ -6,6 +6,7 @@
   This is free software, and you are welcome to redistribute it
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
+import Knomosis.StepVMRoot.Agents
 import Knomosis.StepVMRoot.Bundle
 
 /-!
@@ -122,6 +123,32 @@ theorem encode_enact (room : Governance.RoomId) (n : Governance.ProposalId) (e :
     Encoding.Codec.roomAction.encodeFields (.enact room n e) =
       Encodable.encode room ++ (Encodable.encode n ++ Encodable.encode e) := rfl
 
+/-- What an agent's effect holds. -/
+theorem encode_agent (x : ActorId) (l : Agents.TradeLimits) :
+    Encodable.encode (Governance.Effect.agent x l) = Encodable.encode (T := Nat) 4 ++
+      (Encodable.encode x.toNat ++ Layout.tradeLimits.long.encode l) := rfl
+
+/-- What a budget's effect holds. -/
+theorem encode_allowance (n : UInt64) (t : Agents.AllowanceTerms) :
+    Encodable.encode (Governance.Effect.allowance n t) = Encodable.encode (T := Nat) 5 ++
+      (Encodable.encode n.toNat ++ Layout.allowanceTerms.long.encode t) := rfl
+
+/-- What a payment to all members holds. -/
+theorem encode_shares (q : ResourceId) (v : Nat) (c w : UInt64) :
+    Encodable.encode (Governance.Effect.shares q v c w) = Encodable.encode (T := Nat) 6 ++
+      (Encodable.encode q.toNat ++ (encodeAmount v ++ (Encodable.encode c.toNat ++ Encodable.encode w.toNat))) := rfl
+
+/-- What an action under a room's votes holds, in order. -/
+theorem encode_agentAction (a : Agents.AgentAction) : Codec.agentAction.encodeFields a = match a with
+  | .spend room n q x v => Encodable.encode room ++ (Encodable.encode n ++ (Encodable.encode q ++
+      (Encodable.encode x ++ encodeAmount v)))
+  | .trade room n q v o => Encodable.encode room ++ (Encodable.encode n ++ (Encodable.encode q ++
+      (encodeAmount v ++ encodeAmount o)))
+  | .pauseAgent room b => Encodable.encode room ++ Encodable.encode b
+  | .payShare room x q v => Encodable.encode room ++ (Encodable.encode x ++ (Encodable.encode q ++ encodeAmount v))
+  | .returnShares room q v => Encodable.encode room ++ (Encodable.encode q ++ encodeAmount v) := by
+  cases a <;> rfl
+
 /-- What a deal's action holds, in order. -/
 theorem encode_deal (a : Deals.DealAction) : Codec.dealAction.encodeFields a = match a with
   | .openPool pool resource maxDeal =>
@@ -148,7 +175,8 @@ theorem encode_deal (a : Deals.DealAction) : Codec.dealAction.encodeFields a = m
 macro "has" : tactic => `(tactic| (
   simp only [fieldsOf, actionFieldsForL1, ByteArray.data_append, Array.toList_append, List.append_assoc,
     encode_enact, encode_deal, encode_u64, encode_payout, encode_bool,
-    encode_side, encode_dealId, encode_terms, encode_opening]
+    encode_side, encode_dealId, encode_terms, encode_opening, encode_agent, encode_allowance, encode_shares,
+    encode_agentAction]
   repeat first
     | with_reducible exact has_self _
     | with_reducible exact has_head _ _
@@ -176,6 +204,11 @@ theorem paidIn_nat (r : ResourceId) : (Swaps.paidIn r).toNat = if r.toNat = 0 th
 theorem treasury_nat (r : Governance.RoomId) :
     (Governance.treasuryOf r).toNat = 0x8000000000000000 ||| r.toNat := by
   rw [Governance.treasuryOf, UInt64.toNat_or]; rfl
+
+/-- The account of a room that holds what was set aside. -/
+theorem setAside_nat (r : Governance.RoomId) :
+    (Governance.setAsideOf r).toNat = 0xC000000000000000 ||| r.toNat := by
+  rw [Governance.setAsideOf, treasury_nat, UInt64.toNat_or, ← Nat.or_assoc]; rfl
 
 /-! ### The cells -/
 
@@ -213,11 +246,11 @@ theorem writes_of {a : Action} {signer : ActorId} {id : Nat} (h : ReadyToWrite c
   | transfer r x y v =>
     exact Writes.to (transfer_writes h (by has) (by has) (by has) (by long) r.toNat_lt x.toNat_lt y.toNat_lt) rfl rfl
   | replaceKey x k => exact Writes.to (replaceKey_writes h (by has) x.toNat_lt (by long)) rfl rfl
-  | deposit r x v dep => exact Writes.to (deposit_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by has) hw.2.2.2 (by long)) rfl rfl
+  | deposit r x v dep => exact Writes.to (deposit_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by long)) rfl rfl
   | withdraw r x v rcp fee => exact Writes.to (withdraw_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by long)) rfl rfl
   | declareLocalPolicy p => exact Writes.to (declarePolicy_writes h) rfl rfl
   | revokeLocalPolicy => exact Writes.to (revokePolicy_writes h) rfl rfl
-  | depositWithFee x u p dep s => exact Writes.to (depositWithFee_writes h (by has) x.toNat_lt (by has) hw.2.2.1 (by long)) rfl rfl
+  | depositWithFee x u p dep s => exact Writes.to (depositWithFee_writes h (by has) x.toNat_lt (by long)) rfl rfl
   | topUpActionBudget x u => exact Writes.to (topUp_writes h (by has) x.toNat_lt (by long)) rfl rfl
   | sellBudget u => exact Writes.to (sellBudget_writes h (by long)) rfl rfl
   | swap a =>
@@ -267,8 +300,8 @@ theorem writes_of {a : Action} {signer : ActorId} {id : Nat} (h : ReadyToWrite c
         exact this.to rfl rfl
       | payout q x v =>
         have := enactPayout_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (num := n.toNat)
-          (r := q.toNat) (acc := x.toNat) (amt := v)
-          (by has) hr (by has) hn (by has) (by has) q.toNat_lt (by has) x.toNat_lt (by has) hw
+          (r := q.toNat) (acc := x.toNat)
+          (by has) hr (by has) hn (by has) (by has) q.toNat_lt (by has) x.toNat_lt
         rw [halves n.toNat_lt, ← treasury_nat] at this
         exact this.to rfl rfl
       | deal t =>
@@ -277,6 +310,21 @@ theorem writes_of {a : Action} {signer : ActorId} {id : Nat} (h : ReadyToWrite c
           (res := t.resource.toNat) (amount := t.amount) (minPay := t.minPay)
           (by has) hr (by has) hn (by has) (by has) t.resource.toNat_lt (by has) h4 (by has) h5
         rw [halves n.toNat_lt, halves n.toNat_lt, ← treasury_nat] at this
+        exact this.to rfl rfl
+      | agent x l =>
+        have := enactAgent_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (num := n.toNat)
+          (by has) hr (by has) hn (by has)
+        rw [halves n.toNat_lt] at this
+        exact this.to rfl rfl
+      | allowance b t =>
+        have := enactAllowance_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (num := n.toNat)
+          (n := b.toNat) (by has) hr (by has) hn (by has) (by has) b.toNat_lt
+        rw [halves n.toNat_lt, halves b.toNat_lt] at this
+        exact this.to rfl rfl
+      | shares q v c w =>
+        have := enactShares_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (num := n.toNat)
+          (r := q.toNat) (by has) hr (by has) hn (by has) (by has) q.toNat_lt
+        rw [halves n.toNat_lt, ← treasury_nat, ← setAside_nat] at this
         exact this.to rfl rfl
   | deal a =>
     cases a with
@@ -319,6 +367,29 @@ theorem writes_of {a : Action} {signer : ActorId} {id : Nat} (h : ReadyToWrite c
         x.2.toNat_lt (by has) r.toNat_lt (by has) y.toNat_lt (by has) z.toNat_lt
       rw [halves x.2.toNat_lt] at this
       exact this.to rfl rfl
+  | agent a =>
+    cases a with
+    | spend r n q x v =>
+      have := agentPay_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (n := n.toNat)
+        (r := q.toNat) (acc := x.toNat) (by has) r.toNat_lt (by has) n.toNat_lt (by has) q.toNat_lt (by has) x.toNat_lt
+      rw [halves n.toNat_lt, ← treasury_nat] at this
+      exact this.to rfl rfl
+    | trade r n q v o =>
+      have := agentTrade_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (n := n.toNat)
+        (r := q.toNat) (by has) r.toNat_lt (by has) n.toNat_lt (by has) q.toNat_lt
+      rw [halves q.toNat_lt, ← treasury_nat] at this
+      exact this.to rfl rfl
+    | pauseAgent r b => exact (agentPause_writes h (room := r.toNat) (by has) r.toNat_lt).to rfl rfl
+    | payShare r x q v =>
+      have := claimShare_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (acc := x.toNat)
+        (r := q.toNat) (by has) r.toNat_lt (by has) x.toNat_lt (by has) q.toNat_lt
+      rw [← setAside_nat] at this
+      exact this.to rfl rfl
+    | returnShares r q v =>
+      have := returnShares_writes (poster := poster) (nextWd := id.toU256) h (room := r.toNat) (r := q.toNat)
+        (by has) r.toNat_lt (by has) q.toNat_lt
+      rw [← setAside_nat, ← treasury_nat] at this
+      exact this.to rfl rfl
 
 attribute [local irreducible] ReadsOnly in
 /-- **It reads the cells the action does**, besides those. -/
@@ -343,12 +414,15 @@ theorem reads_of {a : Action} {signer : ActorId} (h : ReadyToWrite ctx m f d (fi
     | castVote r n c => exact (castVote_reads h (room := r.toNat) (by has) r.toNat_lt).to rfl rfl
     | enact r n e =>
       cases e with
-      | charter => exact (enact_reads h (e := 0) (by has) (by omega)).to rfl rfl
-      | officers => exact (enact_reads h (e := 1) (by has) (by omega)).to rfl rfl
-      | payout => exact (enact_reads h (e := 2) (by has) (by omega)).to rfl rfl
+      | charter => exact (enact_reads h (e := 0) (by has) (by omega) (by omega)).to rfl rfl
+      | officers => exact (enact_reads h (e := 1) (by has) (by omega) (by omega)).to rfl rfl
+      | payout => exact (enact_reads h (e := 2) (by has) (by omega) (by omega)).to rfl rfl
       | deal t =>
         have ht := hw.1
         exact (enactDeal_reads h (pool := t.pool.toNat) (by has) (by has) t.pool.toNat_lt).to rfl rfl
+      | agent => exact (enact_reads h (e := 4) (by has) (by omega) (by omega)).to rfl rfl
+      | allowance => exact (enact_reads h (e := 5) (by has) (by omega) (by omega)).to rfl rfl
+      | shares => exact (enact_reads h (e := 6) (by has) (by omega) (by omega)).to rfl rfl
   | deal a =>
     cases a with
     | openPool => exact (plain_reads h (k := 35) (by decide)).to rfl rfl
@@ -364,6 +438,17 @@ theorem reads_of {a : Action} {signer : ActorId} (h : ReadyToWrite ctx m f d (fi
       rw [halves i.toNat_lt] at this
       exact this.to rfl rfl
     | close => exact (plain_reads h (k := 42) (by decide)).to rfl rfl
+  | agent a =>
+    cases a with
+    | spend r => exact (agentPay_reads h (room := r.toNat) (by has) r.toNat_lt).to rfl rfl
+    | trade r n q =>
+      have := agentTrade_reads h (fr := q.toNat) (by has) q.toNat_lt
+      rw [← paidIn_nat] at this
+      exact this.to rfl rfl
+    | pauseAgent r => exact (agentPause_reads h (room := r.toNat) (by has) r.toNat_lt).to rfl rfl
+    | payShare r x =>
+      exact (share_reads h (room := r.toNat) (acc := x.toNat) (by has) r.toNat_lt (by has) x.toNat_lt).to rfl rfl
+    | returnShares => exact (plain_reads h (k := 47) (by decide)).to rfl rfl
   | transfer => exact (plain_reads h (k := 0) (by decide)).to rfl rfl
   | replaceKey => exact (plain_reads h (k := 4) (by decide)).to rfl rfl
   | deposit => exact (plain_reads h (k := 13) (by decide)).to rfl rfl
@@ -389,6 +474,7 @@ theorem buys_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (hw : InWords a) :
   | room a => cases a <;> exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
   | swap a => cases a <;> exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
   | deal a => cases a <;> exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
+  | agent a => cases a <;> exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
   | _ => exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
 
 /-- **And what it sells.** -/
@@ -399,6 +485,7 @@ theorem sells_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (hw : InWords a) 
   | room a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
   | swap a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
   | deal a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
+  | agent a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
   | _ => exact .inl ⟨of_decide_eq_true rfl, rfl⟩
 
 end Knomosis.StepVMRoot
