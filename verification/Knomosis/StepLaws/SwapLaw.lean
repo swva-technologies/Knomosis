@@ -27,7 +27,7 @@ def openedOf (s : SwapState) (signer : ActorId) : SwapAction → Option Pool × 
   | .order number source _ _ => (s.pool, s.round? number, s.order? number source signer)
   | .settle number source account _ => (s.pool, s.round? number, s.order? number source account)
 
-/-- The twelve values of the contract; a swap action opens the last three. -/
+/-- The sixteen values of the contract; a swap action opens the last three. -/
 def swapValues (d : Option Pool × Option RoundRecord × Option Order) : Nat → List UInt8
   | 4 => cellBytes d.1
   | 5 => cellBytes d.2.1
@@ -241,7 +241,7 @@ theorem swap_state (ha : st.action = .swap a) (O : Opens cs n read (admissionCel
 
 variable {es : ExtendedState}
 
-/-- **The twelve values** are the state's. -/
+/-- **The sixteen values** are the state's. -/
 theorem swap_valuesOf (ha : st.action = .swap a) (O : Opens cs n read (admissionCells st) u) (he : openedState read (admissionCells st) = some es) :
     (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).2 = swapValues (openedOf es.swaps st.signer a) ((cs i).1.1.toNat - 15)) ∧
       valuesOf cs n = swapValues (openedOf es.swaps st.signer a) := by

@@ -69,7 +69,7 @@ theorem order_run {number paid least C a X Y f1 : Nat} {source : LegalKernel.Res
     (h : Question ctx k xs signer pos cs n room) (hn : n ≤ 64) (hj : ∀ i < n, (cs i).1.1.toNat < 256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (F : OrderFields xs number source.toNat paid least) (hnb : number < 2 ^ 64) (hsg : signer < 2 ^ 64) (hpd : paid < 2 ^ 256) (hls : least < 2 ^ 256)
     (hX : source.toNat ≤ 1 → Owns cs n 0 X ∧ Owns cs n 1 Y) (hXb : X < 2 ^ 256) (hYb : Y < 2 ^ 256) (t : Table m' f1 C P v)
-    (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 12, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112)
+    (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 16, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112)
     (no : (∀ q', ¬ Orders v now X Y signer number source paid least q orders.toNat a q') → ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : ∀ q', Orders v now X Y signer number source paid least q orders.toNat a q' → ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode ({ q' with round := q'.round.payIn source paid } : Pool))) 5

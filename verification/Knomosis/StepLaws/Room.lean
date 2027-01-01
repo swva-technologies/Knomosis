@@ -87,7 +87,7 @@ theorem law_enter {signed : Nat} {ew : U256} {l : List U256} {m : Memory} (h : Q
     exact hj
 
 set_option maxRecDepth 8000 in
-/-- **A room action.**  The answer is the law on the twelve values that the cells give, and there is none if one
+/-- **A room action.**  The answer is the law on the sixteen values that the cells give, and there is none if one
 of the cells cannot be a room's. -/
 theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs n room) (hv : ctx.value = 0) (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
     (hx : xs = Encoding.Codec.roomAction.encodeFields a) (ha : RoomAction.fieldsBounded a)

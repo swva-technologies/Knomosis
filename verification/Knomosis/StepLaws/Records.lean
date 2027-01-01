@@ -230,27 +230,27 @@ theorem num_made {p v : Nat} (hf : Free m p) (hp : p + 64 < 2 ^ 64) (hv : v < 2 
   injection h with _ h
   exact ⟨M, h.symm, h'⟩
 
-/-! ### The twelve values -/
+/-! ### The sixteen values -/
 
 /-- One value changed. -/
 def upd (v : Nat → List UInt8) (i : Nat) (x : List UInt8) : Nat → List UInt8 := fun j => if j = i then x else v j
 
-/-- The twelve values `v` in memory: an array at `C` of pointers `P`, where free memory begins at `f`. -/
+/-- The sixteen values `v` in memory: an array at `C` of pointers `P`, where free memory begins at `f`. -/
 structure Table (m : Memory) (f C : Nat) (P : Nat → Nat) (v : Nat → List UInt8) : Prop where
   /-- Free memory. -/
   free : Free m f
   /-- The array is past the reserved words. -/
   low : 128 ≤ C
   /-- It is in use. -/
-  high : C + 384 ≤ f
+  high : C + 512 ≤ f
   /-- The pointers. -/
-  ptr : ∀ i < 12, m.wordAt (C + 32 * i) = (P i).toU256
+  ptr : ∀ i < 16, m.wordAt (C + 32 * i) = (P i).toU256
   /-- The values. -/
-  held : ∀ i < 12, Held m f (P i) (v i)
+  held : ∀ i < 16, Held m f (P i) (v i)
   /-- Each is past the array, or in the zero slot. -/
-  place : ∀ i < 12, P i = 96 ∧ v i = [] ∨ C + 384 ≤ P i
+  place : ∀ i < 16, P i = 96 ∧ v i = [] ∨ C + 512 ≤ P i
   /-- No two share memory. -/
-  apart : ∀ i < 12, ∀ j < 12, i ≠ j → P i = 96 ∨ P j = 96 ∨ P i + 32 + (v i).length ≤ P j ∨ P j + 32 + (v j).length ≤ P i
+  apart : ∀ i < 16, ∀ j < 16, i ≠ j → P i = 96 ∨ P j = 96 ∨ P i + 32 + (v i).length ≤ P j ∨ P j + 32 + (v j).length ≤ P i
 
 /-- It stays when memory grows. -/
 theorem Table.grown {f f' C : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (g : Grown m m' f f') :
@@ -289,12 +289,12 @@ theorem str_put {p n k : Nat} {a b : List UInt8} (h : Str m p (a ++ (num n ++ b)
 
 /-- **A number of a value changed in place.** -/
 theorem Table.put {f C i n k : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {a b : List UInt8} (h : Table m f C P v)
-    (hi : i < 12) (hv : v i = a ++ (num n ++ b)) (hp : Puts m m' (P i + a.length + 33) k) :
+    (hi : i < 16) (hv : v i = a ++ (num n ++ b)) (hp : Puts m m' (P i + a.length + 33) k) :
     Table m' f C P (upd v i (a ++ (num k ++ b))) := by
   have hl {k : Nat} : (a ++ (num k ++ b)).length = a.length + 9 + b.length := by
     rw [List.length_append, List.length_append, num_length]; omega
   have hh := h.held i hi
-  have hPi : C + 384 ≤ P i := (h.place i hi).resolve_left fun e => by
+  have hPi : C + 512 ≤ P i := (h.place i hi).resolve_left fun e => by
     have := congrArg List.length (hv.symm.trans e.2); rw [hl] at this; simp at this
   have h1 := hh.high
   have h2 := h.low
@@ -330,21 +330,21 @@ theorem Table.put {f C i n k : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {
 
 /-- **A value replaced** by a string made since. -/
 theorem Table.set {f f' C i p : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {x : List UInt8} (h : Table m f C P v)
-    (hi : i < 12) (g : Grown m m' f f') (hx : Held m' f' p x) (hp : f ≤ p ∨ p = 96 ∧ x = []) :
+    (hi : i < 16) (g : Grown m m' f f') (hx : Held m' f' p x) (hp : f ≤ p ∨ p = 96 ∧ x = []) :
     Table (m'.write (C + 32 * i) p.toU256.toBytes) f' C (fun j => if j = i then p else P j) (upd v i x) := by
   have t := h.grown g
   have h1 := h.low
   have h2 := h.high
   have h3 := t.free.low
-  have sf {j n : Nat} (hj : C + 384 ≤ j) : Same m' (m'.write (C + 32 * i) p.toU256.toBytes) j n := .word (.inr (by omega))
+  have sf {j n : Nat} (hj : C + 512 ≤ j) : Same m' (m'.write (C + 32 * i) p.toU256.toBytes) j n := .word (.inr (by omega))
   have sl {j n : Nat} (hj : j + n ≤ C) : Same m' (m'.write (C + 32 * i) p.toU256.toBytes) j n := .word (.inl (by omega))
-  have keep {q : Nat} {y : List UInt8} (hy : Held m' f' q y) (hq : q = 96 ∧ y = [] ∨ C + 384 ≤ q) :
+  have keep {q : Nat} {y : List UInt8} (hy : Held m' f' q y) (hq : q = 96 ∧ y = [] ∨ C + 512 ≤ q) :
       Held (m'.write (C + 32 * i) p.toU256.toBytes) f' q y := by
     refine ⟨hy.str.same ?_, hy.low, hy.high⟩
     rcases hq with ⟨e, e'⟩ | hq
     · rw [e, e']; exact sl (by simpa using h1)
     · exact sf hq
-  have hp' : p = 96 ∧ x = [] ∨ C + 384 ≤ p := hp.elim (fun h => .inr (by omega)) .inl
+  have hp' : p = 96 ∧ x = [] ∨ C + 512 ≤ p := hp.elim (fun h => .inr (by omega)) .inl
   refine ⟨⟨?_, t.free.low, t.free.top, ?_⟩, h.low, t.high, fun j hj => ?_, fun j hj => ?_, fun j hj => ?_, fun j hj l hl hjl => ?_⟩
   · exact ((sl (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)).trans t.free.ptr
   · exact ((sl (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)).trans t.free.zero
@@ -369,7 +369,7 @@ theorem Table.set {f f' C i p : Nat} {P : Nat → Nat} {v : Nat → List UInt8} 
 
 /-- **A value replaced** by a string made in free memory. -/
 theorem Table.make {f f' C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} {x : List UInt8} (h : Table m f C P v)
-    (hi : i < 12) (hs : Same m m' 96 (f - 96)) (hx : Laid m' (f + 32) x) (hl : m'.wordAt f = x.length.toU256)
+    (hi : i < 16) (hs : Same m m' 96 (f - 96)) (hx : Laid m' (f + 32) x) (hl : m'.wordAt f = x.length.toU256)
     (hp : m'.wordAt 64 = f'.toU256) (hf : f + 32 + x.length ≤ f') (hf' : f' < 2 ^ 64) :
     Table (m'.write (C + 32 * i) f.toU256.toBytes) f' C (fun j => if j = i then f else P j) (upd v i x) :=
   have h0 := h.free.low

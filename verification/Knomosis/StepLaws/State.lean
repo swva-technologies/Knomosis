@@ -27,9 +27,9 @@ def roomCellsOf (g : GovernanceState) (ds : Deals.DealState) (signer : ActorId) 
   | .propose room n _ => ⟨g.room? room, g.role? room signer, g.proposal? room n, none, none, none⟩
   | .castVote room n _ => ⟨none, g.role? room signer, g.proposal? room n, g.vote? room n signer, none, none⟩
   | .cancelProposal room n => ⟨g.room? room, none, g.proposal? room n, none, none, none⟩
-  | .enact room n (.payout ..) => ⟨none, none, g.proposal? room n, none, none, none⟩
+  | .enact room n (.payout ..) | .enact room n (.agent ..) | .enact room n (.allowance ..) | .enact room n (.shares ..) => ⟨none, none, g.proposal? room n, none, none, none⟩
   | .enact room n (.deal t) => ⟨none, none, g.proposal? room n, none, ds.pool? t.pool, ds.deal? (treasuryOf room, n)⟩
-  | .enact room n _ => ⟨g.room? room, none, g.proposal? room n, none, none, none⟩
+  | .enact room n (.charter ..) | .enact room n (.officers ..) => ⟨g.room? room, none, g.proposal? room n, none, none, none⟩
 
 /-- Two tests of one fact, with what follows each. -/
 theorem guard_map {α β : Type} {p q : Prop} [Decidable p] [Decidable q] {x : Option α} {y : Option β} {k : α → β} (h : p ↔ q)
@@ -56,7 +56,7 @@ theorem begun_cells (now : Turn) (n : UInt64) (t : Deals.DealTerms) (ds : Deals.
 theorem deal_cells (a : RoomAction) :
     (nextDeals now (.room a) signer ds).map (fun ds' => ((roomCellsOf g ds' signer a).pool, (roomCellsOf g ds' signer a).deal)) =
       (roomDeal now (roomCellsOf g ds signer a).pool (roomCellsOf g ds signer a).deal a).map ((roomCellsOf g ds signer a).pool, ·) := by
-  rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | _ | terms⟩ <;> try rfl
+  rcases a with _ | _ | _ | _ | _ | ⟨room, n, _ | _ | _ | terms | _ | _ | _⟩ <;> try rfl
   simp only [nextDeals, roomDeal, openedDeal, roomCellsOf]
   by_cases h : terms.payer = treasuryOf room
   · have b := congrArg (Option.map fun x => (x.1, x.2.2)) (begun_cells (signer := signer) now n terms ds)

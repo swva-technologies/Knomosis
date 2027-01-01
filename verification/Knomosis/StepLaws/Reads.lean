@@ -307,6 +307,38 @@ theorem readUint0_at {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx
       Q (.returned ⟨Nat.toU256 9 :: n.toU256 :: s, m⟩) :=
   known (readUint0_enter h (fun hc => absurd ⟨n, hn⟩ hc) fun n' hn' => by rw [hn.inj hn'])
 
+/-- **What the compiler's checks see of a field that is there**: its place is inside, so is its end, its tag, and what the loop gathers. -/
+theorem Tagged.seen {d : U256} {xs : List UInt8} {o k n : Nat} {t : UInt8} (hn : Tagged xs o t k n) (h : BytesIn ctx d xs) (hk : k ≤ 32) :
+    (o.toU256.ltCheck xs.length.toU256).eqCheck 0 = 0 ∧ (o + 1 + k).toU256.gtCheck xs.length.toU256 = 0 ∧
+      wordOf ctx (d + o.toU256).toNat >>> 248 = t.toNat.toU256 ∧ StepVMRoot.gather (wordOf ctx (d + (o + 1).toU256).toNat) k = n.toU256 ∧
+      StepVMRoot.gather (wordOf ctx ((o + 1).toU256 + d).toNat) k = n.toU256 := by
+  have hs := h.short
+  have hh := h.high
+  have hl := hn.2.length (by simp)
+  rw [List.length_cons, natToBytesLE_length] at hl
+  obtain ⟨p1, p2⟩ := place_at h (o := o) (by omega)
+  refine ⟨(inside_check (by omega) (by omega)).2 (by omega), (gt_zero (by omega) (by omega)).2 (by omega), ?_, ?_, ?_⟩
+  · have e := hn.2.getD (i := 0) (by simp)
+    rw [Nat.add_zero] at e
+    rw [p1, tag_word h (by omega), e]; rfl
+  · rw [U256.add_comm, p2]; exact hn.gather h hk
+  · rw [p2]; exact hn.gather h hk
+
+/-- The same of the first field. -/
+theorem Tagged.seen_first {d : U256} {xs : List UInt8} {k n : Nat} {t : UInt8} (hn : Tagged xs 0 t k n) (h : BytesIn ctx d xs) (hk : k ≤ 32) :
+    xs.length.toU256.eqCheck 0 = 0 ∧ (1 + k).toU256.gtCheck xs.length.toU256 = 0 ∧
+      wordOf ctx d.toNat >>> 248 = t.toNat.toU256 ∧ StepVMRoot.gather (wordOf ctx (d + Nat.toU256 1).toNat) k = n.toU256 ∧
+      StepVMRoot.gather (wordOf ctx (Nat.toU256 1 + d).toNat) k = n.toU256 := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hn.seen h hk
+  have hs := h.short
+  have hh := h.high
+  have hl := hn.2.length (by simp)
+  rw [List.length_cons] at hl
+  rw [Nat.zero_add] at h2 h4 h5
+  rw [U256.toNat_add, toNat_word (by omega), Nat.add_zero, Nat.lowBits_eq, Nat.mod_eq_of_lt d.toNat_lt] at h3
+  refine ⟨?_, h2, h3, h4, h5⟩
+  rw [U256.eqCheck_eq_zero_iff, ← word_zero, ne_eq, word_inj (by omega) (by omega)]; omega
+
 /-- **Every byte has been read**, or no answer. -/
 theorem consumed_enter {d ret : U256} {l o : Nat} (hl : l < 2 ^ 256) (ho : o < 2 ^ 256)
     (no : o ≠ l → ∀ z, Q (.reverted z)) (yes : o = l → Q (.returned ⟨s, m⟩)) :

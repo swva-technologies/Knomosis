@@ -43,7 +43,7 @@ theorem mul_enter {x y : Nat} {ret : U256} (h : x * y < 2 ^ 256) (hx : x < 2 ^ 2
 
 /-- One of a proposal's numbers, read. -/
 theorem tally_word {p : Proposal} {v : Nat → List UInt8} (t : Table m f C P v) (hv : v 2 = cellBytes (some p)) {e k : Nat}
-    (hE : (Encodable.encode p.effect).length = e) (i : Nat) (hi : i < 12) (hk : k = P 2 + (18 + e) + 15 + 9 * i) :
+    (hE : (Encodable.encode p.effect).length = e) (i : Nat) (hi : i < 16) (hk : k = P 2 + (18 + e) + 15 + 9 * i) :
     (reverse (m.wordAt k)).toNat % 2 ^ 64 = (tally p)[i]'(by rw [tally_length]; exact hi) := by
   have h := num_word (t.held 2 (by omega)).str (hv ▸ tally_at p i hi)
   rwa [hE, show P 2 + 33 + (e + 9 * i) = k by omega] at h
@@ -220,13 +220,13 @@ theorem str_patch {p : Nat} {a x y b : List UInt8} (h : Str m p (a ++ (x ++ b)))
 
 /-- **A part of one string written over**: the others stay. -/
 theorem Table.patch {i q : Nat} {v : Nat → List UInt8} {a x y b : List UInt8} (h : Table m f C P v)
-    (hi : i < 12) (hv : v i = a ++ (x ++ b)) (hy : y.length = x.length) (h0 : 0 < x.length) (hq : q = P i + 32 + a.length) :
+    (hi : i < 16) (hv : v i = a ++ (x ++ b)) (hy : y.length = x.length) (h0 : 0 < x.length) (hq : q = P i + 32 + a.length) :
     Table (m.write q y) f C P (upd v i (a ++ (y ++ b))) := by
   subst hq
   have hl : (a ++ (y ++ b)).length = (v i).length := by simp only [hv, List.length_append, hy]
   have hh := h.held i hi
   have hlv : (v i).length = a.length + (x.length + b.length) := by simp only [hv, List.length_append]
-  have hPi : C + 384 ≤ P i := (h.place i hi).resolve_left fun e => by rw [e.2] at hlv; simp at hlv; omega
+  have hPi : C + 512 ≤ P i := (h.place i hi).resolve_left fun e => by rw [e.2] at hlv; simp at hlv; omega
   have h1 := hh.high
   have h2 := h.low
   have hlu : ∀ j, (upd v i (a ++ (y ++ b)) j).length = (v j).length := fun j => by
@@ -393,7 +393,7 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
       have s2 := slice h (o := 97) (n := 108) (a := D + 97) (by omega) (by rw [hD])
       rw [show (xs.drop 27).take 70 = Y from lY ▸ h18.right.left] at s1
       rw [show (xs.drop 97).take 108 = W from lW ▸ (by have := h18.right.right; rwa [lY] at this)] at s2
-      have hPC : C + 384 ≤ P 0 := (t.place 0 (by omega)).resolve_left fun h => hz (by rw [h.2]; rfl)
+      have hPC : C + 512 ≤ P 0 := (t.place 0 (by omega)).resolve_left fun h => hz (by rw [h.2]; rfl)
       have hlv : (c.values 0).length = 205 := by simp only [hv0, List.length_append, lA, lX, lB, lU]
       steps_mem [code 69, code 70, ↓at35, ↓at36, code 72, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g, zero_test,
         yes_gt, word_before, s1, s2]

@@ -14,7 +14,7 @@ import Knomosis.StepLaws.State
 import Knomosis.StepVMRoot.Whole
 
 /-!
-Knomosis.StepLaws.Law: from the opened cells of a step to the twelve values of
+Knomosis.StepLaws.Law: from the opened cells of a step to the sixteen values of
 `KnomosisStepLaws`, and from its answer to the specification's law (MV.1e).
 -/
 
@@ -45,7 +45,7 @@ theorem Opens.kind (h : Opens cs n read ts u) {i : Nat} (hi : i < n) : (cs i).1.
   rw [h.name i hi]
   exact toNat_word (by omega)
 
-/-- **The twelve values**, if the cells of each kind hold one. -/
+/-- **The sixteen values**, if the cells of each kind hold one. -/
 theorem valuesOf_eq {w : Nat → List UInt8} (h : ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).2 = w ((cs i).1.1.toNat - 15))
     (h0 : ∀ m, (∀ i < n, (cs i).1.1.toNat ≠ 15 + m) → w m = []) : valuesOf cs n = w := by
   have step : ∀ i ≤ n, ∀ m, ((∃ l < i, (cs l).1.1.toNat = 15 + m) → valuesOf cs i m = w m) ∧
@@ -475,7 +475,7 @@ theorem no_state (O : Opens cs n read ts u) {i : Nat} (hi : i < n) (h15 : 15 ≤
   obtain rfl := Option.some.inj ((O.value i hi).symm.trans h1)
   exact (h2 (isRead_of h15)).1
 
-/-- The twelve values are a state's. -/
+/-- The sixteen values are a state's. -/
 theorem Opens.values {es : ExtendedState} {w : Nat → List UInt8} (O : Opens cs n read ts u)
     (hv : ∀ i < n, 15 ≤ (u i).kindIndex → getCellValue es (u i) = ⟨(cs i).2.toArray⟩)
     (hw : ∀ t ∈ ts, 15 ≤ t.kindIndex → getCellValue es t = ⟨(w (t.kindIndex - 15)).toArray⟩)

@@ -194,7 +194,7 @@ theorem cellWords_enter {kind : Nat} (hk : 15 ≤ kind) (hk' : kind ≤ 18) (h :
     · have hz : ¬ (effectText e).length = 0 := by clear * - he3; revert e; decide
       have hl : (effectText e).length ≤ 15 := by clear * - he3; revert e; decide
       have hcs : ∀ c ∈ effectText e ++ tallyLetters, c ∈ letters := by clear * - he3; revert e; decide
-        have hroom' {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
+      have hroom' {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
         room_enter (ctx := ctx) (m := M) (n := 64) (ret := r) (s := s') (Q := Q') (p := p1) (by omega)
       obtain ⟨g2, t2⟩ := Text.lit (m := m1.extend p 32) (p := p1) (cs := tallyLetters)
         (w := Nat.toU256 0x757575757575757575757563 <<< 160)

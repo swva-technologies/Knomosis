@@ -40,7 +40,7 @@ def cellBytes {α : Type} [Encodable α] : Option α → List UInt8
   | none => []
   | some a => Encodable.encode a
 
-/-- The twelve values of the contract; a room action opens the first four, and the cells of a deal and its pool. -/
+/-- The sixteen values of the contract; a room action opens the first four, and the cells of a deal and its pool. -/
 def RoomCells.values (c : RoomCells) : Nat → List UInt8
   | 0 => cellBytes c.room
   | 1 => cellBytes c.role
@@ -67,7 +67,7 @@ def roomDeal (now : Turn) (p : Option Deals.JuryPool) (d : Option Deals.Deal) : 
 /-- **The law of a room action** (`RoomAction.apply`), on the cells that its step opens. -/
 def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Option RoomCells
   | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule => do
-    guard (room < firstTreasury ∧ c.room = none ∧ charterRule.valid ∧ payoutRule.valid)
+    guard (room < roomLimit ∧ c.room = none ∧ charterRule.valid ∧ payoutRule.valid)
     return { c with room := some { registrar, steward, charterHash, exitAddress, members := 0, charterRule, payoutRule } }
   | .setRole _ _ true => do
     let r ← c.room
@@ -79,7 +79,7 @@ def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Opt
     return { c with room := some { r with members := r.members - 1 }, role := none }
   | .propose _ _ effect => do
     let r ← c.room
-    guard (c.role ≠ none ∧ c.proposal = none ∧ effect.valid)
+    guard (c.role ≠ none ∧ c.proposal = none ∧ effect.valid r.members)
     return { c with proposal := some { effect, rule := r.ruleFor effect, opened := now, electorate := r.members,
                                        approve := 0, reject := 0, abstain := 0, outcome := .pending } }
   | .castVote _ _ choice => do
@@ -97,8 +97,8 @@ def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Opt
     guard (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)
     let c := { c with proposal := some { p with outcome := .enacted } }
     match effect with
-    | .payout _ _ _ | .deal _ => return c
-    | _ =>
+    | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => return c
+    | .charter .. | .officers .. =>
       let r ← c.room
       return { c with room := some (r.enact effect) }
 
@@ -106,7 +106,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret :
   {f C : Nat} {P : Nat → Nat} {now : Turn} {signer : ActorId} {c : RoomCells} {a : RoomAction}
 
 /-- The length of an empty value, and of one that is not. -/
-theorem Table.length {i : Nat} {v : Nat → List UInt8} (t : Table m f C P v) (hi : i < 12) :
+theorem Table.length {i : Nat} {v : Nat → List UInt8} (t : Table m f C P v) (hi : i < 16) :
     m.wordAt (C + 32 * i) = (P i).toU256 ∧ m.wordAt (P i) = (v i).length.toU256 ∧ P i + 32 + (v i).length ≤ f ∧ 96 ≤ P i :=
   ⟨t.ptr i hi, (t.held i hi).str.1, (t.held i hi).high, (t.held i hi).low⟩
 
@@ -257,7 +257,7 @@ theorem putWord_comm (k : Nat) (w : U256) :
 
 /-- **A number of a value changed in place**, as the compiler writes it. -/
 theorem Table.count {f C i q n k : Nat} {w : U256} {P : Nat → Nat} {v : Nat → List UInt8} {a b : List UInt8} (h : Table m f C P v)
-    (hi : i < 12) (hv : v i = a ++ (num n ++ b)) (hq : q = P i + a.length + 33) (hk : k < 2 ^ 64) (hw : w = putWord k (m.wordAt q)) :
+    (hi : i < 16) (hv : v i = a ++ (num n ++ b)) (hq : q = P i + a.length + 33) (hk : k < 2 ^ 64) (hw : w = putWord k (m.wordAt q)) :
     Table ((m.extend q 32).write q w.toBytes) f C P (upd v i (a ++ (num k ++ b))) := by
   refine (h.extend (a := q) (n := 32)).put hi hv ?_
   have h' := puts_write (m := m.extend q 32) (a := q) (v := k) hk
@@ -265,7 +265,7 @@ theorem Table.count {f C i q n k : Nat} {w : U256} {P : Nat → Nat} {v : Nat �
   rwa [wordAt_extend] at h'
 
 /-- **A value emptied.** -/
-theorem Table.clear {f C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (hi : i < 12) (hf : f + 32 < 2 ^ 64) :
+theorem Table.clear {f C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (hi : i < 16) (hf : f + 32 < 2 ^ 64) :
     Table ((((m.extend 64 32).write 64 (f + 32).toU256.toBytes).write f (Nat.toU256 0).toBytes).write (C + 32 * i) f.toU256.toBytes)
       (f + 32) C (fun j => if j = i then f else P j) (upd v i []) := by
   have h0 := h.free.low

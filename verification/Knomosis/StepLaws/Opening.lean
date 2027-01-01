@@ -19,8 +19,6 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance
 open Knomosis.StepVMRoot hiding prog code
 
-variable {e0 e1 e2 : U256}
-
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
   {f C : Nat} {P : Nat → Nat} {now : Turn} {signer : ActorId} {c : RoomCells}
 
@@ -45,6 +43,8 @@ theorem Table.record {g : Nat} {v : Nat → List UInt8} {A B : List UInt8} (t : 
   · simp (disch := omega) only [wordAt_same]
   · simp only [List.length_append, hA, hB, num_length]; omega
 
+gather_of 8 346 gather346
+
 set_option maxRecDepth 4000 in
 /-- **`_open`** is the law. -/
 theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : LegalKernel.Bridge.EthAddress}
@@ -52,7 +52,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
     (hx : xs = Encoding.Codec.roomAction.encodeFields (.openRoom room registrar steward hash exit rule rule'))
     (hs : hash.size = 32) (h : BytesIn ctx d xs) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : Lawful Q s f C c (roomLaw now signer c (.openRoom room registrar steward hash exit rule rule'))) :
-    Enter prog ctx 346 ⟨e0 :: e1 :: e2 :: xs.length.toU256 :: C.toU256 :: d :: ret :: s, m⟩ Q := by
+    Enter prog ctx 319 ⟨C.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have hlow := t.low
   have hhigh := t.high
   let A : List UInt8 := Encodable.encode registrar ++ (Encodable.encode steward ++ (Encodable.encode hash ++ Encodable.encode exit))
@@ -77,19 +77,23 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
   have at12 {q : St} : Ends prog ctx t_1a7c_c47 q Q ↔ Enter prog ctx 47 q Q := (code 47).symm
   have hl : (c.values 0).length < 2 ^ 256 := by have := t.free.top; omega
   have fail (M : Memory) (tM : Table M f C P c.values)
-      (hc : ¬ (room < firstTreasury ∧ c.room = none ∧ rule.valid ∧ rule'.valid)) :
+      (hc : ¬ (room < roomLimit ∧ c.room = none ∧ rule.valid ∧ rule'.valid)) :
       Enter prog ctx 47 ⟨Nat.toU256 1 :: xs.length.toU256 :: C.toU256 :: d :: ret :: s, M⟩ Q := by
     steps_mem [code 47, code 48]
     refine hQ.no ?_ tM (by omega)
     simp only [roomLaw, guard, hc, ite_false]; rfl
-  have first : room < firstTreasury ↔ room.toNat < 9223372036854775808 := UInt64.lt_iff_toNat_lt
-  have e63 : (Nat.toU256 room.toNat).ltCheck (Nat.toU256 1 <<< 63) = yes (room.toNat < 9223372036854775808) := by
-    rw [show Nat.toU256 1 <<< 63 = Nat.toU256 9223372036854775808 by decide +kernel]
-    exact yes_lt (by omega) (by decide)
-  steps_mem [code 346, code 46, code 49, code 48, readUint0_at h h0, rule97_enter h h97, rule151_enter h h151, hp, hlen,
-    low64 l0, low64' l0, e63, yes_not, yes_eq_zero,
+  have first : room < roomLimit ↔ room.toNat < 4611686018427387904 := UInt64.lt_iff_toNat_lt
+  have e62 : (Nat.toU256 room.toNat).ltCheck (Nat.toU256 4611686018427387904) = yes (room.toNat < 4611686018427387904) :=
+    yes_lt (by omega) (by decide)
+  have at_loop {q : St} : Ends prog ctx t_1a4f_c319 q Q ↔ Enter prog ctx 346 q Q := (Enter.of (show prog[346]? = some t_1a4f_c319 from rfl)).symm
+  obtain ⟨r1, r2, r3, r4, -⟩ := h0.seen_first h (by omega)
+  replace r3 : _ = (0 : U256) := r3
+  steps_mem [code 319, ↓at_loop, r1, r2, r3]
+  refine (gather346 8 0 rfl).2 ?_
+  steps_mem [code 346, r4, last_turn, code 46, code 49, code 48, rule97_enter h h97, rule151_enter h h151, hp, hlen,
+    low64 l0, low64' l0, e62, yes_not, yes_eq_zero,
     ↓at12, zero_test hl, not_not]
-  by_cases hr : room.toNat < 9223372036854775808
+  by_cases hr : room.toNat < 4611686018427387904
   on_goal 2 =>
     simp only [hr, not_false_eq_true, ite_true, yes_true]
     exact fail _ t fun h => hr (first.1 h.1)
@@ -138,7 +142,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
     show f + 64 + 9 + 205 - 97 + 120 - (f + 64) = 237 by omega, r237]
   refine hQ.yes (c' := { c with room := some { registrar, steward, charterHash := hash, exitAddress := exit, members := 0, charterRule := rule, payoutRule := rule' } })
     ?_ (P := fun j => if j = 0 then f + 64 else P j) (f' := f + 64 + (237 + 31) / 32 * 32) ?_ (by omega)
-  · simp only [roomLaw, guard, show room < firstTreasury ∧ c.room = none ∧ rule.valid = true ∧ rule'.valid = true from
+  · simp only [roomLaw, guard, show room < roomLimit ∧ c.room = none ∧ rule.valid = true ∧ rule'.valid = true from
       ⟨first.2 hr, room_empty.1 g2, g3, g4⟩]
     simp
   have hc : (RoomCells.values { c with room := some { registrar, steward, charterHash := hash, exitAddress := exit, members := 0, charterRule := rule, payoutRule := rule' } }) =

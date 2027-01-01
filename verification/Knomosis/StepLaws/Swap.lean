@@ -26,7 +26,7 @@ variable {ctx : Env} {Q : Res → Prop} {k n signer pos : Nat} {xs : Bytes} {cs 
 abbrev awaited : List U256 := [Nat.toU256 181, yes True]
 
 set_option maxRecDepth 8000 in
-/-- **The cells of a swap action, read**: the pool, the round's record and the order's amount are in memory after the twelve values.
+/-- **The cells of a swap action, read**: the pool, the round's record and the order's amount are in memory after the sixteen values.
 Nothing is read if something else does not fit. -/
 theorem swap_drawn (h : Question ctx k xs signer pos cs n room) (hv : ctx.value = 0) (hk : k = 33 ∨ k = 34) (hsg : signer < 2 ^ 64) (hn : n ≤ 64)
     (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256 ∧ (j < 15 ∨ 19 ≤ j)) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
@@ -87,7 +87,7 @@ theorem swap_back {w : U256} {m : Memory} (h : Q (.returned ⟨[Nat.toU256 128, 
 
 /-- The law's word is the answer's flag, with the values after it. -/
 theorem swap_ends {ok : Prop} [Decidable ok] {m : Memory} {f : Nat} {P : Nat → Nat} {w : Nat → List UInt8} (hf : f < 2 ^ 39) (t : Table m f 128 P w)
-    (hw : ∀ i < 12, (w i).length < 2 ^ 34) (hQ : (reply True ok w).length < 2 ^ 40 → Q (.finished (reply True ok w))) :
+    (hw : ∀ i < 16, (w i).length < 2 ^ 34) (hQ : (reply True ok w).length < 2 ^ 40 → Q (.finished (reply True ok w))) :
     Then prog ctx t_0371_c218 (Then prog ctx t_00b4_c0 Q) (.returned ⟨yes ok :: Nat.toU256 128 :: awaited, m⟩) :=
   swap_back (answer_enter t (by omega) hw hQ)
 
@@ -101,8 +101,8 @@ theorem record_length (r : RoundRecord) : (Encodable.encode r).length = 141 := b
   rw [show Encodable.encode r = Encodable.encode r.round ++ Encodable.encode r.orders from rfl, List.length_append, number_length, round_length]
 
 /-- What is written of a pool, a round and an order is short. -/
-theorem written_short {v : Nat → List UInt8} (hv : ∀ i < 12, (v i).length < 2 ^ 32) {q : Pool} {x y : List UInt8} (hx : x.length < 200) (hy : y.length < 200) :
-    ∀ i < 12, (upd (upd (upd v 4 (Encodable.encode q)) 5 x) 6 y i).length < 2 ^ 34 := by
+theorem written_short {v : Nat → List UInt8} (hv : ∀ i < 16, (v i).length < 2 ^ 32) {q : Pool} {x y : List UInt8} (hx : x.length < 200) (hy : y.length < 200) :
+    ∀ i < 16, (upd (upd (upd v 4 (Encodable.encode q)) 5 x) 6 y i).length < 2 ^ 34 := by
   intro i hi
   have := hv i hi
   simp only [upd]
@@ -118,7 +118,7 @@ set_option maxRecDepth 8000 in
 /-- **An order, from the call to the answer.** -/
 theorem order_answer {number paid least X Y : Nat} {source : LegalKernel.ResourceId} (h : Question ctx 33 xs signer pos cs n room) (hv : ctx.value = 0) (hsg : signer < 2 ^ 64)
     (hn : n ≤ 64) (hpos : pos < 2 ^ 64) (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256 ∧ (j < 15 ∨ 19 ≤ j)) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
-    (hval : ∀ i < 12, (valuesOf cs n i).length < 2 ^ 32)
+    (hval : ∀ i < 16, (valuesOf cs n i).length < 2 ^ 32)
     (F : OrderFields xs number source.toNat paid least) (hnb : number < 2 ^ 64) (hpd : paid < 2 ^ 256) (hls : least < 2 ^ 256)
     (bad : room → ∀ i < n, (cs i).1.1.toNat = 0 → amountOf (cs i).2 = none → ∀ z, Q (.reverted z))
     (no : room → ∀ i < n, ∀ d, (∀ d', ¬ Takes (cs i).1.1.toNat (cs i).2 d d') → ∀ z, Q (.reverted z))
@@ -148,7 +148,7 @@ set_option maxRecDepth 8000 in
 /-- **A settlement, from the call to the answer.** -/
 theorem settle_answer {number account out : Nat} {source : LegalKernel.ResourceId} (h : Question ctx 34 xs signer pos cs n room) (hv : ctx.value = 0) (hsg : signer < 2 ^ 64)
     (hn : n ≤ 64) (hpos : pos < 2 ^ 64) (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256 ∧ (j < 15 ∨ 19 ≤ j)) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
-    (hval : ∀ i < 12, (valuesOf cs n i).length < 2 ^ 32)
+    (hval : ∀ i < 16, (valuesOf cs n i).length < 2 ^ 32)
     (F : SettleFields xs number source.toNat account out) (hnb : number < 2 ^ 64) (hac : account < 2 ^ 64) (hob : out < 2 ^ 256)
     (bad : room → ∀ i < n, (cs i).1.1.toNat = 0 → amountOf (cs i).2 = none → ∀ z, Q (.reverted z))
     (no : room → ∀ i < n, ∀ d, (∀ d', ¬ Takes (cs i).1.1.toNat (cs i).2 d d') → ∀ z, Q (.reverted z))

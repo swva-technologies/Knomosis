@@ -97,7 +97,7 @@ local macro "rule_reader" name:ident fn:num o:num a:num b:num : command => `(
     simp only [c1, c2, c3, not_true_eq_false, not_false_eq_true, ite_true, ite_false,
       yes_congr (show (¬ r.grace.toNat = 0 ↔ r.valid = true) by rw [hv]; omega)])
 
-rule_reader rule97_enter 225 97 178 179
-rule_reader rule151_enter 226 151 182 183
+rule_reader rule97_enter 244 97 182 183
+rule_reader rule151_enter 245 151 185 186
 
 end Knomosis.StepLaws

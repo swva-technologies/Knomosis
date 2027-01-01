@@ -26,23 +26,6 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret :
 theorem _root_.Knomosis.StepVMRoot.Grown.look {a k : Nat} (h : Grown m m' f f') : Grown m (m'.extend a k) f f' :=
   ⟨h.free.extend.free, h.le, h.same.trans .extend⟩
 
-/-- **What the compiler's checks see of a field that is there**: its place is inside, so is its end, its tag, and what the loop gathers. -/
-theorem Tagged.seen {o k n : Nat} {t : UInt8} (hn : Tagged xs o t k n) (h : BytesIn ctx d xs) (hk : k ≤ 32) :
-    (o.toU256.ltCheck xs.length.toU256).eqCheck 0 = 0 ∧ (o + 1 + k).toU256.gtCheck xs.length.toU256 = 0 ∧
-      wordOf ctx (d + o.toU256).toNat >>> 248 = t.toNat.toU256 ∧ StepVMRoot.gather (wordOf ctx (d + (o + 1).toU256).toNat) k = n.toU256 ∧
-      StepVMRoot.gather (wordOf ctx ((o + 1).toU256 + d).toNat) k = n.toU256 := by
-  have hs := h.short
-  have hh := h.high
-  have hl := hn.2.length (by simp)
-  rw [List.length_cons, natToBytesLE_length] at hl
-  obtain ⟨p1, p2⟩ := place_at h (o := o) (by omega)
-  refine ⟨(inside_check (by omega) (by omega)).2 (by omega), (gt_zero (by omega) (by omega)).2 (by omega), ?_, ?_, ?_⟩
-  · have e := hn.2.getD (i := 0) (by simp)
-    rw [Nat.add_zero] at e
-    rw [p1, tag_word h (by omega), e]; rfl
-  · rw [U256.add_comm, p2]; exact hn.gather h hk
-  · rw [p2]; exact hn.gather h hk
-
 /-- The loop over an amount's bytes ends. -/
 theorem full_turn : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +kernel
 
@@ -104,7 +87,7 @@ theorem openPool_fields {pool : PoolId} {x : ResourceId} {y : Amount} (hx : xs =
   exact ⟨number_iff.2 hx.1.1, number_iff.2 hx.1.2.1, ⟨h2, hx.1.2.2⟩⟩
 
 /-- **The pointer and the length of a value**, whichever way the compiler adds. -/
-theorem Desk.value (w : Desk m f C P v O c) (i : Nat) (hi : i < 12) : m.wordAt (C + 32 * i) = (P i).toU256 ∧ m.wordAt (32 * i + C) = (P i).toU256 ∧
+theorem Desk.value (w : Desk m f C P v O c) (i : Nat) (hi : i < 16) : m.wordAt (C + 32 * i) = (P i).toU256 ∧ m.wordAt (32 * i + C) = (P i).toU256 ∧
     m.wordAt (P i) = (v i).length.toU256 := by
   obtain ⟨h1, h2, -, -⟩ := w.table.length hi
   exact ⟨h1, by rw [Nat.add_comm]; exact h1, h2⟩
@@ -223,7 +206,7 @@ theorem setPlace_come {pool : PoolId} {i juror : UInt64} {q : JuryPool} (hc : c.
   split <;> rfl
 
 /-- **The place is written back**, and the place of its value kept. -/
-theorem marked_enter {l : Place} (t : Table m f C P v) (_ : C + 384 ≤ O) (hO' : O + 1408 ≤ f) (hf : f + 2 ^ 14 < 2 ^ 64)
+theorem marked_enter {l : Place} (t : Table m f C P v) (_ : C + 512 ≤ O) (hO' : O + 1408 ≤ f) (hf : f + 2 ^ 14 < 2 ^ 64)
     (r : Row m (O + 1216) (placeWords (some l)))
     (hQ : ∀ M f' (p' : Nat) P', Table (M.write (C + 256) p'.toU256.toBytes) f' C P' (upd v 8 (Encodable.encode l)) → f' ≤ f + 2 ^ 11 → Q (.returned ⟨p'.toU256 :: s, M⟩)) :
     Enter prog ctx 263 ⟨(O + 1216).toU256 :: ret :: s, m⟩ Q := by

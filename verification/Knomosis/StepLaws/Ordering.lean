@@ -32,7 +32,7 @@ set_option maxRecDepth 4000 in
 /-- **The three new values of an order.** -/
 theorem store_enter {t C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8}
     (h : Table m f C P v) (hff : f < 2 ^ 38) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q) (ht : t < 2 ^ 112) (ho : orders.toNat + 1 < 2 ^ 64)
-    (hC : C + 384 ≤ p) (h6 : (v 6).length < 2 ^ 32)
+    (hC : C + 512 ≤ p) (h6 : (v 6).length < 2 ^ 32)
     (go : ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (Encodable.encode (⟨q.round, if (v 6).length = 0 then orders + 1 else orders⟩ : RoundRecord)))
         6 (Encodable.encode (⟨t⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
@@ -93,7 +93,7 @@ set_option maxRecDepth 4000 in
 /-- **The new values of an order**, or no room for it. -/
 theorem ordered_enter {paid a C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8} {g1 g2 g3 g4 : U256}
     (t : Table m f C P v) (hff : f < 2 ^ 38) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112) (hpd : paid < 2 ^ 112)
-    (hC : C + 384 ≤ p) (h6 : (v 6).length < 2 ^ 32)
+    (hC : C + 512 ≤ p) (h6 : (v 6).length < 2 ^ 32)
     (no : ¬ (orders.toNat + 1 < 2 ^ 64 ∧ a + paid < sizeLimit) → ∀ M, Free M f → Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : orders.toNat + 1 < 2 ^ 64 → a + paid < sizeLimit → ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (Encodable.encode (⟨q.round, if (v 6).length = 0 then orders + 1 else orders⟩ : RoundRecord)))

@@ -44,7 +44,7 @@ def settling (l a p t C orders number : Nat) (ret : U256) (s : List U256) : List
 local macro "asks" name:ident fn:num next:num tree:ident i:num : command => `(
   /-- **Whether this value is empty**, if nothing refused before. -/
   theorem $name {l a t C orders number : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (T : Table m f C P v) (hff : f < 2 ^ 37)
-      (hv : ∀ i < 12, (v i).length < 2 ^ 32) {c : Prop} [Decidable c]
+      (hv : ∀ i < 16, (v i).length < 2 ^ 32) {c : Prop} [Decidable c]
       (go : ∀ M, Like m M → Enter prog ctx $next ⟨yes (c ∨ (v $i).length = 0) :: settling l a p t C orders number ret s, M⟩ Q) :
       Enter prog ctx $fn ⟨yes c :: settling l a p t C orders number ret s, m⟩ Q := by
     have := T.high
@@ -70,7 +70,7 @@ set_option maxRecDepth 4000 in
 /-- **A settlement's first tests.** -/
 theorem test_enter {number source account out C a t orders : Nat} {now : UInt64} {P : Nat → Nat} {v : Nat → List UInt8}
     (hx : BytesIn ctx (Nat.toU256 420) xs) (F : SettleFields xs number source account out) (hn : number < 2 ^ 64) (hac : account < 2 ^ 64)
-    (T : Table m f C P v) (hff : f < 2 ^ 37) (hv : ∀ i < 12, (v i).length < 2 ^ 32)
+    (T : Table m f C P v) (hff : f < 2 ^ 37) (hv : ∀ i < 16, (v i).length < 2 ^ 32)
     (no : ¬ (number < now.toNat ∧ account ≠ 3 ∧ (v 4).length ≠ 0 ∧ (v 5).length ≠ 0 ∧ (v 6).length ≠ 0) → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : number < now.toNat → account ≠ 3 → (v 4).length ≠ 0 → (v 5).length ≠ 0 → (v 6).length ≠ 0 → ∀ M, Like m M →
       Enter prog ctx 31 ⟨yes False :: settling xs.length a p t C orders number ret s, M⟩ Q) :
@@ -177,7 +177,7 @@ set_option maxRecDepth 8000 in
 theorem settled_enter {t C : Nat} {R : Round} {orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8}
     (h : Table m f C P v) (hff : f < 2 ^ 38) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q) (hr : Four m t R.x R.y R.tx R.ty)
     (hR : Round.fieldsBounded R)
-    (ht : p ≤ t) (ht' : t + 128 ≤ f) (hC : C + 384 ≤ p)
+    (ht : p ≤ t) (ht' : t + 128 ≤ f) (hC : C + 512 ≤ p)
     (go : ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (if orders = 1 then [] else Encodable.encode (⟨R, orders - 1⟩ : RoundRecord))) 6 []) →
         Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
@@ -329,7 +329,7 @@ set_option maxRecDepth 4000 in
 /-- **`_settle`.** -/
 theorem settle_run {number account out C a f1 : Nat} {source : LegalKernel.ResourceId} {now orders : UInt64} {q : Pool} {R : Round} {P : Nat → Nat} {v : Nat → List UInt8}
     (hx : BytesIn ctx (Nat.toU256 420) xs) (F : SettleFields xs number source.toNat account out) (hnb : number < 2 ^ 64) (hac : account < 2 ^ 64) (hob : out < 2 ^ 256)
-    (t : Table m' f1 C P v) (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 12, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q)
+    (t : Table m' f1 C P v) (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 16, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q)
     (hb : Pool.fieldsBounded q) (hr : Four m (p + 256) R.x R.y R.tx R.ty) (hR : Round.fieldsBounded R) (hpf : p + 384 ≤ f) (ha : a < 2 ^ 112)
     (no : (∀ q', ¬ Settles v now number source account out q R a q') → ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : ∀ q', Settles v now number source account out q R a q' → ∀ M f' P', f' < 2 ^ 39 →

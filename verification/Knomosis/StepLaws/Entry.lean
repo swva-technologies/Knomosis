@@ -12,7 +12,7 @@ import Knomosis.StepLaws.Call
 
 /-!
 Knomosis.StepLaws.Entry: from the first byte of `KnomosisStepLaws` to the
-twelve values of the opened cells (MV.1e).
+sixteen values of the opened cells (MV.1e).
 -/
 
 namespace Knomosis.StepLaws
@@ -151,18 +151,18 @@ theorem read_enter {p : Nat} (h : Question ctx k xs signer pos cs n room) (R : R
     exact said g1 (by omega) T1 h0 hl1
 
 set_option maxRecDepth 8000 in
-/-- The rest of the twelve places filled, and the action's fields read. -/
+/-- The rest of the sixteen places filled, and the action's fields read. -/
 theorem fill_enter (h : Question ctx k xs signer pos cs n room) (hk : k < 256) (R : ¬ (k = 33 ∨ k = 34) → Readable k xs E) (hE : k = 33 ∨ k = 34 → E)
-    (hQ : ∀ M f' w, f' ≤ 512 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
+    (hQ : ∀ M f' w, f' ≤ 640 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
       Enter prog ctx 2 ⟨e0 :: Nat.toU256 128 :: asked xs.length n pos ret (yes (room ∧ E)) s, M⟩ Q) :
-    ∀ (r j : Nat) (M : Memory), r + j = 12 → Free M 512 → (∀ i < j, M.wordAt (128 + 32 * i) = Nat.toU256 96) →
-      Enter prog ctx 301 ⟨(32 * j).toU256 :: Nat.toU256 384 :: asked xs.length n pos ret (yes room) s, M⟩ Q := by
+    ∀ (r j : Nat) (M : Memory), r + j = 16 → Free M 640 → (∀ i < j, M.wordAt (128 + 32 * i) = Nat.toU256 96) →
+      Enter prog ctx 301 ⟨(32 * j).toU256 :: Nat.toU256 512 :: asked xs.length n pos ret (yes room) s, M⟩ Q := by
   intro r
   induction r with
   | zero =>
     intro j M hj hf hm
     obtain rfl : j = 12 := by omega
-    have t : Table M 512 128 (fun _ => 96) (fun _ => []) := by
+    have t : Table M 640 128 (fun _ => 96) (fun _ => []) := by
       refine ⟨hf, by decide, by decide, hm, fun i hi => ⟨⟨hf.zero, nofun⟩, by decide, by simp⟩, fun _ _ => .inl ⟨rfl, rfl⟩, fun _ _ _ _ _ => .inl rfl⟩
     have at1 {q : St} : Ends prog ctx t_02fe_c2 q Q ↔ Enter prog ctx 2 q Q := (code 2).symm
     steps_mem [code 301, asked, byte_enter h.kind (by decide) hk, ↓at1]
@@ -175,7 +175,7 @@ theorem fill_enter (h : Question ctx k xs signer pos cs n room) (hk : k < 256) (
       exact read_enter h (R hs) hf (by omega) fun M' f' w g hf' => hQ M' f' w hf' (t.grown g)
   | succ r ih =>
     intro j M hj hf hm
-    have hlt : ¬ (Nat.toU256 (32 * j)).ltCheck (Nat.toU256 384) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
+    have hlt : ¬ (Nat.toU256 (32 * j)).ltCheck (Nat.toU256 512) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
     have := ih (j + 1) (M.write (32 * j + 128) (Nat.toU256 96).toBytes) (by omega)
       ⟨(wordAt_other (by omega)).trans hf.ptr, hf.low, hf.top, (wordAt_other (by omega)).trans hf.zero⟩ (fun i hi => by
         by_cases e : i = j
@@ -187,10 +187,10 @@ theorem fill_enter (h : Question ctx k xs signer pos cs n room) (hk : k < 256) (
     exact this
 
 set_option maxRecDepth 8000 in
-/-- **The entry**: the call is understood, twelve empty values stand in memory, and it is known whether everything fits. -/
+/-- **The entry**: the call is understood, sixteen empty values stand in memory, and it is known whether everything fits. -/
 theorem entry_enter (h : Question ctx k xs signer pos cs n room) (hv : ctx.value = 0) (hk : k < 256)
     (R : ¬ (k = 33 ∨ k = 34) → Readable k xs E) (hE : k = 33 ∨ k = 34 → E)
-    (hQ : ∀ M f' w, f' ≤ 512 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
+    (hQ : ∀ M f' w, f' ≤ 640 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
       Enter prog ctx 2 ⟨e0 :: Nat.toU256 128 :: asked xs.length n pos (Nat.toU256 181) (yes (room ∧ E)) [], M⟩ (Then prog ctx t_00b4_c0 Q)) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   have hs := h.short
@@ -205,7 +205,7 @@ theorem entry_enter (h : Question ctx k xs signer pos cs n room) (hv : ctx.value
       Nat.lowBits_eq, Nat.lowBits_eq]; omega
   have e3 : (Nat.toU256 (4 + (cellsAt xs.length - 36))).toNat = cellsAt xs.length - 32 := by rw [toNat_word (by omega)]; omega
   have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
-    room_enter (ctx := ctx) (m := M) (n := 384) (ret := r) (s := s') (Q := Q') (p := 128) (by omega)
+    room_enter (ctx := ctx) (m := M) (n := 512) (ret := r) (s := s') (Q := Q') (p := 128) (by omega)
   steps [code 0, h.selector, hv, h.action, h.cells, h.fits, e1, e2, Nat.toU256_add_toU256, Nat.reduceAdd, e3, h.count,
     word_shl (show n * 2 ^ 5 < 2 ^ 256 by omega), h.index]
   rw [ite_eq_right (by rw [U256.eqCheck_eq_zero_iff, not_not, lt_zero (by omega) (by omega)]; omega),
@@ -222,7 +222,7 @@ theorem entry_enter (h : Question ctx k xs signer pos cs n room) (hv : ctx.value
   have w2 {M : Memory} {w : U256} : ((M.write 64 w.toBytes).wordAt 64) = w := wordAt_same rfl
   refine (code 194).2 ?_
   steps [w1, hr]
-  have f0 : Free (((Memory.empty.write 64 (Nat.toU256 128).toBytes).extend 64 32).write 64 (Nat.toU256 (128 + (384 + 31) / 32 * 32)).toBytes) 512 :=
+  have f0 : Free (((Memory.empty.write 64 (Nat.toU256 128).toBytes).extend 64 32).write 64 (Nat.toU256 (128 + (512 + 31) / 32 * 32)).toBytes) 640 :=
     ⟨wordAt_same rfl, by omega, by omega, by rw [wordAt_other (.inl (by omega)), wordAt_extend, wordAt_other (.inl (by omega)), hz]⟩
   rw [ite_eq_right (by decide +kernel), Nat.sub_add_cancel (by omega)]
   exact fill_enter h hk R hE hQ 11 1 _ rfl ⟨(wordAt_other (.inr (by decide +kernel))).trans f0.ptr, f0.low, f0.top, (wordAt_other (.inr (by decide +kernel))).trans f0.zero⟩
@@ -230,7 +230,7 @@ theorem entry_enter (h : Question ctx k xs signer pos cs n room) (hv : ctx.value
 
 /-! ### The loop over the cells -/
 
-/-- The twelve values after the first `i` cells. -/
+/-- The sixteen values after the first `i` cells. -/
 def valuesOf (cs : Nat → Raw × Bytes) : Nat → Nat → List UInt8
   | 0 => fun _ => []
   | i + 1 => if 15 ≤ (cs i).1.1.toNat then upd (valuesOf cs i) ((cs i).1.1.toNat - 15) (cs i).2 else valuesOf cs i
@@ -311,7 +311,7 @@ theorem unfit_enter {w : U256} {l : Nat} (hQ : Q (.returned ⟨Nat.toU256 128 ::
   exact hQ
 
 set_option maxRecDepth 8000 in
-/-- **The loop**: each cell that a room owns is one, and the twelve values are those of the cells. -/
+/-- **The loop**: each cell that a room owns is one, and the sixteen values are those of the cells. -/
 theorem cells_enter {ew : U256} (h : Question ctx k xs signer pos cs n room) (hn : n ≤ 64)
     (hj : ∀ i < n, ∃ j < 27, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (no : ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
