@@ -899,6 +899,7 @@ mod tests {
     fn what_an_action_alone_costs() {
         let alone = |base_fee, blob_base_fee| {
             super::PostingFees {
+                gas: 80_000,
                 base_fee,
                 blob_base_fee,
                 ..super::PostingFees::default()

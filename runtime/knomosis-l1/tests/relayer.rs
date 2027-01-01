@@ -56,7 +56,7 @@ fn play_host(host: &UnixListener, waiting: &Mutex<Vec<Vec<u8>>>, asked: &Sender<
                 }
                 RelayRequest::KIND => {
                     asked.send(request.clone()).unwrap();
-                    let offered = hex::encode(&request[41..]);
+                    let offered = hex::encode(&request[49..]);
                     let offered = WaitingRequest::read_answer(&offered).unwrap();
                     let picked = |i: &usize| *i == 0 || offered[*i][0] % 2 == 1;
                     let chosen: Vec<usize> = (0..offered.len()).filter(picked).collect();
@@ -218,9 +218,9 @@ fn a_relayer_brings_what_waited_a_turn() {
             break request;
         }
     };
-    assert_eq!(request[41..], [&[0, 0, 0, 80], &[2; 80][..]].concat());
+    assert_eq!(request[49..], [&[0, 0, 0, 80], &[2; 80][..]].concat());
     let again = relayer.asked.recv_timeout(WAIT).unwrap();
-    assert_eq!((&again[41..], again[8]), (&request[41..], request[8] + 1));
+    assert_eq!((&again[49..], again[8]), (&request[49..], request[8] + 1));
     assert_eq!(relayer.sent(), expected(1, &[2], TURN + 5, 1, 0));
     assert!(relayer.asked.try_recv().is_err(), "a batch is on its way");
 }

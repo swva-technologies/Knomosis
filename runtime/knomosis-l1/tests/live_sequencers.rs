@@ -250,7 +250,7 @@ fn no_sequencer_keeps_an_action_out() {
         breaker.peers.to_string(),
     ];
     for (i, owner) in owners.iter().enumerate() {
-        l1.enter(*owner, i.try_into().unwrap());
+        l1.enter(*owner);
         l1.announce(*owner, &announced[i]);
     }
     l1.follow(dirs[1].path(), Some(Poster::new(key(0x42))));

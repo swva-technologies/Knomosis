@@ -219,7 +219,7 @@ fn a_deposit_comes_back_out() {
     // The sequencer needs an account to be paid into.
     let first_turn = 2 * PERIOD_TURNS;
     l1.join(sequencer.address(), ACCOUNT, &sequencer, first_turn);
-    l1.enter(sequencer.address(), 0);
+    l1.enter(sequencer.address());
     l1.enrich(&watcher.address());
     let bond = l1.lock(&watcher);
     let stack = Stack::start(&l1, &binary, [0x42; 32], [0x31; 32]);

@@ -43,7 +43,7 @@ use knomosis_blob::{BlobProver, BLOB_BYTES};
 use knomosis_kernel_process::wire::MadeRequest;
 use knomosis_l1::blobs::Blobs;
 use knomosis_l1::buyer::Buyer;
-use knomosis_l1::claims::{period_closes, PERIOD_BLOCKS, STAND_BLOCKS};
+use knomosis_l1::claims::{period_closes, EXIT_BLOCKS, PERIOD_BLOCKS, STAND_BLOCKS};
 use knomosis_l1::exit::{Exit, ExitError};
 use knomosis_l1::inbox::{call_data, word, Address, PERIOD_TURNS, TURN_BLOCKS};
 use knomosis_l1::terms::{Owner, Purse, Terms};
@@ -66,9 +66,12 @@ const OWNER: Address = [4; 20];
 const SELLER: Address = [0x78; 20];
 const HOLDER: Address = [0x79; 20];
 
-/// The blocks after which a period that began before can be closed: 31 days
-/// after its end.
-const MONTH: u64 = 31 * 7200 + PERIOD_TURNS * TURN_BLOCKS * 2;
+/// The blocks after which anybody can say that a period that began before is
+/// stuck: 23 days after its end.
+const STUCK: u64 = EXIT_BLOCKS + PERIOD_BLOCKS * 2;
+
+/// The blocks between that and the closing of the chain: eight days.
+const NOTICE: u64 = STAND_BLOCKS + 7200;
 
 /// Watch the claims for the host whose files are in `dir`, with a key that has
 /// some ether, and maybe claim too.
@@ -127,7 +130,7 @@ fn only_true_roots_settle() {
     let (l1, dir) = (&story.l1, story.dir.path());
     withdraw_more(l1);
     let sequencer = key(0x34);
-    l1.enter(sequencer.address(), 0);
+    l1.enter(sequencer.address());
 
     // The watchers look again with every block.
     let until = |what: &str, holds: &dyn Fn() -> bool| {
@@ -278,8 +281,8 @@ fn buy_by_hand(story: &Story) {
     assert_eq!(l1.balance(&SELLER), 256);
 }
 
-/// Another deposit is not claimed for a month.  Then anybody closes the chain,
-/// and has its owner paid it and everything they have on the ledger.
+/// Another deposit is not claimed for 23 days.  Then anybody says so, and eight
+/// days later closes the chain and has its owner paid it and everything they have on the ledger.
 fn everybody_leaves(l1: &L1, dir: &Path) {
     let anybody = key(0x35).address();
     let call = |contract: &str, data: &[u8]| l1.send(anybody, contract, data, 0);
@@ -290,7 +293,7 @@ fn everybody_leaves(l1: &L1, dir: &Path) {
     l1.deposit(OWNER);
     let deposited = l1.inbox.head().unwrap();
     assert!(matches!(payments(), Err(ExitError::Open)));
-    l1.jump_to(dir, deposited + MONTH);
+    l1.jump_to(dir, deposited + STUCK);
     // The periods before the deposit's are empty.
     let is = |view: &str| l1.ask("KnomosisClaimChain", view, &[]) != word(0);
     let settle = call_data("settleEmpty()", &[]);
@@ -298,6 +301,8 @@ fn everybody_leaves(l1: &L1, dir: &Path) {
     while !batch(l1.inbox.marker().unwrap()) {
         call("KnomosisClaimChain", &settle);
     }
+    call("KnomosisClaimChain", &call_data("giveNotice()", &[]));
+    l1.jump_to(dir, deposited + STUCK + 100 + NOTICE);
     call("KnomosisClaimChain", &call_data("close()", &[]));
     assert!(is("closed()"));
 

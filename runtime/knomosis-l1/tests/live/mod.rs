@@ -237,9 +237,13 @@ impl L1 {
     }
 
     /// Buy the seat at `place`.
-    pub(crate) fn enter(&self, owner: Address, place: u64) {
-        let enter = call_data("enter(uint256)", &[word(place)]);
-        self.send(owner, "KnomosisSequencerBond", &enter, 4);
+    pub(crate) fn enter(&self, owner: Address) {
+        self.send(
+            owner,
+            "KnomosisSequencerBond",
+            &call_data("enter()", &[]),
+            4,
+        );
     }
 
     /// Say on L1 where a seat's node takes actions.
