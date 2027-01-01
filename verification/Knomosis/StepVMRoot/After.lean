@@ -72,13 +72,16 @@ def Leaf (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_0a45_
 theorem at_leaf {q : St} : Ends prog ctx t_0a45_c164 q Q ↔ Leaf ctx q Q := Iff.rfl
 
 /-- The start of a round: the key's bytes. -/
-theorem key_enter {n f i : Nat} {t : CellTag} {x pl q pf W act ap lv : U256} (hn : n < 2 ^ 64)
+theorem key_enter {n f i : Nat} {t : CellTag} {x pl q pf W act ap lv  a0 a1 a2 c : U256} (hn : n < 2 ^ 64)
     (hlen : wordOf ctx (Nat.toU256 4 + x).toNat = n.toU256) (hi : i < n) (hf : Free m f) (hf' : f + 160 < 2 ^ 64)
     (hr : ¬ Fine ctx (x + Nat.toU256 36) i → ∀ z, Q (.reverted z)) (ht : Named ctx (x + Nat.toU256 36) i t)
     (h : ∀ N, Grown m N f (f + 128) → Held N (f + 128) f (cellKeyPreimage t).data.toList →
-      Leaf ctx ⟨f.toU256 :: (f + 32).toU256 :: Nat.toU256 0x1808 :: t.kindIndex.toU256 :: x :: i.toU256 ::
-        Nat.toU256 1 :: pl :: q :: pf :: W :: x :: act :: ap :: lv :: s, N⟩ Q) :
-    Enter prog ctx 164 ⟨i.toU256 :: pl :: q :: pf :: W :: x :: act :: ap :: lv :: s, m⟩ Q := by
+      Leaf ctx ⟨f.toU256 :: (f + 32).toU256 :: t.kindIndex.toU256 :: x :: q :: W :: i.toU256 :: pl :: act :: pf ::
+        Nat.toU256 0xac1 :: t.kindIndex.toU256 :: x :: lv ::
+        i.toU256 :: Nat.toU256 0xaeb :: i.toU256 :: Nat.toU256 1 :: pl :: q :: pf :: W :: x :: act :: a0 :: a1 :: a2 ::
+        ap :: c :: lv :: s, N⟩ Q) :
+    Enter prog ctx 164 ⟨i.toU256 :: lv :: pl :: q :: pf :: W :: x :: act :: a0 :: a1 :: a2 :: ap ::
+        c :: lv :: s, m⟩ Q := by
   have hlt : ¬ i.toU256.ltCheck n.toU256 = 0 := U256.ltCheck_ne_zero_of_toNat_lt (by
     rw [toNat_word (by omega), toNat_word (by omega)]; exact hi)
   steps_mem [code 164, hlen, hlt]
@@ -122,7 +125,7 @@ theorem firstAt_le {cells : List Raw} {n : Nat} {c : Raw} : firstAt cells n c �
   Nat.le_trans List.idxOf_le_length (by rw [List.length_take]; omega)
 
 /-- The middle of a round: the cell's new value. -/
-theorem value_round {n f f0 i w p qc : Nat} {t : CellTag} {x act ap lv pf : U256} {m0 : Memory} {cells : List Raw}
+theorem value_round {n f f0 i w p qc : Nat} {t : CellTag} {x act ap lv pf  a0 a1 a2 c : U256} {m0 : Memory} {cells : List Raw}
     {new : List UInt8} {good : Prop} {bs : Bytes} {pl : U256} (hcd : ctx.calldata.length < 2 ^ 32)
     (hn : n < 2 ^ 64) (hlen : wordOf ctx (Nat.toU256 4 + x).toNat = n.toU256) (hi : i < n) (g : Grown m0 m f0 f)
     (hf' : f + 2 ^ 34 < 2 ^ 64) (hc : ListAt m0 f0 qc cells) (hw : w ≤ cells.length) (hp : 96 ≤ p) (hp' : p + 32 ≤ f0)
@@ -134,17 +137,21 @@ theorem value_round {n f f0 i w p qc : Nat} {t : CellTag} {x act ap lv pf : U256
     (h2 : ¬ (m0.wordAt p ≠ 0 ∧ (t.kindIndex.toU256, keyAAt ctx (x + Nat.toU256 36) i, keyBAt ctx (x + Nat.toU256 36) i) ∈ cells.take w) →
       new = valueAt ctx (x + Nat.toU256 36) i ∧ good)
     (h : good → ∀ N f' v, Grown m N f f' → f' ≤ f + 2 ^ 34 → Held N f' v new →
-      Store ctx ⟨keccakBytes bs :: v.toU256 :: Nat.toU256 0x1808 :: t.kindIndex.toU256 :: x :: i.toU256 ::
-        Nat.toU256 1 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act :: ap :: lv :: s, N⟩ Q) :
-    Leaf ctx ⟨pf :: (pf.toNat + 32).toU256 :: Nat.toU256 0x1808 :: t.kindIndex.toU256 :: x :: i.toU256 ::
-        Nat.toU256 1 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act :: ap :: lv :: s, m⟩ Q := by
+      Store ctx ⟨keccakBytes bs :: v.toU256 :: Nat.toU256 0xac1 :: t.kindIndex.toU256 :: x :: lv ::
+        i.toU256 :: Nat.toU256 0xaeb :: i.toU256 :: Nat.toU256 1 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act :: a0 :: a1 :: a2 ::
+        ap :: c :: lv :: s, N⟩ Q) :
+    Leaf ctx ⟨pf :: (pf.toNat + 32).toU256 :: t.kindIndex.toU256 :: x :: qc.toU256 :: w.toU256 :: i.toU256 :: pl ::
+        act :: p.toU256 :: Nat.toU256 0xac1 :: t.kindIndex.toU256 :: x :: lv ::
+        i.toU256 :: Nat.toU256 0xaeb :: i.toU256 :: Nat.toU256 1 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act :: a0 :: a1 :: a2 ::
+        ap :: c :: lv :: s, m⟩ Q := by
   have b1 := hb.high
   have b2 := hc.free.top
   have hf := g.free
   have hf0 := hc.free
   have tail {M : Memory} (g' : Grown m M f f) (e : new = valueAt ctx (x + Nat.toU256 36) i ∧ good) :
-      Ends prog ctx t_0af4_c10 ⟨keccakBytes bs :: Nat.toU256 0x1808 :: t.kindIndex.toU256 :: x :: i.toU256 ::
-        Nat.toU256 1 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act :: ap :: lv :: s, M⟩ Q := by
+      Ends prog ctx t_0af4_c10 ⟨pl :: act :: keccakBytes bs :: Nat.toU256 0xac1 :: t.kindIndex.toU256 :: x :: lv ::
+        i.toU256 :: Nat.toU256 0xaeb :: i.toU256 :: Nat.toU256 1 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act :: a0 :: a1 :: a2 ::
+        ap :: c :: lv :: s, M⟩ Q := by
     steps_mem [hlen]
     refine cell_enter hn hi (fun h z => hr h z) ?_
     steps_mem []
@@ -187,8 +194,8 @@ theorem value_round {n f f0 i w p qc : Nat} {t : CellTag} {x act ap lv pf : U256
     generalize firstAt cells w _ = j at *
     by_cases hin : (t.kindIndex.toU256, keyAAt ctx (x + Nat.toU256 36) i, keyBAt ctx (x + Nat.toU256 36) i) ∈ cells.take w
     · have hj := hs.2 hin
-      have e1 : (j.toU256.ltCheck w.toU256).eqCheck 0 = 0 := U256.eqCheck_eq_zero_iff.mpr
-        (U256.ltCheck_ne_zero_of_toNat_lt (by rw [toNat_word (by omega), toNat_word (by omega)]; exact hj))
+      have e1 : (Nat.toU256 0).eqCheck (j.toU256.ltCheck w.toU256) = 0 := U256.eqCheck_eq_zero_iff.mpr
+        (Ne.symm (U256.ltCheck_ne_zero_of_toNat_lt (by rw [toNat_word (by omega), toNat_word (by omega)]; exact hj)))
       steps [code 10, e1, hlen, ite_true]
       refine h1 hz hin _ _ _ _ (g.trans hf0 gM) (fun z hz => hz) fun hg M' f' v g2 hle hd => ?_
       refine Iff.mp ?_ (h hg _ _ _ (gM.trans hf g2) hle hd)
@@ -224,7 +231,7 @@ theorem holdsAt {f a k : Nat} {u v w : U256} {N : Memory} (hf : Free m f) (hf' :
   · simp (disch := omega) only [wordAt_same]
 
 /-- **The end of a round**: the leaves before and after, stored in the array. -/
-theorem store_round {n f i lv v : Nat} {t : CellTag} {x act ap pf w qc pl : U256}
+theorem store_round {n f i lv v : Nat} {t : CellTag} {x act ap pf w qc pl  a0 a1 a2 c : U256}
     {new : List UInt8} (hcd : ctx.calldata.length < 2 ^ 32)
     (hn : n < 2 ^ 58) (hlen : wordOf ctx (Nat.toU256 4 + x).toNat = n.toU256) (hi : i < n) (hf : Free m f)
     (hf' : f + 2 ^ 35 < 2 ^ 64) (hlv : 128 ≤ lv) (hlv' : lv + 32 + 32 * n ≤ f) (hl : m.wordAt lv = n.toU256)
@@ -233,9 +240,11 @@ theorem store_round {n f i lv v : Nat} {t : CellTag} {x act ap pf w qc pl : U256
     (h : Fine ctx (x + Nat.toU256 36) i → ∀ M f' r, Free M f' → f + 96 ≤ f' → f' ≤ f + 2 ^ 35 → Same m M 96 (lv + 32 + 32 * i - 96) →
       Same m M (lv + 64 + 32 * i) (f - (lv + 64 + 32 * i)) → M.wordAt (lv + 32 + 32 * i) = Nat.toU256 r → f ≤ r → r + 96 ≤ f' →
       Holds M r (pathIndex (keyOf t)) (leafWord t (keyOf t) (valueAt ctx (x + Nat.toU256 36) i)) (leafWord t (keyOf t) new) →
-      Enter prog ctx 164 ⟨(i + 1).toU256 :: pl :: qc :: pf :: w :: x :: act :: ap :: lv.toU256 :: s, M⟩ Q) :
-    Store ctx ⟨keyOf t :: v.toU256 :: Nat.toU256 0x1808 :: t.kindIndex.toU256 :: x :: i.toU256 ::
-        Nat.toU256 1 :: pl :: qc :: pf :: w :: x :: act :: ap :: lv.toU256 :: s, m⟩ Q := by
+      Enter prog ctx 164 ⟨(i + 1).toU256 :: lv.toU256 :: pl :: qc :: pf :: w :: x :: act :: a0 :: a1 :: a2 :: ap ::
+        c :: lv.toU256 :: s, M⟩ Q) :
+    Store ctx ⟨keyOf t :: v.toU256 :: Nat.toU256 0xac1 :: t.kindIndex.toU256 :: x :: lv.toU256 ::
+        i.toU256 :: Nat.toU256 0xaeb :: i.toU256 :: Nat.toU256 1 :: pl :: qc :: pf :: w :: x :: act :: a0 :: a1 :: a2 ::
+        ap :: c :: lv.toU256 :: s, m⟩ Q := by
   have h0 := hf.low
   unfold Store
   steps_mem [code 11, path_enter, hlen]
@@ -346,7 +355,7 @@ theorem LeavesOf.next {m₀ N : Memory} {lv n f f' f'' i r : Nat} {o : U256} {ta
 theorem at_roots {q : St} : Ends prog ctx t_0533_c164 q Q ↔ Roots ctx q Q := Iff.rfl
 
 /-- **The loop of `_leaves`, and the walk after it.** -/
-theorem leaves_loop {n lv w p qc : Nat} {x act ap c pl pf : U256} {m₀ : Memory} {cells : List Raw}
+theorem leaves_loop {n lv w p qc : Nat} {x act ap c pl pf off z : U256} {m₀ : Memory} {cells : List Raw}
     {tag : Nat → CellTag} {new : Nat → List UInt8} {good : Nat → Prop} (hcd : ctx.calldata.length < 2 ^ 32)
     (hn : n < 2 ^ 20) (hlv : lv < 2 ^ 59) (hlen : wordOf ctx (Nat.toU256 4 + x).toNat = n.toU256)
     (hc : ListAt m₀ lv qc cells) (hw : w ≤ cells.length) (hp : 96 ≤ p) (hp' : p + 32 ≤ lv)
@@ -362,14 +371,15 @@ theorem leaves_loop {n lv w p qc : Nat} {x act ap c pl pf : U256} {m₀ : Memory
         ((tag i).kindIndex.toU256, keyAAt ctx (x + Nat.toU256 36) i, keyBAt ctx (x + Nat.toU256 36) i) ∈ cells.take w) →
       new i = valueAt ctx (x + Nat.toU256 36) i ∧ good i)
     (hd : ∀ i < n, Distinct (tag i) (valueAt ctx (x + Nat.toU256 36) i) ∧ Distinct (tag i) (new i))
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hroot : wordOf ctx 4 = c)
+    (hpf : Nat.toU256 4 + off = pf)
     (hbad : ¬ Accepts ctx pf c ((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag new)) → ∀ out, Q (.reverted out))
     (hgood : (∀ i < n, Fine ctx (x + Nat.toU256 36) i ∧ good i) → Accepts ctx pf c ((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag new)) → ∀ r : U256,
       (proofAt ctx pf).root keccak false (((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag new)).map (·.2.1)) =
         some (wordBytes r) → Q (.finished (r.toBytes ++ ap.toBytes))) :
     ∀ (k i f : Nat) (m : Memory) (pos : List (Nat × Opened)), i + k = n → (∀ j < i, Fine ctx (x + Nat.toU256 36) j ∧ good j) → f ≤ lv + 32 + 128 * n + i * 2 ^ 36 →
       LeavesOf ctx m₀ m lv n f i (x + Nat.toU256 36) tag new pos →
-      Enter prog ctx 164 ⟨i.toU256 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act :: ap :: lv.toU256 :: s, m⟩ Q := by
+      Enter prog ctx 164 ⟨i.toU256 :: lv.toU256 :: pl :: qc.toU256 :: p.toU256 :: w.toU256 :: x :: act ::
+        (ctx.calldata.length.toU256 - off) :: pf :: off :: ap :: c :: lv.toU256 :: z :: s, m⟩ Q := by
   have h0 := hc.free.low
   intro k
   induction k with
@@ -379,7 +389,7 @@ theorem leaves_loop {n lv w p qc : Nat} {x act ap c pl pf : U256} {m₀ : Memory
     have hlt : i.toU256.ltCheck i.toU256 = 0 := U256.ltCheck_eq_zero_of_toNat_le (Nat.le_refl _)
     have a := L.room
     steps_mem [code 164, hlen, hlt, ↓at_roots]
-    refine roots_enter (F := f) (pos := pos) (by omega) hpf hroot (by omega) (by rw [L.len]; omega) (by omega) L.grown.free.ptr
+    refine roots_enter (F := f) (pos := pos) (by omega) hpf (by omega) (by rw [L.len]; omega) (by omega) L.grown.free.ptr
       (by rw [L.count, L.len]) L.place (fun t ht => ?_) (fun t ht => ?_) (by rw [L.cells]; exact hbad) (by rw [L.cells]; exact hgood hsofar)
     · obtain ⟨c1, c2, c3⟩ := L.held t ht
       exact ⟨by omega, c2, c3⟩
@@ -397,7 +407,8 @@ theorem leaves_loop {n lv w p qc : Nat} {x act ap c pl pf : U256} {m₀ : Memory
     refine key_enter (by omega) hlen hin L.grown.free (by omega) hr' (ht i hin) fun N g hN => ?_
     have gN := L.grown.trans hc.free g
     have ef : f.toU256.toNat = f := toNat_word (by omega)
-    have := value_round (ctx := ctx) (Q := Q) (s := s) (pf := f.toU256) (new := new i) (pl := pl) (act := act) (ap := ap)
+    have := value_round (ctx := ctx) (Q := Q) (s := z :: s) (a0 := ctx.calldata.length.toU256 - off) (a1 := pf) (a2 := off) (c := c)
+      (pf := f.toU256) (new := new i) (pl := pl) (act := act) (ap := ap)
       (lv := lv.toU256) (bs := (cellKeyPreimage (tag i)).data.toList) hcd (by omega) hlen hin gN (by omega) hc hw hp hp' hr'
       (by rw [ef]; exact hN) (fun h3 h4 Q' M ret s' g' h5 h6 => h1 i hin h3 h4 Q' M _ ret s' g' (by omega) h5 h6) (h2 i hin)
       fun hgi N' f' v g' hle hv => ?_
