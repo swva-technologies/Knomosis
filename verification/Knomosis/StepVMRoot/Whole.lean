@@ -285,7 +285,7 @@ theorem record_law {t : CellTag} (ht : t ∈ verifierWriteCells st id) (hk : 15 
   | _ =>
     rw [e] at ht
     simp [Action.writeCells] at ht
-    rcases ht with h | h | h | h | h | h | h | h <;> first | (subst h; exact absurd hk (of_decide_eq_true rfl)) | simp_all [CellTag.kindIndex, RecordKey.kind]
+    rcases ht with h | h | h | h | h | h | h | h <;> first | (subst h; exact absurd hk (of_decide_eq_true rfl)) | simp_all [CellTag.kindIndex]
 
 /-- And each of theirs writes one. -/
 theorem law_record (h : HasLaw (kindOf st.action)) : ∃ t ∈ verifierWriteCells st id, 15 ≤ t.kindIndex := by

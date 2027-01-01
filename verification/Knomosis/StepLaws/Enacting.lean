@@ -505,7 +505,7 @@ theorem enact_enter {w : U256} {room number : UInt64} {effect : Effect} {j u : U
     have := (hh.grown (t1.free.extend (a := f) (n := 32))).read
     rwa [hE] at this
   have same : keccakBytes (Encodable.encode effect) = keccakBytes (Encodable.encode p.effect) ↔ p.effect = effect :=
-    ⟨fun h => Codec.effect.injective (hp p hprop) he (key h.symm), fun h => by rw [h]⟩
+    ⟨fun h => Codec.effect.injective ((Effect.fits_iff _).2 (hp p hprop)) ((Effect.fits_iff _).2 he) (key h.symm), fun h => by rw [h]⟩
   steps_mem [↓at32, hh.str.1, hE, rP, rE, flag_eq (keccakBytes _), yes_not]
   have t2 := t1.extend (a := f) (n := 32) |>.extend (a := f + 32) (n := e)
   rw [yes_iff (not_congr same)]

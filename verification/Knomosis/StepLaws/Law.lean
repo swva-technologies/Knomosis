@@ -93,12 +93,12 @@ theorem room_values {st : LedgerAction} {a : RoomAction} (ha : st.action = .room
     cases x <;> simp only [RoomAction.writeCells, RoomAction.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht <;>
       casesm* _ ∨ _ <;> subst_vars <;> first
         | exact ⟨by simp [CellTag.kindIndex, RecordKey.kind, RoomAction.tag], entry_bytes _⟩
-        | exact absurd hk (by simp [CellTag.kindIndex, RecordKey.kind])
+        | exact absurd hk (by simp [CellTag.kindIndex])
   | _ =>
     simp only [RoomAction.writeCells, RoomAction.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht
     casesm* _ ∨ _ <;> subst_vars <;> first
       | exact ⟨by simp [CellTag.kindIndex, RecordKey.kind], entry_bytes _⟩
-      | exact absurd hk (by simp [CellTag.kindIndex, RecordKey.kind])
+      | exact absurd hk (by simp [CellTag.kindIndex])
 
 /-- A value that no cell gives is empty. -/
 theorem room_unnamed {st : LedgerAction} {a : RoomAction} (ha : st.action = .room a) (g : GovernanceState) (ds : DealState) {m : Nat}
@@ -132,13 +132,13 @@ theorem deal_cell {st : LedgerAction} {a : DealAction} (ha : st.action = .deal a
       match a.payment? st.signer with
       | none => exact nofun
       | some (r, u, cs) => intro h; obtain ⟨w, -, rfl⟩ := List.mem_map.1 h; exact ⟨_, _, rfl⟩
-    exact absurd hk (by simp [CellTag.kindIndex, RecordKey.kind])
+    exact absurd hk (by simp [CellTag.kindIndex])
   simp only [admissionCells, ha, Action.writeCells, Action.readCells, DealAction.writeCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht ⊢
   rcases ht with (rfl | (h | h) | rfl | rfl) | rfl | rfl | h <;> first
     | exact (pay h).elim
     | exact .inl h
     | exact .inr h
-    | exact absurd hk (by simp [CellTag.kindIndex, RecordKey.kind])
+    | exact absurd hk (by simp [CellTag.kindIndex])
 
 /-- **What the cells of a deal action hold in a state**, likewise. -/
 theorem deal_values {st : LedgerAction} {a : DealAction} (ha : st.action = .deal a) (es : ExtendedState) :
@@ -187,11 +187,21 @@ theorem takes_canon {t : CellTag} (h : 22 ≤ t.kindIndex) (v : List UInt8) (c :
         · exact absurd (by simpa [entryCellValue] using congrArg (fun b : ByteArray => b.data.toList) e) hv
         · exact ⟨_, x, hx x rfl, by simpa [entryCellValue] using congrArg (fun b : ByteArray => b.data.toList) e, rfl⟩
   cases t with
-  | juryPool => simpa [DealTakes, CellTag.kindIndex, RecordKey.kind, Canon] using e coded_juryPool (f := fun q => { c with pool := some q })
-  | juryPlace => simpa [DealTakes, CellTag.kindIndex, RecordKey.kind, Canon] using e coded_place (f := fun q => { c with place := some q })
-  | dealCount => simpa [DealTakes, CellTag.kindIndex, RecordKey.kind, Canon] using e coded_turn (f := fun q => { c with count := some q })
-  | deal => simpa [DealTakes, CellTag.kindIndex, RecordKey.kind, Canon] using e coded_deal (f := fun q => { c with deal := some q })
-  | ballot => simpa [DealTakes, CellTag.kindIndex, RecordKey.kind, Canon] using e coded_side (f := fun q => { c with ballot := some q })
+  | juryPool =>
+    show _ ↔ Holds (JuryPool.fieldsBounded) _
+    simpa [DealTakes, CellTag.kindIndex, RecordKey.kind] using e coded_juryPool (f := fun q => { c with pool := some q })
+  | juryPlace =>
+    show _ ↔ Holds (fun _ : Place => True) _
+    simpa [DealTakes, CellTag.kindIndex, RecordKey.kind] using e coded_place (f := fun q => { c with place := some q })
+  | dealCount =>
+    show _ ↔ Holds (fun _ : Turn => True) _
+    simpa [DealTakes, CellTag.kindIndex, RecordKey.kind] using e coded_turn (f := fun q => { c with count := some q })
+  | deal =>
+    show _ ↔ Holds (Deal.fieldsBounded) _
+    simpa [DealTakes, CellTag.kindIndex, RecordKey.kind] using e coded_deal (f := fun q => { c with deal := some q })
+  | ballot =>
+    show _ ↔ Holds (fun _ : Side => True) _
+    simpa [DealTakes, CellTag.kindIndex, RecordKey.kind] using e coded_side (f := fun q => { c with ballot := some q })
   | _ => simp [CellTag.kindIndex, RecordKey.kind] at h
 
 /-! ### What is read -/
@@ -277,7 +287,7 @@ theorem room_fits {es : ExtendedState} (hs : ∀ t, Sound es t) (signer : ActorI
 theorem isRead_of {t : CellTag} (h : 15 ≤ t.kindIndex) : t.isRead = true := by
   cases t <;> first
     | rfl
-    | simp [CellTag.kindIndex, RecordKey.kind] at h
+    | simp [CellTag.kindIndex] at h
 
 /-- The others are the balances. -/
 theorem read_cases {t : CellTag} (h : t.isRead = true) : (∃ r a, t = .balance r a) ∨ 15 ≤ t.kindIndex := by
@@ -449,13 +459,13 @@ theorem state_of {B : Prop} (O : Opens cs n read ts u)
         rw [← e, ← O.value i hi]
         rw [← e] at h15
         generalize u i = t at h15
-        cases t <;> first | rfl | (simp [CellTag.kindIndex, RecordKey.kind] at h15)
+        cases t <;> first | rfl | (simp [CellTag.kindIndex] at h15)
       · cases t with
         | balance => exact ⟨_, rfl, fun _ => ⟨0, by decide, rfl⟩⟩
         | _ => first
           | exact ⟨_, e ▸ O.value i hi, fun h => absurd h Bool.false_ne_true⟩
           | exact absurd (by simp [CellTag.kindIndex, RecordKey.kind]) h15
-    · cases t <;> first | rfl | (simp [CellTag.kindIndex, RecordKey.kind] at h)
+    · cases t <;> first | rfl | (simp [CellTag.kindIndex] at h)
 
 /-- There is no state if one of those cells holds no encoding. -/
 theorem no_state (O : Opens cs n read ts u) {i : Nat} (hi : i < n) (h15 : 15 ≤ (u i).kindIndex) (h : ¬ Canon (u i) ⟨(cs i).2.toArray⟩) :
@@ -599,9 +609,17 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
               | exact congrArg (RoomCells.mk none none _ none · _) (congrArg Prod.fst hp)
         rw [e, ← k.2]
         have h18 := k.1
-        cases t with
-        | room | role | proposal | vote | juryPool | deal => simp only [derivedCellValue, he hB, ha, nextGovernance, Option.map_some, getCellValue]
-        | _ => simp [CellTag.kindIndex, RecordKey.kind] at h15 h18
+        cases t using CellTag.casesOn with
+        | record k => simp only [derivedCellValue, he hB, ha, Option.map_some]; rfl
+        | _ => simp [CellTag.kindIndex] at h15
+
+/-- An action that is not a room's leaves the rooms alone, whether their rule takes it or not. -/
+theorem rooms_kept {now : Turn} {a : Action} {signer : ActorId} {g : GovernanceState} (ha : ∀ x, a ≠ .room x) :
+    (nextGovernance now a signer g).getD g = g := by
+  unfold nextGovernance
+  split
+  · exact absurd rfl (ha _)
+  · split <;> rfl
 
 /-- **A deal action, from the call to the answer.** -/
 theorem deal_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} {a : DealAction} {position : Nat} (ha : st.action = .deal a)
@@ -657,8 +675,10 @@ theorem deal_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
         rw [← apply_dealCells]; cases a.apply (turnOf position) st.signer es.deals <;> rfl
       rw [e, ← k.2]
       have h22 := k.1
-      cases t with
-      | juryPool | juryPlace | dealCount | deal | ballot => simp only [derivedCellValue, he hB, ha, nextDeals, Option.map_some]
-      | _ => simp [CellTag.kindIndex, RecordKey.kind] at h22
+      cases t using CellTag.casesOn with
+      | record k =>
+        simp only [derivedCellValue, he hB, ha, Option.map_some, Records.after, ExtendedState.records, rooms_kept (a := .deal a) nofun]
+        rfl
+      | _ => simp [CellTag.kindIndex] at h22
 
 end Knomosis.StepLaws

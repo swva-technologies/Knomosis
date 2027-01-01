@@ -94,7 +94,7 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
   case balance r a =>
     have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
       room_enter (ctx := ctx) (m := M) (n := 65) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-    simp only [CellTag.kindIndex, RecordKey.kind]
+    simp only [CellTag.kindIndex]
     steps_lit [code absentFn, reverse_enter, hf.ptr, hroom, Nat.toU256_add_toU256,
       toNat_word (show f < 2 ^ 256 by omega), toNat_word (show f + 32 < 2 ^ 256 by omega),
       toNat_word (show f + 33 < 2 ^ 256 by omega)]
@@ -105,7 +105,7 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
   case nonce | bridgeNextWdId | budget =>
     have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
       room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-    simp only [CellTag.kindIndex, RecordKey.kind]
+    simp only [CellTag.kindIndex]
     steps_lit [code absentFn, code 110, code 111]
     refine head_enter (fun h => absurd h (by decide +kernel)) fun hx => ?_
     steps [hf.ptr, hroom, Nat.toU256_add_toU256, toNat_word (show f < 2 ^ 256 by omega),

@@ -2321,6 +2321,13 @@ treasury or write its key.  Each entry is a cell of the
 state root (kinds 15 to 18), and an empty component has none, so a
 deployment without rooms has the root it had before.
 
+Swap rounds and deals (§8.12, §8.13) have a law of their own in the same
+way.  The ledger asks the three together
+(`LegalKernel/Authority/RecordGate.lean`) and takes an action where all of
+them do.  Their entries are one kind of cell, which a key tells apart
+(`LegalKernel/FaultProof/Records.lean`), so the root, the step verifier and
+the bounds treat them by one rule.
+
 Four theorems hold along every run of the runtime
 (`LegalKernel/Runtime/GovernanceReachable.lean`): no vote is logged
 twice, a tally is the votes logged, an enacted proposal met its quorum,

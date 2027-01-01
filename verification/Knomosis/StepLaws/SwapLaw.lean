@@ -43,8 +43,8 @@ theorem swap_values {st : LedgerAction} {a : SwapAction} (ha : st.action = .swap
   cases a <;>
     simp only [SwapAction.writeCells, SwapAction.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht <;>
     casesm* _ ∨ _ <;> subst_vars <;> first
-      | exact ⟨by simp [CellTag.kindIndex, RecordKey.kind], by simp [CellTag.kindIndex], entry_bytes _⟩
-      | exact absurd hk (by simp [CellTag.kindIndex, RecordKey.kind])
+      | exact ⟨by simp [CellTag.kindIndex, RecordKey.kind], by simp [CellTag.kindIndex, RecordKey.kind], entry_bytes _⟩
+      | exact absurd hk (by simp [CellTag.kindIndex])
 
 /-- A value that no cell gives is empty. -/
 theorem swap_unnamed {st : LedgerAction} {a : SwapAction} (ha : st.action = .swap a) (s : SwapState) {m : Nat}
@@ -78,7 +78,11 @@ theorem draft_canon {t : CellTag} (h : 19 ≤ t.kindIndex) (h' : t.kindIndex ≤
       | simp [CellTag.kindIndex, RecordKey.kind] at h
   · cases t with
     | swapPool | swapRound | swapOrder =>
-      simp only [Takes, CellTag.kindIndex, RecordKey.kind, hv, Canon, held, false_or, or_false, Nat.reduceLT, Nat.reduceEqDiff, ite_true, ite_false]
+      first
+        | refine Iff.trans ?_ (held (P := Encoding.Pool.fieldsBounded)).symm
+        | refine Iff.trans ?_ (held (P := fun r : RoundRecord => Encoding.Round.fieldsBounded r.round)).symm
+        | refine Iff.trans ?_ (held (P := fun o : Order => o.amount < sizeLimit)).symm
+      simp only [Takes, CellTag.kindIndex, RecordKey.kind, hv, false_or, or_false, Nat.reduceLT, Nat.reduceEqDiff, ite_true, ite_false]
       exact ⟨fun ⟨_, x, h1, h2, _⟩ => ⟨x, h1, h2⟩, fun ⟨x, h1, h2⟩ => ⟨_, x, h1, h2, rfl⟩⟩
     | _ => simp [CellTag.kindIndex, RecordKey.kind] at h h'
 
@@ -314,10 +318,12 @@ theorem swap_kept (ha : st.action = .swap a) (he : openedState read (admissionCe
   · have k := swap_values ha { es with
       swaps := (a.apply (Governance.turnOf position) st.signer (reserveOf es.base) es.swaps).getD es.swaps } t ht h15
     rw [← k.2.2]
-    obtain ⟨k1, k2, -⟩ := k
-    cases t with
-    | swapPool | swapRound | swapOrder => simp only [derivedCellValue, he, ha, nextSwaps, Option.map_some]
-    | _ => simp [CellTag.kindIndex, RecordKey.kind] at k1 k2
+    have k1 := k.1
+    cases t using CellTag.casesOn with
+    | record k =>
+      simp only [derivedCellValue, he, ha, Option.map_some, Records.after, ExtendedState.records, rooms_kept (a := .swap a) nofun]
+      rfl
+    | _ => simp [CellTag.kindIndex] at k1
 
 end Action
 

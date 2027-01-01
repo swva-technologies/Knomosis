@@ -260,9 +260,11 @@ statement changes, no encoding and no root.  This is not the trial
 of 2026-12-28, which wrote laws as tables for an interpreter and was
 rejected: a rule stays a Lean function.
 
-What is not certain yet is how much of the 1,600 lines goes.  The first unit
-moves deals alone and counts.  If less than half goes, the owner hears
-before the others move.
+**Result (GL.9h, 2027-01-01).**  Deals moved first.  The lines that name
+them in files about the whole ledger fell from 455 to 185, so rooms and swaps
+followed.  What is left names an action in the kernel's own list, where a
+missing case is a compile error.  The one map and the declared cells come
+with the first new family, which is the first to need them.
 
 ## 10. What else was considered
 
