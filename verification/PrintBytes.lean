@@ -7,6 +7,7 @@
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
+import Knomosis.Lift.KnomosisLawGate.Cert
 import Knomosis.Lift.KnomosisStepLaws.Cert
 import Knomosis.Lift.KnomosisStepVMRoot.Cert
 
@@ -24,6 +25,7 @@ def main (args : List String) : IO UInt32 := do
   let code ← match args with
     | ["KnomosisStepVMRoot"] => pure Knomosis.Lift.KnomosisStepVMRoot.code
     | ["KnomosisStepLaws"] => pure Knomosis.Lift.KnomosisStepLaws.code
+    | ["KnomosisLawGate"] => pure Knomosis.Lift.KnomosisLawGate.code
     | _ => IO.eprintln "usage: PrintBytes.lean <contract>"; return 2
   IO.print (String.join (code.toList.map hexByte))
   return 0

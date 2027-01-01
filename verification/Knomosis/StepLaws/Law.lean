@@ -204,42 +204,6 @@ theorem takes_canon {t : CellTag} (h : 22 ≤ t.kindIndex) (h' : t.kindIndex < 2
 
 /-! ### What is read -/
 
-/-- What a number was read from is its encoding. -/
-theorem bytes_of_number {k : Nat} : ∀ {s r : Stream} {x : Nat}, natFromBytesLE s k = .ok (x, r) → s = natToBytesLE x k ++ r := by
-  induction k with
-  | zero => intro s r x h; simp only [natFromBytesLE, Except.ok.injEq, Prod.mk.injEq] at h; exact h.2
-  | succ k ih =>
-    intro s r x h
-    match s, h with
-    | b :: s, h =>
-      simp only [natFromBytesLE] at h
-      split at h
-      · next y t e =>
-        simp only [Except.ok.injEq, Prod.mk.injEq] at h
-        obtain ⟨rfl, rfl⟩ := h
-        have hb := b.toNat_lt
-        rw [ih e, natToBytesLE, show (b.toNat + 256 * y) % 256 = b.toNat by omega, show (b.toNat + 256 * y) / 256 = y by omega]
-        simp
-      · cases h
-
-/-- A balance that can be read is its encoding. -/
-theorem balance_canon {v : List UInt8} {x : Nat} (h : amountOf v = some x) : ∃ k < 256 ^ 32, (⟨v.toArray⟩ : ByteArray) = amountCellValue k := by
-  unfold amountOf at h
-  split at h
-  · next k e =>
-    have hk := Codec.amount.fits e
-    refine ⟨k, hk, ?_⟩
-    unfold decodeAmount cborAmountHeadDecode at e
-    split at e
-    · cases e
-    · next b s =>
-      split at e
-      · cases e
-      · next hb =>
-        rw [bytes_of_number e, show b = cbeTagAmount by simpa using hb, List.append_nil]
-        rfl
-  · cases h
-
 /-- **A room cell that the contract lets pass** is one, and only those. -/
 theorem stored_canon {t : CellTag} (h : 15 ≤ t.kindIndex) (h' : t.kindIndex ≤ 18) (v : List UInt8) :
     Stored t.kindIndex v ↔ Canon t ⟨v.toArray⟩ := by

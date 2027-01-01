@@ -6,26 +6,24 @@
   This is free software, and you are welcome to redistribute it
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
-import Knomosis.Lift.KnomosisStepLaws.Check
-import Knomosis.StepLaws.Functions
+import Knomosis.Evm.Answer
 
 /-!
-Knomosis.StepLaws.Bytes: from the lifted program of `KnomosisStepLaws` to its
-deployed bytes, and to a call of them (MV.1e).
+Knomosis.Evm.Called: from a lifted program to a call of its bytes (MV.1e).
 -/
 
-namespace Knomosis.StepLaws
+namespace Knomosis.Evm
 
-open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws
+open Jaune Blanc.Lift
 
-/-- **From the deployed bytes, to a call of them.**  Where code made a call that ran the bytes of
-`KnomosisStepLaws` and did not halt exceptionally, the call returned or refused as the lifted program does. -/
-theorem of_call {T : Frame.Run.Node} {ctx : CallContext} {target : U256} {input : Bytes} {c : Frame.Run.Call}
+/-- **From deployed bytes, to a call of them.**  Where code made a call that ran the bytes `code` and did not halt
+exceptionally, the call returned or refused as the lifted program does. -/
+theorem of_call {code : ByteArray} {C₀ : Cert} (check : Cert.check code C₀ = true) {T : Frame.Run.Node} {ctx : CallContext} {target : U256} {input : Bytes} {c : Frame.Run.Call}
     {r : Frame.Result} {Q : Res → Prop} (C : Called T ctx target input c)
-    (hcode : c.child.message.context.code = Lift.KnomosisStepLaws.code) (hran : c.ran.isSome)
+    (hcode : c.child.message.context.code = code) (hran : c.ran.isSome)
     (hr : c.result = .ok r) (hh : ∀ e sg tr, r ≠ .halt e sg tr)
     (hq : ∀ out, ¬ Q (.returned out)) (hq' : ∀ f q ks, ¬ Q (.asks f q ks))
-    (h : Enter prog (bare c.child.message.context) 0 ⟨[], .empty⟩ Q) :
+    (h : Enter C₀.prog (bare c.child.message.context) 0 ⟨[], .empty⟩ Q) :
     (r.failed = false ∧ Q (.finished r.output)) ∨ (r.failed = true ∧ Q (.reverted r.output)) := by
   obtain ⟨-, hv⟩ := Frame.Run.callsFrom_valid T.run _ _ _ _ _ c C.mem
   obtain ⟨⟨x, exit, t⟩, hn⟩ := Option.isSome_iff_exists.1 hran
@@ -47,8 +45,8 @@ theorem of_call {T : Frame.Run.Node} {ctx : CallContext} {target : U256} {input 
   | error f => rw [hs] at hr; cases hr
   | ok ex =>
     have hs' : settle c.child ex = .ok r := by rw [← hr, hs]; rfl
-    have key (hstops : Stops ex) : ∃ q : Res, q.Of (StepIn ⟨_, .ok ex, t⟩) prog (bare c.child.message.context) (.halted ex) ∧ Q q :=
-      bytes_sound Lift.KnomosisStepLaws.cert_check hcode rfl hstops t rfl (fun _ _ _ _ _ h => nomatch h) h
+    have key (hstops : Stops ex) : ∃ q : Res, q.Of (StepIn ⟨_, .ok ex, t⟩) C₀.prog (bare c.child.message.context) (.halted ex) ∧ Q q :=
+      bytes_sound check hcode rfl hstops t rfl (fun _ _ _ _ _ h => nomatch h) h
     cases ex with
     | finished out s =>
       obtain ⟨q, h1, h2⟩ := key trivial
@@ -72,4 +70,4 @@ theorem of_call {T : Frame.Run.Node} {ctx : CallContext} {target : U256} {input 
       simp only [settle, Except.ok.injEq] at hs'
       exact (hh _ _ _ hs'.symm).elim
 
-end Knomosis.StepLaws
+end Knomosis.Evm

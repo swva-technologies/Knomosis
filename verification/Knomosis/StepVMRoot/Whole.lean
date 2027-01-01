@@ -85,9 +85,9 @@ def Tells (reads writes : Nat → Prop) (F : Prop) (A : ExtendedState → Prop) 
 def OlderTells (b : MultiBundle) (st : LedgerAction) (position : Nat) : Prop → Prop → Prop → (Nat → Bytes) → Prop :=
   Tells (· < 27) (fun k => 15 ≤ k ∧ k < 27) (Holdable st.action) (OlderTake st position) b st position
 
-/-- **The newer laws' contract**: it reads every cell but those of swaps and deals. -/
+/-- **The newer laws' contract**: it reads every record but those of swaps and deals. -/
 def NewerTells (b : MultiBundle) (st : LedgerAction) (position : Nat) : Prop → Prop → Prop → (Nat → Bytes) → Prop :=
-  Tells (fun k => k < 19 ∨ 27 ≤ k) (27 ≤ ·) True (NewerTake st position) b st position
+  Tells (fun k => 15 ≤ k ∧ k < 19 ∨ 27 ≤ k) (27 ≤ ·) True (NewerTake st position) b st position
 
 /-- **Such a contract answers as the specification does**: it fails only where the opened cells do not make a
 state. -/
@@ -355,6 +355,13 @@ theorem law_record (h : HasLaw (kindOf st.action)) : ∃ t ∈ verifierWriteCell
 theorem each_cell {ts : List CellTag} {P : Nat → Prop} [DecidablePred P] (h : ts.all (fun t => decide (P t.kindIndex)) = true) :
     ∀ t ∈ ts, P t.kindIndex := fun t ht => of_decide_eq_true (List.all_eq_true.1 h t ht)
 
+/-- A list whose cells are records, or are not read as more than bytes. -/
+theorem each_read {ts : List CellTag} (h : ts.all (fun t => !t.isRead || decide (15 ≤ t.kindIndex)) = true) :
+    ∀ t ∈ ts, t.isRead = true → 15 ≤ t.kindIndex := fun t ht hr => by
+  have := List.all_eq_true.1 h t ht
+  rw [hr] at this
+  exact of_decide_eq_true this
+
 /-- **Where the newer laws' contract is not asked**, the action has no cell of theirs, and they take it. -/
 theorem not_gated (h : ¬ Gated st.action) : (∀ t ∈ admissionCells st, t.kindIndex < 27) ∧ ∀ es, NewerTake st position es := by
   unfold admissionCells NewerTake
@@ -371,7 +378,8 @@ theorem not_gated (h : ¬ Gated st.action) : (∀ t ∈ admissionCells st, t.kin
 rooms, and they take it. -/
 theorem not_older (hk : HasLaw (kindOf st.action)) (h : ¬ AsksLaws (kindOf st.action) (Gated st.action)) :
     (∀ t ∈ admissionCells st, t.kindIndex < 19 ∨ 27 ≤ t.kindIndex) ∧
-      (∀ t ∈ verifierWriteCells st id, t.kindIndex < 15 ∨ 27 ≤ t.kindIndex) ∧ ∀ es, OlderTake st position es := by
+      (∀ t ∈ verifierWriteCells st id, t.kindIndex < 15 ∨ 27 ≤ t.kindIndex) ∧
+      (∀ t ∈ st.action.readCells st.signer, t.isRead = true → 15 ≤ t.kindIndex) ∧ ∀ es, OlderTake st position es := by
   have hg : Gated st.action := Decidable.by_contra fun hg => h (.inl hg)
   rw [law_writes hk]
   unfold admissionCells OlderTake
@@ -379,7 +387,8 @@ theorem not_older (hk : HasLaw (kindOf st.action)) (h : ¬ AsksLaws (kindOf st.a
   | agent a =>
     cases a <;> first
       | (rw [e] at h; exact absurd (.inr (.inr rfl)) h)
-      | exact ⟨each_cell (P := fun k => k < 19 ∨ 27 ≤ k) rfl, each_cell (P := fun k => k < 15 ∨ 27 ≤ k) rfl, fun es => ⟨nofun, rfl, rfl⟩⟩
+      | exact ⟨each_cell (P := fun k => k < 19 ∨ 27 ≤ k) rfl, each_cell (P := fun k => k < 15 ∨ 27 ≤ k) rfl,
+          each_read rfl, fun es => ⟨nofun, rfl, rfl⟩⟩
   | room a => cases a <;> first | (rw [e] at hg; exact hg.elim) | (rw [e] at h; exact absurd (.inr (.inl rfl)) h)
   | _ => rw [e] at hg; exact hg.elim
 
@@ -442,6 +451,42 @@ theorem counter_kind {t u : CellTag} (hu : u = .bridgeNextDeposit ∨ u = .bridg
   rw [toNat_word (by omega), toNat_word (by omega)] at h
   rcases hu with rfl | rfl <;> cases t <;> first | rfl | exact absurd h (of_decide_eq_true rfl)
 
+/-- What a number was read from is its encoding. -/
+theorem bytes_of_number {k : Nat} : ∀ {s r : Stream} {x : Nat}, natFromBytesLE s k = .ok (x, r) → s = natToBytesLE x k ++ r := by
+  induction k with
+  | zero => intro s r x h; simp only [natFromBytesLE, Except.ok.injEq, Prod.mk.injEq] at h; exact h.2
+  | succ k ih =>
+    intro s r x h
+    match s, h with
+    | b :: s, h =>
+      simp only [natFromBytesLE] at h
+      split at h
+      · next y t e =>
+        simp only [Except.ok.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        have hb := b.toNat_lt
+        rw [ih e, natToBytesLE, show (b.toNat + 256 * y) % 256 = b.toNat by omega, show (b.toNat + 256 * y) / 256 = y by omega]
+        simp
+      · cases h
+
+/-- A balance that can be read is its encoding. -/
+theorem balance_canon {v : List UInt8} {x : Nat} (h : amountOf v = some x) : ∃ k < 256 ^ 32, (⟨v.toArray⟩ : ByteArray) = amountCellValue k := by
+  unfold amountOf at h
+  split at h
+  · next k e =>
+    have hk := Codec.amount.fits e
+    refine ⟨k, hk, ?_⟩
+    unfold decodeAmount cborAmountHeadDecode at e
+    split at e
+    · cases e
+    · next b s =>
+      split at e
+      · cases e
+      · next hb =>
+        rw [bytes_of_number e, show b = cbeTagAmount by simpa using hb, List.append_nil]
+        rfl
+  · cases h
+
 /-! ### Two contracts of laws -/
 
 /-- **Which contract is asked**, as the step contract reads it from the action's kind and its effect. -/
@@ -502,19 +547,29 @@ theorem says_records (h : LawSays (OlderTells b st position) (NewerTells b st po
       obtain ⟨v, e⟩ := hv t ht
       refine ⟨v, e, fun hr => ?_⟩
       have key : ∃ w, bundleValueAt b t = some w ∧ Canon t w := by
-        by_cases hg : Gated st.action
-        · by_cases hk' : t.kindIndex < 19 ∨ 27 ≤ t.kindIndex
-          · exact (newer hg).1 t ht hr hk'
-          · by_cases ha : AsksLaws (kindOf st.action) (Gated st.action)
-            · exact (older ha).1 t ht hr (by omega)
-            · exact absurd ((not_older (id := 0) (position := position) hk ha).1 t ht) hk'
-        · exact (older (.inl hg)).1 t ht hr ((not_gated (position := position) hg).1 t ht)
+        by_cases ha : AsksLaws (kindOf st.action) (Gated st.action)
+        · by_cases h27 : t.kindIndex < 27
+          · exact (older ha).1 t ht hr h27
+          · exact (newer (Decidable.by_contra fun hg => h27 ((not_gated (position := position) hg).1 t ht))).1 t ht hr (by omega)
+        · have hg : Gated st.action := Decidable.by_contra fun hg => ha (.inl hg)
+          obtain ⟨k1, -, k2, -⟩ := not_older (id := 0) (position := position) hk ha
+          by_cases h15 : 15 ≤ t.kindIndex
+          · exact (newer hg).1 t ht hr (by have := k1 t ht; omega)
+          · have hw := (List.mem_append.1 (law_cells (id := bundleNextWdId b) hk ▸ ht)).resolve_right fun h => h15 (k2 t h hr)
+            obtain ⟨r, x, rfl⟩ : ∃ r x, t = .balance r x := by
+              cases t <;> first
+                | exact ⟨_, _, rfl⟩
+                | (cases hr; done)
+                | exact absurd (by simp [CellTag.kindIndex, RecordKey.kind, LawKey.kind]) h15
+            obtain ⟨w, hw⟩ := hB r x hw
+            rw [reader_balance, e] at hw
+            exact ⟨v, e, balance_canon hw⟩
       obtain ⟨w, hw, hc⟩ := key
       rwa [Option.some.inj (e.symm.trans hw)]
     have o1 : ok1 ↔ OlderTake st position es := by
       by_cases ha : AsksLaws (kindOf st.action) (Gated st.action)
       · exact ((older ha).2 es hes).1
-      · exact iff_of_true (h1.resolve_left fun h => ha h.1).2.2.1 ((not_older (id := 0) hk ha).2.2 es)
+      · exact iff_of_true (h1.resolve_left fun h => ha h.1).2.2.1 ((not_older (id := 0) hk ha).2.2.2 es)
     have o2 : ok2 ↔ NewerTake st position es := by
       by_cases hg : Gated st.action
       · exact ((newer hg).2 es hes).1

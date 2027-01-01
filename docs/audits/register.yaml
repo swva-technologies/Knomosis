@@ -973,7 +973,7 @@
   status: closed
   owner: AM
   evidence:
-    - test: runtime/knomosis-indexer/src/balance.rs::credit_overflow_refuses_and_leaves_the_cell_unchanged
+    - test: runtime/knomosis-indexer/src/indexer.rs::cells_are_stored_as_they_come
     - commit: b89930a
     - note: "The indexer reads 256-bit amounts (knomosis-amount), matching Laws.maxAmount"
 
@@ -1204,8 +1204,8 @@
   status: closed
   owner: CK.7
   evidence:
-    - test: runtime/knomosis-indexer/src/budget_view.rs::corrupt_cell_fails_closed
-    - note: "CK.7 made a corrupt epoch cell halt the batch; RX.9 deleted the epoch, and a corrupt budget cell halts it"
+    - test: runtime/knomosis-indexer/src/indexer.rs::what_is_no_cell_is_refused_whole
+    - note: "CK.7 made a corrupt epoch cell halt the batch; RX.9 deleted the epoch, and CK.8 the budget view: an entry with anything that is no cell is refused whole"
 
 - id: A22-54
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1214,8 +1214,8 @@
   status: closed
   owner: CK.7
   evidence:
-    - file: runtime/knomosis-indexer/src/budget_view.rs
-    - note: "CK.7 pinned the epoch length on disk; RX.9 deleted epochs, so the budget view has no parameter to disagree about"
+    - file: runtime/knomosis-indexer/src/indexer.rs
+    - note: "CK.7 pinned the epoch length on disk; RX.9 deleted epochs, and CK.8 the budget view, so the indexer has no parameter to disagree about"
 
 - id: A22-55
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1286,8 +1286,8 @@
   status: closed
   owner: AM
   evidence:
-    - test: runtime/knomosis-indexer/src/balance.rs::credit_overflow_refuses_and_leaves_the_cell_unchanged
-    - note: "credit leaves the cell unchanged and returns CreditOverflow instead of saturating"
+    - test: runtime/knomosis-indexer/src/indexer.rs::cells_are_stored_as_they_come
+    - note: "credit was made to refuse instead of saturating; CK.8 then deleted it, because the indexer stores the balances that the kernel sends and adds nothing up"
 
 - id: A22-62
   source: docs/audits/22-full-codebase-sweep.md#second-verification-pass--the-remainder
@@ -1296,7 +1296,6 @@
   status: closed
   owner: CK.7
   evidence:
-    - file: runtime/knomosis-indexer/src/decoder.rs
     - file: solidity/src/contracts/KnomosisBridge.sol
     - note: "Every amount-head comment now says 33 bytes (1 tag + 32 LE) and a 256-bit range"
 
@@ -1500,27 +1499,23 @@
   source: docs/planning/remediation_plan.md
   title: "The sequencer seat list can be filled with empty places for the price of gas: enter() appends while places are free, and the list never shortens, so ever fewer turns have a sequencer"
   severity: major
-  status: open
+  status: closed
   owner: SQ.9
   evidence:
     - file: solidity/src/contracts/KnomosisSequencerBond.sol
-    - note: "Tried on the contract: 40 ETH recycled every 7.5 days beside 10 honest seats leaves a holder in 96% of turns after 75 days, 61% after 247 and 29% after 742, and all of it comes back. No funds are at risk: deposits, queued actions and relayed batches run in a turn without a holder"
+    - decl: holder_fixed
+    - decl: draw_has_no_empty_place
+    - note: "SQ.9: the contract gives out the places itself, a new one only if none is free, and anyone may move the last seat into a free place, from the second period after. No turn is drawn for an empty place"
 
 - id: REM-15
   source: docs/planning/remediation_plan.md
   title: "The indexer applies its own Rust copy of the ledger's rules, and --verify-against-knomosis, which should compare it with the kernel, is not wired"
   severity: minor
-  status: open
+  status: closed
   owner: CK.8
   evidence:
-    - file: runtime/knomosis-indexer/src/lib.rs
-    - note: "A mistake there shows users a wrong state; no money moves on it. CK.8 has the kernel send the changed values and deletes the copy"
-
-# ---------------------------------------------------------------- owed witnesses (TR.4)
-#
-# Headlines tagged @[headline_owed]: stated, not yet witnessed by the vacuity
-# gate.  Each entry closes when its unit adds the @[witness_for] and retags
-# the theorem @[headline].
+    - test: runtime/knomosis-indexer/src/indexer.rs::cells_are_stored_as_they_come
+    - note: "CK.8: with an entry's events the kernel gives each changed cell and its new value, and the indexer stores them; its copy of the rules and the unwired switch are deleted"
 
 - id: DEBT-witness-CB.5
   source: CLAUDE.md#type-level-design-properties

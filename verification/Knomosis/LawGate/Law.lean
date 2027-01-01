@@ -203,8 +203,7 @@ set_option maxRecDepth 8000 in
 theorem gate_answers {V : Prop} [Decidable V] (hg : Gated st.action)
     (h : Question ctx.toCallContext (kindOf st.action) (fieldsOf st.action) st.signer.toNat position cs n V) (hv : ctx.value = 0) (hn : n ≤ 64)
     (hpos : position < 2 ^ 64) (hw : Action.fieldsBounded st.action) (O : Opens cs n (bundleValueAt b) (admissionCells st) u)
-    (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
-    (hb : Balanced b st → ∀ r x, .balance r x ∈ admissionCells st → ∀ v, bundleValueAt b (.balance r x) = some v → Canon (.balance r x) v) :
+    (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25) :
     Enter prog ctx 0 ⟨[], .empty⟩ (Replied True (NewerTells b st position) V b st) := by
   obtain ⟨e, fs, Rd⟩ := readable_of hg hw
   have small {i : Nat} (hi : i < n) : (u i).kindIndex < 31 := by cases u i <;> simp [CellTag.kindIndex, RecordKey.kind, LawKey.kind]
@@ -242,11 +241,7 @@ theorem gate_answers {V : Prop} [Decidable V] (hg : Gated st.action)
     refine answer_enter (E := True) T' (by omega) len fun hl => ⟨True, ok, inferInstance, inferInstance, _, rfl, hl, iff_of_true trivial ⟨hV, trivial⟩, fun _ hB => ⟨fun t ht hr hk => ?_, fun es' he' => ?_⟩⟩
     · obtain ⟨i, hi, rfl⟩ := O.all t ht
       refine ⟨_, O.value i hi, ?_⟩
-      obtain ⟨r, x, e⟩ | h15 := read_cases hr
-      · have h := O.value i hi
-        rw [e] at ht h ⊢
-        exact hb hB r x ht _ h
-      · exact canon i hi h15 (hk.imp id id)
+      exact canon i hi (by omega) (by omega)
     · obtain rfl := he es' he'
       refine ⟨by rw [hok, NewerTake, next, Option.isSome_map], fun t ht hk => ?_⟩
       obtain ⟨k, hk', rfl⟩ := newer_written hg ht hk
@@ -305,12 +300,18 @@ theorem gate_answers {V : Prop} [Decidable V] (hg : Gated st.action)
       (fun hL M f' P' hf' hM => no_ hL hf' hM) fun L hL M f' P' w hf' hM hw => yes_ hL hf' hM hw
     refine ⟨⟨hV, trivial⟩, fun hB => False.elim ?_⟩
     subst e
-    have hm : CellTag.balance source (treasuryOf room) ∈ admissionCells st := by simp [admissionCells, ha, Action.writeCells, AgentAction.writeCells, SwapAction.writeCells]
-    obtain ⟨i, hi, e⟩ := O.all _ hm
+    have hm : CellTag.balance source (treasuryOf room) ∈ verifierWriteCells st (bundleNextWdId b) := by
+      rw [law_writes (by rw [ha]; exact of_decide_eq_true rfl)]
+      simp [ha, Action.writeCells, AgentAction.writeCells, SwapAction.writeCells]
+    obtain ⟨i, hi, e⟩ := O.all (.balance source (treasuryOf room)) (by
+      rw [← law_cells (id := bundleNextWdId b) (by rw [ha]; exact of_decide_eq_true rfl)]
+      exact List.mem_append_left _ hm)
     have hc := O.name i hi
     have hx := O.value i hi
     rw [e] at hc hx
-    obtain ⟨x, hx, e⟩ := hb hB _ _ hm _ hx
+    obtain ⟨x, hB⟩ := hB _ _ hm
+    rw [reader_balance, hx] at hB
+    obtain ⟨x, hx, e⟩ := balance_canon hB
     refine hno i x ⟨hi, hc, fun j hj hc => O.apart i hi j hj ((balance_cell O (by omega) hc).trans ‹u i = _›.symm)⟩ ?_
     rw [show (cs i).2 = encodeAmount x from bytes_inj e, amountOf_self hx]
 
