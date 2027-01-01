@@ -15,7 +15,7 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "7216a3abb42f4eaaebbbf88ebb06c0cae41c1ce0b16eb58fe7054ac89e99c046"
+    "source_digest": "f82bab1dc7ea90b6f624ea69ec900fc43965165cc3015d83260aca917156bb38"
   },
   "summary": {
     "module_count": 477,
@@ -49994,13 +49994,15 @@
             "after",
             "before",
             "getCellValue",
+            "keys",
+            "kind",
             "none"
           ]
         },
         {
           "kind": "def",
           "name": "writeFixtureFile",
-          "line": 51,
+          "line": 52,
           "called": [
             "TestCase",
             "after",
@@ -50019,7 +50021,7 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 64,
+          "line": 65,
           "called": [
             "LegalKernel.Test.Bridge.CrossCheck.DealRecords",
             "TestCase",
