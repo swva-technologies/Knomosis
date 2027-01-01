@@ -41,7 +41,7 @@ the cited Lean / Solidity / Rust code; this document tracks it.
 > (`hashMismatch`) and is discarded too.
 
 > **256-bit amount ABI break (finding C-3).**  Value-carrying fields
-> — balances, transfer / mint / burn / reward amounts, deposit and
+> — balances, transfer amounts, deposit and
 > withdrawal amounts, fee splits and gas amounts — ride a 33-byte CBE **amount** head (`0x06` + 32 LE).  The
 > `actionFieldsForL1` layout the L1 step VM reads made the same move,
 > `uint64BE → uint256BE`, and so did the fault-proof balance *cell
@@ -267,24 +267,20 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-Actions have 22 kinds at frozen tags between 0 and 32.
+Actions have 25 kinds at frozen tags between 0 and 42.
 The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
 constructor-for-constructor by the CBE encoder; it is not the inductive
-position.  Tags 8 to 12, 17, 18 and 21 to 24 belonged to deleted actions and
+position.  Tags 1 to 3, 5 to 12, 17, 18 and 21 to 25 belonged to deleted actions and
 are permanent holes: every decoder refuses them like a never-assigned
-tag, and they are never reused.  A new kind takes the next free tag, 33.
+tag, and they are never reused.  A new kind takes the next free tag, 43.
 
 ```
 Action.transfer            := 0
-Action.mint                := 1
-Action.burn                := 2
-Action.freezeResource      := 3
+-- 1 to 3 are RETIRED (mint, burn, freezeResource).
 Action.replaceKey          := 4
-Action.reward              := 5
-Action.distributeOthers    := 6
-Action.proportionalDilute  := 7
--- 8 to 11 are RETIRED (the adjudicated dispute pipeline), and so is 12
+-- 5 to 7 are RETIRED (reward and the two bulk laws), and so are 8 to 11
+-- (the adjudicated dispute pipeline) and 12
 -- (a key registration only the bridge could make).
 Action.deposit             := 13  -- Workstream C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream C (bridge L2 → L1)
@@ -487,7 +483,7 @@ replaces, or queued too.  Nobody else can set, replace or disable it
 
 ### 5.3 The `Event` constructors
 
-Event tags run from 0 to 34.  Tags 5 to 7, 13 to 15, 18, 19 and 21 to 23 belonged to
+Event tags run from 0 to 42.  Tags 5 to 8, 13 to 15, 18, 19 and 21 to 23 belonged to
 deleted events and are permanent holes, refused by every decoder and
 never reused.  Tags 16 and up are in §5.4:
 
@@ -497,21 +493,14 @@ Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
 Event.identityRevoked      := 3
 Event.timeRecorded         := 4
--- 5 to 7 are RETIRED (the adjudicated dispute pipeline).
-Event.rewardIssued         := 8  -- Phase-6 incentive amendment
+-- 5 to 7 are RETIRED (the adjudicated dispute pipeline), and so is 8
+-- (a reward).
 Event.withdrawalRequested  := 9  -- Workstream C (bridge)
 Event.depositCredited      := 10 -- Workstream C (bridge)
 Event.localPolicyDeclared  := 11 -- Workstream LP (actor-scoped policies)
 Event.localPolicyRevoked   := 12 -- Workstream LP (actor-scoped policies)
 -- 13 to 15 are RETIRED (the fault-proof game events).
 ```
-
-`Event.rewardIssued (resource, recipient, amount)` is emitted
-by `actionEvents` for every `Action.reward _ _ _` (in addition
-to the kernel-level `balanceChanged` event, which is delta-
-filtered).  Indexers that subscribe to deployment-level reward
-semantics filter on `rewardIssued`; indexers that observe
-kernel-level balance deltas use `balanceChanged`.
 
 ### 5.4 Workstream-GP `Event` Inductive Extension
 
@@ -752,13 +741,7 @@ defines.
 | Kind | Type (every one ends with `,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)`) |
 |---|---|
 | 0 | `Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount` |
-| 1 | `Mint(uint64 resource,uint64 recipient,uint256 amount` |
-| 2 | `Burn(uint64 resource,uint64 actor,uint256 amount` |
-| 3 | `FreezeResource(uint64 resource` |
 | 4 | `ReplaceKey(uint64 actor,bytes newKey` |
-| 5 | `Reward(uint64 resource,uint64 recipient,uint256 amount` |
-| 6 | `DistributeOthers(uint64 resource,uint64 excluded,uint256 amount` |
-| 7 | `ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount` |
 | 13 | `Deposit(uint64 resource,uint64 recipient,uint256 amount,uint64 depositId` |
 | 14 | `Withdraw(uint64 resource,uint64 sender,uint256 amount,address recipientL1,uint256 maxFee` |
 | 15 | `DeclareLocalPolicy(bytes policy` (the policy's CBE bytes) |
@@ -1743,18 +1726,6 @@ longer ends its stream.  The host serves 32 subscribers at a time and closes the
 of any further one.  It keeps the newest 4,096 entries in memory, so that the
 kernel process works each of them out once however many read them.
 
-### 11.5 Recipients of a bulk action
-
-A **recipient** is an actor holding a *positive* balance of the resource
-other than the excluded one (`Laws.bulkRecipients`).  Actors
-with no entry, and actors whose entry is present but zero, are not
-credited and so produce no event — the latter because a zero-valued
-balance cell is canonically absent from the state commitment, so
-crediting it would make a bulk step's post-root depend on something the
-pre-root does not observe (finding C-2 in
-`docs/audits/19-findings-and-followups.md`).  `Laws.BulkBounded` caps them at
-`maxRecipientsPerBulkAction` (256).
-
 ## 11A. Indexer Storage Layout (Workstream RH-E)
 
 The Rust SQLite indexer (`runtime/knomosis-indexer/`, RH-E.1)
@@ -2370,8 +2341,6 @@ corpus.
 | `DRAW_TRIES` | 32 | places a draw looks at before a turn has no holder |
 | `EXIT_PERIODS` | 28 | periods after a seat's last one until its bond is free, 7 days |
 
-`MAX_RECIPIENTS_PER_BULK_ACTION` is 256 (`LegalKernel/Laws/BulkBound.lean`).
-
 ### 15.2 Entry points
 
 `KnomosisInbox` (one per deployment; it has no owner):
@@ -2485,15 +2454,15 @@ the calldata of a claim, which the stored hash commits to:
 
 `KnomosisRefuter` (one per deployment; it has no owner):
 
-  * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the four slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is a state root with its last byte moved to the front (`L1Root.sol`): that byte is 0, 1 or 2, so the word fits a field element of a blob.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`, except one of the two bulk kinds.  Whatever does not open reverts, so it is never a verdict.
+  * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the four slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is a state root with its last byte moved to the front (`L1Root.sol`): that byte is 0, 1 or 2, so the word fits a field element of a blob.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`.  Whatever does not open reverts, so it is never a verdict.
   * `advance(uint256 turn, uint256 segment, bytes32 pre, uint256 to, Witness w)` — runs the first `to` slots, from `w.from` on, and keeps the root they reach; `reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots) view returns (bool found, bytes32 root)` reads it.  A `Witness` whose `from` is not 0 goes on from there.
 
 `KnomosisStepVMRoot`, which was deployed with the address of `KnomosisStepLaws`,
 the laws of rooms, swap rounds and deals (`laws()`):
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) view returns (bytes32 postStateRoot, bool applies)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..42`; `StepWrites.isAdjudicable` refuses the retired kinds like a never-assigned one AND the two bulk variants 6 / 7 — `distributeOthers` / `proportionalDilute` are non-adjudicable on L1, their write set being a resource's actor set, which a pre-root holder cannot enumerate; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room or swap action its turn.
+  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) view returns (bytes32 postStateRoot, bool applies)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..42`; a retired kind is refused like a never-assigned one, `UnknownActionKind`; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room or swap action its turn.
   * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
-    largest frontier any adjudicable action produces, derived from
+    largest frontier any action produces, derived from
     `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
     restated.  `assertConsistent`
     requires the opening cap to exceed it.

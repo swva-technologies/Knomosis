@@ -31,7 +31,7 @@
     - decl: chain_solvent
     - decl: chain_accounting_equation
     - suite: bridge-runtime-accounting
-    - note: "Proved over RuntimeReachable for every action under BridgeBackedPolicy; the BridgeReachable theorems are deleted and the README states the hypothesis"
+    - note: "Proved over RuntimeReachable for every action; the BridgeReachable theorems are deleted, and since GL.9g there is no condition on the policy table"
 
 - id: DEBT-unconsumed-theorems
   source: tools/consumer_report_baseline.txt
@@ -101,10 +101,10 @@
   title: "A bulk step's post-state was not determined by the pre-state root"
   severity: critical
   status: closed
-  owner: H
+  owner: GL.9g
   evidence:
-    - decl: faultProofAdjudicable_eq_false_iff
-    - note: "The two bulk kinds are not adjudicable: a fault-proof deployment refuses them at admission and the step VM refuses their kinds"
+    - commit: 79dd42ae
+    - note: "The two bulk laws are deleted by GL.9g, with every other action whose cells the opened ones do not determine"
 
 - id: A19-C-3
   source: docs/audits/19-findings-and-followups.md#c-3
@@ -143,20 +143,20 @@
   title: "A bulk action could exceed what the game can decompose"
   severity: major
   status: closed
-  owner: H
+  owner: GL.9g
   evidence:
-    - decl: maxRecipientsPerBulkAction
-    - suite: faultproof-write-sets
+    - commit: 79dd42ae
+    - note: "The two bulk laws are deleted by GL.9g"
 
 - id: A19-bulk-verifiability
   source: docs/audits/19-findings-and-followups.md#closed-a-bulk-action-could-exceed-what-the-game-can-decompose
   title: "An L1 verifier cannot tell a complete bulk recipient set from a truncated one"
   severity: major
-  status: accepted
-  owner: H
+  status: closed
+  owner: GL.9g
   evidence:
-    - decl: faultProofAdjudicable_eq_false_iff
-    - note: "Resolved by exclusion: a deployment relying on the fault proof must not authorise distributeOthers / proportionalDilute"
+    - commit: 79dd42ae
+    - note: "The two bulk laws are deleted by GL.9g, so no action has a set of recipients"
 
 - id: A19-H-1
   source: docs/audits/19-findings-and-followups.md#h-1-high-commitextendedstate-binds-5-of-extendedstates-7
@@ -492,7 +492,8 @@
   status: closed
   owner: AR.15
   evidence:
-    - test: LegalKernel/Laws/ProportionalDilute.lean::AR.15
+    - commit: 79dd42ae
+    - note: "The law and its proof are deleted by GL.9g"
 
 - id: A19-i-11
   source: docs/audits/19-findings-and-followups.md#i-11
@@ -658,14 +659,11 @@
   title: "An honest responder loses the game outright on any step over `distributeOthers` / `proportionalDilute`, and nothing enforces the deployment-level exclusion the design relies on"
   severity: critical
   status: closed
-  owner: AD.5
+  owner: GL.9g
   evidence:
-    - decl: faultProofAdjudicable_eq_false_iff
-    - decl: BridgeAdmissibleWith.not_bulk_of_faultProofOnly
-    - decl: runtimeFoldLogged_adjudicable
-    - decl: binaryTable_authorized_iff
-    - test: LegalKernel/Test/Runtime/Step.lean::faultProofOnlyExcludesBulk
-    - note: "BridgeAdmissibleWith conjunct 11 refuses the bulk kinds when the policy sets faultProofOnly (AuthorityPolicy field, carried by PolicyTable.toPolicy, kept through union/intersect); every action a fault-proof-only runtime logs is adjudicable. The knomosis binary's table is always fault-proof-only (binaryTable_faultProofOnly)"
+    - decl: osp_adjudicates_runtimeStep
+    - commit: 79dd42ae
+    - note: "The two bulk laws are deleted by GL.9g: every action the ledger takes can be run again on L1, under every policy table"
 
 - id: A22-03
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
@@ -867,10 +865,10 @@
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first
   title: "BulkBounded caps live holders at 256, making both bulk laws unusable on any real deployment and permanently griefable by any unprivileged actor"
   severity: major
-  status: open
+  status: closed
   owner: GL.9g
   evidence:
-    - file: LegalKernel/Laws/BulkBound.lean
+    - commit: 79dd42ae
     - note: "The two bulk laws, and BulkBounded with them, are deleted by GL.9g"
 
 - id: A22-22
@@ -996,8 +994,7 @@
   owner: CB.2
   evidence:
     - decl: chain_accounting_equation
-    - decl: binaryTable_bridgeBacked
-    - note: "The identity holds over every runtime trace of every action under BridgeBackedPolicy (CB.3, CB.4), and the binary's table is bridge-backed for ETH and BOLD by proof (CB.2)"
+    - note: "The identity holds over every runtime trace of every action (CB.3, CB.4); since GL.9g no action moves supply but the bridge's, so it takes no condition on the policy table"
 
 - id: A22-34
   source: docs/audits/22-full-codebase-sweep.md#verified-findings-verifier-severity-critical-first

@@ -418,7 +418,7 @@ Three design choices warrant comment.
 
 - **Two-level rather than flat.** A flat `TreeMap (ResourceId × ActorId)
   Amount` would merge the indices. The two-level form makes per-resource
-  reasoning (conservation, total supply, freeze policies) cheaper to
+  reasoning (conservation, total supply) cheaper to
   state and prove because we can quantify over a single `BalanceMap`.
 - **`TreeMap` rather than `HashMap`.** `TreeMap` provides total
   ordering and a deterministic fold order, both of which we need for
@@ -930,8 +930,8 @@ A deployment supplies:
     deployment. -/
 inductive Action
   | transfer (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
-  | mint     (r : ResourceId) (to : ActorId) (amount : Amount)
-  | burn     (r : ResourceId) (from : ActorId) (amount : Amount)
+  | withdraw (r : ResourceId) (sender : ActorId) (amount : Amount)
+      (recipientL1 : EthAddress) (maxFee : Amount)
   -- ... one constructor per law
   deriving Repr, DecidableEq, Hashable
 
@@ -943,8 +943,7 @@ inductive Action
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
   | .transfer r s r' a => Laws.transfer r s r' a
-  | .mint r to a       => Laws.mint r to a
-  | .burn r fr a       => Laws.burn r fr a
+  | .withdraw r s a to _ => Laws.withdraw r s a to
   | .topUpActionBudget _ units =>
       Laws.transfer 0 signer gasPoolActor (weiPerBudgetUnit * units)
   -- ...
@@ -958,7 +957,7 @@ about which transition a given signed action denotes.
 
 `toTransition` is deliberately *not* injective: the metadata actions
 (local-policy declarations and revocations)
-all denote the no-op `Laws.freezeResource 0`, and their effect lives
+all denote the no-op `Laws.noop`, and their effect lives
 in the extended state, not the balance map.  What distinguishes two
 actions on the wire, and so under a signature, is the encoding:
 `Encoding.action_encode_injective` and
@@ -1127,7 +1126,7 @@ the RBMap fold lemmas of Section 8.3 are in place.
 **Generalisation.** Conservation generalises to any *quantity functional*
 $Q : \mathcal{S} \to \mathbb{N}$ that decomposes into a fold over
 balances. The kernel does not privilege one such functional; downstream
-laws that introduce minting, burning, or fees define their own and
+laws that bring supply in, take it out or charge fees define their own and
 discharge the corresponding preservation theorem.
 
 ### 5.7 Composability of Invariants
@@ -1446,7 +1445,7 @@ These are tracked in Section 8.3.
 for the `TotalSupply` definition and the `total_supply_global`
 theorem; `LegalKernel/Laws/Transfer.lean` for `transfer_conserves`
 and the `IsConservative (transfer …)` instance;
-`LegalKernel/Laws/Mint.lean` and `LegalKernel/Laws/Burn.lean` for
+`LegalKernel/Laws/Deposit.lean` and `LegalKernel/Laws/Withdraw.lean` for
 the explicit non-conservation witnesses.
 
 ### 8.2 Authority Model
@@ -1634,24 +1633,9 @@ signer), an optional counterparty list (a transfer's receiver) and
 per-resource amount caps, plus whether kinds with no grant
 are allowed; so the default rule can bind every signer.
 `PolicyTable.toPolicy` turns the table into the `AuthorityPolicy` the
-kernel consults.  Two properties are decidable by evaluation:
-`BridgeBackedPolicy bridged t` (no signer may create or destroy supply
-on a bridged resource outside the bridge; `bridgeBacked_forbids_unbacked_mover`) and
-the table's `faultProofOnly` setting, which refuses the bulk kinds for
-every signer whatever the rules grant (`faultProofOnly_forbids_bulk`), so
-every authorised step is one a fault proof can settle
-(`FaultProof.faultProofOnly_authorized_adjudicable`).  `toPolicy` carries
-the setting to `AuthorityPolicy.faultProofOnly`, and bridge-aware
-admission (`BridgeAdmissibleWith` conjunct 11) refuses the bulk kinds on
-any policy that carries it, composed policies included, so every action a
-fault-proof-only runtime logs is adjudicable
-(`FaultProof.runtimeFoldLogged_adjudicable`).  The `knomosis` binary's
-table (`Bridge.binaryTable`) is always fault-proof-only, and it is
-bridge-backed for ETH (resource 0) and BOLD (resource 1): its default
-rule refuses every unbacked supply mover (mint, burn, reward and the bulk
-pair) on every resource, so no signer can create or destroy bridged
-supply off the ledger (`Bridge.binaryTable_bridgeBacked`), which is the
-hypothesis of the chain-accounting headlines.  A table is committed to by
+kernel consults.  No action creates or destroys supply outside the bridge,
+and L1 can run every action again, so neither is for a table to ensure.
+A table is committed to by
 `PolicyTable.hash = hashBytes ("knomosis/policy-table/v1" ++ bytes)`
 over its canonical encoding (`LegalKernel/Encoding/PolicyTable.lean`:
 at most 2,048 bytes, because a dispute carries the table in its
@@ -2944,8 +2928,7 @@ axioms have been introduced.
 ### Phase 2: Economic Invariants
 
 Goal: a proven `TotalSupply` conservation theorem; a typeclass-based
-classification of laws as conservative or non-conservative;
-mint/burn as a non-conservative law set with its own discipline.
+classification of laws as conservative or non-conservative.
 
 | WU  | Title                                                              | Est | Depends on |
 |-----|--------------------------------------------------------------------|-----|-----------|
@@ -2953,11 +2936,8 @@ mint/burn as a non-conservative law set with its own discipline.
 | 2.2 | `transfer_conserves` (no sorry, distinct-actors case)              | 1.0 | 2.1, 1.5  |
 | 2.3 | `transfer_conserves` (self-transfer case)                          | 0.5 | 2.2       |
 | 2.4 | `IsConservative` typeclass + lemma framework                       | 1.0 | 2.3       |
-| 2.5 | `mint` and `burn` law definitions                                  | 0.5 | 0.3       |
-| 2.6 | `mint`/`burn` non-conservation lemmas (explicit witnesses)         | 0.5 | 2.4, 2.5  |
-| 2.7 | `ConservativeLawSet` namespace; `Mint`/`Burn` excluded by typing   | 1.0 | 2.4, 2.6  |
+| 2.7 | `ConservativeLawSet` namespace                                     | 1.0 | 2.4       |
 | 2.8 | `total_supply_global` theorem (Section 5.3)                        | 1.0 | 2.7, 1.9  |
-| 2.9 | Per-resource freeze invariant (`FrozenForResource r`)              | 1.0 | 2.7       |
 
 **WU 2.1 — `TotalSupply`.**
 - Definition exactly as in Section 8.1.
@@ -2981,20 +2961,10 @@ mint/burn as a non-conservative law set with its own discipline.
 - Acceptance: typeclass exists; `instance : IsConservative (transfer
   r send recv amt)` provided.
 
-**WU 2.5 — `mint`/`burn`.**
-- Two new transitions: `mint r to amt` increases balance; `burn r from
-  amt` decreases (with precondition `from has ≥ amt`).
-- Acceptance: builds; preconditions decidable.
-
-**WU 2.6 — Mint/burn non-conservation.**
-- Provide explicit *counter-examples* to conservation: states `s` and
-  amounts where `TotalSupply (step_impl s mint) r > TotalSupply s r`.
-- Acceptance: `¬ IsConservative (mint r to amt)` proved.
-
 **WU 2.7 — `ConservativeLawSet`.**
 - A type-level distinction: a `ConservativeLawSet` is a `List
-  Transition` where every element has `IsConservative`. Mint/burn
-  cannot be added at the type level.
+  Transition` where every element has `IsConservative`. A law that
+  changes supply cannot be added at the type level.
 - Acceptance: deployments using only `ConservativeLawSet` get a
   free conservation proof.
 
@@ -3003,26 +2973,18 @@ mint/burn as a non-conservative law set with its own discipline.
   states under a `ConservativeLawSet`.
 - Acceptance: theorem proved; demo in `Test/Conservation.lean`.
 
-**WU 2.9 — Freeze invariant.**
-- A `freezeResource r` law makes resource `r` immutable. The
-  invariant `FrozenForResource r` says no balance under `r` ever
-  changes after the freeze.
-- Acceptance: invariant stated and proved preserved by transfer (no-op
-  by precondition), mint (no-op), burn (no-op).
-
 **Phase 2 dependency graph.**
 
 ```
 1.4  →  2.1  →  2.2  →  2.3  →  2.4  →  2.7  →  2.8
-                       \              \
-                        →  2.5  →  2.6  →  2.9
 ```
 
 **Phase 2 exit criteria.** Conservation theorems compile;
-`ConservativeLawSet` machinery works; mint/burn excluded by typing;
-freeze invariant proved.
+`ConservativeLawSet` machinery works.
 
-**Phase 2 status.** All nine WUs complete.
+**Phase 2 status.** Complete.  WUs 2.5, 2.6 and 2.9 built the laws `mint`,
+`burn` and `freezeResource`, which amendment 1.83 deletes with everything
+about them; the record is in the git history of this file.
 
 - WU 2.1: `LegalKernel/Conservation.lean` defines `TotalSupply` exactly
   as in §8.1 (a `match` on `s.balances[r]?`, with `RBMap.sumValues` on
@@ -3047,112 +3009,20 @@ freeze invariant proved.
   provides the `instance transfer_isConservative` that combines
   `transfer_conserves` (at the transferred resource) with
   `transfer_conserves_other_resource` (at every other resource).
-- WU 2.5: `LegalKernel/Laws/Mint.lean` and `LegalKernel/Laws/Burn.lean`
-  ship the two non-conservative balance mutators.  Both follow the
-  `transfer` pattern: `pre := amount > 0` (with `≥ amount` for burn),
-  `decPre := fun _ => inferInstance`, single-`setBalance` transformer.
-  Both ship `totalSupply_after_*` accounting corollaries that
-  specialise the master lemma to a single delta, plus a per-law
-  cross-resource locality triple (state-level
-  `*_other_resource_untouched`, pointwise
-  `*_does_not_touch_other_resources`, and the per-resource supply form
-  `*_conserves_other_resource`) that mirrors the Phase-2 additions to
-  `Laws/Transfer.lean`.
-- WU 2.6: `mint_not_conservative` and `burn_not_conservative` deliver
-  explicit witnesses to non-conservation.  Mint applies to
-  `genesisState`; burn applies to a fresh state with the actor at
-  exactly `amount`.  Both reach a `False` via the conservation chain
-  forcing `0 = amount` (mint) or `amount + amount = amount` (burn) and
-  contradicting the precondition `amount > 0`.
 - WU 2.7: `LegalKernel/Conservation.lean` defines the
   `ConservativeLawSet` structure (a `List Transition` plus a
-  per-element `IsConservative` membership witness).  Mint and burn
-  cannot inhabit this structure — there is no `IsConservative` instance
-  for either, and `mint_not_conservative` / `burn_not_conservative`
-  prove the negation explicitly.  This is the §6.2 "type-level
+  per-element `IsConservative` membership witness).  `deposit` and
+  `withdraw` cannot inhabit this structure: `deposit_not_conservative` and
+  `withdraw_not_conservative` prove that neither has an instance.  This is the §6.2 "type-level
   firewall" between supply-preserving and supply-changing law sets.
 - WU 2.8: `total_supply_global` (§5.3 verbatim) discharges the
   inductive step against `invariant_preservation_via_laws`.  The
   typeclass-driven corollary `total_supply_global_via_law_set` accepts
   a `ConservativeLawSet` and returns the same conclusion without
   re-stating the per-law conservation hypothesis.
-- WU 2.9: `LegalKernel/Laws/Freeze.lean` ships the `freezeResource _r`
-  no-op marker (the `_r` parameter is part of the action-layer API
-  but deliberately ignored at the kernel level — `freezeResource 1`
-  and `freezeResource 2` are *definitionally equal* `Transition`
-  values), the `FrozenForResource r snap` invariant (a closure over
-  the snapshotted per-resource `BalanceMap`), and four preservation
-  lemmas: `freezeResource_preserves_freeze` reduces to `hI` by
-  definitional equality (`step_impl` on a `True`-precondition
-  identity transition collapses); `transfer_preserves_freeze`,
-  `mint_preserves_freeze`, `burn_preserves_freeze` consume the
-  corresponding `*_other_resource_untouched` state-level helper and
-  are conditional on operating on a *different* resource than the
-  frozen one.  Enforcement is deployment-level: the deployment
-  commits to a law set whose mutating laws all carry a disjointness
-  proof; Phase 3's authority layer will add the runtime check that
-  closes the loop.
-
-**Phase 2 testing.**  43 → 95 passing tests across eight suites:
-
-- `KernelTests` (22, unchanged from Phase 1).
-- `RBMapLemmasTests` (8, unchanged from Phase 1).
-- `Umbrella` (2; the `kernelBuildTag` check is bumped to
-  `"knomosis-phase-2-economic-invariants"`).
-- `ConservationTests` (15, new) — sanity for `TotalSupply`,
-  `totalSupply_setBalance` value-level checks at four representative
-  inputs, `TotalSupplyEquals` round-trip (positive and negative),
-  two `transfer_conserves` witnesses (distinct + self-transfer),
-  `IsConservative` typeclass resolution, `ConservativeLawSet`
-  construction, runtime `total_supply_global` and
-  `total_supply_global_via_law_set` invocations, and an explicit
-  `totalSupply_eq_zero_of_no_resource` runtime check.
-- `TransferTests` (16, +5 over Phase 0; preserves the §4.11
-  self-transfer regression witness and adds one runtime case per
-  Phase-2 transfer-side theorem).
-- `MintTests` (10, new) — precondition decidability,
-  `step_impl`/`apply_impl` value semantics, `totalSupply_after_mint`
-  at runtime, `mint_not_conservative` term-level API check, plus
-  three runtime witnesses for the new mint cross-resource helpers
-  (`mint_other_resource_untouched`,
-  `mint_does_not_touch_other_resources`,
-  `mint_conserves_other_resource`).
-- `BurnTests` (12, new) — symmetric to mint, with the additional
-  edge case "burn down to zero is allowed" plus three runtime
-  witnesses for the burn cross-resource helpers.
-- `FreezeTests` (10, new) — `FrozenForResource` reflexivity at
-  snapshot time, all four preservation lemmas at runtime, the
-  freezeResource-is-identity value-level check, plus three negative
-  regression tests (`mint`, `burn`, `transfer` applied at the
-  *frozen* resource genuinely change a per-actor balance, witnessing
-  the necessity of the disjointness hypothesis).
-
-`lake test` runs the full driver and exits non-zero on any failure;
-CI runs the same driver.  All eight suites pass on a clean checkout.
-
-**Phase 2 axiom audit.**  `#print axioms` on every Phase-2
-declaration — definitions, structure / class declarations, and
-theorems — returns exactly `[propext, Classical.choice, Quot.sound]`.
-The audit covers `genesisState`, `TotalSupply`, `IsConservative`,
-`TotalSupplyEquals`, `ConservativeLawSet`, `totalSupply_setBalance`,
-`totalSupply_genesis_eq_zero`, `totalSupply_eq_zero_of_no_resource`,
-`total_supply_global`, `total_supply_global_via_law_set`,
-`transfer`, `transfer_conserves`, `transfer_other_resource_untouched`,
-`transfer_does_not_touch_other_resources`,
-`transfer_conserves_other_resource`, `transfer_isConservative`,
-`mint`, `totalSupply_after_mint`, `mint_other_resource_untouched`,
-`mint_does_not_touch_other_resources`,
-`mint_conserves_other_resource`, `mint_not_conservative`, `burn`,
-`totalSupply_after_burn`, `burn_other_resource_untouched`,
-`burn_does_not_touch_other_resources`,
-`burn_conserves_other_resource`, `burn_not_conservative`,
-`freezeResource`, `FrozenForResource`,
-`freezeResource_preserves_freeze`, `transfer_preserves_freeze`,
-`mint_preserves_freeze`, `burn_preserves_freeze`.  No custom axioms.
-
 **Phase 2 TCB posture.**  The Phase-2 modules are explicitly **not**
 TCB.  `LegalKernel/Conservation.lean`,
-`LegalKernel/Laws/{Mint,Burn,Freeze}.lean`, and the Phase-2 additions
+and the Phase-2 additions
 to `LegalKernel/Laws/Transfer.lean` are all stated against the kernel's
 TCB primitives (`State`, `setBalance`, `step_impl`,
 `ReachableViaLaws`, `invariant_preservation_via_laws`) and the §8.3
@@ -3163,15 +3033,13 @@ and `lake exe tcb_audit` continues to enumerate the same two TCB-core
 files (`Kernel.lean`, `RBMapLemmas.lean`).  `lake exe count_sorries`
 auto-includes the new files because it walks all of `LegalKernel/`.
 
-**Phase 2 omega workaround note.**  `transfer_conserves` and
-`totalSupply_after_burn` go through small `*_arithmetic` private
-helpers (`transfer_arithmetic` in `Laws/Transfer.lean`,
-`burn_arithmetic` in `Laws/Burn.lean`).  Both helpers take plain
-`Nat` parameters and discharge the linear system with `omega`.  The
+**Phase 2 omega workaround note.**  `transfer_conserves` goes through a
+small private helper, `transfer_arithmetic`.  It takes plain
+`Nat` parameters and discharges the linear system with `omega`.  The
 indirection is a workaround for an `omega` atom-discovery limitation
 on deeply-nested `TotalSupply (setBalance (setBalance …))` terms;
 lifting to scalar parameters lets omega see a clean variable system.
-The arithmetic helpers are `private` so they don't appear in the
+The helper is `private`, so it doesn't appear in the
 deployment-facing API.
 
 ### Phase 3: Authority Layer
@@ -3279,8 +3147,7 @@ Notable design notes:
   `Action.compile_injective` a one-line `congrArg
   CompiledAction.source` proof, sidestepping the genuine
   non-injectivity at the bare-`Transition` level (Phase-2's
-  `freezeResource` ignores its parameter; vacuous actions like
-  `transfer r s s 0` and `mint r s 0` produce extensionally equal
+  vacuous actions like `transfer r s s 0` produce extensionally equal
   compiled bodies).  The kernel TCB is unchanged — the wrapper
   lives in `LegalKernel/Authority/`, not in `LegalKernel/Kernel.lean`.
   Superseded by remediation unit KR.2: the signer-free `compile` sent
@@ -3359,143 +3226,29 @@ Notable design notes:
     canonical domain-separated form for in-tree consumers that
     additionally need the `deploymentId` prefix.
 
-### Phase 4 prelude: Positive-Incentive Mechanisms (WU R.1 – R.23)
+### Phase 4 prelude: the monotonic tier (WU R.1 – R.23)
 
-Goal: introduce the **monotonicity tier** between conservation and
-unrestricted laws, enabling deployments to substitute negative
-mechanisms (`burn`) with positive analogues (`reward`,
-`distributeOthers`, `proportionalDilute`) under a type-level firewall
-that excludes value-destroying laws.
+Goal: a tier between conservative laws and unrestricted ones, for laws that
+can only add supply.
 
-Rationale for landing this *before* Phase 4 (Serialization):
-the Phase-4 CBOR encoder must encode every `Action` constructor by
-index.  Adding the three new positive-incentive constructors to
-`Action` *before* Phase 4 locks the constructor ordering and lets
-Phase 4's serialisation work consume the resulting `Action` shape
-unchanged.
+**Complete, then retired in part (amendment 1.83).**  What remains is the
+tier itself, in `LegalKernel/Conservation.lean`: `IsMonotonic`, which every
+conservative law has by `monotonic_of_conservative`, `MonotonicLawSet`, and
+`getBalance_le_totalSupply`.  `deposit` is monotonic and not conservative;
+`withdraw` is neither.  The laws the phase was built for, `reward`,
+`distributeOthers` and `proportionalDilute`, created money that nothing on L1
+backs, so no deployment admitted them, and the last two wrote more cells than
+L1 can check.  They are deleted; the full record of the phase is in the git
+history of this file.
 
-Economic motivation (from the design discussion preceding the WU):
-substituting `burn` ("fine actor A by N") with `reward`-family
-mechanisms ("reward all non-A actors") is **Pareto-superior for
-non-penalised actors** while delivering the same relative-wealth
-penalty to A.  Non-penalised actors gain both nominally and
-relatively; A's nominal balance is unchanged but A's share of supply
-decreases.  In self-referential token systems (governance weight,
-pool shares, reputation) there is no inflation cost to law-abiding
-actors because their nominal balance grows alongside the total
-supply.
-
-| WU   | Title                                                              | Est | Depends on |
-|------|--------------------------------------------------------------------|-----|-----------|
-| R.1  | `IsMonotonic` typeclass + `monotonic_of_conservative` auto-upgrade | 0.5 | 2.4       |
-| R.2  | `MonotonicLawSet` + `total_supply_globally_nondecreasing[_via_law_set]` | 0.5 | R.1, 2.8  |
-| R.3  | Per-existing-law `IsMonotonic` instances (transfer / mint / freezeResource) | 0.5 | R.1       |
-| R.4  | `burn_not_monotonic` negative witness                              | 0.5 | R.1       |
-| R.5  | `Laws/Reward.lean` (full module)                                   | 1.0 | R.1       |
-| R.6  | `Test/Laws/Reward.lean`                                            | 0.5 | R.5       |
-| R.7  | `getBalance_le_totalSupply` helper in `Conservation.lean`          | 0.5 | 2.1       |
-| R.8  | `Laws/DistributeOthers.lean` — definition + locality               | 1.0 | R.1       |
-| R.9  | `Laws/DistributeOthers.lean` — arithmetic + IsMonotonic + non-conservative | 1.0 | R.8       |
-| R.10 | `Test/Laws/DistributeOthers.lean`                                  | 0.5 | R.9       |
-| R.11 | `sumOthers` helper in `Conservation.lean`                          | 0.5 | R.7       |
-| R.12 | `Laws/ProportionalDilute.lean` — definition + locality             | 1.0 | R.11      |
-| R.13 | `totalSupply_after_proportionalDilute` (the supply equation)       | 1.0 | R.12      |
-| R.14 | `proportionalDilute_distributed_le_totalReward` (dust bound)       | 1.5 | R.13      |
-| R.15 | `proportionalDilute_isMonotonic` + `_not_conservative`             | 0.5 | R.14      |
-| R.16 | `Test/Laws/ProportionalDilute.lean`                                | 0.5 | R.15      |
-| R.17 | `Action` layer integration (3 new constructors)                    | 0.5 | R.5, R.9, R.15 |
-| R.18 | `Test/Authority/Action.lean` extensions                            | 0.5 | R.17      |
-| R.19 | Per-existing-law instance-resolution tests                         | 0.5 | R.3, R.4  |
-| R.20 | `ConservationTests` extensions + end-to-end behaviour test         | 0.5 | R.2, R.17 |
-| R.21 | Wire umbrella + test driver + bump build tag                       | 0.5 | R.16, R.18, R.20 |
-| R.22 | `CLAUDE.md` updates                                                | 1.0 | R.21      |
-| R.23 | `docs/GENESIS_PLAN.md` amendment + `docs/economic_invariants.md`   | 0.5 | R.21      |
-
-**Phase 4 prelude status: complete.**  All 23 work units (R.1 –
-R.23) are landed; 255 tests across 15 suites pass under
-`lake test`; `lake exe count_sorries` reports zero TCB sorries;
-`lake exe tcb_audit` allowlist is unchanged (the work is purely
-additive at the non-TCB layer).  The new dust-bound theorem
-`proportionalDilute_distributed_le_totalReward` is fully proved
-(no `sorry`, no fallback to a weaker form), going through the
-`balanceMap_filter_sum_plus_lookup` identity in `Conservation.lean`
-which uses `Std.TreeMap.distinct_keys_toList` to bridge per-bm
-filter sums to `sumOthers`.
-
-R.14 deviation note: the original plan called for a generic
-`bmReplaceValues` + `sumValues_bmReplaceValues` helper in
-`Conservation.lean` (~50-line proof) shared between
-`distributeOthers` and `proportionalDilute`.  Implementation pivoted
-to a simpler "foldl-of-`setBalance`" `apply_impl` for both laws
-(each step is a known kernel operation; supply effect via
-`totalSupply_setBalance` per step is short).  The shared helper
-`getBalance_le_totalSupply` (R.7) and the bridge identity chain
-ending in `state_filter_sum_eq_sumOthers` (added during R.14)
-together cover what the rebuild-from-empty fold would have provided,
-and avoided the harder distinct-keys induction that the
-rebuild-from-empty would have required at the `bm.foldl` level.
-
-**Amendment — who is a recipient.**  Both bulk laws draw their
-recipients from one definition, `Laws.bulkRecipients s r excluded`
-(`Laws/BulkBound.lean`), which `FaultProof.Action.stateWriteCells`
-also calls, so a bulk step's declared cell footprint and its executed
-fold cannot drift apart.  A recipient is an actor holding a
-**positive** balance of `r` other than `excluded`; the effect
-descriptions above should be read with that meaning.
-
-Two actors are excluded for different reasons.  One with no entry in
-`r`'s `BalanceMap` receives nothing — the original rule, unchanged.
-One whose entry is present and reads `0` also receives nothing, and
-that narrowing is a §8.9-level requirement rather than a policy
-choice: `stateCellEntries` drops canonically-absent cells and
-`encodeAmount 0` is a balance cell's canonical absent value, so such
-an actor has **no leaf** in the state-commitment tree.  Crediting it
-made two states with the SAME published root produce post-states with
-DIFFERENT published roots — so the pre-state root was not a
-sufficient statistic for the transition, which is the premise §8.10's
-fault proof rests on.  `bulkRecipients_values_ne_zero` states the
-invariant; finding **C-2** in
-`docs/audits/19-findings-and-followups.md` records the analysis and
-the negative control that pins it.
-
-The same narrowing repairs the PRECONDITION, which was broken more
-sharply: `BulkBounded` counts the recipient list, so under the old
-rule a state carrying many swept-to-zero actors sat over the cap
-while its root-identical twin sat under it, and `step_impl`'s
-`if pre then apply_impl else id` advanced on one and not the other.
-
-`proportionalDilute` was unaffected in substance — its credit
-`totalReward * v_k / S` is already `0` at `v_k = 0` — and the dust
-bound survives via `Laws.bulkRecipients_values_sum_eq_sumOthers`,
-since zero entries contribute nothing to a sum.  The asymmetry is why
-the two laws share ONE list: a per-law filter would have left
-`distributeOthers` unsound while looking correct from
-`proportionalDilute`'s side.
-
-**Scope.**  "Balance zero" and "cell canonically absent" coincide only
-below the CBE amount head's range, because `encodeAmount` truncates
-modulo its own width.  That was finding **C-3**, and it is closed —
-but not by these two preconditions, and deliberately so: a balance at
-the modulus makes the root blind to a cell for *every* law
-(`transfer`'s precondition read `true` on one of two root-identical
-states), so it is a property of §8.9's commitment rather than of the
-recipient list, and a per-law filter would have treated one symptom
-while reading as if the rest were safe.
-
-What closed it is two changes at the right layers.  The head is now
-`2^256` — the EVM word, so there is no wider fixed width to migrate to
-next — and the ceiling is a precondition conjunct
-(`Laws.AmountBounded`) on every crediting law, stated over the
-post-debit state so a self-transfer is bounded by the sender's balance
-rather than by twice it.  `FaultProof.canonicalBounds_base_amt_of_reachable`
-then discharges `ExtendedState.CanonicalBounds.base_amt` over
-reachability rather than carrying it as an assumption, so the bound is
-a checked property of reachable states.  Width alone would not have
-sufficed: any fixed-width encoder aliases at its own modulus, and
-`AmountBounded` is exactly `< Laws.maxAmount`, so the first colliding
-value is the first excluded one.
-`FaultProof.balanceCell_absent_iff_balance_zero` still carries the
-bound as an explicit hypothesis rather than assuming it silently.
+**Balances below the amount head.**  "Balance zero" and "no such cell"
+coincide only below the range of the amount head, because `encodeAmount`
+truncates modulo its own width.  Two things keep every balance there.  The
+head is `2^256`, the EVM word, and the ceiling is a precondition of every
+crediting law (`Laws.AmountBounded`), stated over the post-debit state, so a
+self-transfer is bounded by the sender's balance rather than by twice it.
+`FaultProof.canonicalBounds_base_amt_of_reachable` then proves the bound over
+all reachable states instead of assuming it.
 
 ### Phase 4: Serialization
 
@@ -3923,7 +3676,7 @@ via Workstream RH — the `runtime/` workspace (see §12's RH rows and
 built the adjudicated dispute pipeline: filing, evidence checks, quorum
 verdicts, rollback, staking and rewards.  Workstream H's fault proof
 (§15B) replaced it, and the modules, their actions, events and tests
-are deleted.  One piece remains: `Event.rewardIssued` (WU 6.20).  The
+are deleted.  The
 full record of the phase is in the git history of this
 file.
 
@@ -4019,12 +3772,9 @@ LegalKernel/
 │                            --   compile.
 ├── Laws/
 │   ├── Transfer.lean        -- Section 4.11.
-│   ├── Mint.lean            -- Section 12 WU 2.5.
-│   ├── Burn.lean            -- Section 12 WU 2.5.
-│   └── Freeze.lean          -- Section 12 WU 2.9.
-├── Invariants/
-│   ├── Conservation.lean    -- Section 8.1, WU 2.4–2.8.
-│   └── Freeze.lean          -- WU 2.9.
+│   ├── Deposit.lean         -- Section 15D.
+│   └── Withdraw.lean        -- Section 15D.
+├── Conservation.lean        -- Section 8.1, WU 2.4–2.8.
 ├── Authority/
 │   ├── Signed.lean          -- Section 8.2.
 │   ├── Nonce.lean           -- Section 8.5.
@@ -4719,13 +4469,6 @@ Four properties make its answer the runtime's, each pinned by a test:
     those — each with a `*_correct` theorem against
     `getCellValue (stepFunction …)`, mirrored byte-for-byte
     by `StepWrites` / `StepPlan` on the L1.
-  * **The bulk pair is resolved by exclusion.**
-    `FaultProof.FaultProofAdjudicable` is decidable and false on
-    exactly `distributeOthers` / `proportionalDilute`
-    (`faultProofAdjudicable_eq_false_iff`); a fault-proof-only
-    deployment refuses them at admission (`BridgeAdmissibleWith`
-    conjunct 11, plan AD.5), so they never reach its log, and the
-    contract refuses them before verifying any opening.
   * **A failing precondition is a no-op, not a revert.**  Every
     derivation EVALUATES its law's precondition and returns the
     pre-values when it fails, so the fold lands on the unchanged
@@ -4848,10 +4591,7 @@ weaker because:
 
 **In force.**  L1 adjudicates every step (§15B.2), the bridge pays only
 against roots the claim chain has settled (§15D.5), and no contract has an
-adjudicator any more.  The bulk pair, `distributeOthers` and
-`proportionalDilute`, is not fault-proof-adjudicable
-(`FaultProofAdjudicable` is false on exactly those two): every deployment
-the binary runs refuses them at admission.
+adjudicator any more.
 
 ### 15B.8 The tree and the step verifier
 
@@ -4878,9 +4618,9 @@ the binary runs refuses them at admission.
     refusals** (`FaultProof/Terminate.lean`).  Whoever built the bundle,
     if the verifier accepts it against the true pre-state root then the
     root it returns is that of `stepFunction`
-    (`verifierPostRootMulti_sound`); the honest bundle for an
-    adjudicable step is accepted (`verifierPostRootMulti_complete`); and
-    a refusal means the action is not adjudicable or the bundle does not
+    (`verifierPostRootMulti_sound`); the honest bundle for a
+    step is accepted (`verifierPostRootMulti_complete`); and
+    a refusal means that the bundle does not
     open the step's cells against the pre-state root
     (`verifierPostRootMulti_eq_none_iff`).  The hypotheses are collision
     resistance on the strings involved and the state's canonical bounds;
@@ -5169,15 +4909,10 @@ the existing pins (see `LegalKernel/Encoding/Action.lean` and
 ```
 -- Action constructors (frozen indices 0..42)
 Action.transfer            := 0
-Action.mint                := 1
-Action.burn                := 2
-Action.freezeResource      := 3
+-- 1 to 3 (mint, burn, freezeResource) are RETIRED; never reuse.
 Action.replaceKey          := 4
-Action.reward              := 5
-Action.distributeOthers    := 6
-Action.proportionalDilute  := 7
--- 8 to 11 (§8.4) and 12 (the bridge's key registration) are RETIRED;
--- never reuse.
+-- 5 to 7 (reward and the two bulk laws), 8 to 11 (§8.4) and 12 (the
+-- bridge's key registration) are RETIRED; never reuse.
 Action.deposit             := 13  -- Workstream E-C (bridge L1 → L2)
 Action.withdraw            := 14  -- Workstream E-C (bridge L2 → L1)
 Action.declareLocalPolicy  := 15  -- Workstream LP
@@ -5202,8 +4937,7 @@ Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
 Event.identityRevoked      := 3
 Event.timeRecorded         := 4
--- 5 to 7 are RETIRED (§8.4); never reuse.
-Event.rewardIssued         := 8  -- Phase-6 incentive amendment
+-- 5 to 8 are RETIRED (§8.4); never reuse.
 Event.withdrawalRequested  := 9  -- Workstream E-C
 Event.depositCredited      := 10 -- Workstream E-C
 Event.localPolicyDeclared  := 11 -- Workstream LP
@@ -5342,9 +5076,9 @@ per-step theorems suffice for the current acceptance test).
 **Classification typeclasses.**  The `deposit` law ships
 `deposit_isMonotonic` (positive witness for `IsMonotonic`) and
 `deposit_not_conservative` (negative witness — the law adds
-supply on each invocation, like `mint`).  The `withdraw` law
+supply on each invocation).  The `withdraw` law
 ships `withdraw_not_monotonic` (negative — the law removes
-supply, like `burn`) and `withdraw_not_conservative` (same).
+supply) and `withdraw_not_conservative` (same).
 Deployments that want strict-supply-non-decrease can refuse the
 `withdraw` law at the `MonotonicLawSet` elaboration boundary;
 the negative witnesses make the firewall sound (no silent
@@ -5607,7 +5341,7 @@ sides on every PR.
   * **Merged walk** (`smt_multi_proof.json`) — probes that open mixes
     of present and absent cells, their roots before and after a write,
     and forged proofs that both sides refuse.
-  * **Step VM** (`step_vm.json`) — for every adjudicable action kind, a
+  * **Step VM** (`step_vm.json`) — for every action kind, a
     step's cells, its proof, its pre- and post-root; and the write sets
     and derived values of every live kind.
   * **Actions root** (`actions_root.json`) and **batch chain**
@@ -6251,6 +5985,7 @@ one-line summary, and a link to the amending discussion.
 | 1.80     | 2026-12-28 | **The Lex language is deleted, and an encoding is written once.**  No law of the ledger was written in Lex, nothing compared what a Lex law claimed with what it did, and it saw balances only.  Laws stay in Lean.  The encodings of rooms, swaps and deals are codecs (`LegalKernel/Encoding/Codec.lean`): one description gives the encoder, the decoder, the round trip, injectivity and the length bound.  No byte, root or L1 contract changes. |
 | 1.81     | 2026-12-28 | **The ledger says in English what it asks of an action** (unit LI.7 of the remediation plan).  Every check of an action has a name, the values it compares and one sentence, and `question_right` proves that the answer to "would this run now?" is what then happens (§15D.7).  The host's event listener and the gateway's `POST /v1/actions/check` pass the question on.  No law, byte, root or L1 contract changes. |
 | 1.82     | 2026-12-28 | **Nobody can choose a jury** (unit JL.6a of the remediation plan; `docs/planning/jury_design.md` section 12).  Who may judge a deal is fixed when it is opened (`jury_fixed_at_opening`), a place is one juror's for good, and the number that draws is that of one fixed L1 block, which the inbox checks by its header (`draw_from_fixed_block`).  Fifteen jurors decide an appeal, the jurors drawn first have seven days, and a deal ends within 24 days of its last turn.  A pool has one resource, and no limit on its open deals.  The inbox keeps 176 periods (§8.13). |
+| 1.83     | 2027-01-01 | **Six action kinds that nobody could use are deleted** (unit GL.9g of the remediation plan).  `mint`, `burn`, `reward`, `distributeOthers` and `proportionalDilute` changed the supply of an asset that L1 backs, so every deployment refused them, and `freezeResource` did nothing.  Tags 1, 2, 3, 5, 6 and 7, and event tag 8, are permanent holes.  Every action can now be run again on L1 and none creates or destroys bridged supply, so the policy table loses its `faultProofOnly` flag and fourteen main theorems lose a condition; what they conclude is unchanged.  The table's bytes change, and with them its hash. |
 
 ---
 
@@ -6341,7 +6076,7 @@ section reference.
 | `balancesBounded_of_runtimeReachable` | 8.7   | every balance the runtime reaches stays under the amount head | proved (KR.5) |
 | `deposit_always_applies`            | 7.4     | a deposit the bridge took is credited at its place in the action list | proved (AD.3) |
 | `only_recorded_deposits_credited`   | 7.4     | every credit in the books is a deposit L1 recorded, as recorded | proved (AD.3) |
-| `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace under `BridgeBackedPolicy` | proved (CB.3) |
+| `chain_conserves`                   | 15D     | withdrawn + supply = deposited at every bridged resource, over every runtime trace | proved (CB.3) |
 | `chain_solvent`                     | 15D     | withdrawn ≤ deposited at every bridged resource after any log | proved (CB.4) |
 | `chain_accounting_equation`         | 15D     | deposited = withdrawn + escrow at every bridged resource after any log | proved (CB.4) |
 | `pool_covers_unspent_budget`        | 15E.5   | the gas pool holds one gwei for every unspent budget unit, over every runtime trace | proved (SQ.6) |
