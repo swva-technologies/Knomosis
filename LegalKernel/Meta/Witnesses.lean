@@ -475,12 +475,12 @@ theorem queued_acts_only_as_caller_witness : witness_type% Inbox.queued_acts_onl
 /-! ## SQ.1: the action list -/
 
 /-- The bridge is address 1, and every draw gives the first place. -/
-def listWitnessRules : Runtime.InboxRules := ⟨⟨1, by decide⟩, fun _ _ _ => 0, id, fun _ => false⟩
+def listWitnessRules : Runtime.InboxRules := ⟨⟨1, by decide⟩, fun _ _ => 0, id, fun _ => false⟩
 
 /-- Address 20 takes a seat, somebody draws for period 2, and turn 120 gets
     an action, a deposit, a relayed batch and a posting. -/
 def listWitnessCalls : List Runtime.L1Call :=
-  [⟨⟨20, by decide⟩, 10, 10 ^ 9, 1, .seat (.enter 0)⟩,
+  [⟨⟨20, by decide⟩, 10, 10 ^ 9, 1, .seat .enter⟩,
     ⟨⟨9, by decide⟩, 2200, 10 ^ 9, 1, .draw⟩,
     ⟨⟨11, by decide⟩, 3530, 10 ^ 9, 1, .queue .revokeLocalPolicy 200⟩,
     ⟨⟨1, by decide⟩, 3531, 10 ^ 9, 1, .deposit ⟨12, by decide⟩ 0 7 0 0⟩,
@@ -544,13 +544,18 @@ theorem poster_pay_le_cost_plus_margin_witness :
     witness_type% Runtime.L1Inbox.poster_pay_le_cost_plus_margin :=
   ⟨listWitnessRules, listWitnessCalls, trivial⟩
 
-/-- A seat taken, one given up and one slashed, all in the period of the
-    draw. -/
+/-- One seat, and then another is taken, the first given up and slashed. -/
 @[witness_for holder_fixed]
 theorem holder_fixed_witness : witness_type% holder_fixed :=
-  ⟨fun _ _ _ => 0, 5, 120,
-    [(⟨21, by decide⟩, 1, .enter 1), (⟨20, by decide⟩, 1, .leave 0), (⟨9, by decide⟩, 2, .slash 0)],
-    by decide, [⟨2, ⟨20, by decide⟩, 2, none, false⟩], trivial⟩
+  ⟨fun _ _ => 0, 5, 120, [(⟨20, by decide⟩, 0, .enter)],
+    [(⟨21, by decide⟩, 1, .enter), (⟨20, by decide⟩, 1, .leave 0), (⟨9, by decide⟩, 2, .slash 0)],
+    by decide, trivial⟩
+
+/-- Three seats, of which the first has left by the period asked about. -/
+@[witness_for draw_has_no_empty_place]
+theorem draw_has_no_empty_place_witness : witness_type% draw_has_no_empty_place :=
+  ⟨[(⟨20, by decide⟩, 0, .enter), (⟨21, by decide⟩, 0, .enter), (⟨22, by decide⟩, 0, .enter),
+    (⟨20, by decide⟩, 1, .leave 0)], 3, trivial⟩
 
 /-- Actor `7` revokes its policy through the inbox, with no budget. -/
 theorem queuedWitness_runs : ∃ es', Runtime.runtimeStep binaryCfg

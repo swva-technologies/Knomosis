@@ -39,7 +39,7 @@ def bridge : EthAddress := InboxQueue.address 9
 /-- Nothing is posted here.  A block's randomness has more bits than L1
     keeps for a draw. -/
 def rules : InboxRules :=
-  ⟨bridge, fun _ _ _ => 0, fun block => (block + 1) * (2 ^ 250 / 10 ^ 7 + 1), fun _ => false⟩
+  ⟨bridge, fun _ _ => 0, fun block => (block + 1) * (2 ^ 250 / 10 ^ 7 + 1), fun _ => false⟩
 
 /-- A call after the one in `block`. -/
 def genCall (block : Nat) : Gen L1Call := do

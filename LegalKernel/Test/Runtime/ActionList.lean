@@ -36,10 +36,10 @@ open LegalKernel.Test
 def address (n : Nat) : EthAddress :=
   ⟨n % ethAddressBound, Nat.mod_lt _ (by unfold ethAddressBound; exact Nat.two_pow_pos 160)⟩
 
-/-- The bridge is address 1, and a try looks one place further.  Block 2100,
+/-- The bridge is address 1, and turns go around.  Block 2100,
     which draws for period 2, has the randomness 5. -/
 def rules : InboxRules :=
-  ⟨address 1, fun random turn i => random + turn + i, (· / 420), (· = 125)⟩
+  ⟨address 1, fun random turn => random + turn, (· / 420), (· = 125)⟩
 
 /-- A call of address `n`. -/
 def call (n block : Nat) (msg : L1Msg) : L1Call := ⟨address n, block, 10 ^ 9, 1, msg⟩
@@ -50,7 +50,7 @@ def blank (n : Nat) : List Stream := List.replicate n [0]
 /-- Addresses 20 and 21 take a seat in period 0, and period 2 is drawn for
     in period 1.  Turn 120 is address 21's, turn 121 address 20's. -/
 def seated : List L1Call :=
-  [call 20 10 (.seat (.enter 0)), call 21 20 (.seat (.enter 1)), call 9 2200 .draw]
+  [call 20 10 (.seat .enter), call 21 20 (.seat .enter), call 9 2200 .draw]
 
 /-- An action and a deposit for turn 120, which its holder posts. -/
 def filled : List L1Call :=
@@ -208,23 +208,25 @@ def seats : TestCase := {
     let after (calls : List L1Call) : List (Option Nat) :=
       [120, 121, 122].map (holderAfter (seated ++ calls))
     assertEq [some 21, some 20, some 21] (after []) "in turn"
-    assertEq (after []) (after [call 22 2250 (.seat (.enter 2))]) "a seat taken too late"
+    assertEq (after []) (after [call 22 2250 (.seat .enter)]) "a seat taken too late"
     assertEq (after []) (after [call 21 2250 (.seat (.leave 1))]) "one given up"
     assertEq (after []) (after [call 9 2300 .draw]) "a second draw"
-    assertEq (after []) (after [call 22 2250 (.seat (.enter 7))]) "a place past the end"
     assertEq [none, some 20, none] (after [call 9 3500 (.seat (.slash 1))]) "one slashed"
-    -- Address 21 leaves in period 1, so it is drawn in period 2 and not in 3.
-    let left := [call 21 2250 (.seat (.leave 1)), call 9 4000 .draw]
-    assertEq (List.replicate 3 (some 20))
-      ([180, 181, 182].map (holderAfter (seated ++ left))) "a vacant place is passed over"
-    -- Its place is free a week after period 2, its last, for the draw of
-    -- period 33.
-    let taken (block : Nat) := left ++ [call 22 block (.seat (.enter 1)), call 9 58000 .draw]
-    let place (block : Nat) : Option Nat :=
-      (L1Inbox.ofCalls rules (seated ++ taken block)).seats[1]?.map (·.owner.val)
-    assertEq (some 21, some 22) (place 55799, place 55800) "whose place it is"
-    assertEq [some 22, some 20]
-      ([1980, 1981].map (holderAfter (seated ++ taken 55800))) "it is drawn again"
+    -- Three seats, of which the first leaves in period 1: it is drawn in
+    -- period 2 and not in 3, where the last seat has its place.
+    let three := [call 20 10 (.seat .enter), call 21 20 (.seat .enter), call 22 30 (.seat .enter),
+      call 20 2250 (.seat (.leave 0)), call 20 2260 (.seat (.leave 0)), call 9 2300 .draw,
+      call 9 4000 .draw]
+    assertEq [some 22, some 20, some 21] ([120, 121, 122].map (holderAfter three)) "its last period"
+    assertEq [some 22, some 21, some 22] ([181, 182, 183].map (holderAfter three)) "its place is taken"
+    let seatsAfter (calls : List L1Call) := (L1Inbox.ofCalls rules (three ++ calls)).seats
+    assertEq [[0, 1, 2], [2, 1]] ([2, 3].map (seatsAfter []).drawn) "the lists"
+    assertEq [2] ((seatsAfter [call 21 4100 (.seat (.leave 1))]).drawn 4) "the last one leaves"
+    assertEq [2, 1, 3] ((seatsAfter [call 23 4100 (.seat .enter)]).drawn 4) "a new one"
+    -- A bond is given back a week after the seat's last period, once.
+    let gone (block id : Nat) := ((seatsAfter [call 9 block (.seat (.release id))]).seats.map (·.gone))
+    assertEq (gone 55799 0, gone 55800 0, gone 55800 1)
+      ([false, false, false], [true, false, false], [false, false, false]) "whose bond is free"
 }
 
 /-- When a draw is taken, and what it is. -/

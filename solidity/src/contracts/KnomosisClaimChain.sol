@@ -201,7 +201,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         // What the refund leaves stays here, and nobody can take it out.
         delete bonds[bond];
         emit BondBurned(bond);
-        Refund.pay(before, BOND, REFUTATION_BYTES);
+        Refund.pay(before, 0, BOND, REFUTATION_BYTES);
     }
 
     // ---------------------------------------------------------------- Bonds

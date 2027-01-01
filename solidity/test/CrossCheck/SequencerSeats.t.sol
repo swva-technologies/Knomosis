@@ -15,21 +15,21 @@ import {CrossCheckFramework} from "./Framework.t.sol";
 contract SlashableSeats is KnomosisSequencerBond {
     constructor(KnomosisInbox inbox) KnomosisSequencerBond(inbox, IActionSource(address(0))) {}
 
-    function slashAt(uint256 place) external {
-        _slash(place);
+    function slashAt(uint256 id) external {
+        _slash(id);
     }
 }
 
 /// @title SequencerSeatsCrossCheck
-/// @notice Holds the seats of `KnomosisSequencerBond` to Lean's `changeSeats`
-///         and `holder` over the calls that
+/// @notice Holds the seats of `KnomosisSequencerBond` to Lean's
+///         `SeatList.call` and `SeatList.holder` over the calls that
 ///         `LegalKernel.Test.Bridge.CrossCheck.SequencerSeats` writes: the
 ///         same calls are taken, and the same seat is drawn after each.
 contract SequencerSeatsCrossCheck is CrossCheckFramework {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/sequencer_seats.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-sequencer/seats/v1";
+    string internal constant IDENTIFIER = "knomosis-sequencer/seats/v2";
 
     uint256 internal constant ROW = 14;
 
@@ -74,23 +74,20 @@ contract SequencerSeatsCrossCheck is CrossCheckFramework {
     function _call(bytes memory rows, uint256 pos) internal {
         address caller = vm.addr(_read(rows, pos, 1));
         uint256 kind = _read(rows, pos + 4, 1);
-        uint256 place = _read(rows, pos + 5, 2);
+        uint256 id = _read(rows, pos + 5, 2);
         bool taken = _read(rows, pos + 7, 1) == 1;
-        if (kind == 2) {
-            seats.slashAt(place);
+        if (kind == 0) {
+            hoax(caller, 4 ether);
+            seats.enter{value: 4 ether}();
         } else if (kind == 1) {
             if (!taken) vm.expectRevert(KnomosisSequencerBond.NotYourSeat.selector);
             vm.prank(caller);
-            seats.giveUp(place);
+            seats.giveUp(id);
+        } else if (kind == 2) {
+            seats.slashAt(id);
         } else {
-            // The model frees a place by itself when its time has come.
-            if (place < seats.places()) {
-                if (!taken) vm.expectRevert(KnomosisSequencerBond.BondNotFree.selector);
-                seats.release(place);
-            }
-            hoax(caller, 4 ether);
-            if (!taken) vm.expectRevert(KnomosisSequencerBond.PlaceTaken.selector);
-            seats.enter{value: 4 ether}(place);
+            if (!taken) vm.expectRevert(KnomosisSequencerBond.BondNotFree.selector);
+            seats.release(id);
         }
     }
 }

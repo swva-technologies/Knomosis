@@ -91,7 +91,7 @@ structure World where
 def World.start (genesis : ExtendedState) : World :=
   let root := rootNumber genesis
   { genesis, chain := init root, periods := 0, state := genesis, root, ran := []
-    inbox := { seats := sequencers.map fun owner => ⟨0, owner, 0, none, false⟩ } }
+    inbox := { seats := ⟨sequencers.map fun owner => ⟨owner, none, false⟩, fun _ => [0, 1]⟩ } }
 
 namespace World
 
@@ -99,7 +99,7 @@ variable (w : World)
 
 /-- The two seats take turns, from the one that the draw says. -/
 def rules : InboxRules :=
-  ⟨bridge, fun random turn _ => random + turn, fun block => block * 7919 % 1009 + 1, w.chain.paused⟩
+  ⟨bridge, fun random turn => random + turn, fun block => block * 7919 % 1009 + 1, w.chain.paused⟩
 
 /-- What the slots of a segment do. -/
 def entries (s : SegmentId) : List (Nat × ListEntry) :=

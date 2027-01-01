@@ -380,7 +380,7 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
         vm.deal(carol, 1 ether);
         vm.prank(carol);
         chain.refute(k, _seg(0, 0), "", post, "");
-        assertRefunded(carol.balance - 1 ether, 100 gwei);
+        assertRefunded(carol.balance - 1 ether, 100 gwei, 0);
         assertEq(address(chain).balance + carol.balance, BOND + 1 ether, "the rest stays");
     }
 

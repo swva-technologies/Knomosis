@@ -112,8 +112,8 @@ structure Posting where
 structure InboxRules where
   /-- The bridge contract. -/
   bridge : EthAddress
-  /-- The hash that draws: of the randomness, the turn and the try. -/
-  pick : Nat → Nat → Nat → Nat
+  /-- The hash that draws: of the randomness and the turn. -/
+  pick : Nat → Nat → Nat
   /-- L1's randomness in each of its blocks, which the block's header shows. -/
   random : Nat → Nat
   /-- The turns that take no posting, because the ledger's oldest open
@@ -133,7 +133,7 @@ structure L1Inbox where
   /-- The randomness of the periods drawn for. -/
   draws : List (Nat × Nat) := []
   /-- The seats. -/
-  seats : List Seat := []
+  seats : SeatList := {}
 
 namespace L1Inbox
 
@@ -203,7 +203,7 @@ instance (R : InboxRules) (s : L1Inbox) (c : L1Call) (slots : List Stream) (late
 
 /-- Who may post in a turn: nobody, if its period was not drawn for. -/
 def holderOf (R : InboxRules) (s : L1Inbox) (turn : Nat) : Option EthAddress :=
-  (s.draws.lookup (turn / periodTurns)).bind fun random => holder R.pick s.seats random turn
+  (s.draws.lookup (turn / periodTurns)).bind fun random => s.seats.holder R.pick random turn
 
 /-- Does the inbox take a posting? -/
 def takesPosting (R : InboxRules) (s : L1Inbox) (c : L1Call) (turn : Nat)
@@ -258,7 +258,7 @@ def step (R : InboxRules) (s : L1Inbox) (c : L1Call) : L1Inbox :=
       { s with postings := s.postingOf c turn slots :: s.postings }
     else s
   | .draw => s.drawn R c
-  | .seat change => { s with seats := changeSeats s.seats c.caller (periodAt c.block) change }
+  | .seat change => { s with seats := s.seats.call c.caller (periodAt c.block) change }
 
 /-- The inbox after `calls`, the oldest first. -/
 def ofCalls (R : InboxRules) (calls : List L1Call) : L1Inbox := calls.foldl (step R) {}
