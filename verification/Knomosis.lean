@@ -8,7 +8,6 @@
 -/
 
 import Knomosis.Axioms
-import Knomosis.Blob.Bytes
 import Knomosis.Contract
 import Knomosis.StepVMRoot.Honest
 

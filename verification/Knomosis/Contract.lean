@@ -6,7 +6,6 @@
   This is free software, and you are welcome to redistribute it
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
-import Knomosis.Evm.Told
 import Knomosis.StepLaws.Bytes
 import Knomosis.StepLaws.Law
 import Knomosis.StepLaws.SwapLaw
@@ -27,8 +26,7 @@ open Jaune Blanc.Lift Knomosis.Evm StepVMRoot LegalKernel LegalKernel.FaultProof
 variable {T : Frame.Run.Node} {ctx : CallContext} {st : LedgerAction} {position : Nat} {queued relayed : Bool}
 
 /-- The step contract's storage, as its constructor left it: the laws' contract's address, in slot 0. -/
-def storing (ctx : CallContext) (laws : U256) : Env :=
-  { ctx with slots := fun k => if k = Nat.toU256 0 then some laws else none }
+def storing (ctx : CallContext) (laws : U256) : Env := ⟨ctx, fun k => if k = Nat.toU256 0 then some laws else none⟩
 
 /-- The address in a word. -/
 def lawsAddress (laws : U256) : U256 := (Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws
@@ -47,6 +45,11 @@ structure LawsInPlace (T : Frame.Run.Node) (ctx : CallContext) (laws : U256) : P
   ran : ∀ input c, Called T ctx (lawsAddress laws) input c → c.ran.isSome
   /-- It ends by itself. -/
   ends : ∀ input c, Called T ctx (lawsAddress laws) input c → ∀ e sg tr, c.result ≠ .ok (.halt e sg tr)
+
+/-- What a run of the step contract was told: a call that it made returned `out`, or failed. -/
+def Told (T : Frame.Run.Node) (ctx : CallContext) (target : U256) (input : Bytes) : Option Bytes → Prop
+  | some out => Evm.Asked T ctx target input out
+  | none => Unanswered T ctx target input
 
 /-- The cells of a step with a law of its own are those that admission reads. -/
 theorem law_cells {id : Nat} (hk : HasLaw (kindOf st.action)) : verifierCells st id = admissionCells st := by
@@ -203,23 +206,17 @@ theorem contract_correct {x : Frame.Running} {ex : Frame.Exit} {st : LedgerActio
     | .finished out _ => Correct x.context st position (.finished out)
     | .reverted out _ => Correct x.context st position (.reverted out)
     | .halted .. => False := by
-  have hw : ∀ op s s', StepIn ⟨x, .ok ex, t⟩ (storing x.context laws) s (.plain op) s' →
-      (storing x.context laws).Holds s.world op := by
-    intro op s s' h
-    cases op with
-    | sload =>
-      intro k v hv
-      unfold storing at hv
-      dsimp only at hv
-      split at hv
-      · next e => rw [e, ← Option.some.inj hv]; exact L.stored s s' h
-      · exact nomatch hv
-    | extcodecopy => exact fun _ _ h => nomatch h
-    | _ => trivial
+  have hw : ∀ s s', StepIn ⟨x, .ok ex, t⟩ (storing x.context laws) s (.plain .sload) s' → (storing x.context laws).Holds s.world := by
+    intro s s' h k v hv
+    unfold storing at hv
+    dsimp only at hv
+    split at hv
+    · next e => rw [e, ← Option.some.inj hv]; exact L.stored s s' h
+    · exact nomatch hv
   have hword : lawsWord (storing x.context laws) = laws := rfl
-  obtain ⟨r, hr, hs⟩ := of_program (ctx := storing x.context laws) hcode hpc hstack hmem hstops t rfl rfl hw
+  obtain ⟨r, hr, hs⟩ := of_program (ctx := storing x.context laws) hcode hpc hstack hmem hstops t rfl hw
     (contract_enter hl hsel P N rfl fun _ ht hs hlen V _ => hword ▸ laws_answer L hl P N D ht hs hlen)
-  obtain ⟨r, hr, hq⟩ := settled_sound hstops rfl hw (fun _ _ _ h => h) (fun _ _ h => h) hr hs
+  obtain ⟨r, hr, hq⟩ := settled_sound hstops hw hr (fun _ _ _ h => h) (fun _ _ h => h) hs
   cases r with
   | finished out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)
   | reverted out => cases ex <;> first | exact hr.elim | (cases hr; exact hq)

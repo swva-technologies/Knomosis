@@ -205,20 +205,14 @@ theorem ReadsOnly.to {k k' len signer : Nat} {cs cs' : List Raw} (h : ReadsOnly 
 attribute [local irreducible] Writes in
 /-- **The contract writes the cells the action does.** -/
 theorem writes_of {a : Action} {signer : ActorId} {id : Nat} (h : ReadyToWrite ctx m f d (fieldsOf a) signer.toNat)
-    (ha : FaultProofAdjudicable a = true) (hw : InWords a) :
+    (hw : InWords a) :
     Writes ctx m f d (fieldsOf a).length signer.toNat poster id.toU256 (kindOf a)
       (none :: (tailCells a signer id).map fun t => some (rawOf t)) := by
   have hs := signer.toNat_lt
   cases a with
   | transfer r x y v =>
     exact Writes.to (transfer_writes h (by has) (by has) (by has) (by long) r.toNat_lt x.toNat_lt y.toNat_lt) rfl rfl
-  | mint r x v => exact Writes.to (mint_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by long)) rfl rfl
-  | burn r x v => exact Writes.to (burn_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by long)) rfl rfl
-  | freezeResource r => exact Writes.to (freeze_writes h) rfl rfl
   | replaceKey x k => exact Writes.to (replaceKey_writes h (by has) x.toNat_lt (by long)) rfl rfl
-  | reward r x v => exact Writes.to (reward_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by long)) rfl rfl
-  | distributeOthers => exact nomatch ha
-  | proportionalDilute => exact nomatch ha
   | deposit r x v dep => exact Writes.to (deposit_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by has) hw.2.2.2 (by long)) rfl rfl
   | withdraw r x v rcp fee => exact Writes.to (withdraw_writes h (by has) r.toNat_lt (by has) x.toNat_lt (by long)) rfl rfl
   | declareLocalPolicy p => exact Writes.to (declarePolicy_writes h) rfl rfl
@@ -329,11 +323,9 @@ theorem writes_of {a : Action} {signer : ActorId} {id : Nat} (h : ReadyToWrite c
 attribute [local irreducible] ReadsOnly in
 /-- **It reads the cells the action does**, besides those. -/
 theorem reads_of {a : Action} {signer : ActorId} (h : ReadyToWrite ctx m f d (fieldsOf a) signer.toNat)
-    (ha : FaultProofAdjudicable a = true) (hw : InWords a) :
+    (hw : InWords a) :
     ReadsOnly ctx m f d (fieldsOf a).length signer.toNat (kindOf a) ((a.readCells signer).map rawOf) := by
   cases a with
-  | distributeOthers => exact nomatch ha
-  | proportionalDilute => exact nomatch ha
   | topUpActionBudget x u => exact (topUp_reads h (by has) x.toNat_lt (by long)).to rfl rfl
   | swap a =>
     cases a with
@@ -372,12 +364,8 @@ theorem reads_of {a : Action} {signer : ActorId} (h : ReadyToWrite ctx m f d (fi
       rw [halves i.toNat_lt] at this
       exact this.to rfl rfl
     | close => exact (plain_reads h (k := 42) (by decide)).to rfl rfl
-  | freezeResource => exact (plain_reads h (k := 3) (by decide)).to rfl rfl
   | transfer => exact (plain_reads h (k := 0) (by decide)).to rfl rfl
-  | mint => exact (plain_reads h (k := 1) (by decide)).to rfl rfl
-  | burn => exact (plain_reads h (k := 2) (by decide)).to rfl rfl
   | replaceKey => exact (plain_reads h (k := 4) (by decide)).to rfl rfl
-  | reward => exact (plain_reads h (k := 5) (by decide)).to rfl rfl
   | deposit => exact (plain_reads h (k := 13) (by decide)).to rfl rfl
   | withdraw => exact (plain_reads h (k := 14) (by decide)).to rfl rfl
   | declareLocalPolicy => exact (plain_reads h (k := 15) (by decide)).to rfl rfl
@@ -391,12 +379,10 @@ theorem reads_of {a : Action} {signer : ActorId} (h : ReadyToWrite ctx m f d (fi
 def buyerOf (a : Action) : ActorId := ((budgetCredit a).map Prod.fst).getD 0
 
 /-- **The contract finds what the action buys.** -/
-theorem buys_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (ha : FaultProofAdjudicable a = true) (hw : InWords a) :
+theorem buys_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (hw : InWords a) :
     Buys ctx (kindOf a) d (fieldsOf a).length (buyerOf a).toNat (budgetCreditTotal a) := by
   intro Q M ret s
   cases a with
-  | distributeOthers => exact nomatch ha
-  | proportionalDilute => exact nomatch ha
   | depositWithFee x u p dep q =>
     exact credit_deposit h (by has) x.toNat_lt (by has) hw.2.1 (by has) hw.2.2.2
   | topUpActionBudget x u => exact credit_topUp h (by has) x.toNat_lt (by has) hw.2
@@ -406,11 +392,9 @@ theorem buys_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (ha : FaultProofAd
   | _ => exact credit_none (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
 
 /-- **And what it sells.** -/
-theorem sells_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (ha : FaultProofAdjudicable a = true) (hw : InWords a) :
+theorem sells_of {a : Action} (h : BytesIn ctx d (fieldsOf a)) (hw : InWords a) :
     Sells ctx (kindOf a) d (fieldsOf a).length (budgetSold a) := by
   cases a with
-  | distributeOthers => exact nomatch ha
-  | proportionalDilute => exact nomatch ha
   | sellBudget u => exact .inr ⟨rfl, hw, field8_0 h (by has) hw⟩
   | room a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩
   | swap a => cases a <;> exact .inl ⟨of_decide_eq_true rfl, rfl⟩

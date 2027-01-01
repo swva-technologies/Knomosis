@@ -55,24 +55,6 @@ theorem transfer_plan {r : ResourceId} {a b : ActorId} {v x y : Nat} {same : Pro
       · rw [ite_eq_right fun h => c ⟨h.1, h.2.1⟩, ite_eq_right c]
   exact ⟨_, key, deriveTransferBalances_alias_consistent read r a b v _ key, fun e he => he⟩
 
-/-- A credit. -/
-theorem credit_plan {r : ResourceId} {a : ActorId} {v x : Nat} (hx : read r a = some x) :
-    Planning (deriveCreditBalance read r a v) [((r, a), (credited x v).2)] := by
-  have key : deriveCreditBalance read r a v = some [((r, a), (credited x v).2)] := by
-    unfold deriveCreditBalance credited
-    rw [hx, show Laws.maxAmount = 2 ^ 256 by decide +kernel]
-    dsimp only; split <;> simp_all
-  exact ⟨_, key, deriveCreditBalance_alias_consistent read r a v _ key, fun e he => he⟩
-
-/-- A debit. -/
-theorem debit_plan {r : ResourceId} {a : ActorId} {v x : Nat} (hx : read r a = some x) :
-    Planning (deriveBurnBalance read r a v) [((r, a), (debited x v).2)] := by
-  have key : deriveBurnBalance read r a v = some [((r, a), (debited x v).2)] := by
-    unfold deriveBurnBalance debited
-    rw [hx]
-    dsimp only; split <;> simp_all
-  exact ⟨_, key, deriveBurnBalance_alias_consistent read r a v _ key, fun e he => he⟩
-
 /-- A withdrawal's. -/
 theorem withdraw_plan {r : ResourceId} {a : ActorId} {v x : Nat} (hx : read r a = some x) :
     Planning (deriveWithdrawBalance read r a v) [((r, a), (debited x v).2)] := by
@@ -135,7 +117,7 @@ theorem fee_plan {a : ActorId} {u p q x y z : Nat} (hx : read 0 a = some x) (hy 
 
 /-- An action that is no deal's: the contract's balances are the plan's. -/
 theorem moved_plan {a : Action} {signer : ActorId} {id : Nat} {x y z : Nat} {b : Nat → Nat}
-    (ha : FaultProofAdjudicable a = true) (hd : ∀ d, a ≠ .deal d)
+    (hd : ∀ d, a ≠ .deal d)
     (b0 : x < 2 ^ 256)
     (h0 : ∀ r u, (tailCells a signer id)[0]? = some (.balance r u) → read r u = some x)
     (h1 : ∀ r u, (tailCells a signer id)[1]? = some (.balance r u) → read r u = some y)
@@ -189,12 +171,7 @@ theorem moved_plan {a : Action} {signer : ActorId} {id : Nat} {x y z : Nat} {b :
     · exact absurd e (e1 _ _)
     · exact absurd e (e2 _ _)
   cases a with
-  | distributeOthers => exact nomatch ha
-  | proportionalDilute => exact nomatch ha
   | transfer r p q v => exact two (same := p.toNat = q.toNat) UInt64.toNat_inj rfl rfl nofun rfl ⟨_, rfl⟩
-  | mint r p v => exact one rfl nofun nofun rfl credit_plan ⟨_, rfl⟩
-  | reward r p v => exact one rfl nofun nofun rfl credit_plan ⟨_, rfl⟩
-  | burn r p v => exact one rfl nofun nofun rfl debit_plan ⟨_, rfl⟩
   | withdraw r p v => exact one rfl nofun nofun rfl withdraw_plan ⟨_, rfl⟩
   | deposit r p v => exact one rfl nofun nofun rfl deposit_plan ⟨_, rfl⟩
   | topUpActionBudget x u =>
@@ -364,14 +341,14 @@ theorem paidOut_law {r : ResourceId} {payer : ActorId} {cs : Laws.Credits} {s : 
     exact (ite_eq_left hi).symm
 
 /-- **The contract's balances are the plan's.** -/
-theorem plan_of {a : Action} {signer : ActorId} {id : Nat} {b : Nat → Nat} (ha : FaultProofAdjudicable a = true)
+theorem plan_of {a : Action} {signer : ActorId} {id : Nat} {b : Nat → Nat}
     (b0 : b 0 < 2 ^ 256)
     (h : ∀ j < 4, ∀ r u, (tailCells a signer id)[j]? = some (.balance r u) → read r u = some (b j)) :
     ∃ plan, plannedBalances read a signer = some plan ∧ ∀ j < 4, ∀ r u,
       (tailCells a signer id)[j]? = some (.balance r u) →
         plannedBalanceAt plan r u = some ((newBalances a signer b).2 j) := by
   by_cases hd : ∀ d, a ≠ .deal d
-  · obtain ⟨plan, h1, h2⟩ := moved_plan (b := b) ha hd b0 (h 0 (by omega)) (h 1 (by omega)) (h 2 (by omega))
+  · obtain ⟨plan, h1, h2⟩ := moved_plan (b := b) hd b0 (h 0 (by omega)) (h 1 (by omega)) (h 2 (by omega))
     have e : newBalances a signer b = ((movedBalances a signer (b 0) (b 1) (b 2)).1, three (movedBalances a signer (b 0) (b 1) (b 2)).2 b) := by
       cases a <;> first | rfl | exact absurd rfl (hd _)
     refine ⟨plan, h1, fun j hj r u hc => ?_⟩

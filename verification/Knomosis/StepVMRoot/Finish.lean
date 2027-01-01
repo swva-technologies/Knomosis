@@ -41,7 +41,7 @@ def UsedUp (ctx : Env) {pf : U256} {W sib : Nat → U256} (R : Reads ctx pf W si
     R.sibsLen.toNat = taken W g
 
 /-- The place of an array's first item. -/
-abbrev firstFn : Nat := 135
+abbrev firstFn : Nat := 129
 
 /-- **An array's first item**, when there is one. -/
 theorem first_enter {m : Memory} {a n : Nat} {ret : U256} {s : List U256} (ha : a < 2 ^ 64)
@@ -56,7 +56,7 @@ theorem first_enter {m : Memory} {a n : Nat} {ret : U256} {s : List U256} (ha : 
     hne, not_false_eq_true, ite_true, Nat.toU256_add_toU256, Nat.add_comm 32 a]
 
 /-- The place of a byte of the call data. -/
-abbrev byteFn : Nat := 175
+abbrev byteFn : Nat := 165
 
 /-- **A byte's place**, when the bytes have one there. -/
 theorem byte_enter {m : Memory} {a i n : Nat} {ret : U256} {s : List U256} (hi : i < n)
@@ -68,10 +68,10 @@ theorem byte_enter {m : Memory} {a i n : Nat} {ret : U256} {s : List U256} (hi :
     Nat.toU256_add_toU256]
 
 /-- The part after the gap mask's checks. -/
-def Rest₂ (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_13e2_c33 q Q
+def Rest₂ (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1365_c31 q Q
 
 /-- That part, by its name. -/
-theorem at_rest {q : St} : Ends prog ctx t_13e2_c33 q Q ↔ Rest₂ ctx q Q := Iff.rfl
+theorem at_rest {q : St} : Ends prog ctx t_1365_c31 q Q ↔ Rest₂ ctx q Q := Iff.rfl
 
 /-- **The siblings' check**, the claimed root's, and the result. -/
 theorem rest_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
@@ -164,7 +164,7 @@ theorem finish_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
       rw [show R.maskLen = (k + 1).toU256 from eq_word (by rw [h1, hk]), hk, hat]
       steps [U256.eqCheck_eq_zero_iff, ne_eq, hne, not_true_eq_false, not_false_eq_true, ite_true,
         ite_false, word_pred, byte_enter (show k < k + 1 by omega) (show k + 1 < 2 ^ 256 by omega),
-        toNat_word (show a + k < 2 ^ 256 by omega), code 33, ↓at_rest,
+        toNat_word (show a + k < 2 ^ 256 by omega), code 31, ↓at_rest,
         toNat_word (show g % 8 < 2 ^ 256 by omega)]
       have hbyte : ((Bytes.toU256 (ctx.calldata.sliceD (a + k) 32 0) >>> 248 >>>
           (g % 8)).and (Nat.toU256 255) = 0) ↔

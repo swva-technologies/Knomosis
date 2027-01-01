@@ -236,18 +236,4 @@ theorem word_and_255 {g : Nat} (h : g < 2 ^ 256) :
   rw [U256.toNat_and, toNat_word h, toNat_word (by omega), show 0xff = 2 ^ 8 - 1 from rfl,
     Nat.and_two_pow_sub_one_eq_mod]
 
-/-- A number that fits `k` bits, as Solidity checks a multiplication by a power of two. -/
-theorem fits {x k : Nat} (hx : x < 2 ^ k) (hk : k < 256) :
-    x.toU256 - (x.toU256).and (Nat.toU256 1 <<< k - Nat.toU256 1) = 0 := by
-  have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
-  have h2 : 2 ^ k < 2 ^ 256 := Nat.pow_lt_pow_right (by decide) hk
-  have h : (x.toU256).and (Nat.toU256 1 <<< k - Nat.toU256 1) = x.toU256 := by
-    refine eq_word ?_
-    rw [word_shl (by omega), U256.toNat_and, U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq,
-      show (2 ^ 256 + 2 ^ k * 1 - 1) % 2 ^ 256 = 2 ^ k - 1 by omega, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt hx]
-  rw [h]
-  refine eq_word ?_
-  rw [U256.toNat_sub, Nat.lowBits_eq, toNat_word (by omega)]
-  exact show (2 ^ 256 + x - x) % 2 ^ 256 = 0 by omega
-
 end Knomosis.Evm

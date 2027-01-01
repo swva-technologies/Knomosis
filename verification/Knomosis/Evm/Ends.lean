@@ -28,19 +28,19 @@ open Jaune Blanc.Lift
 
 /-- `f` from `s` ends, in a way `Q` accepts. -/
 def Ends (fs : List SFunc) (ctx : Env) (f : SFunc) (s : St) (Q : Res → Prop) : Prop :=
-  ∃ n r, run fs ctx n f s = some r ∧ Q r
+  ∃ n r, run fs ctx none n f s = some r ∧ Q r
 
 variable {fs : List SFunc} {ctx : Env} {n : Nat} {f g : SFunc} {s : List U256} {m : Memory}
   {x y z d w : U256} {r : Res} {Q : Res → Prop}
 
 /-- More fuel changes no answer. -/
-theorem run_succ : ∀ {n f s r},
-    run fs ctx n f s = some r → run fs ctx (n + 1) f s = some r := by
+theorem run_succ : ∀ {n rd f s r},
+    run fs ctx rd n f s = some r → run fs ctx rd (n + 1) f s = some r := by
   intro n
   induction n with
-  | zero => intro f s r h; simp [run] at h
+  | zero => intro rd f s r h; simp [run] at h
   | succ n ih =>
-    intro f s r h
+    intro rd f s r h
     unfold run at h
     split at h
     all_goals try (simp at h; done)
@@ -71,8 +71,8 @@ theorem run_succ : ∀ {n f s r},
       cases q <;> first | exact h | exact ih h
 
 /-- More fuel changes no answer. -/
-theorem run_le {n k f s r} (h : run fs ctx n f s = some r) (hk : n ≤ k) :
-    run fs ctx k f s = some r := by
+theorem run_le {n k rd f s r} (h : run fs ctx rd n f s = some r) (hk : n ≤ k) :
+    run fs ctx rd k f s = some r := by
   induction hk with
   | refl => exact h
   | step _ ih => exact run_succ ih
@@ -82,7 +82,7 @@ theorem Ends.mono {Q' : Res → Prop} {s : St} (h : Ends fs ctx f s Q) (hq : ∀
     Ends fs ctx f s Q' := let ⟨n, r, h, hr⟩ := h; ⟨n, r, h, hq r hr⟩
 
 /-- One step of `run` is one step of `Ends`. -/
-theorem Ends.step {s s' : St} (h : ∀ n, run fs ctx (n + 1) f s = run fs ctx n g s') :
+theorem Ends.step {s s' : St} (h : ∀ n, run fs ctx none (n + 1) f s = run fs ctx none n g s') :
     Ends fs ctx f s Q ↔ Ends fs ctx g s' Q := by
   constructor
   · rintro ⟨n, r, hn, hr⟩
@@ -92,7 +92,7 @@ theorem Ends.step {s s' : St} (h : ∀ n, run fs ctx (n + 1) f s = run fs ctx n 
   · rintro ⟨n, r, hn, hr⟩; exact ⟨n + 1, r, (h n).trans hn, hr⟩
 
 /-- An instruction that ends the run ends it with its result. -/
-theorem Ends.fin {s : St} {q} (h : ∀ n, run fs ctx (n + 1) f s = some q) :
+theorem Ends.fin {s : St} {q} (h : ∀ n, run fs ctx none (n + 1) f s = some q) :
     Ends fs ctx f s Q ↔ Q q := by
   constructor
   · rintro ⟨n, r, hn, hr⟩
@@ -223,8 +223,6 @@ local macro "evm_rule" n:ident op:ident ":" "[" xs:ident,* "]" "=>" r:term : com
 
 evm_rule ends_add add: [x, y] => x + y
 evm_rule ends_mul mul: [x, y] => x * y
-evm_rule ends_addmod addmod: [x, y, z] => U256.addmod x y z
-evm_rule ends_mulmod mulmod: [x, y, z] => U256.mulmod x y z
 evm_rule ends_sub sub: [x, y] => x - y
 evm_rule ends_div div: [x, y] => x / y
 evm_rule ends_lt lt: [x, y] => U256.ltCheck x y
@@ -275,47 +273,10 @@ evm_rule ends_calldataload calldataload: [x] => Bytes.toU256 (ctx.calldata.slice
       Ends fs ctx f ⟨s, m.write x.toNat (ctx.calldata.sliceD y.toNat z.toNat 0)⟩ Q :=
   Ends.step fun _ => rfl
 
-/-- The byte that `MSTORE8` stores. -/
-def lowByte (w : U256) : UInt8 := w.2.2.toUInt8
-
-/-- `MSTORE8`. -/
-@[evm_step] theorem ends_mstore8 : Ends fs ctx (.next (.plain .mstore8) f) ⟨x :: y :: s, m⟩ Q ↔
-    Ends fs ctx f ⟨s, m.write x.toNat [lowByte y]⟩ Q := Ends.step fun _ => rfl
-
-/-- `CODECOPY`. -/
-@[evm_step] theorem ends_codecopy :
-    Ends fs ctx (.next (.plain .codecopy) f) ⟨x :: y :: z :: s, m⟩ Q ↔
-      Ends fs ctx f ⟨s, m.write x.toNat (ctx.code.sliceD y.toNat z.toNat 0)⟩ Q :=
-  Ends.step fun _ => rfl
-
-/-- `EXTCODECOPY` of a contract that is known. -/
-theorem ends_extcodecopy {c : ByteArray} (h : ctx.codes w = some c) :
-    Ends fs ctx (.next (.plain .extcodecopy) f) ⟨w :: x :: y :: z :: s, m⟩ Q ↔
-      Ends fs ctx f ⟨s, m.write x.toNat (c.sliceD y.toNat z.toNat 0)⟩ Q := Ends.step fun n => by
-  have : exec ctx (.plain .extcodecopy) ⟨w :: x :: y :: z :: s, m⟩ =
-    some ⟨s, m.write x.toNat (c.sliceD y.toNat z.toNat 0)⟩ := congrArg (Option.map _) h
-  simp only [run, asked, this, Option.bind_some]
-
-/-- `RETURNDATASIZE` after a call. -/
-@[evm_step] theorem ends_returndatasize {rd : Bytes} :
-    Ends fs (ctx.after rd) (.next (.plain .returndatasize) f) ⟨s, m⟩ Q ↔
-      Ends fs (ctx.after rd) f ⟨rd.length.toU256 :: s, m⟩ Q := Ends.step fun _ => rfl
-
-/-- `RETURNDATACOPY` of what there is. -/
-theorem ends_returndatacopy {rd : Bytes} (h : y.toNat + z.toNat ≤ rd.length) :
-    Ends fs (ctx.after rd) (.next (.plain .returndatacopy) f) ⟨x :: y :: z :: s, m⟩ Q ↔
-      Ends fs (ctx.after rd) f ⟨s, m.write x.toNat (rd.sliceD y.toNat z.toNat 0)⟩ Q := Ends.step fun n => by
-  have : exec (ctx.after rd) (.plain .returndatacopy) ⟨x :: y :: z :: s, m⟩ =
-      some ⟨s, m.write x.toNat (rd.sliceD y.toNat z.toNat 0)⟩ := by
-    change ((if rd.length < y.toNat + z.toNat then none
-      else some (m.write x.toNat (rd.sliceD y.toNat z.toNat 0), none)) : Option (Memory × Option U256)).map _ = _
-    rw [ite_eq_right (by omega)]; rfl
-  simp only [run, asked, this, Option.bind_some]
-
 /-- `SLOAD` of a slot that is known. -/
 theorem ends_sload (h : ctx.slots x = some y) : Ends fs ctx (.next (.plain .sload) f) ⟨x :: s, m⟩ Q ↔
     Ends fs ctx f ⟨y :: s, m⟩ Q := Ends.step fun n => by
-  have : exec ctx (.plain .sload) ⟨x :: s, m⟩ = some ⟨y :: s, m⟩ := congrArg (Option.map _) h
+  have : exec ctx none (.plain .sload) ⟨x :: s, m⟩ = some ⟨y :: s, m⟩ := congrArg (Option.map _) h
   simp only [run, asked, this, Option.bind_some]
 
 /-- `KECCAK256`. -/
@@ -397,14 +358,13 @@ exceptionally ends in a way that `Q` accepts, if the program does. -/
 theorem bytes_sound {code : ByteArray} {c : Cert} (hc : Cert.check code c = true)
     {x : Frame.Running} {ex : Frame.Exit} (hcode : x.context.code = code) (hpc : x.pc = 0)
     (hstops : Stops ex) (t : Frame.Run x (.exit (.ok ex))) (hx : x.context = ctx)
-    (hw : ∀ op s s', StepIn ⟨x, .ok ex, t⟩ ctx s (.plain op) s' → ctx.Holds s.world op)
-    (hn : ctx.answer = none)
+    (hw : ∀ s s', StepIn ⟨x, .ok ex, t⟩ ctx s (.plain .sload) s' → ctx.Holds s.world)
     (h : Enter c.prog ctx 0 (.of x.state) Q) :
     ∃ r : Res, r.Of (StepIn ⟨x, .ok ex, t⟩) c.prog ctx (.halted ex) ∧ Q r := by
   obtain ⟨f, hf, n, r, hr, hq⟩ := h
   obtain ⟨g, hg, hrun⟩ := lift_sound_located_checked hc hcode hpc hstops t
   cases hf.symm.trans hg
   rw [hx] at hrun
-  exact ⟨r, (run_sound StepIn.run hw hrun hstops (hn ▸ .none) hr).1, hq⟩
+  exact ⟨r, run_sound StepIn.run hw hrun hstops .none hr, hq⟩
 
 end Knomosis.Evm

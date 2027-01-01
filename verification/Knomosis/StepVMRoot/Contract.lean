@@ -91,15 +91,12 @@ def Correct (ctx : CallContext) (st : LedgerAction) (position : Nat) : Res → P
 /-- The cells of an accepted bundle are the step's. -/
 theorem accepted_shape {ctx : Env} {st : LedgerAction} {position : Nat} {tag : Nat → CellTag} {pre r : StateCommit}
     (h : verifierPostRootMultiWith keccak pre st position (bundleIn ctx tag) = some r) :
-    FaultProofAdjudicable st.action = true ∧
-      pathSort keccak ((List.range (cellCount ctx)).map tag) =
-        frontierOf keccak (verifierCells st (bundleNextWdId (bundleIn ctx tag))) := by
+    pathSort keccak ((List.range (cellCount ctx)).map tag) =
+      frontierOf keccak (verifierCells st (bundleNextWdId (bundleIn ctx tag))) := by
   unfold verifierPostRootMultiWith at h
   split at h
   next hc =>
-    obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 hc
-    refine ⟨h1, ?_⟩
-    have h3 := beq_iff_eq.1 (Bool.and_eq_true_iff.1 h2).1
+    have h3 := beq_iff_eq.1 (Bool.and_eq_true_iff.1 hc).1
     rw [show (bundleIn ctx tag).cells.map Prod.fst = (List.range (cellCount ctx)).map tag by
       unfold bundleIn bundleOf; rw [List.map_map]; rfl] at h3
     exact h3
@@ -119,7 +116,7 @@ theorem contract_enter {ctx : Env} {st : LedgerAction} {position : Nat} {queued 
         (question (actionArg (kindOf st.action) (fieldsOf st.action) st.signer.toNat queued st.terms.charge
           st.terms.poster.toNat st.terms.pay relayed) (wordOf ctx 68) (passed ctx (cellsPlace ctx)) (cellCount ctx) V))
         (bundleIn ctx tag) st position) :
-    Enter prog ctx 0 ⟨[], .empty⟩ (Settled prog ctx answers (Correct ctx st position) 1) := by
+    Enter prog ctx 0 ⟨[], .empty⟩ (Settled prog ctx answers (Correct ctx st position)) := by
   obtain ⟨d, ha⟩ := P.action
   have h4 : 4 ≤ ctx.calldata.length := by
     have := congrArg List.length hsel
@@ -142,7 +139,7 @@ theorem contract_enter {ctx : Env} {st : LedgerAction} {position : Nat} {queued 
     exact C.all
   · by_contra hne
     obtain ⟨r, hr⟩ := Option.ne_none_iff_exists'.1 hne
-    obtain ⟨hj, hall⟩ := accepted_shape hr
+    have hall := accepted_shape hr
     have hnd : ((List.range (cellCount ctx)).map tag).Nodup :=
       (((pathSort_perm _).symm.trans (.of_eq hall)).nodup_iff.2 (frontierOf_keys_nodup keccak_32 _).of_map)
     have hid : bundleNextWdId (bundleIn ctx tag) < 2 ^ 64 := by
@@ -167,7 +164,7 @@ theorem contract_enter {ctx : Env} {st : LedgerAction} {position : Nat} {queued 
         unfold bundleIn at h5
         rw [bundle_value hnd hi] at h5
         exact .inr ⟨i, hi, h1, by rw [show bundleNextWdId (bundleIn ctx tag) = c by unfold bundleNextWdId; rw [h4]; rfl]; exact h5⟩
-    exact hno tag ⟨by omega, hn, (eq_word rfl), rfl, fun i hi => ⟨hmem i hi, ht i hi⟩, hnd, hall, hcells, N.keys _ hc, hj,
+    exact hno tag ⟨by omega, hn, (eq_word rfl), rfl, fun i hi => ⟨hmem i hi, ht i hi⟩, hnd, hall, hcells, N.keys _ hc,
       inWords_of_bounded P.words, ha, P.flags, P.signed, P.cost, P.place, P.index, N.values tag ht⟩ ⟨R, r, hr⟩
 
 end Knomosis.StepVMRoot

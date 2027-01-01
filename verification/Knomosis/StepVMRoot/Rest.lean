@@ -56,7 +56,7 @@ theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre
         ListAt M' f' q ((verifierCells st id).map rawOf) →
         (∀ z, Q (.reverted z) → Q' (.reverted z)) →
         (∀ v, derivedCellValue read st position plan (tag i) = some v → NonceFits read st (tag i) → Gives Q' M' f' s' v.data.toList) →
-        Enter prog ctx 188 ⟨i.toU256 :: q.toU256 :: (x + Nat.toU256 36) :: n.toU256 :: (Nat.toU256 4 + act) ::
+        Enter prog ctx 178 ⟨i.toU256 :: q.toU256 :: (x + Nat.toU256 36) :: n.toU256 :: (Nat.toU256 4 + act) ::
           wordOf ctx 0x44 :: p.toU256 :: ret :: s', M'⟩ Q'))
     (hd : ∀ i < n, Distinct (tag i) (valueAt ctx (x + Nat.toU256 36) i) ∧
       Distinct (tag i) (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits i))
@@ -70,20 +70,20 @@ theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre
       (proofAt ctx pf).root keccak false (((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag
         (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits))).map (·.2.1)) =
         some (wordBytes r) → Q (.finished (r.toBytes ++ applies.toU256.toBytes))) :
-    Ends prog ctx t_12d5_c171 ⟨p.toU256 :: x :: act :: (verifierWriteCells st id).length.toU256 :: q.toU256 :: s, M⟩ Q := by
+    Ends prog ctx t_1258_c161 ⟨p.toU256 :: x :: act :: (verifierWriteCells st id).length.toU256 :: q.toU256 :: s, M⟩ Q := by
   have hfree := hc.free
   have c0 := hfree.low
   have c1 := P.high
   have c2 := P.low
   have c3 := P.base
   have hf2 := P.spilled.free
-  have at_leaves {q : St} : Ends prog ctx t_12f3_c171 q Q ↔ Enter prog ctx 192 q Q :=
-    (Enter.of (show prog[192]? = some t_12f3_c171 from rfl)).symm
+  have at_leaves {q : St} : Ends prog ctx t_1276_c161 q Q ↔ Enter prog ctx 182 q Q :=
+    (Enter.of (show prog[182]? = some t_1276_c161 from rfl)).symm
   have hap : (Nat.toU256 (if applies = 0 then 1 else 0)).eqCheck 0 = applies.toU256 := by
     obtain rfl | rfl : applies = 0 ∨ applies = 1 := by omega
     all_goals decide +kernel
   have e1 : (Nat.toU256 128 + p.toU256).toNat = p + 128 := by rw [Nat.toU256_add_toU256, toNat_word (by omega)]; omega
-  steps_mem [code 171, e1, P.plan.applies, hap, hlen]
+  steps_mem [code 161, e1, P.plan.applies, hap, hlen]
   refine array_enter (p := f) (by rw [wordAt_extend]; exact hf2.ptr) (by omega) (by omega) (by omega) fun M1 h1 h2 h3 => ?_
   have g1 : Grown M M1 f (f + 32 + 128 * n) :=
     ⟨⟨h1, by omega, by omega, (h3.wordAt (by omega) (by omega)).trans (by rw [wordAt_extend]; exact hf2.zero)⟩, by omega,

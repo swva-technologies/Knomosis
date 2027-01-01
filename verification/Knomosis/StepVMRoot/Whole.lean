@@ -85,8 +85,8 @@ theorem movedBalances_lt {a : Action} {signer : ActorId} {x y z : Nat} (hx : x <
   have hm {p : Prop} [Decidable p] {x y v : Nat} (hx : x < 2 ^ 256) (hy : y < 2 ^ 256) :
       (moved p x y v).2.1 < 2 ^ 256 ∧ (moved p x y v).2.2 < 2 ^ 256 := by
     unfold moved; split <;> [split <;> [skip; split]; skip] <;> exact ⟨by dsimp only; omega, by dsimp only; omega⟩
-  have hc {x v : Nat} (hx : x < 2 ^ 256) : (credited x v).2 < 2 ^ 256 ∧ (debited x v).2 < 2 ^ 256 ∧ (deposited x v).2 < 2 ^ 256 := by
-    unfold credited debited deposited; refine ⟨?_, ?_, ?_⟩ <;> split <;> dsimp only <;> omega
+  have hc {x v : Nat} (hx : x < 2 ^ 256) : (debited x v).2 < 2 ^ 256 ∧ (deposited x v).2 < 2 ^ 256 := by
+    unfold debited deposited; refine ⟨?_, ?_⟩ <;> split <;> dsimp only <;> omega
   have hs {a x y z u p s : Nat} (hx : x < 2 ^ 256) (hy : y < 2 ^ 256) (hz : z < 2 ^ 256) :
       (shared a x y z u p s).2.1 < 2 ^ 256 ∧ (shared a x y z u p s).2.2.1 < 2 ^ 256 ∧ (shared a x y z u p s).2.2.2 < 2 ^ 256 := by
     unfold shared; extract_lets; split
@@ -96,8 +96,7 @@ theorem movedBalances_lt {a : Action} {signer : ActorId} {x y z : Nat} (hx : x <
   split <;> first
     | exact ⟨(hm hx hy).1, (hm hx hy).2, hz⟩
     | exact ⟨(hc hx).1, hy, hz⟩
-    | exact ⟨(hc hx).2.1, hy, hz⟩
-    | exact ⟨(hc hx).2.2, hy, hz⟩
+    | exact ⟨(hc hx).2, hy, hz⟩
     | exact hs hx hy hz
     | exact ⟨hx, hy, hz⟩
 
@@ -380,7 +379,7 @@ theorem accepts_of {pre : U256} {r : StateCommit} {new : Nat → List UInt8} (hc
     (h : verifierPostRootMultiWith keccak (wordBytes pre) st position (bundleOf ctx o pf n tag) = some r) :
     Accepts ctx pf pre ((List.range n).map (openedOf ctx o tag new)) := by
   refine ⟨R.gaps, R.siblings, R.witnesses, fun e => ?_, ?_,
-    (shape_ok hcd hpf R.gaps R.siblings hnd hf hok).1 (accepted h hinj).2.1⟩
+    (shape_ok hcd hpf R.gaps R.siblings hnd hf hok).1 (accepted h hinj).1⟩
   · have := congrArg List.length e
     simp at this; omega
   · rw [List.length_map, List.length_range]; exact R.short
@@ -407,8 +406,6 @@ structure Called (ctx : CallContext) (x act pf d : U256) (n : Nat) (tag : Nat �
   bounded : ∀ t ∈ frontierCells ctx (x + Nat.toU256 36) pf n tag st, t.KeyBounded
   /-- No two of them have one place in the tree. -/
   keys : KeyInjectiveOn keccak (frontierCells ctx (x + Nat.toU256 36) pf n tag st)
-  /-- The action's kind is one that L1 judges. -/
-  judged : FaultProofAdjudicable st.action = true
   /-- Its numbers fit their words. -/
   words : InWords st.action
   /-- The action. -/
@@ -477,7 +474,7 @@ theorem answer_enter (C : Called ctx x act pf d n tag st position queued relayed
     (hunits : fits ≠ 0 → budgetCreditTotal st.action < 2 ^ 64 ∧ st.terms.pay < 2 ^ 64)
     (hrec : fits ≠ 0 → ∀ t ∈ verifierWriteCells st (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)), 15 ≤ t.kindIndex →
       derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position [] t = some ⟨(rs (t.kindIndex - 15)).toArray⟩) :
-    Ends prog ctx t_12d5_c171 ⟨f.toU256 :: x :: act ::
+    Ends prog ctx t_1258_c161 ⟨f.toU256 :: x :: act ::
       (verifierWriteCells st (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag))).length.toU256 :: q.toU256 :: s, M⟩ Q := by
   have O := C.opening
   have hfree := hc.free
@@ -530,7 +527,7 @@ theorem answer_enter (C : Called ctx x act pf d n tag st position queued relayed
         omega
       · rw [List.length_map]; have := few_cells (st := st) (id := bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)); omega
       · obtain ⟨r', hr'⟩ := h.2
-        obtain ⟨-, -, h3⟩ := accepted hr' C.keys
+        obtain ⟨-, h3⟩ := accepted hr' C.keys
         obtain ⟨plan', h3, h4⟩ := h3 hg
         obtain rfl := Option.some.inj (h3.symm.trans p1)
         obtain ⟨v, hv⟩ := h4 _ ht
@@ -546,7 +543,7 @@ theorem answer_enter (C : Called ctx x act pf d n tag st position queued relayed
         exact ((hgood i hi).2 (hgate.1 hg) (e ▸ signer_writes.1)).2⟩
     refine hfin r applies R ?_ happ hap
     rw [← hroot]
-    refine verifier_post hcd C.judged C.proof g1 g2 C.nodup C.all (fun i hi => openedOf_ok (hread i hi) (hnew i hi)) g5 (fun hg i _ => ?_) fun hg => ?_
+    refine verifier_post hcd C.proof g1 g2 C.nodup C.all (fun i hi => openedOf_ok (hread i hi) (hnew i hi)) g5 (fun hg i _ => ?_) fun hg => ?_
     · have : ¬ fits ≠ 0 := fun h => by rw [hgate.2 h] at hg; cases hg
       exact ite_eq_right fun h => this h.1
     · have h1 := hgate.1 hg
@@ -593,7 +590,7 @@ theorem whole_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : R
       ¬ (∃ plan, plannedBalances (bundleBalanceReader (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st.action st.signer = some plan ∧
         ∀ t ∈ verifierWriteCells st (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)), ∃ v,
           derivedCellValue (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag)) st position plan t = some v) →
-      ∀ z, Q (.reverted z) := fun hg h => hrev fun ⟨_, r, h'⟩ => h ((accepted h' C.keys).2.2 hg)
+      ∀ z, Q (.reverted z) := fun hg h => hrev fun ⟨_, r, h'⟩ => h ((accepted h' C.keys).2 hg)
   have hgate {v1 v2} := gate_iff (v1 := v1) (v2 := v2) C.words O
   have hopened {u : ActorId} (hu : .budget u ∈ verifierWriteCells st (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)))
       (h : ∀ i < n, ¬ Is ctx (x + Nat.toU256 36) (Nat.toU256 13) u.toNat.toU256 0 i) : False := by
@@ -630,13 +627,13 @@ theorem whole_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : R
     · exact h.1
     · next hk => exact h.1.trans (iff_self_and.2 fun _ => no_limits hk)
   unfold AtPlan
-  refine plan_enter (Q := Then prog ctx t_12d5_c171 Q) (cells := (frontierCells ctx (x + Nat.toU256 36) pf n tag st).map rawOf)
+  refine plan_enter (Q := Then prog ctx t_1258_c161 Q) (cells := (frontierCells ctx (x + Nat.toU256 36) pf n tag st).map rawOf)
     (W := Checked st.action (bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag)))
     (R := kindOf st.action = 14 ∧ (bundleValueAt (bundleOf ctx (x + Nat.toU256 36) pf n tag) .bridgeNextWdId).bind decodeNatCellValue = none)
     (F := newBalances st.action st.signer) (Law := law)
-    hQ.call (then_mono hQ') hc (by omega) (by omega) C.few C.data A C.flags (buys_of A.fields C.judged C.words) (buyerOf st.action).toNat_lt ?hun
-    (sells_of A.fields C.judged C.words) C.cost (fits_of A.fields hl C.judged C.words C.data (by have := C.few; omega) ?hid ?hR0)
-    (fun _ _ _ _ h hE => (h.1.1 hE).1) (fun _ _ _ _ h hE => ecells ▸ balances_of A.fields C.judged C.words ((hsays h).1 hE).2 C.data)
+    hQ.call (then_mono hQ') hc (by omega) (by omega) C.few C.data A C.flags (buys_of A.fields C.words) (buyerOf st.action).toNat_lt ?hun
+    (sells_of A.fields C.words) C.cost (fits_of A.fields hl C.words C.data (by have := C.few; omega) ?hid ?hR0)
+    (fun _ _ _ _ h hE => (h.1.1 hE).1) (fun _ _ _ _ h hE => ecells ▸ balances_of A.fields C.words ((hsays h).1 hE).2 C.data)
     hr ?hR ?hr1 ?hr2 ?h0 ?h1 ?hz ?hs ?hno ?hyes
   case hun => exact units_word C.words
   case hid =>
@@ -698,7 +695,7 @@ theorem whole_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : R
     obtain ⟨b, hv⟩ := (balances_are O fun j hj => (hbal j hj).1).1 hbal
     have hbig (j : Nat) (hj : j < 4) := (hbal j hj).1
     obtain ⟨plan, p1, p2⟩ := plan_of (read := bundleBalanceReader (bundleOf ctx (x + Nat.toU256 36) pf n tag)) (signer := st.signer) (b := v)
-      C.judged (hbig 0 (by omega)) fun j hj r u h => by
+      (hbig 0 (by omega)) fun j hj r u h => by
       obtain ⟨w, hw⟩ := b r u (List.mem_iff_getElem?.2 ⟨j, h⟩)
       rw [hv j hj]
       unfold heldAt; rw [h]; dsimp only; rw [hw]; rfl

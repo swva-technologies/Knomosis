@@ -39,28 +39,18 @@ theorem access_keeps {s : Frame.State} {b : Bool} {a : Address} :
     (completeDelegationAccess s b a).2.stack = s.stack ∧ (completeDelegationAccess s b a).2.memory = s.memory := by
   cases b <;> exact ⟨rfl, rfl⟩
 
-/-- And under the older rules. -/
-theorem access_keeps' (rules : ForkRules) (s : Frame.State) (a : Address) :
-    (ForkRules.accessDelegation rules s a).2.2.2.2.memory = s.memory := by
-  unfold ForkRules.accessDelegation GasSchedule.accessDelegation
-  split
-  · dsimp only
-    split <;> rfl
-  · rfl
-
 /-- A push. -/
-theorem push_leaves {s t : Frame.State} {v : U256} (h : s.push v = .ok t) : t.stack = v :: s.stack ∧ t.memory = s.memory := by
+theorem push_leaves {s t : Frame.State} {v : U256} (h : s.push v = .ok t) : t.stack = v :: s.stack := by
   unfold Frame.State.push Frame.State.liftMachine Machine.push at h
   by_cases hroom : s.machine.stack.length < 1024
   · simp only [hroom, ↓reduceIte, Except.ok.injEq] at h
-    subst h; exact ⟨rfl, rfl⟩
+    subst h; rfl
   · simp only [hroom, ↓reduceIte, reduceCtorEq] at h
 
 /-- Under the newer rules, a `STATICCALL` that ends at once had no depth left, and pushes a zero. -/
 theorem done_metered {state : StateGasRules}
     (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest) (hn : ctx.block.rules.stateGas = some state)
-    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) :
-    ctx.depthLeft = 0 ∧ s'.stack = 0 :: rest ∧ ∀ j, s'.memory.byteAt j = s.memory.byteAt j := by
+    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) : ctx.depthLeft = 0 ∧ s'.stack = 0 :: rest := by
   rcases s with ⟨⟨operands, memory, gasLeft, stateGas, returnData⟩, world, substate, trail⟩
   change operands = _ at hs
   subst operands
@@ -73,9 +63,8 @@ theorem done_metered {state : StateGasRules}
   · cases hd
   split at hd
   · cases hd
-  next v charge =>
+  next charge =>
   have hc := (charge_keeps charge).1.trans access_keeps.1
-  have hm : v.memory = memory := (charge_keeps charge).2.trans access_keeps.2
   simp only [prepareCallAmsterdam.step, Bool.false_eq_true, or_false, ite_false] at hd
   split at hd
   · next h0 =>
@@ -88,8 +77,8 @@ theorem done_metered {state : StateGasRules}
       · cases hp
       · next hpush =>
         cases hp; cases hd
-        exact ⟨(push_leaves hpush).1.trans (congrArg _ hc), fun j => by
-          rw [(push_leaves hpush).2]; exact congrArg (fun m : Memory => (m.extends [(ii.toNat, size.toNat), (oi.toNat, os.toNat)]).byteAt j) hm⟩
+        rw [push_leaves hpush]
+        exact congrArg _ hc
   · cases hd
 
 /-- Under the newer rules, the message that a `STATICCALL` sends, and what waits for its answer. -/
@@ -132,8 +121,7 @@ theorem spawn_metered {state : StateGasRules} {child : Frame} {pending : Pending
 /-- So does it under the older ones. -/
 theorem done_depth {s s' : Frame.State} {gas target ii size oi os : U256} {rest : List U256}
     (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest) (hn : ctx.block.rules.stateGas = none)
-    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) :
-    ctx.depthLeft = 0 ∧ ∀ j, s'.memory.byteAt j = s.memory.byteAt j := by
+    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) : ctx.depthLeft = 0 := by
   rcases s with ⟨⟨operands, memory, gasLeft, stateGas, returnData⟩, world, substate, trail⟩
   change operands = _ at hs
   subst operands
@@ -142,30 +130,16 @@ theorem done_depth {s s' : Frame.State} {gas target ii size oi os : U256} {rest 
     Machine.popToAddress, Machine.pop, Frame.State.withMachine] at hd
   split at hd
   · cases hd
-  · next v charge =>
-    simp only [prepareCall.step] at hd
+  · simp only [prepareCall.step] at hd
     split at hd
-    · refine ⟨by assumption, fun j => ?_⟩
-      have hm : v.memory = memory := by
-        refine (charge_keeps charge).2.trans ((access_keeps' ..).trans ?_)
-        cases ctx.block.rules.access <;> rfl
-      simp only [MessageOp.Outcome.ofExcept, bind, Except.bind, pure, Except.pure] at hd
-      split at hd
-      · cases hd
-      · next hp =>
-        split at hp
-        · cases hp
-        · next hpush =>
-          cases hp; cases hd
-          rw [(push_leaves hpush).2]; exact congrArg (fun m : Memory => (m.extends [(ii.toNat, size.toNat), (oi.toNat, os.toNat)]).byteAt j) hm
+    · assumption
     · cases hd
 
 /-- **A `STATICCALL` that ends at once** had no depth left, and pushes a zero. -/
 theorem staticcall_done (hs : s.stack = gas :: target :: ii :: size :: oi :: os :: rest)
-    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) :
-    ctx.depthLeft = 0 ∧ s'.stack = 0 :: rest ∧ ∀ j, s'.memory.byteAt j = s.memory.byteAt j := by
+    (hd : MessageOp.step ctx s .staticcall = .done (.ok s')) : ctx.depthLeft = 0 ∧ s'.stack = 0 :: rest := by
   cases hn : ctx.block.rules.stateGas with
-  | none => exact ⟨(done_depth hs hn hd).1, (message_step_done_eq_of_staticcall hs hn hd).2, (done_depth hs hn hd).2⟩
+  | none => exact ⟨done_depth hs hn hd, (message_step_done_eq_of_staticcall hs hn hd).2⟩
   | some => exact done_metered hs hn hd
 
 /-- **The message that a `STATICCALL` sends**, and what waits for its answer. -/
@@ -184,7 +158,7 @@ theorem staticcall_spawn {child : Frame} {pending : Pending} (hs : s.stack = gas
 /-- **What the caller goes on with**: a zero, if the call failed; a one, and what the call returned, if not. -/
 theorem resume_leaves {rules : ForkRules} {pending : Pending} {cp s' : Frame.State} {r : Frame.Result} {oi os : Nat}
     (htgt : pending.target = .call oi os) (hr : resume rules pending cp r = .ok (.ok s')) :
-    (r.failed = true ∧ s'.stack = 0 :: cp.stack ∧ (os = 0 → ∀ j, s'.memory.byteAt j = cp.memory.byteAt j)) ∨ ∃ out gasLeft sg w sub trail, r = .success out gasLeft sg w sub trail ∧
+    (r.failed = true ∧ s'.stack = 0 :: cp.stack) ∨ ∃ out gasLeft sg w sub trail, r = .success out gasLeft sg w sub trail ∧
       s'.stack = 1 :: cp.stack ∧ s'.machine.returnData = out ∧ s'.memory = cp.memory.write oi (out.take os) := by
   have hm : s'.machine = finishTarget pending.target r (absorbMeters rules pending cp.machine r) := by
     unfold resume at hr
@@ -208,9 +182,6 @@ theorem resume_leaves {rules : ForkRules} {pending : Pending} {cp s' : Frame.Sta
   rw [hm]
   cases r with
   | success out g sg w sub tr => exact .inr ⟨out, g, sg, w, sub, tr, rfl, congrArg _ hst, hd _ _ _ _ _ _ rfl, congrArg (Memory.write · oi _) hme⟩
-  | revert | halt =>
-    refine .inl ⟨rfl, congrArg _ hst, ?_⟩
-    rintro rfl j
-    exact congrArg (fun m : Memory => m.byteAt j) hme
+  | revert | halt => exact .inl ⟨rfl, congrArg _ hst⟩
 
 end Knomosis.Evm
