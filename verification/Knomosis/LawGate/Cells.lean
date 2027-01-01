@@ -8,7 +8,7 @@
 -/
 
 import Knomosis.LawGate.Words
-import Knomosis.StepLaws.Cells
+import Knomosis.StepLaws.Entry
 
 /-!
 Knomosis.LawGate.Cells: `RoomFields.cellWords` ends exactly on the values
