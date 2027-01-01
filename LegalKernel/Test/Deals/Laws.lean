@@ -378,11 +378,12 @@ def records : TestCase := {
     | _ => throw <| IO.userError "the component does not read back"
     let es := { ExtendedState.empty with deals := s }
     let root := commitExtendedState es
-    assertEq 37 (dealCellTags s).length "a pool, thirty-one places, a count, a deal and three ballots"
-    for t in dealCellTags s do
+    let cells := es.records.keys.map CellTag.record
+    assertEq 37 cells.length "a pool, thirty-one places, a count, a deal and three ballots"
+    for t in cells do
       assertThat (commitExtendedState (setCell es t (canonicalAbsentValue t)) != root)
         s!"{repr t} is not in the root"
-    let copy := (dealCellTags s).foldl
+    let copy := cells.foldl
       (fun to t => setCell to t (getCellValue es t)) ExtendedState.empty
     assertThat (commitExtendedState copy == root) "cells written one by one rebuild the state"
 }

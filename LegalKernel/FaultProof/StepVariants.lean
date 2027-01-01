@@ -76,8 +76,8 @@ def SwapAction.readCells : Swaps.SwapAction → List CellTag
   | .order _ r _ _ => [.balance (Swaps.paidIn r) Bridge.ammReserveActor]
   | .settle .. => []
 
-/-- The deal cells a deal action writes. -/
-def DealAction.dealCells (signer : ActorId) : Deals.DealAction → List CellTag
+/-- The records a deal action writes. -/
+def DealAction.writes (signer : ActorId) : Deals.DealAction → List RecordKey
   | .openPool pool _ _ => [.juryPool pool]
   | .setPlace pool place _ => [.juryPool pool, .juryPlace pool place]
   | .openDeal n t => [.dealCount signer, .deal (t.payer, n)]
@@ -92,10 +92,10 @@ def paymentCells : Option (ResourceId × ActorId × Laws.Credits) → List CellT
 
 /-- The cells a deal action writes: the balances of its payment lead. -/
 def DealAction.writeCells (signer : ActorId) (a : Deals.DealAction) : List CellTag :=
-  paymentCells (a.payment? signer) ++ DealAction.dealCells signer a
+  paymentCells (a.payment? signer) ++ (DealAction.writes signer a).map .record
 
-/-- The cell a deal action reads and does not write. -/
-def DealAction.readCells : Deals.DealAction → List CellTag
+/-- The record a deal action reads and does not write. -/
+def DealAction.reads : Deals.DealAction → List RecordKey
   | .openDeal _ t => [.juryPool t.pool]
   | .ballot _ pool _ _ place _ _ _ _ _ => [.juryPlace pool place]
   | _ => []
@@ -158,7 +158,7 @@ def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
      | .topUpActionBudget recipient _   => [.localPolicy recipient]
      | .room a                          => RoomAction.readCells signer a
      | .swap a                          => SwapAction.readCells a
-     | .deal a                          => DealAction.readCells a
+     | .deal a                          => (DealAction.reads a).map .record
      | _                                => [])
 
 /-- The cells an action writes whose KEY is a function of the

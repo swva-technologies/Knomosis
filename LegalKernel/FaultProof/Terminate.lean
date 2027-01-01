@@ -222,8 +222,8 @@ def derivedCellValue (read : CellValueReader)
       getCellValue { es with
         swaps := (nextSwaps (Governance.turnOf position) st.action st.signer es.base
           es.swaps).getD es.swaps } t
-  -- And a deal cell.
-  | .juryPool _ | .juryPlace _ _ | .dealCount _ | .deal _ | .ballot _ _ =>
+  -- And a record's.
+  | .record _ =>
     (openedState read (admissionCells st)).map fun es =>
       getCellValue { es with
         deals := (nextDeals (Governance.turnOf position) st.action st.signer es.deals).getD
@@ -779,7 +779,7 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : LedgerAction) (idx :
       have h_pays : CellTag.balance r x ∈ paymentCells (a.payment? st.signer) := by
         rcases List.mem_append.mp h_mem with h | h
         · refine (List.mem_append.mp h).resolve_right ?_
-          cases a <;> simp [DealAction.dealCells]
+          cases a <;> simp [DealAction.writes]
         · simp at h
       dsimp only [plannedBalances] at h_plan
       cases h_pay : a.payment? st.signer with
@@ -848,29 +848,21 @@ private theorem derivedSwapCell_of_reads (es : ExtendedState) (st : LedgerAction
     cellDatum_eq_swapDatum _ h_swap, cellDatum_eq_swapDatum _ h_swap]
   exact congrArg (some ·.value) h_next
 
-/-- **And a deal's.** -/
-private theorem derivedDealCell_of_reads (es : ExtendedState) (st : LedgerAction) (idx : Nat)
+/-- **And a record's.** -/
+private theorem derivedRecord_of_reads (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (b : MultiBundle) (h_read : BundleReads H es st b)
     (h_bounds : ExtendedState.CanonicalBounds es)
     (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
-    (t : CellTag) (h_deal : t.isDeal = true) (h : t ∈ st.action.writeCells st.signer)
+    (k : RecordKey) (h : .record k ∈ st.action.writeCells st.signer)
     (plan : List ((ResourceId × ActorId) × Nat)) :
-    derivedCellValue (bundleValueAt b) st idx plan t
-      = some (getCellValue (productionApplyBudget es st idx) t) := by
+    derivedCellValue (bundleValueAt b) st idx plan (.record k)
+      = some (getCellValue (productionApplyBudget es st idx) (.record k)) := by
   obtain ⟨es', h_opened, h_cells⟩ := openedState_of_reads es h_bounds (bundleValueAt b)
     (admissionCells st) fun u hu =>
       h_read u (mem_multiFrontierOf_of_admissionCells es st h_inj u hu)
-  have h_next := (nextDeals_congr (Governance.turnOf idx) st.action st.signer
-    fun u hu => dealDatum_of_cellDatum (h_cells u (List.mem_cons_of_mem _ hu))).2 t h
-  have h_unfold : derivedCellValue (bundleValueAt b) st idx plan t =
-      (openedState (bundleValueAt b) (admissionCells st)).map fun es =>
-        getCellValue { es with
-          deals := (nextDeals (Governance.turnOf idx) st.action st.signer es.deals).getD
-            es.deals } t := by
-    cases t <;> first | rfl | cases h_deal
-  rw [h_unfold, h_opened, Option.map_some, getCellValue_eq_value, getCellValue_eq_value,
-    cellDatum_eq_dealDatum _ h_deal, cellDatum_eq_dealDatum _ h_deal]
-  exact congrArg (some ·.value) h_next
+  simp only [derivedCellValue, h_opened, Option.map_some]
+  exact congrArg (some <| Records.bytes ·) ((nextDeals_congr (Governance.turnOf idx) st.action
+    st.signer fun u hu => CellDatum.record_inj (h_cells _ (List.mem_cons_of_mem _ hu))).2 k h)
 
 /-- **The verifier's derived value is the post-state's value**, at
     every cell the step writes.
@@ -965,7 +957,7 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
       · exact absurd h (by
           have hr (a) := not_mem_roomAction_writeCells (t := .bridgePending w) st.signer a rfl nofun nofun
           have hs (a) := not_mem_swapAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
-          have hd (a) := not_mem_dealAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
+          have hd (a) := not_mem_dealAction_writeCells (t := .bridgePending w) st.signer a nofun nofun
           cases st.action <;> simp [Action.writeCells, hr, hs, hd])
       · injection h_eq with hw
         subst hw
@@ -992,9 +984,9 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
       · exact derivedSwapCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
       · exact absurd h_eq (by simp)
-  | juryPool _ | juryPlace _ _ | dealCount _ | deal _ | ballot _ _ =>
+  | record _ =>
       rcases writeCells_of_mem_verifierWriteCells _ _ _ h_w (by simp) with h | ⟨h_eq, _⟩
-      · exact derivedDealCell_of_reads es st idx b h_read h_bounds h_inj _ rfl h plan
+      · exact derivedRecord_of_reads es st idx b h_read h_bounds h_inj _ h plan
       · exact absurd h_eq (by simp)
 
 /-- **Every opened cell's post-value is the post-state's**: derived where
@@ -1187,8 +1179,8 @@ private theorem verifierCells_keyBounded (st : LedgerAction) (n : Nat)
     have hr' (a) := not_mem_roomAction_readCells (t := .bridgeConsumed d) st.signer a rfl nofun
     have hs (a) := not_mem_swapAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
     have hs' (a) := not_mem_swapAction_readCells (t := .bridgeConsumed d) a nofun
-    have hd (a) := not_mem_dealAction_writeCells (t := .bridgeConsumed d) st.signer a rfl nofun
-    have hd' (a) := not_mem_dealAction_readCells (t := .bridgeConsumed d) a rfl
+    have hd (a) := not_mem_dealAction_writeCells (t := .bridgeConsumed d) st.signer a nofun nofun
+    have hd' (a) : .bridgeConsumed d ∉ (DealAction.reads a).map CellTag.record := by simp
     cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, Action.fieldsBounded, List.mem_append, List.mem_cons, List.not_mem_nil,
       reduceCtorEq, or_false, false_or, CellTag.bridgeConsumed.injEq]
@@ -1196,8 +1188,8 @@ private theorem verifierCells_keyBounded (st : LedgerAction) (n : Nat)
     have hr' (a) := not_mem_roomAction_readCells (t := .bridgePending w) st.signer a rfl nofun
     have hs (a) := not_mem_swapAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
     have hs' (a) := not_mem_swapAction_readCells (t := .bridgePending w) a nofun
-    have hd (a) := not_mem_dealAction_writeCells (t := .bridgePending w) st.signer a rfl nofun
-    have hd' (a) := not_mem_dealAction_readCells (t := .bridgePending w) a rfl
+    have hd (a) := not_mem_dealAction_writeCells (t := .bridgePending w) st.signer a nofun nofun
+    have hd' (a) : .bridgePending w ∉ (DealAction.reads a).map CellTag.record := by simp
     cases h_act : st.action <;> simp_all only [verifierCells, verifierWriteCells, Action.writeCells,
       Action.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, reduceCtorEq, or_false,
       false_or, CellTag.bridgePending.injEq]

@@ -165,9 +165,18 @@ theorem put_self (k : κ) (v : Option α) : (put m k v)[k]? = v := by
   cases v <;> simp [put]
 
 /-- And leaves the others alone. -/
-theorem put_ne {k k' : κ} (v : Option α) (h : k' ≠ k) : (put m k v)[k']? = m[k']? := by
-  have hc : cmp k k' ≠ .eq := fun he => h (Std.LawfulEqCmp.eq_of_compare he).symm
-  cases v <;> simp [put, Std.TreeMap.getElem?_insert, Std.TreeMap.getElem?_erase, hc]
+theorem insert_ne {k k' : κ} (v : α) (h : k' ≠ k) : (m.insert k v)[k']? = m[k']? := by
+  rw [Std.TreeMap.getElem?_insert, ite_eq_right fun he => h (Std.LawfulEqCmp.eq_of_compare he).symm]
+
+/-- So does one that goes. -/
+theorem erase_ne {k k' : κ} (h : k' ≠ k) : (m.erase k)[k']? = m[k']? := by
+  rw [Std.TreeMap.getElem?_erase, ite_eq_right fun he => h (Std.LawfulEqCmp.eq_of_compare he).symm]
+
+/-- So `put` leaves them alone. -/
+theorem put_ne {k k' : κ} (v : Option α) (h : k' ≠ k) : (put m k v)[k']? = m[k']? :=
+  match v with
+  | some v => insert_ne m v h
+  | none   => erase_ne m h
 
 end
 
@@ -210,6 +219,27 @@ theorem keys_nodup (s : Records) : s.keys.Nodup := by
   all_goals
     rintro _ h _ ⟨_, _, rfl⟩ rfl
     simp at h
+
+/-! ## Rules -/
+
+/-- **A rule that keeps to its records is a function of the cells it opens.**
+    `n` and `n'` are what it makes of two states that agree at `cells`; `own`
+    are the records it writes, `c` one of them.  If it leaves the others alone
+    and the written ones come out the same, it is taken or refused in both
+    states together and they agree at `cells` afterwards. -/
+theorem getD_congr {s s' : Records} {n n' : Option Records} {cells : RecordKey → Prop}
+    (h : ∀ k, cells k → s.get k = s'.get k) (own : List RecordKey) {c : RecordKey} (hc : c ∈ own)
+    (h_own : ∀ t, n = some t → ∀ k, k ∉ own → t.get k = s.get k)
+    (h_own' : ∀ t, n' = some t → ∀ k, k ∉ own → t.get k = s'.get k)
+    (h_key : ∀ k ∈ own, n.map (·.get k) = n'.map (·.get k)) :
+    n.isSome = n'.isSome ∧ ∀ k, cells k → (n.getD s).get k = (n'.getD s').get k := by
+  refine ⟨by simpa using congrArg Option.isSome (h_key c hc), fun k hk => ?_⟩
+  have h_c := h_key c hc
+  cases n <;> cases n' <;> simp only [Option.map_some, Option.map_none, reduceCtorEq] at h_c
+  · exact h k hk
+  · by_cases hw : k ∈ own
+    · exact Option.some.inj (h_key k hw)
+    · exact (h_own _ rfl k hw).trans ((h k hk).trans (h_own' _ rfl k hw).symm)
 
 /-! ## What a cell holds -/
 
@@ -254,6 +284,19 @@ instance (s : Records) : Decidable s.Fit := by unfold Fit; infer_instance
 /-- The bound of the record at a key. -/
 theorem Fit.at {s : Records} (h : s.Fit) {k : RecordKey} : ∀ v ∈ s.get k, k.codec.Fits v :=
   fun v hv => h k (s.mem_keys hv) v hv
+
+/-- Writing one that fits keeps it so. -/
+theorem Fit.set {s : Records} (h : s.Fit) {k : RecordKey} {v : Option k.Value}
+    (hv : ∀ x ∈ v, k.codec.Fits x) : (s.set k v).Fit := fun k' _ x hx => by
+  by_cases he : k' = k
+  · subst he; exact hv x (get_set_self s k' v ▸ hx)
+  · exact h.at x (get_set_ne s v he ▸ hx)
+
+/-- So does one put in its place.  The records after are named by an equation,
+    so that no proof unfolds `Fit` to compare them. -/
+theorem Fit.insert {s s' : Records} (h : s.Fit) (k : RecordKey) {x : k.Value}
+    (he : s' = s.set k (some x)) (hx : k.codec.Fits x) : s'.Fit :=
+  he ▸ h.set fun _ h => Option.some.inj h ▸ hx
 
 end Records
 

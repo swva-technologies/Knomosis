@@ -31,6 +31,7 @@ The work splits in two, and only the second half is per-variant:
 `docs/dev_history/state_root_merkleisation_plan.md` §4A.
 -/
 
+import LegalKernel.FaultProof.DealCells
 import LegalKernel.FaultProof.CellWrites
 import LegalKernel.FaultProof.ProductionApply
 import LegalKernel.Meta.Attributes
@@ -496,7 +497,7 @@ theorem writeSetComplete_stepFunction
       fun hm => h (mem_writeCellsAt hm))
     (fun _ h => swapDatum_nextSwaps_of_not_written _ st.action st.signer es.base es.swaps
       fun hm => h (mem_writeCellsAt hm))
-    (fun _ h => dealDatum_nextDeals_of_not_written _ st.action st.signer es.deals
+    (fun _ h => get_nextDeals_of_not_written _ st.action st.signer es.deals
       fun hm => h (mem_writeCellsAt hm))
 
 /-! ## Inverting write-set membership
@@ -521,7 +522,7 @@ theorem nonce_eq_signer (a : Action) (signer x : ActorId)
     (h : CellTag.nonce x ∈ a.writeCells signer) : x = signer := by
   have hr (a) := not_mem_roomAction_writeCells (t := .nonce x) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .nonce x) signer a rfl nofun
-  have hd (a) := not_mem_dealAction_writeCells (t := .nonce x) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .nonce x) signer a nofun nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- A registry cell in the write set names the action's own actor, and
@@ -531,7 +532,7 @@ theorem registry_cases (a : Action) (signer x : ActorId)
     ∃ k, a = .replaceKey x k := by
   have hr (a) := not_mem_roomAction_writeCells (t := .registry x) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .registry x) signer a rfl nofun
-  have hd (a) := not_mem_dealAction_writeCells (t := .registry x) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .registry x) signer a nofun nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- A local-policy cell in the write set is the SIGNER's — an actor
@@ -542,7 +543,7 @@ theorem localPolicy_cases (a : Action) (signer x : ActorId)
     x = signer ∧ ((∃ p, a = .declareLocalPolicy p) ∨ a = .revokeLocalPolicy) := by
   have hr (a) := not_mem_roomAction_writeCells (t := .localPolicy x) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .localPolicy x) signer a rfl nofun
-  have hd (a) := not_mem_dealAction_writeCells (t := .localPolicy x) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .localPolicy x) signer a nofun nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- A consumed cell in the write set carries the action's own deposit
@@ -554,7 +555,7 @@ theorem bridgeConsumed_cases (a : Action) (signer : ActorId) (d : LegalKernel.Br
       (∃ rcp ua pam sa, a = .depositWithFee rcp ua pam d sa) := by
   have hr (a) := not_mem_roomAction_writeCells (t := .bridgeConsumed d) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .bridgeConsumed d) signer a rfl nofun
-  have hd (a) := not_mem_dealAction_writeCells (t := .bridgeConsumed d) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .bridgeConsumed d) signer a nofun nofun
   cases a <;> simp_all [Action.writeCells]
 
 /-- The next-withdrawal-id counter is written by `withdraw` alone. -/
@@ -563,7 +564,7 @@ theorem bridgeNextWdId_cases (a : Action) (signer : ActorId)
     ∃ r s amt rcp maxFee, a = .withdraw r s amt rcp maxFee := by
   have hr (a) := not_mem_roomAction_writeCells (t := .bridgeNextWdId) signer a rfl nofun nofun
   have hs (a) := not_mem_swapAction_writeCells (t := .bridgeNextWdId) signer a rfl nofun
-  have hd (a) := not_mem_dealAction_writeCells (t := .bridgeNextWdId) signer a rfl nofun
+  have hd (a) := not_mem_dealAction_writeCells (t := .bridgeNextWdId) signer a nofun nofun
   cases a <;> simp_all [Action.writeCells]
 
 end FaultProof

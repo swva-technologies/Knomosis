@@ -79,8 +79,7 @@ theorem exitState_canonical : ExtendedState.CanonicalBounds exitState where
     rw [this] at h; cases h
   swap_round := by decide +kernel
   swap_order := by decide +kernel
-  jury_pool := by decide +kernel
-  deal_fits := by decide +kernel
+  records_fit := by decide +kernel
 
 /-! ## The claims -/
 

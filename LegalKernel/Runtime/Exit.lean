@@ -205,7 +205,7 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
       h_payTo a fun t ht => h t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))]
   | deal n party a =>
     have h₁ : es.deals.deal? n = es'.deals.deal? n :=
-      CellDatum.deal.inj (h (.deal n) List.mem_cons_self)
+      CellDatum.record_inj (h (.deal n) List.mem_cons_self)
     rw [payment, payment, h₁, h_payTo a fun t ht => h t (List.mem_cons_of_mem _ ht)]
 
 /-- The keys of a claim's cells fit. -/

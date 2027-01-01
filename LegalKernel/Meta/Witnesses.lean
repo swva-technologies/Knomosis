@@ -395,8 +395,7 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   swap_pool := fun _ h => nomatch h
   swap_round := by decide
   swap_order := by decide
-  jury_pool := by decide
-  deal_fits := by decide
+  records_fit := by decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where

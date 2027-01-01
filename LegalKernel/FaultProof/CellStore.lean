@@ -183,6 +183,11 @@ inductive CellDatum where
   /-- A record, if there is one. -/
   | record (k : RecordKey) (v : Option k.Value)
 
+/-- Two records at one key are one. -/
+theorem CellDatum.record_inj {k : RecordKey} {v w : Option k.Value}
+    (h : CellDatum.record k v = .record k w) : v = w :=
+  eq_of_heq (CellDatum.record.inj h).2
+
 /-- The bytes that encode a datum; an absent entry has none. -/
 def CellDatum.value : CellDatum → ByteArray
   | .amount n      => amountCellValue n

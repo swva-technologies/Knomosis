@@ -166,7 +166,7 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
     have h_swaps := (nextSwaps_congr (Governance.turnOf idx) st.action st.signer
       fun t ht => h t (List.mem_cons_of_mem _ ht)).1
     have h_deals := (nextDeals_congr (Governance.turnOf idx) st.action st.signer
-      fun t ht => dealDatum_of_cellDatum (h t (List.mem_cons_of_mem _ ht))).1
+      fun k hk => CellDatum.record_inj (h _ (List.mem_cons_of_mem _ hk))).1
     unfold stepGatesAdmit
     rw [h_width, h_topUp, h_pays, h_rooms, h_swaps, h_deals]
 
