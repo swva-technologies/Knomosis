@@ -58,6 +58,9 @@ private def readsBack {α : Type} [Encodable α] [BEq α] (v : α) (label : Stri
   | .ok _        => throw <| IO.userError s!"{label}: bytes left over"
   | .error e     => throw <| IO.userError s!"{label}: {repr e}"
 
+/-- The cells of a state's records. -/
+private def recordCells (es : ExtendedState) : List CellTag := es.records.keys.map .record
+
 /-- Test cases for the governance component. -/
 def tests : List TestCase :=
   [ { name := "every record, and the whole component, reads back"
@@ -93,25 +96,25 @@ def tests : List TestCase :=
     }
   , { name := "an empty component has no cell, a used one has one per entry"
     , body := do
-        assertThat (governanceCellTags .empty == []) "empty"
+        assertThat (ExtendedState.empty.records.keys.isEmpty) "empty"
         assertEq (expected := stateCellTags ExtendedState.empty |>.length)
           (actual := (stateCellTags withRooms).length - 9) "one cell per entry"
-        for t in governanceCellTags governance do
+        for t in recordCells withRooms do
           assertThat (getCellValue withRooms t != canonicalAbsentValue t) s!"{repr t} has a value"
     }
   , { name := "every entry moves the root"
     , body := do
         let root := commitExtendedState withRooms
-        for t in governanceCellTags governance do
+        for t in recordCells withRooms do
           let without := setCell withRooms t (canonicalAbsentValue t)
           assertThat (commitExtendedState without != root) s!"{repr t} is not in the root"
     }
   , { name := "cells written one by one rebuild the state"
     , body := do
-        let copy := (governanceCellTags governance).foldl
+        let copy := (recordCells withRooms).foldl
           (fun es t => setCell es t (getCellValue withRooms t)) ExtendedState.empty
         assertThat (commitExtendedState copy == commitExtendedState withRooms) "same root"
-        let erased := (governanceCellTags governance).foldl
+        let erased := (recordCells withRooms).foldl
           (fun es t => setCell es t (canonicalAbsentValue t)) withRooms
         assertThat (commitExtendedState erased == commitExtendedState ExtendedState.empty)
           "erasing every cell gives the root with no rooms"

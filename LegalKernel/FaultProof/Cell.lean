@@ -39,6 +39,7 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Nonce
 import LegalKernel.Bridge.State
 import LegalKernel.Encoding.Encodable
+import LegalKernel.FaultProof.Records
 import LegalKernel.FaultProof.Smt
 
 namespace LegalKernel
@@ -103,31 +104,42 @@ inductive CellTag
   | budget (actor : ActorId)
   -- Kind 14 (`actionCost`) is RETIRED: what an action is charged comes
   -- from L1's record of its posting, not from the state.
-  /-- A room.  Tag 15. -/
-  | room (room : RoomId)
-  /-- The turn an account became a member of a room.  Tag 16. -/
-  | role (room : RoomId) (actor : ActorId)
-  /-- A proposal.  Tag 17. -/
-  | proposal (room : RoomId) (number : ProposalId)
-  /-- How an account voted on a proposal.  Tag 18. -/
-  | vote (room : RoomId) (number : ProposalId) (voter : ActorId)
-  /-- The swap pool.  Tag 19. -/
-  | swapPool
-  /-- A swap round with unpaid orders.  Tag 20. -/
-  | swapRound (number : RoundId)
-  /-- What an account paid into a round of one resource.  Tag 21. -/
-  | swapOrder (number : RoundId) (fromResource : ResourceId) (actor : ActorId)
-  /-- A jury pool.  Tag 22. -/
-  | juryPool (pool : PoolId)
-  /-- A place in a jury pool.  Tag 23. -/
-  | juryPlace (pool : PoolId) (place : UInt64)
-  /-- How many deals an account has opened.  Tag 24. -/
-  | dealCount (payer : ActorId)
-  /-- An open deal.  Tag 25. -/
-  | deal (id : DealId)
-  /-- How a juror voted in a deal.  Tag 26. -/
-  | ballot (id : DealId) (juror : ActorId)
+  -- Kinds from 15 on are the records.
+  /-- A record of one of the laws, by its key.  The key says the tag
+      (`RecordKey.kind`). -/
+  | record (key : RecordKey)
   deriving Repr, DecidableEq
+
+namespace CellTag
+
+@[inherit_doc RecordKey.room, match_pattern]
+abbrev room (room : RoomId) : CellTag := .record (.room room)
+@[inherit_doc RecordKey.role, match_pattern]
+abbrev role (room : RoomId) (actor : ActorId) : CellTag := .record (.role room actor)
+@[inherit_doc RecordKey.proposal, match_pattern]
+abbrev proposal (room : RoomId) (number : ProposalId) : CellTag := .record (.proposal room number)
+@[inherit_doc RecordKey.vote, match_pattern]
+abbrev vote (room : RoomId) (number : ProposalId) (voter : ActorId) : CellTag :=
+  .record (.vote room number voter)
+@[inherit_doc RecordKey.swapPool, match_pattern]
+abbrev swapPool : CellTag := .record .swapPool
+@[inherit_doc RecordKey.swapRound, match_pattern]
+abbrev swapRound (number : RoundId) : CellTag := .record (.swapRound number)
+@[inherit_doc RecordKey.swapOrder, match_pattern]
+abbrev swapOrder (number : RoundId) (fromResource : ResourceId) (actor : ActorId) : CellTag :=
+  .record (.swapOrder number fromResource actor)
+@[inherit_doc RecordKey.juryPool, match_pattern]
+abbrev juryPool (pool : PoolId) : CellTag := .record (.juryPool pool)
+@[inherit_doc RecordKey.juryPlace, match_pattern]
+abbrev juryPlace (pool : PoolId) (place : UInt64) : CellTag := .record (.juryPlace pool place)
+@[inherit_doc RecordKey.dealCount, match_pattern]
+abbrev dealCount (payer : ActorId) : CellTag := .record (.dealCount payer)
+@[inherit_doc RecordKey.deal, match_pattern]
+abbrev deal (id : DealId) : CellTag := .record (.deal id)
+@[inherit_doc RecordKey.ballot, match_pattern]
+abbrev ballot (id : DealId) (juror : ActorId) : CellTag := .record (.ballot id juror)
+
+end CellTag
 
 /-- Project a `CellTag` to its discriminator index, for canonical
     encoding and equality dispatch.  Aligns with the Solidity-side
@@ -155,18 +167,7 @@ def CellTag.kindIndex : CellTag → Nat
   -- 7 to 12 are RETIRED mirrors of the L1 bridge, reserved holes.
   | .budget _              => 13
   -- 14 is the RETIRED action cost, a reserved hole.
-  | .room _                   => 15
-  | .role _ _                 => 16
-  | .proposal _ _             => 17
-  | .vote _ _ _               => 18
-  | .swapPool                 => 19
-  | .swapRound _              => 20
-  | .swapOrder _ _ _          => 21
-  | .juryPool _               => 22
-  | .juryPlace _ _            => 23
-  | .dealCount _              => 24
-  | .deal _                   => 25
-  | .ballot _ _               => 26
+  | .record k                 => k.kind
 
 /-- The two key components of a `CellTag`.  Singleton cells (the
     bridge scalars) carry `(0, 0)`; the kind index is what
@@ -181,20 +182,7 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .bridgePending w            => (w, 0)
   | .bridgeNextWdId             => (0, 0)
   | .budget a              => (a.toNat, 0)
-  | .room r                   => (r.toNat, 0)
-  | .role r a                 => (r.toNat, a.toNat)
-  -- A proposal's room and number share a word: two 8-byte halves.
-  | .proposal r n             => (r.toNat * 2 ^ 64 + n.toNat, 0)
-  | .vote r n a               => (r.toNat * 2 ^ 64 + n.toNat, a.toNat)
-  | .swapPool                 => (0, 0)
-  | .swapRound n              => (n.toNat, 0)
-  -- A round and a resource share a word in the same way.
-  | .swapOrder n r a          => (n.toNat * 2 ^ 64 + r.toNat, a.toNat)
-  | .juryPool p               => (p.toNat, 0)
-  | .juryPlace p i            => (p.toNat * 2 ^ 64 + i.toNat, 0)
-  | .dealCount a              => (a.toNat, 0)
-  | .deal d                   => (d.1.toNat * 2 ^ 64 + d.2.toNat, 0)
-  | .ballot d a               => (d.1.toNat * 2 ^ 64 + d.2.toNat, a.toNat)
+  | .record k                 => k.parts
 
 /-- `(kindIndex, keyA, keyB)` — the canonical flat projection of a
     cell tag.

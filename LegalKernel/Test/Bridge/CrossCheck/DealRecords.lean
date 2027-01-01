@@ -44,7 +44,8 @@ private def stepJson (pos : Nat) (events : List Event) (cells : List (CellTag ×
 
 /-- The cells of the deals that differ between two states. -/
 private def written (before after : ExtendedState) : List (CellTag × ByteArray) :=
-  ((dealCellTags before.deals ++ dealCellTags after.deals).eraseDups).filterMap fun tag =>
+  let keys := (before.records.keys ++ after.records.keys).eraseDups.filter (22 ≤ ·.kind)
+  (keys.map CellTag.record).filterMap fun tag =>
     let value := getCellValue after tag
     if getCellValue before tag = value then none else some (tag, value)
 

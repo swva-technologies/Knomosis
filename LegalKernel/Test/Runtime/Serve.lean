@@ -492,7 +492,7 @@ def answersWatchers : TestCase := {
     let steps (segment : Nat) : String :=
       let entries := list.filter fun e => segmentSlots * segment ≤ e.1 ∧ e.1 < segmentSlots * segment + segmentSlots
       let shown := (entries.zip (segmentBundles hashBytes cfg [] (state (segmentSlots * segment)) entries)).filter
-        fun ((_, e), _) => (e.action? [] (state 0)).any (isAsked ·.action)
+        fun ((_, e), _) => (e.action? [] (state 0)).isSome
       "\n".intercalate (HexFormat.bytesHex (Encoding.PolicyTable.encodeAsBytes Bridge.binaryTable) ::
         shown.map fun ((slot, _), b) => s!"{slot} {HexFormat.bytesHex (stepAbi b).encode}")
     let ask (turn segment : Nat) := request 12 ((turnFrame turn parts (lease := segment)).extract 1 (10 ^ 6))

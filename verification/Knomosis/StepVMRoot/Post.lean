@@ -122,12 +122,12 @@ theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {pla
   have ey : keyBAt ctx o i = (rawOf (tag i)).2.2 := congrArg (fun c : Raw => c.2.2) hraw
   by_cases h15 : 15 ≤ (tag i).kindIndex
   · rw [ek]
-    exact derive_record h15 (by cases tag i <;> simp [CellTag.kindIndex]) P (hsome _ (hrec h15))
+    exact derive_record h15 (by cases tag i <;> simp [CellTag.kindIndex, RecordKey.kind]) P (hsome _ (hrec h15))
   generalize htag : tag i = t at *
   rw [ek]
   cases t with
   | room | role | proposal | vote | swapPool | swapRound | swapOrder | juryPool | juryPlace | dealCount | deal | ballot =>
-    exact absurd h15 (by simp [CellTag.kindIndex])
+    exact absurd h15 (by simp [CellTag.kindIndex, RecordKey.kind])
   | balance r u =>
     exact value_balance O P hc hcells hbounded (by omega) hn hi hfi hbal hplan htag ht hsome
   | nonce u =>

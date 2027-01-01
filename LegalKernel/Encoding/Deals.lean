@@ -49,9 +49,14 @@ open scoped Codec
 
 /-! ## Codecs -/
 
+/-- One of the two sides, which a wallet names. -/
+def Layout.side (name : String) : Layout Side :=
+  .choice name [.payer, .payee] Side.ctorIdx (fun | .payer => "payer" | .payee => "payee")
+    (by intro a; cases a <;> exact ⟨rfl, by decide⟩) (by intro a b; cases a <;> cases b <;> simp)
+
 /-- One of the two sides. -/
-def Codec.side : Codec Side :=
-  .choice [.payer, .payee] Side.ctorIdx (by intro a; cases a <;> rfl) (by decide)
+abbrev Codec.side : Codec Side :=
+  (Layout.side "choice").long
 
 /-- A jury pool. -/
 def Codec.juryPool : Codec JuryPool :=
@@ -77,31 +82,18 @@ def Codec.juryRound : Codec JuryRound :=
     fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, ⟨⟩, fun _ _ => ⟨⟨⟩, ⟨⟩⟩⟩, fun _ => ⟨⟩⟩
 
 /-- An offer: 0 where there is none, and one more than it otherwise. -/
-def Codec.offer : Codec (Option Amount) where
-  encode o := encodeAmount (o.elim 0 (· + 1))
-  decode s := do
-    let (n, s) ← decodeAmount s
-    if n = 0 then .ok (none, s)
-    else if n ≤ sizeLimit then .ok (some (n - 1), s)
-    else .error (.invalidLength "no deal holds this much")
-  Fits o := ∀ x ∈ o, x < sizeLimit
-  ne_nil _ := amount.ne_nil _
-  maxLength := 33
-  roundtrip
-    | none, rest, _ => by simp [amount_roundtrip 0 _ (by decide), bind, Except.bind]
-    | some x, rest, h => by
-      have hx : x < sizeLimit := h x rfl
-      have h' : x + 1 < 256 ^ 32 := Nat.lt_of_le_of_lt hx (by decide)
-      simp [amount_roundtrip _ _ h', bind, Except.bind, Nat.succ_le_of_lt hx]
-  fits h := by
-    obtain ⟨_, -, h⟩ := read_bind h
-    dsimp only at h
-    split at h
-    · cases h; exact nofun
-    · split at h
-      · next h0 h1 => cases h; rintro _ ⟨⟩; exact Nat.lt_of_lt_of_le (Nat.sub_one_lt h0) h1
-      · cases h
-  length_le _ _ := Nat.le_of_eq (cborAmountHeadEncode_length _)
+def Codec.offer : Codec (Option Amount) :=
+  .via (.only amount (· ≤ sizeLimit) "no deal holds this much" fun _ h => Nat.lt_of_le_of_lt h (by decide))
+    (·.elim 0 (· + 1)) (fun n => some (if n = 0 then none else some (n - 1))) ""
+    (fun o => ∀ x ∈ o, x < sizeLimit)
+    (fun
+      | none, _ => ⟨rfl, Nat.zero_le _⟩
+      | some x, h => ⟨rfl, h x rfl⟩)
+    fun n o h ho => by
+      cases ho
+      split
+      · exact nofun
+      · next h0 => rintro _ ⟨⟩; exact Nat.lt_of_lt_of_le (Nat.sub_one_lt h0) h
 
 /-- A deal. -/
 def Codec.deal : Codec Deal :=
@@ -154,48 +146,46 @@ def DealAction.fieldsBounded : DealAction → Prop
 instance DealAction.decidableFieldsBounded (a : DealAction) : Decidable (DealAction.fieldsBounded a) := by
   cases a <;> unfold DealAction.fieldsBounded <;> infer_instance
 
+open scoped Layout
+
 /-- A deal's name: its payer, and its number. -/
-def Codec.dealId : Codec DealId := word ⊹ word
+def Layout.dealId : Layout DealId := id "payer" ⊕ id "deal"
 
 /-- The eight deal actions. -/
-def Codec.dealAction : Variants DealAction where
-  kind := DealAction.tag
-  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
-  Fits := DealAction.fieldsBounded
-  variant
-    | 35 => some ⟨_, word ⊹ word ⊹ smallAmount,
-        fun | .openPool p r x => some (p, r, x) | _ => none,
-        fun (p, r, x) => .openPool p r x, fun _ h => h.2.2⟩
-    | 36 => some ⟨_, word ⊹ word ⊹ word,
-        fun | .setPlace p i j => some (p, i, j) | _ => none,
-        fun (p, i, j) => .setPlace p i j, fun _ _ => ⟨⟩⟩
-    | 37 => some ⟨_, word ⊹ dealTerms,
-        fun | .openDeal n t => some (n, t) | _ => none, fun (n, t) => .openDeal n t, fun _ h => h.2⟩
-    | 38 => some ⟨_, dealId, fun | .accept d => some d | _ => none, .accept, fun _ _ => ⟨⟩⟩
-    | 39 => some ⟨_, dealId ⊹ amount ⊹ hash ⊹ word ⊹ amount,
-        fun | .offer d s f r x => some (d, s, f, r, x) | _ => none,
-        fun (d, s, f, r, x) => .offer d s f r x, fun _ ⟨_, h1, h2, _, h3⟩ => ⟨h1, h2, h3⟩⟩
-    | 40 => some ⟨_, dealId ⊹ word ⊹ bool ⊹ word ⊹ word ⊹ word ⊹ word ⊹ side ⊹ word ⊹ amount,
-        fun | .ballot d p a s i t x c r v => some (d, p, a, s, i, t, x, c, r, v) | _ => none,
-        fun (d, p, a, s, i, t, x, c, r, v) => .ballot d p a s i t x c r v,
-        fun _ h => h.2.2.2.2.2.2.2.2.2⟩
-    | 41 => some ⟨_, dealId ⊹ word ⊹ amount,
-        fun | .appeal d r b => some (d, r, b) | _ => none,
-        fun (d, r, b) => .appeal d r b, fun _ h => h.2.2⟩
-    | 42 => some ⟨_, dealId ⊹ word ⊹ word ⊹ word ⊹ amount ⊹ amount ⊹ amount,
-        fun | .close d r a b x y z => some (d, r, a, b, x, y, z) | _ => none,
-        fun (d, r, a, b, x, y, z) => .close d r a b x y z, fun _ h => h.2.2.2.2⟩
-    | _ => none
-  maxLength := 203
-  covers
-    | .openPool .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
-    | .setPlace .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
-    | .openDeal .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, h⟩, by decide⟩
-    | .accept .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩⟩, by decide⟩
-    | .offer .., ⟨h1, h2, h3⟩ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, h1, h2, ⟨⟩, h3⟩, by decide⟩
-    | .ballot .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
-    | .appeal .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, h⟩, by decide⟩
-    | .close .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
+def Codec.dealAction : Kinds DealAction where
+  tag := DealAction.tag
+  table := [
+    .mk 35 "OpenPool" _ (.id "pool" ⊕ .id "resource" ⊕ .smallAmount "largestDeal")
+      (fun | .openPool p r x => some (p, r, x) | _ => none)
+      (fun (p, r, x) => .openPool p r x),
+    .mk 36 "SetPlace" _ (.id "pool" ⊕ .id "place" ⊕ .id "juror")
+      (fun | .setPlace p i j => some (p, i, j) | _ => none)
+      (fun (p, i, j) => .setPlace p i j),
+    .mk 37 "OpenDeal" _ (.id "deal" ⊕ .dealTerms)
+      (fun | .openDeal n t => some (n, t) | _ => none)
+      (fun (n, t) => .openDeal n t),
+    .mk 38 "AcceptDeal" _ .dealId
+      (fun | .accept d => some d | _ => none)
+      .accept,
+    .mk 39 "OfferSplit" _ (.dealId ⊕ .amount "payeeShare" ⊕ .hash "file" ⊕ .id "resource" ⊕ .amount "deposit")
+      (fun | .offer d s f r x => some (d, s, f, r, x) | _ => none)
+      (fun (d, s, f, r, x) => .offer d s f r x),
+    .mk 40 "CastBallot" _ (.dealId ⊕ .id "pool" ⊕ .bool "onAppeal" ⊕ .id "seat" ⊕ .id "place" ⊕ .id "period" ⊕
+        .id "random" ⊕ .side "choice" ⊕ .id "resource" ⊕ .amount "pay")
+      (fun | .ballot d p a s i t x c r v => some (d, p, a, s, i, t, x, c, r, v) | _ => none)
+      (fun (d, p, a, s, i, t, x, c, r, v) => .ballot d p a s i t x c r v),
+    .mk 41 "AppealRuling" _ (.dealId ⊕ .id "resource" ⊕ .amount "bond")
+      (fun | .appeal d r b => some (d, r, b) | _ => none)
+      (fun (d, r, b) => .appeal d r b),
+    .mk 42 "CloseDeal" _ (.dealId ⊕ .id "resource" ⊕ .id "payee" ⊕ .id "appellant" ⊕ .amount "toPayer" ⊕
+        .amount "toPayee" ⊕ .amount "toAppellant")
+      (fun | .close d r a b x y z => some (d, r, a, b, x, y, z) | _ => none)
+      (fun (d, r, a, b, x, y, z) => .close d r a b x y z)]
+
+/-- The table holds the actions whose fields are bounded. -/
+theorem DealAction.fits_iff (a : DealAction) : Codec.dealAction.Fits a ↔ DealAction.fieldsBounded a := by
+  cases a <;> simp [Kinds.Fits, Kinds.on, Kinds.find, Codec.dealAction, Layout.dealId, fieldsBounded, DealAction.tag,
+    Layout.side]
 
 end Encoding
 end LegalKernel

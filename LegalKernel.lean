@@ -57,6 +57,7 @@ import LegalKernel.Authority.BudgetGate
 import LegalKernel.Authority.GovernanceGate
 import LegalKernel.Authority.SwapGate
 import LegalKernel.Authority.DealGate
+import LegalKernel.Authority.RecordGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.Encoding.CBOR
@@ -142,7 +143,8 @@ import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CellWrites
-import LegalKernel.FaultProof.RoomCells
+import LegalKernel.FaultProof.Records
+import LegalKernel.FaultProof.RecordSteps
 import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.FaultProof.Smt
@@ -201,6 +203,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.73"
+def kernelVersion : String := "0.14.74"
 
 end LegalKernel

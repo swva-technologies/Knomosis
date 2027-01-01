@@ -198,7 +198,7 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
         Payees m f C cs.length (partyOf payer cs) ∧
         Paid m f g (paidOut cs.length (partyOf payer cs) (credits (cs.map Prod.snd)) b).2 Q
           (paidOut cs.length (partyOf payer cs) (credits (cs.map Prod.snd)) b).1 s := by
-      refine ⟨payees_in (c := c) (r := r) (cs' := (DealAction.dealCells signer a ++ [CellTag.nonce signer, CellTag.budget signer]).map rawOf ++ more) hC (by omega) ?_, ?_⟩
+      refine ⟨payees_in (c := c) (r := r) (cs' := ((DealAction.writes signer a).map CellTag.record ++ [CellTag.nonce signer, CellTag.budget signer]).map rawOf ++ more) hC (by omega) ?_, ?_⟩
       · simp only [tailCells, Action.writeCells, DealAction.writeCells, e, paymentCells, List.map_append, List.map_map,
           List.append_nil, List.append_assoc, List.cons_append]
         rfl

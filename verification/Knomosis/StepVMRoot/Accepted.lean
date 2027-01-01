@@ -71,7 +71,7 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
     have hp : .balance r u ∈ paymentCells (a.payment? signer) := by
       rcases hm with hm | hm | hm
       · exact hm
-      · cases a <;> simp [DealAction.dealCells] at hm
+      · cases a <;> simp [DealAction.writes] at hm
       · simp at hm
     cases e : a.payment? signer with
     | none => rw [e] at hp; exact absurd hp List.not_mem_nil
@@ -141,7 +141,7 @@ theorem balance_is (O : Opening ctx o n tag (bundleValueAt b)) {j v : Nat} (hj :
         intro e
         have e := congrArg U256.toNat e
         rw [toNat_word (by omega)] at e
-        cases t <;> simp [CellTag.kindIndex] at e ht
+        cases t <;> simp [CellTag.kindIndex, RecordKey.kind] at e ht
         all_goals exact absurd e (by decide +kernel)
       have : (match (tailCells st.action st.signer id)[j]? with
           | some (.balance r u) => bundleBalanceReader b r u = some v

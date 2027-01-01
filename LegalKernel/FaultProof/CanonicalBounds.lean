@@ -23,6 +23,7 @@ This module is non-TCB.
 import LegalKernel.Authority.Nonce
 import LegalKernel.Bridge.State
 import LegalKernel.Encoding.State
+import LegalKernel.FaultProof.Records
 
 namespace LegalKernel
 namespace FaultProof
@@ -67,20 +68,8 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   bs_nxt : es.bridge.nextWdId < 256 ^ 8
   /-- Every actor's budget fits. -/
   budget_val : ∀ a : ActorId, es.budgets.balance a < 256 ^ 8
-  /-- Each room's charter hash is a hash. -/
-  gov_room : ∀ q ∈ es.governance.rooms.toList, Room.fieldsBounded q.2
-  /-- Each proposal's effect fits its encoding. -/
-  gov_effect : ∀ q ∈ es.governance.proposals.toList, Effect.fieldsBounded q.2.effect
-  /-- The swap pool's amounts fit. -/
-  swap_pool : ∀ p, es.swaps.pool = some p → Pool.fieldsBounded p
-  /-- Each swap round's amounts fit. -/
-  swap_round : ∀ q ∈ es.swaps.rounds.toList, Round.fieldsBounded q.2.round
-  /-- Each swap order's amount fits. -/
-  swap_order : ∀ q ∈ es.swaps.orders.toList, q.2.amount < Swaps.sizeLimit
-  /-- Each jury pool's amounts fit. -/
-  jury_pool : ∀ q ∈ es.deals.pools.toList, JuryPool.fieldsBounded q.2
-  /-- Each deal's amounts fit. -/
-  deal_fits : ∀ q ∈ es.deals.deals.toList, Deal.fieldsBounded q.2
+  /-- Each record fits its encoding. -/
+  records_fit : es.records.Fit
 
 /-! ### Reading the bounds off a cell
 

@@ -390,13 +390,7 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   bs_pend_wd := by decide
   bs_nxt := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
-  gov_room := by decide
-  gov_effect := by decide
-  swap_pool := fun _ h => nomatch h
-  swap_round := by decide
-  swap_order := by decide
-  jury_pool := by decide
-  deal_fits := by decide
+  records_fit := by decide
 
 /-- The pool genesis has room for a million actions. -/
 theorem witnessGenesisHeadRoom : Runtime.HeadRoom ⟨0, witnessGenesis⟩ 1000000 where

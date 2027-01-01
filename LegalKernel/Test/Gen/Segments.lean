@@ -322,7 +322,7 @@ def askedSteps (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat �
     List (Nat × MultiBundle) :=
   ((states record es seg).zip (segmentBundles hashBytes config record es seg)).filterMap
     fun (((idx, e), es), b) =>
-      if (e.action? record es).any (isAsked ·.action) then some (idx, b) else none
+      if (e.action? record es).isSome then some (idx, b) else none
 
 /-- A segment as the consumer's `SegmentCase`.  A mark says how many steps come
     before a slot and what the root is there. -/

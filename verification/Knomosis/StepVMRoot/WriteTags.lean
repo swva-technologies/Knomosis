@@ -32,7 +32,7 @@ local macro "sort_cells" h:ident : tactic => `(tactic| (
   | room a => rw [e] at $h:ident; rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
       simp [Action.writeCells, RoomAction.writeCells] at $h:ident <;> try exact $h
   | deal a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
-      Deals.DealAction.payment?, DealAction.dealCells] at $h:ident <;> try exact $h
+      Deals.DealAction.payment?, DealAction.writes] at $h:ident <;> try exact $h
   | swap a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, SwapAction.writeCells] at $h:ident <;> try exact $h
   | _ => rw [e] at $h:ident; simp [Action.writeCells] at $h:ident <;> try simp_all))
 
@@ -72,7 +72,7 @@ theorem no_late_balance {a : Action} {signer : ActorId} {r : ResourceId} {u : Ac
   | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
       simp [Action.writeCells, RoomAction.writeCells] at h
   | deal a => cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
-      Deals.DealAction.payment?, DealAction.dealCells] at h
+      Deals.DealAction.payment?, DealAction.writes] at h
   | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells] at h
   | _ => simp [Action.writeCells] at h
 
@@ -108,7 +108,7 @@ theorem early_balance {j : Nat} {r : ResourceId} {u : ActorId} (hj : j < 4)
       rw [e] at h hl
       cases a <;> rcases hj' with rfl | rfl | rfl | rfl <;>
         simp [Action.writeCells, DealAction.writeCells, paymentCells, Deals.DealAction.payment?,
-          DealAction.dealCells, Action.readCells] at h hl
+          DealAction.writes, Action.readCells] at h hl
     | _ =>
       rw [e] at h hl
       rcases hj' with rfl | rfl | rfl | rfl <;> simp [Action.writeCells, Action.readCells] at h hl

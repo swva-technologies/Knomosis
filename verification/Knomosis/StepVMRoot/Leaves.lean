@@ -116,7 +116,7 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
       fun m' h1 h2 => h m' _ _ h1 (by omega) h2
     rw [headWord_getD _ hi, natToBytesLE_getD _ _ _ hi, toNat_word (by omega)]
   all_goals
-    simp only [CellTag.kindIndex]
+    simp only [CellTag.kindIndex, RecordKey.kind]
     steps_lit [code absentFn, code 110, code 111, code 112, code 113]
     exact hempty h
 

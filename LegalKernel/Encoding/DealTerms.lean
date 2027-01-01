@@ -8,7 +8,7 @@
 -/
 
 import LegalKernel.Deals.Terms
-import LegalKernel.Encoding.Codec
+import LegalKernel.Encoding.Layout
 import LegalKernel.Meta.Attributes
 import LegalKernel.Swaps.Round
 
@@ -42,16 +42,31 @@ def DealTerms.fieldsBounded (t : DealTerms) : Prop :=
 instance DealTerms.decidableFieldsBounded (t : DealTerms) : Decidable (DealTerms.fieldsBounded t) := by
   unfold DealTerms.fieldsBounded; infer_instance
 
-open scoped Codec in
+/-- An amount that a swap round or a deal holds, by its name. -/
+def Layout.smallAmount (name : String) : Layout Amount :=
+  (Layout.amount name).only (· < sizeLimit) "no round or deal holds this much"
+    fun _ h => Nat.lt_trans h (by decide)
+
+@[simp, api] theorem Layout.smallAmount_fits (n : String) (x : Amount) :
+    (smallAmount n).long.Fits x ↔ x < sizeLimit := Iff.rfl
+
+open scoped Layout in
 /-- Terms, field by field. -/
-def Codec.dealTerms : Codec DealTerms :=
-  .record (hash ⊹ word ⊹ word ⊹ word ⊹ word ⊹ word ⊹ smallAmount ⊹ smallAmount ⊹ word ⊹ smallAmount)
+def Layout.dealTerms : Layout DealTerms :=
+  .record (hash "agreement" ⊕ id "resource" ⊕ id "payer" ⊕ id "agent" ⊕ id "payee" ⊕ id "pool" ⊕
+      smallAmount "amount" ⊕ smallAmount "fallbackShare" ⊕ id "contestBefore" ⊕ smallAmount "minJurorPay")
     (fun t => (t.text, t.resource, t.payer, t.agent, t.payee, t.pool, t.amount, t.fallback, t.last, t.minPay))
     (fun (text, resource, payer, agent, payee, pool, amount, fallback, last, minPay) =>
       { text, resource, payer, agent, payee, pool, amount, fallback, last, minPay })
     DealTerms.fieldsBounded (fun _ => rfl) (fun _ => rfl)
     fun _ => ⟨fun ⟨h1, h2, h3, h4⟩ => ⟨h1, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, h2, h3, ⟨⟩, h4⟩,
       fun ⟨h1, _, _, _, _, _, h2, h3, _, h4⟩ => ⟨h1, h2, h3, h4⟩⟩
+
+@[simp, api] theorem Layout.dealTerms_fits (t : DealTerms) :
+    dealTerms.long.Fits t ↔ DealTerms.fieldsBounded t := Iff.rfl
+
+/-- Terms in the long form. -/
+abbrev Codec.dealTerms : Codec DealTerms := Layout.dealTerms.long
 
 instance instEncodableDealTerms : Encodable DealTerms := Codec.dealTerms.toEncodable
 

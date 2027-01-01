@@ -68,7 +68,7 @@ theorem balance_written {id : Nat} {r : ResourceId} {x : ActorId} (ha : (∃ a, 
   · cases a with
     | enact _ _ x => cases x <;> simp [Action.readCells, RoomAction.readCells] at hr
     | _ => simp [Action.readCells, RoomAction.readCells] at hr
-  · cases a <;> simp [Action.readCells, DealAction.readCells] at hr
+  · cases a <;> simp [Action.readCells, DealAction.reads] at hr
 
 /-- So where those that it writes have values, it holds an amount. -/
 theorem balance_amount {b : MultiBundle} (ha : (∃ a, st.action = .room a) ∨ ∃ a, st.action = .deal a) (hbal : Balanced b st) (r : ResourceId)
@@ -120,7 +120,7 @@ theorem laws_reply {env : Env} {cs : Nat → Raw × Bytes} {n : Nat} {tag : Nat 
     (hk : HasLaw (kindOf st.action)) (hw : Action.fieldsBounded st.action) (hpos : position < 2 ^ 64)
     (D : ∀ a, st.action = .deal a → StepLaws.DrawAgrees a)
     (effects : ∀ room k x, st.action = .room (.enact room k x) → ∀ p : Governance.Proposal,
-      bundleValueAt b (.proposal room k) = some (entryCellValue (some p)) →
+      bundleValueAt b (.proposal room k) = some (Records.bytes (k := .proposal room k) (some p)) →
       keccakBytes (Encodable.encode p.effect) = keccakBytes (Encodable.encode x) → Encodable.encode p.effect = Encodable.encode x)
     (O : StepLaws.Opens cs n (bundleValueAt b) (admissionCells st) tag) (hn : n ≤ 64) (hsize : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (hv : env.value = 0) (Q : StepLaws.Question env.toCallContext (kindOf st.action) (fieldsOf st.action) st.signer.toNat position cs n V) :

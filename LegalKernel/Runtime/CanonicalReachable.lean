@@ -90,11 +90,13 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
     nextDeals (Governance.turnOf idx) st.action st.signer es.deals = some es'.deals := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
-  obtain ⟨_, _, _, _, _, g, hg, w, hs, ds, hd, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
-  rw [show es'.governance = g from heq ▸ rfl, show es'.swaps = w from heq ▸ rfl,
-    show es'.deals = ds from heq ▸ rfl]
+  obtain ⟨_, _, _, h_rules, _, _, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
+  have h_records := congrArg ExtendedState.records heq
+  have h_rules := Records.accepts_iff.mp h_rules
+  change es.records.after .. = _ at h_records
+  rw [h_records] at h_rules
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
-  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, hg, hs, hd⟩
+  exact ⟨rfl, hn, rfl, rfl, rfl, rfl, h_rules⟩
 
 /-- The width gate's checks, read off a successful step. -/
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
@@ -124,12 +126,10 @@ private theorem stateCellsWellFormed_iff (es : ExtendedState) :
       subst he
     · cases hg : es.bridge.consumed[d]? with
       | some r => exact h.consumed d r hg
-      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags, swapCellTags,
-        dealCellTags]
+      | none => simp_all [stateCellTags, singletonCellTags]
     · cases hg : es.bridge.pending[w]? with
       | some r => exact h.pending w r hg
-      | none => simp_all [stateCellTags, singletonCellTags, governanceCellTags, swapCellTags,
-        dealCellTags]
+      | none => simp_all [stateCellTags, singletonCellTags]
 
 /-- A written registry holds old keys and keys no longer than 33 bytes. -/
 private theorem registry_cases (kr : KeyRegistry) (action : Action)
@@ -228,219 +228,6 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
     (stateCellsWellFormed_of_runtimeReachable cfg p q₁ hgen h₁)
     (stateCellsWellFormed_of_runtimeReachable cfg p q₂ hgen h₂) hcf heq t
 
-/-! ## What a room action writes -/
-
-/-- A step's rooms hold old rooms, whose charter hash it may keep, and
-    rooms and effects the width gate checked. -/
-private theorem governance_cases {now : Governance.Turn} {action : Action} {signer : ActorId}
-    {g g' : Governance.GovernanceState} (hb : Action.fieldsBounded action)
-    (h : nextGovernance now action signer g = some g')
-    (hr : ∀ (k : Governance.RoomId) (r : Governance.Room), g.rooms[k]? = some r → Room.fieldsBounded r)
-    (hp : ∀ (k : Governance.RoomId × Governance.ProposalId) (p : Governance.Proposal),
-      g.proposals[k]? = some p → Effect.fieldsBounded p.effect) :
-    (∀ (k : Governance.RoomId) (r : Governance.Room), g'.rooms[k]? = some r → Room.fieldsBounded r) ∧
-      (∀ (k : Governance.RoomId × Governance.ProposalId) (p : Governance.Proposal),
-        g'.proposals[k]? = some p → Effect.fieldsBounded p.effect) := by
-  cases action with
-  | room a =>
-    replace h : a.apply now signer g = some g' := h
-    have hroom {k₀ : Governance.RoomId} {r₀ : Governance.Room} (h₀ : Room.fieldsBounded r₀)
-        (k : Governance.RoomId) (r : Governance.Room) (h : (g.rooms.insert k₀ r₀)[k]? = some r) :
-        Room.fieldsBounded r := by
-      rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-      · exact h₀
-      · exact hr k r h
-    have hprop {k₀ : Governance.RoomId × Governance.ProposalId} {p₀ : Governance.Proposal}
-        (h₀ : Effect.fieldsBounded p₀.effect) (k : Governance.RoomId × Governance.ProposalId)
-        (p : Governance.Proposal) (h : (g.proposals.insert k₀ p₀)[k]? = some p) :
-        Effect.fieldsBounded p.effect := by
-      rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-      · exact h₀
-      · exact hp k p h
-    rcases a with _ | ⟨_, _, _ | _⟩ | _ | ⟨_, _, _ | _ | _ | _⟩ | _ | ⟨_, _, _ | _ | _ | _⟩
-    all_goals
-      simp only [Governance.RoomAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
-        Option.pure_def, Option.some.injEq] at h
-    case openRoom => obtain ⟨_, _, rfl⟩ := h; exact ⟨hroom hb, hp⟩
-    case setRole.false | setRole.true =>
-      obtain ⟨r, h, _, _, rfl⟩ := h
-      exact ⟨hroom (r₀ := { r with members := _ }) (hr _ r h), hp⟩
-    case propose => obtain ⟨_, _, _, _, rfl⟩ := h; exact ⟨hr, hprop hb⟩
-    case castVote.approve | castVote.reject | castVote.abstain =>
-      obtain ⟨_, _, p, h, _, _, rfl⟩ := h
-      exact ⟨hr, hprop (hp _ p h)⟩
-    case cancelProposal =>
-      obtain ⟨_, _, p, h, _, _, rfl⟩ := h
-      exact ⟨hr, hprop (hp _ p h)⟩
-    case enact.payout | enact.deal =>
-      obtain ⟨p, h, _, _, rfl⟩ := h
-      exact ⟨hr, hprop (hp _ p h)⟩
-    case enact.charter =>
-      obtain ⟨p, h, _, _, r, _, rfl⟩ := h
-      exact ⟨hroom hb, hprop (hp _ p h)⟩
-    case enact.officers =>
-      obtain ⟨p, h, _, _, r, h', rfl⟩ := h
-      exact ⟨hroom (hr _ r h'), hprop (hp _ p h)⟩
-  | _ =>
-    unfold nextGovernance at h
-    split at h
-    · cases h; exact ⟨hr, hp⟩
-    · cases h
-
-/-! ## What a swap action writes -/
-
-/-- A step's swap state holds old rounds and orders, and ones whose amounts
-    the action's own checks bound. -/
-private theorem swaps_cases {now : Governance.Turn} {action : Action} {signer : ActorId}
-    {base : State} {s s' : Swaps.SwapState}
-    (h : nextSwaps now action signer base s = some s')
-    (hp : ∀ p, s.pool = some p → Pool.fieldsBounded p)
-    (hr : ∀ (k : Swaps.RoundId) (r : Swaps.RoundRecord), s.rounds[k]? = some r → Round.fieldsBounded r.round)
-    (ho : ∀ (k : (Swaps.RoundId × ResourceId) × ActorId) (o : Swaps.Order), s.orders[k]? = some o → o.amount < Swaps.sizeLimit) :
-    (∀ p, s'.pool = some p → Pool.fieldsBounded p) ∧
-      (∀ (k : Swaps.RoundId) (r : Swaps.RoundRecord), s'.rounds[k]? = some r → Round.fieldsBounded r.round) ∧
-      (∀ (k : (Swaps.RoundId × ResourceId) × ActorId) (o : Swaps.Order), s'.orders[k]? = some o → o.amount < Swaps.sizeLimit) := by
-  cases action with
-  | swap a =>
-    cases a with
-    | order n r q m =>
-      simp only [nextSwaps, Swaps.SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
-        guard_eq_some, Option.pure_def, Option.some.injEq] at h
-      obtain ⟨_, _, p, _, _, ⟨hfits, hsound, _⟩, _, ⟨_, htotal⟩, rfl⟩ := h
-      have hround : Round.fieldsBounded (p.round.payIn r q) := by
-        obtain ⟨_, _, hn, hd, _⟩ := hsound
-        have key (x y tx ty : Nat) (hn : y + 2 * ty < Swaps.sizeLimit)
-            (hd : x + 2 * tx < Swaps.sizeLimit) :
-            x < Swaps.sizeLimit ∧ y < Swaps.sizeLimit ∧ tx < Swaps.sizeLimit ∧
-              ty < Swaps.sizeLimit := by omega
-        exact key _ _ _ _ hn hd
-      refine ⟨fun p' h => ?_, fun k r' h => ?_, fun k o h => ?_⟩ <;> dsimp only at h
-      · cases h; exact ⟨hround, hfits⟩
-      · rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-        · exact hround
-        · exact hr k r' h
-      · rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-        · exact htotal
-        · exact ho k o h
-    | settle n r x out =>
-      simp only [nextSwaps, Swaps.SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
-        guard_eq_some, Option.pure_def, Option.some.injEq] at h
-      obtain ⟨_, _, rec, hrec, o, _, p, hpool, _, ⟨hfits, _⟩, p', hpay, rfl⟩ := h
-      refine ⟨fun p'' h => ?_, fun k r' h => ?_, fun k o h => ?_⟩ <;>
-        dsimp only at h
-      · cases h
-        have hround : Round.fieldsBounded (if p.number = n then p.close else p).round := by
-          split
-          · exact Encoding.Round.zero_fieldsBounded
-          · exact (hp p hpool).1
-        unfold Swaps.Pool.pay at hpay
-        split at hpay <;> simp only [Option.ite_none_right_eq_some, Option.some.injEq] at hpay <;>
-          obtain ⟨_, rfl⟩ := hpay
-        · exact ⟨hround, hfits.1, Nat.lt_of_le_of_lt (Nat.sub_le _ _) hfits.2⟩
-        · exact ⟨hround, Nat.lt_of_le_of_lt (Nat.sub_le _ _) hfits.1, hfits.2⟩
-      · split at h
-        · exact hr k r' (get_erase _ _ _ _ h)
-        · rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-          · exact hr n rec hrec
-          · exact hr k r' h
-      · exact ho k o (get_erase _ _ _ _ h)
-  | _ => cases h; exact ⟨hp, hr, ho⟩
-
-/-! ## What a deal action writes -/
-
-/-- A deal opened with terms that fit fits. -/
-private theorem openDeal_cases {now : Governance.Turn} {n : UInt64} {t : Deals.DealTerms}
-    {s s' : Deals.DealState} (ht : DealTerms.fieldsBounded t) (h : s.openDeal now n t = some s')
-    (hd : ∀ (k : Deals.DealId) (d : Deals.Deal), s.deals[k]? = some d → Deal.fieldsBounded d) :
-    s'.pools = s.pools ∧ ∀ (k : Deals.DealId) (d : Deals.Deal), s'.deals[k]? = some d → Deal.fieldsBounded d := by
-  simp only [Deals.DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff,
-    Option.pure_def, Option.some.injEq] at h
-  obtain ⟨_, _, _, _, rfl⟩ := h
-  refine ⟨rfl, fun k d h => ?_⟩
-  rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-  · exact ⟨ht, nofun, nofun⟩
-  · exact hd k d h
-
-/-- A step's deals hold old pools and deals, and ones whose amounts the
-    action's own checks bound. -/
-private theorem deals_cases {now : Governance.Turn} {action : Action} {signer : ActorId}
-    {s s' : Deals.DealState} (hb : Action.fieldsBounded action)
-    (h : nextDeals now action signer s = some s')
-    (hp : ∀ (k : Deals.PoolId) (p : Deals.JuryPool), s.pools[k]? = some p → JuryPool.fieldsBounded p)
-    (hd : ∀ (k : Deals.DealId) (d : Deals.Deal), s.deals[k]? = some d → Deal.fieldsBounded d) :
-    (∀ (k : Deals.PoolId) (p : Deals.JuryPool), s'.pools[k]? = some p → JuryPool.fieldsBounded p) ∧
-      ∀ (k : Deals.DealId) (d : Deals.Deal), s'.deals[k]? = some d → Deal.fieldsBounded d := by
-  have hpool {k₀ : Deals.PoolId} {p₀ : Deals.JuryPool} (h₀ : JuryPool.fieldsBounded p₀)
-      (k : Deals.PoolId) (p : Deals.JuryPool) (h : (s.pools.insert k₀ p₀)[k]? = some p) :
-      JuryPool.fieldsBounded p := by
-    rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-    · exact h₀
-    · exact hp k p h
-  have hdeal {k₀ : Deals.DealId} {d₀ : Deals.Deal} (h₀ : Deal.fieldsBounded d₀)
-      (k : Deals.DealId) (d : Deals.Deal) (h : (s.deals.insert k₀ d₀)[k]? = some d) :
-      Deal.fieldsBounded d := by
-    rcases get_insert_cases _ _ _ _ _ h with ⟨_, rfl⟩ | h
-    · exact h₀
-    · exact hd k d h
-  cases action with
-  | deal a =>
-    replace h : a.apply now signer s = some s' := h
-    cases a <;>
-      simp only [Deals.DealAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
-        guard_eq_some, Option.pure_def, Option.some.injEq] at h
-    case openPool =>
-      obtain ⟨_, _, rfl⟩ := h
-      exact ⟨hpool (p₀ := ⟨_, _, _, _⟩) hb, hd⟩
-    case setPlace =>
-      obtain ⟨p, h₀, h⟩ := h
-      split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-      · obtain ⟨_, _, h⟩ := h
-        split at h <;> simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-        · subst h; exact ⟨hp, hd⟩
-        · obtain ⟨_, _, rfl⟩ := h; exact ⟨hp, hd⟩
-      · obtain ⟨_, _, rfl⟩ := h
-        exact ⟨hpool (p₀ := { p with places := _ }) (hp _ p h₀), hd⟩
-    case openDeal =>
-      obtain ⟨_, _, s₁, h₁, rfl⟩ := h
-      obtain ⟨hpools, hdeals⟩ := openDeal_cases hb h₁ hd
-      exact ⟨fun k p h => hp k p (hpools ▸ h), hdeals⟩
-    case accept =>
-      obtain ⟨d, h₀, _, _, rfl⟩ := h
-      exact ⟨hp, hdeal (d₀ := { d with accepted := true }) (hd _ d h₀)⟩
-    case offer =>
-      obtain ⟨d, h₀, side, _, _, ⟨_, _, _, hshare, _⟩, rfl⟩ := h
-      have hfit := hd _ d h₀
-      have hs := Nat.lt_of_le_of_lt hshare hfit.1.2.1
-      refine ⟨hp, hdeal ?_⟩
-      unfold Deals.Deal.afterOffer
-      cases side <;> dsimp only <;> (repeat' split) <;>
-        first
-          | exact ⟨hfit.1, by rintro _ ⟨⟩; exact hs, hfit.2.2⟩
-          | exact ⟨hfit.1, hfit.2.1, by rintro _ ⟨⟩; exact hs⟩
-    case ballot =>
-      obtain ⟨d, h₀, _, _, _, _, _, _, rfl⟩ := h
-      refine ⟨hp, hdeal ?_⟩
-      unfold Deals.Deal.afterBallot
-      split <;> exact hd _ d h₀
-    case appeal =>
-      obtain ⟨d, h₀, _, _, _, _, _, _, _, _, rfl⟩ := h
-      exact ⟨hp, hdeal (d₀ := { d with appeal := _ }) (hd _ d h₀)⟩
-    case close id _ _ _ _ _ _ =>
-      obtain ⟨d, _, _, _, _, _, rfl⟩ := h
-      exact ⟨hp, fun k d h => hd k d (get_erase _ _ _ _ h)⟩
-  | room a =>
-    unfold nextDeals at h
-    split at h
-    · contradiction
-    · next heq =>
-      cases heq
-      split at h
-      · obtain ⟨hpools, hdeals⟩ := openDeal_cases hb h hd
-        exact ⟨fun k p h => hp k p (hpools ▸ h), hdeals⟩
-      · cases h
-    · cases h; exact ⟨hp, hd⟩
-  | _ => cases h; exact ⟨hp, hd⟩
-
 /-! ## Room to grow -/
 
 /-- `HeadRoom p k`: the next `k` positions from `p` cannot overflow the
@@ -492,15 +279,6 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
       (.step pos st es' hpos hok (.refl _))
   have hidx := hroom.index
-  obtain ⟨hrooms, heffects⟩ := governance_cases hb hgov
-    (fun k r h => hc.gov_room (k, r) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
-    (fun k q h => hc.gov_effect (k, q) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
-  obtain ⟨hpool, hrounds, horders⟩ := swaps_cases hsw hc.swap_pool
-    (fun k r h => hc.swap_round (k, r) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
-    (fun k o h => hc.swap_order (k, o) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
-  obtain ⟨hjury, hdeals⟩ := deals_cases hb hdl
-    (fun k p h => hc.jury_pool (k, p) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
-    (fun k d h => hc.deal_fits (k, d) (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h))
   -- Entries by membership, for the maps that keep old entries.
   have hpols : ∀ q ∈ es'.localPolicies.toList, LocalPolicy.fieldsBounded q.2 := by
     intro q hq
@@ -550,13 +328,10 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     bs_pend_wd := fun q hq => ⟨q.2.resource.toNat_lt, (hpend q hq).2⟩
     bs_nxt := runtimeStep_nextWdId_fits cfg _ es' _ st hc.bs_nxt hok
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
-    gov_room := fun q hq => hrooms q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
-    gov_effect := fun q hq => heffects q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
-    swap_pool := hpool
-    swap_round := fun q hq => hrounds q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
-    swap_order := fun q hq => horders q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
-    jury_pool := fun q hq => hjury q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq)
-    deal_fits := fun q hq => hdeals q.1 q.2 (TreeMap.mem_toList_iff_getElem?_eq_some.mp hq) }
+    records_fit := by
+      rw [show es'.records = p.state.records.after (Governance.turnOf pos) st.action st.signer p.state.base by
+        simp [ExtendedState.records, Records.after, hgov, hsw, hdl]]
+      exact Records.fit_after hb hc.records_fit }
 
 /-- **Every field of a reached state fits its head.**
     Strategy: induction on the trace; each step spends one unit of the

@@ -43,7 +43,7 @@ theorem swap_values {st : LedgerAction} {a : SwapAction} (ha : st.action = .swap
   cases a <;>
     simp only [SwapAction.writeCells, SwapAction.readCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht <;>
     casesm* _ ∨ _ <;> subst_vars <;> first
-      | exact ⟨by simp [CellTag.kindIndex], by simp [CellTag.kindIndex], entry_bytes _⟩
+      | exact ⟨by simp [CellTag.kindIndex, RecordKey.kind], by simp [CellTag.kindIndex, RecordKey.kind], entry_bytes _⟩
       | exact absurd hk (by simp [CellTag.kindIndex])
 
 /-- A value that no cell gives is empty. -/
@@ -52,7 +52,7 @@ theorem swap_unnamed {st : LedgerAction} {a : SwapAction} (ha : st.action = .swa
   simp only [admissionCells, ha, Action.writeCells, Action.readCells] at h
   match m with
   | 4 | 5 | 6 =>
-    cases a <;> simp [SwapAction.writeCells, SwapAction.readCells, CellTag.kindIndex] at h
+    cases a <;> simp [SwapAction.writeCells, SwapAction.readCells, CellTag.kindIndex, RecordKey.kind] at h
   | 0 | 1 | 2 | 3 => rfl
   | m + 7 => rfl
 
@@ -75,12 +75,16 @@ theorem draft_canon {t : CellTag} (h : 19 ≤ t.kindIndex) (h' : t.kindIndex ≤
   · refine ⟨fun _ => ?_, fun _ => ⟨d, by unfold Takes; rw [ite_eq_left (.inr hv)]⟩⟩
     cases t <;> first
       | exact held.2 (.inl hv)
-      | simp [CellTag.kindIndex] at h
+      | simp [CellTag.kindIndex, RecordKey.kind] at h
   · cases t with
     | swapPool | swapRound | swapOrder =>
-      simp only [Takes, CellTag.kindIndex, hv, Canon, held, false_or, or_false, Nat.reduceLT, Nat.reduceEqDiff, ite_true, ite_false]
+      first
+        | refine Iff.trans ?_ (held (P := Encoding.Pool.fieldsBounded)).symm
+        | refine Iff.trans ?_ (held (P := fun r : RoundRecord => Encoding.Round.fieldsBounded r.round)).symm
+        | refine Iff.trans ?_ (held (P := fun o : Order => o.amount < sizeLimit)).symm
+      simp only [Takes, CellTag.kindIndex, RecordKey.kind, hv, false_or, or_false, Nat.reduceLT, Nat.reduceEqDiff, ite_true, ite_false]
       exact ⟨fun ⟨_, x, h1, h2, _⟩ => ⟨x, h1, h2⟩, fun ⟨x, h1, h2⟩ => ⟨_, x, h1, h2, rfl⟩⟩
-    | _ => simp [CellTag.kindIndex] at h h'
+    | _ => simp [CellTag.kindIndex, RecordKey.kind] at h h'
 
 /-- What the opened things have to be. -/
 structure Bounded (d : Option Pool × Option RoundRecord × Option Order) : Prop where
@@ -205,7 +209,7 @@ theorem swap_bad (O : Opens cs n read (admissionCells st) u) {i : Nat} (hi : i <
     obtain ⟨k, hk, e⟩ := (h2 rfl).1
     rw [bytes_inj e, amountOf_self hk] at h
     cases h
-  | _ => rw [hu] at h0; simp [CellTag.kindIndex] at h0
+  | _ => rw [hu] at h0; simp [CellTag.kindIndex, RecordKey.kind] at h0
 
 /-- Nor if the pool, the round or the order cannot. -/
 theorem swap_no (ha : st.action = .swap a) (O : Opens cs n read (admissionCells st) u) {i : Nat} (hi : i < n) {d : Pool × RoundRecord × Nat}
@@ -268,7 +272,7 @@ theorem swap_drew (ha : st.action = .swap a) (O : Opens cs n read (admissionCell
   have there : ∀ k, k = 19 ∨ k = 20 ∨ k = 21 → ∃ i < n, (cs i).1.1.toNat = k := fun k hk => by
     have : ∃ t ∈ admissionCells st, t.kindIndex = k := by
       simp only [admissionCells, ha, Action.writeCells, Action.readCells]
-      cases a <;> rcases hk with rfl | rfl | rfl <;> simp [SwapAction.writeCells, SwapAction.readCells, CellTag.kindIndex]
+      cases a <;> rcases hk with rfl | rfl | rfl <;> simp [SwapAction.writeCells, SwapAction.readCells, CellTag.kindIndex, RecordKey.kind]
     obtain ⟨t, ht, hk⟩ := this
     obtain ⟨i, hi, rfl⟩ := O.all t ht
     exact ⟨i, hi, (O.kind hi).trans hk⟩
@@ -297,7 +301,7 @@ theorem swap_owns (O : Opens cs n read (admissionCells st) u) (he : openedState 
       have e1 : r'.toNat = r.toNat := (StepVMRoot.word_inj (by omega) (by omega)).1 g2
       have e2 : x'.toNat = 3 := (StepVMRoot.word_inj (by omega) (by omega)).1 g3
       rw [UInt64.toNat_inj.1 e1, UInt64.toNat_inj.1 (e2.trans (by decide : 3 = ammReserveActor.toNat))]
-    | _ => rw [hx] at g1; simp [CellTag.kindIndex] at g1
+    | _ => rw [hx] at g1; simp [CellTag.kindIndex, RecordKey.kind] at g1
   rw [huj] at e2
   rw [bytes_inj ((e2 rfl).2.symm.trans rfl : (⟨(cs j).2.toArray⟩ : ByteArray) = ⟨(encodeAmount (getBalance es.base r ammReserveActor)).toArray⟩)]
   exact amountOf_self (opened_sound he (.balance r ammReserveActor))
@@ -314,10 +318,12 @@ theorem swap_kept (ha : st.action = .swap a) (he : openedState read (admissionCe
   · have k := swap_values ha { es with
       swaps := (a.apply (Governance.turnOf position) st.signer (reserveOf es.base) es.swaps).getD es.swaps } t ht h15
     rw [← k.2.2]
-    obtain ⟨k1, k2, -⟩ := k
-    cases t with
-    | swapPool | swapRound | swapOrder => simp only [derivedCellValue, he, ha, nextSwaps, Option.map_some]
-    | _ => simp [CellTag.kindIndex] at k1 k2
+    have k1 := k.1
+    cases t using CellTag.casesOn with
+    | record k =>
+      simp only [derivedCellValue, he, ha, Option.map_some, Records.after, ExtendedState.records, rooms_kept (a := .swap a) nofun]
+      rfl
+    | _ => simp [CellTag.kindIndex] at k1
 
 end Action
 

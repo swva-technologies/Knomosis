@@ -98,23 +98,21 @@ def SwapAction.fieldsBounded : SwapAction → Prop
 instance (a : SwapAction) : Decidable (SwapAction.fieldsBounded a) := by
   cases a <;> unfold SwapAction.fieldsBounded <;> infer_instance
 
+open scoped Layout in
 /-- The two swap actions. -/
-def Codec.swapAction : Variants SwapAction where
-  kind := SwapAction.tag
-  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
-  Fits := SwapAction.fieldsBounded
-  variant
-    | 33 => some ⟨_, word ⊹ word ⊹ amount ⊹ amount,
-        fun | .order n r q m => some (n, r, q, m) | _ => none,
-        fun (n, r, q, m) => .order n r q m, fun _ h => h.2.2⟩
-    | 34 => some ⟨_, word ⊹ word ⊹ word ⊹ amount,
-        fun | .settle n r x o => some (n, r, x, o) | _ => none,
-        fun (n, r, x, o) => .settle n r x o, fun _ h => h.2.2.2⟩
-    | _ => none
-  maxLength := 84
-  covers
-    | .order .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
-    | .settle .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩, h⟩, by decide⟩
+def Codec.swapAction : Kinds SwapAction where
+  tag := SwapAction.tag
+  table := [
+    .mk 33 "SwapOrder" _ (.id "round" ⊕ .id "fromResource" ⊕ .amount "amount" ⊕ .amount "minAmountOut")
+      (fun | .order n r q m => some (n, r, q, m) | _ => none)
+      (fun (n, r, q, m) => .order n r q m),
+    .mk 34 "SwapSettle" _ (.id "round" ⊕ .id "fromResource" ⊕ .id "account" ⊕ .amount "amountOut")
+      (fun | .settle n r x o => some (n, r, x, o) | _ => none)
+      (fun (n, r, x, o) => .settle n r x o)]
+
+/-- The table holds the actions whose fields are bounded. -/
+theorem SwapAction.fits_iff (a : SwapAction) : Codec.swapAction.Fits a ↔ SwapAction.fieldsBounded a := by
+  cases a <;> simp [Kinds.Fits, Kinds.on, Kinds.find, Codec.swapAction, fieldsBounded, SwapAction.tag]
 
 end Encoding
 end LegalKernel

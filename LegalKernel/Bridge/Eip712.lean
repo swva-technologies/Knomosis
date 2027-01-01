@@ -188,23 +188,4 @@ theorem encodeUint256BE_injective
              Except.ok (n₂, []) := hr₁.symm.trans hr₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
 
-/-- `2 ^ 64 ≤ 256 ^ 32` — used to widen UInt64-bounded numbers
-    to the `< 256 ^ 32` precondition of
-    `encodeUint256BE_injective`. -/
-private theorem pow_2_64_le_pow_256_32 : (2 : Nat) ^ 64 ≤ 256 ^ 32 := by
-  have h : (256 : Nat) ^ 32 = 2 ^ 256 := by
-    show ((2 : Nat) ^ 8) ^ 32 = 2 ^ 256
-    rw [← Nat.pow_mul]
-  rw [h]
-  exact Nat.pow_le_pow_right (by decide : (1 : Nat) ≤ 2) (by decide : 64 ≤ 256)
-
-/-- Convenience: `encodeUint256BE` is injective on UInt64-bounded
-    inputs. -/
-theorem encodeUint256BE_injective_uint64
-    (n₁ n₂ : Nat) (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64)
-    (h : encodeUint256BE n₁ = encodeUint256BE n₂) : n₁ = n₂ := by
-  have hb₁ : n₁ < 256 ^ 32 := Nat.lt_of_lt_of_le h₁ pow_2_64_le_pow_256_32
-  have hb₂ : n₂ < 256 ^ 32 := Nat.lt_of_lt_of_le h₂ pow_2_64_le_pow_256_32
-  exact encodeUint256BE_injective n₁ n₂ hb₁ hb₂ h
-
 end LegalKernel.Bridge

@@ -293,9 +293,9 @@ theorem law_record (h : HasLaw (kindOf st.action)) : ∃ t ∈ verifierWriteCell
   unfold tailCells
   cases e : st.action with
   | room a =>
-    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells, CellTag.kindIndex]
-  | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells, CellTag.kindIndex]
-  | deal a => cases a <;> simp [Action.writeCells, DealAction.writeCells, DealAction.dealCells, CellTag.kindIndex, or_and_right, exists_or]
+    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells, CellTag.kindIndex, RecordKey.kind]
+  | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells, CellTag.kindIndex, RecordKey.kind]
+  | deal a => cases a <;> simp [Action.writeCells, DealAction.writeCells, DealAction.writes, CellTag.kindIndex, RecordKey.kind, or_and_right, exists_or]
   | _ => rw [e] at h; exact absurd h (of_decide_eq_true rfl)
 
 /-- A record's new value does not need the plan. -/

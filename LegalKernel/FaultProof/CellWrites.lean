@@ -65,9 +65,6 @@ agreement".
 import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.StateCellsInjective
-import LegalKernel.FaultProof.RoomCells
-import LegalKernel.FaultProof.SwapCells
-import LegalKernel.FaultProof.DealCells
 import LegalKernel.FaultProof.StepVariants
 import LegalKernel.Meta.Attributes
 
@@ -169,21 +166,6 @@ private theorem byteArray_mk_size_ne_zero (l : List UInt8) (h : l ≠ []) :
   intro hs
   simp [ByteArray.size] at hs
   exact h hs
-
-/-- An entry written from its own bytes reads back, present or absent. -/
-private theorem getElem?_writeEntry_self {κ α : Type} {cmp : κ → κ → Ordering}
-    [Std.TransCmp cmp] [Encodable α] (m : Std.TreeMap κ α cmp) (k : κ) (o : Option α)
-    (h_ne : ∀ v : α, Encodable.encode v ≠ [])
-    (h : ∀ v, o = some v → Encodable.decode (Encodable.encode v) = .ok (v, [])) :
-    (writeEntry m k (entryCellValue o))[k]? = o := by
-  cases o with
-  | none => simp [writeEntry, entryCellValue, Std.TreeMap.getElem?_erase_self]
-  | some v =>
-    have hd := h v rfl
-    unfold writeEntry entryCellValue
-    rw [ite_eq_right (byteArray_mk_size_ne_zero _ (h_ne v))]
-    simp only [hd]
-    exact Std.TreeMap.getElem?_insert_self
 
 /-- At the append-only kinds an empty value holds nothing: every encoder
     opens with a head. -/
@@ -309,52 +291,7 @@ theorem cellDatum_setCell_getCellValue
   | budget a =>
     simp only [setCell, getCellValue_budget, cellDatum, nat (h_bounds.budget_val a),
       BudgetState.balance_insert, ite_true]
-  | room r =>
-    exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _ Codec.room.ne_nil fun v hv =>
-      Codec.room.decode_encode v (h_bounds.gov_room (r, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
-  | role r a =>
-    exact congrArg CellDatum.role (getElem?_writeEntry_self _ _ _
-      (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
-      simpa using uInt64_roundtrip v [])
-  | proposal r n =>
-    exact congrArg CellDatum.proposal (getElem?_writeEntry_self _ _ _ Codec.proposal.ne_nil fun v hv =>
-      Codec.proposal.decode_encode v (h_bounds.gov_effect ((r, n), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
-  | vote r n a =>
-    exact congrArg CellDatum.vote (getElem?_writeEntry_self _ _ _ Codec.vote.ne_nil fun v _ =>
-      Codec.vote.decode_encode v ⟨⟩)
-  | swapPool =>
-    refine congrArg CellDatum.pool ?_
-    show writeOption _ (entryCellValue source.swaps.pool) = _
-    cases h : source.swaps.pool with
-    | none => rfl
-    | some p =>
-      have hd : Encodable.decode (Encodable.encode p) = .ok (p, []) :=
-        Codec.pool.decode_encode p (h_bounds.swap_pool p h)
-      have hn : ¬ (ByteArray.mk (Encodable.encode p).toArray).size = 0 :=
-        byteArray_mk_size_ne_zero _ (Codec.pool.ne_nil p)
-      simp only [writeOption, entryCellValue, hn, ite_false, hd]
-  | swapRound n =>
-    exact congrArg CellDatum.round (getElem?_writeEntry_self _ _ _ Codec.roundRecord.ne_nil fun v hv =>
-      Codec.roundRecord.decode_encode v (h_bounds.swap_round (n, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
-  | swapOrder n r a =>
-    exact congrArg CellDatum.order (getElem?_writeEntry_self _ _ _ Codec.order.ne_nil fun v hv =>
-      Codec.order.decode_encode v (h_bounds.swap_order (((n, r), a), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
-  | juryPool p =>
-    exact congrArg CellDatum.juryPool (getElem?_writeEntry_self _ _ _ Codec.juryPool.ne_nil fun v hv =>
-      Codec.juryPool.decode_encode v (h_bounds.jury_pool (p, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
-  | juryPlace p i =>
-    exact congrArg CellDatum.juryPlace (getElem?_writeEntry_self _ _ _ Codec.place.ne_nil fun v _ =>
-      Codec.place.decode_encode v ⟨⟩)
-  | dealCount a =>
-    exact congrArg CellDatum.dealCount (getElem?_writeEntry_self _ _ _
-      (fun v => by simp [Encodable.encode, cborHeadEncode]) fun v _ => by
-      simpa using uInt64_roundtrip v [])
-  | deal d =>
-    exact congrArg CellDatum.deal (getElem?_writeEntry_self _ _ _ Codec.deal.ne_nil fun v hv =>
-      Codec.deal.decode_encode v (h_bounds.deal_fits (d, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
-  | ballot d a =>
-    exact congrArg CellDatum.ballot (getElem?_writeEntry_self _ _ _ Codec.side.ne_nil fun v _ =>
-      Codec.side.decode_encode v ⟨⟩)
+  | record k => exact congrArg _ (target.records.get_write_bytes _ h_bounds.records_fit.at)
 
 /-- **`setCell` round-trips the reader's own output.**
 
@@ -522,12 +459,8 @@ theorem writeSetComplete_of_field_footprints
       post.bridge.nextWdId = pre.bridge.nextWdId)
     (h_eb : ∀ a, CellTag.budget a ∉ st.writeCellsAt pre →
       post.budgets.balance a = pre.budgets.balance a)
-    (h_gov : ∀ t, t ∉ st.writeCellsAt pre →
-      roomDatum post.governance t = roomDatum pre.governance t)
-    (h_swaps : ∀ t, t ∉ st.writeCellsAt pre →
-      swapDatum post.swaps t = swapDatum pre.swaps t)
-    (h_deals : ∀ t, t ∉ st.writeCellsAt pre →
-      dealDatum post.deals t = dealDatum pre.deals t) :
+    (h_records : ∀ k, .record k ∉ st.writeCellsAt pre →
+      post.records.get k = pre.records.get k) :
     WriteSetComplete pre post st := by
   intro t h_notin
   cases t with
@@ -544,24 +477,16 @@ theorem writeSetComplete_of_field_footprints
     rw [getCellValue_bridgeNextWdId, getCellValue_bridgeNextWdId, h_nxt h_notin]
   | budget a =>
     rw [getCellValue_budget, getCellValue_budget, h_eb a h_notin]
-  | room _ | role _ _ | proposal _ _ | vote _ _ _ =>
-    rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_eq_roomDatum _ rfl,
-      cellDatum_eq_roomDatum _ rfl, h_gov _ h_notin]
-  | swapPool | swapRound _ | swapOrder _ _ _ =>
-    rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_eq_swapDatum _ rfl,
-      cellDatum_eq_swapDatum _ rfl, h_swaps _ h_notin]
-  | juryPool _ | juryPlace _ _ | dealCount _ | deal _ | ballot _ _ =>
-    rw [getCellValue_eq_value, getCellValue_eq_value, cellDatum_eq_dealDatum _ rfl,
-      cellDatum_eq_dealDatum _ rfl, h_deals _ h_notin]
+  | record k => exact congrArg Records.bytes (h_records k h_notin)
 
 /-! ## A state from opened cells -/
 
-/-- Whether the cell is one that a room, swap or deal law reads. -/
+/-- Whether the cell is one that a law of rooms, swaps or records reads. -/
 def CellTag.isRead (t : CellTag) : Bool :=
-  t.isRoom || t.isSwap || t.isDeal || t matches .balance ..
+  t matches .balance .. || t matches .record _
 
 /-- The empty state with the cells `ts` written as `read` gives them;
-    `none` when `read` lacks one, or gives a balance, room, swap or deal cell
+    `none` when `read` lacks one, or gives a balance, room, swap or record cell
     bytes that are not a value's encoding.  Any other cell's own derivation refuses
     such bytes. -/
 def openedState (read : CellValueReader) (ts : List CellTag) : Option ExtendedState := do

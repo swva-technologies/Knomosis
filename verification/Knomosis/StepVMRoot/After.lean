@@ -32,7 +32,7 @@ structure Named (ctx : CallContext) (o : U256) (i : Nat) (t : CellTag) : Prop wh
 abbrev keyOf (t : CellTag) : U256 := keccakBytes (cellKeyPreimage t).data.toList
 
 /-- A kind is a byte. -/
-theorem kindIndex_small (t : CellTag) : t.kindIndex < 256 := by cases t <;> simp [CellTag.kindIndex]
+theorem kindIndex_small (t : CellTag) : t.kindIndex < 256 := by cases t <;> simp [CellTag.kindIndex, RecordKey.kind]
 
 /-- What is hashed for a cell's key, in memory. -/
 theorem keyAt {f a k : Nat} {w x y : U256} {b : UInt8} {N : Memory} (hf : Free m f) (hf' : f + 160 < 2 ^ 64)

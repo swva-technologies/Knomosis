@@ -72,15 +72,7 @@ theorem exitState_canonical : ExtendedState.CanonicalBounds exitState where
   bs_pend_wd := by decide +kernel
   bs_nxt := by decide +kernel
   budget_val := BudgetState.balance_lt (by decide) (by decide +kernel)
-  gov_room := by decide +kernel
-  gov_effect := by decide +kernel
-  swap_pool := fun p h => by
-    have : exitState.swaps.pool = none := by decide +kernel
-    rw [this] at h; cases h
-  swap_round := by decide +kernel
-  swap_order := by decide +kernel
-  jury_pool := by decide +kernel
-  deal_fits := by decide +kernel
+  records_fit := by decide +kernel
 
 /-! ## The claims -/
 

@@ -326,20 +326,15 @@ instance LocalPolicy.decFieldsBounded (p : LocalPolicy) :
   unfold LocalPolicy.fieldsBounded
   exact inferInstance
 
-/-- Decode a `LocalPolicy` from the front of `s`.
-
-    Enforces `MAX_POLICY_ENCODE_BYTES`, which also bounds what an
-    admissibility check against the policy costs. -/
+/-- Decode a `LocalPolicy` from the front of `s`.  One that is out of bounds
+    is none; the limit on its size also bounds what an admissibility check
+    against it costs. -/
 def LocalPolicy.decode (s : Stream) :
     Except DecodeError (LocalPolicy × Stream) :=
   match Encodable.decode (T := List LocalPolicyClause) s with
   | .ok (clauses, rest) =>
-    let size := (LocalPolicy.encode { clauses }).length
-    if size ≤ LocalPolicy.MAX_POLICY_ENCODE_BYTES then
-      .ok ({ clauses }, rest)
-    else
-      .error (.invalidLength
-        s!"LocalPolicy: {size} bytes exceeds MAX_POLICY_ENCODE_BYTES={LocalPolicy.MAX_POLICY_ENCODE_BYTES}")
+    if LocalPolicy.fieldsBounded { clauses } then .ok ({ clauses }, rest)
+    else .error (.invalidLength "a policy out of bounds")
   | .error e => .error e
 
 instance instEncodableLocalPolicy : Encodable LocalPolicy where
@@ -363,16 +358,16 @@ private theorem localPolicyClause_elem_roundtripIn
 theorem localPolicy_roundtrip
     (p : LocalPolicy) (rest : Stream) (h : LocalPolicy.fieldsBounded p) :
     Encodable.decode (T := LocalPolicy) (Encodable.encode p ++ rest) = .ok (p, rest) := by
-  obtain ⟨hLen, hAll, hSize⟩ := h
+  obtain ⟨hLen, hAll, _⟩ := id h
   show LocalPolicy.decode (Encodable.encode (T := List LocalPolicyClause) p.clauses ++ rest)
     = .ok (p, rest)
   unfold LocalPolicy.decode
   rw [list_roundtrip_bounded p.clauses
         (localPolicyClause_elem_roundtripIn p.clauses hAll) rest hLen]
   -- After the rewrite the match reduces; take the true branch of the
-  -- size check, and structure eta closes the goal.
+  -- check, and structure eta closes the goal.
   dsimp only
-  rw [ite_eq_left hSize]
+  rw [ite_eq_left h]
 
 /-- Empty-suffix round-trip for `LocalPolicy`. -/
 theorem localPolicy_roundtrip_empty
@@ -403,7 +398,7 @@ theorem nat_encode_length (n : Nat) :
   cborHeadEncode_length _ _
 
 /-- An amount's canonical encoding is one 33-byte amount head. -/
-theorem encodeAmount_length (n : Nat) : (encodeAmount n).length = 33 := by
+@[api] theorem encodeAmount_length (n : Nat) : (encodeAmount n).length = 33 := by
   simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
 
 /-- A byte string's canonical encoding is one CBE head and its bytes. -/
