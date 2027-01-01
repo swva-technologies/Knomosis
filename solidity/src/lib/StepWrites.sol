@@ -941,16 +941,18 @@ library StepWrites {
         } else {                                        // enact: the room itself, its agent or a budget
             uint64 effect = _cbeUint(fields, RoomFields.EFFECT_AT);
             out = new Cell[](5);
-            out[1] = proposal;
-            out[2] = effect == RoomFields.AGENT
-                ? Cell({kind: CELL_LAW, keyA: room, keyB: 0})
+            (out[1], out[2]) = effect == RoomFields.AGENT
+                ? (proposal, Cell({kind: CELL_LAW, keyA: room, keyB: 0}))
                 : effect == RoomFields.ALLOWANCE
-                    ? Cell({
-                        kind: CELL_LAW + 1,
-                        keyA: uint256(room) << 64 | _cbeUint(fields, RoomFields.TERMS_AT),
-                        keyB: 0
-                    })
-                    : roomCell;
+                    ? (
+                        proposal,
+                        Cell({
+                            kind: CELL_LAW + 1,
+                            keyA: uint256(room) << 64 | _cbeUint(fields, RoomFields.TERMS_AT),
+                            keyB: 0
+                        })
+                    )
+                    : (roomCell, proposal);
             _appendUniform(out, 3, signer);
         }
     }

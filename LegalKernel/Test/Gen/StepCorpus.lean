@@ -265,7 +265,8 @@ def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
       -- The third field of these kinds, whose tag byte is at 18, or the second.
       if kind ∉ [27, 28, 29, 31, 45] then return none
       return some { shape := m, preRoot := root, bundle := b', verdict := none
-                    fields := fields.set! (if kind = 45 then 10 else 19) (UInt8.ofNat (← range 3 255)) }
+                    fields := fields.set! (if kind = 45 then 10 else 19)
+                      (UInt8.ofNat (← range (if kind ∈ [28, 31] then 7 else 3) 255)) }
     let root' := if m = .damagedCell then
         (b'.proof.root hashBytes true
           (b'.cells.map fun (t, v) => openedAt hashBytes t v)).getD root

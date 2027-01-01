@@ -481,7 +481,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         StepWrites.OpenedCell[] memory none_ =
             new StepWrites.OpenedCell[](0);
         SmtMultiVerifier.Proof memory unread;
-        uint8[2] memory kinds = [uint8(6), uint8(43)];
+        uint8[2] memory kinds = [uint8(6), StepWrites.MAX_ACTION_KIND + 1];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(

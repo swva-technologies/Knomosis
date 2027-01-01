@@ -636,9 +636,9 @@ contract StepVMCrossCheck is CrossCheckFramework {
         // Long enough for EVERY kind's `_need` floor: the widest is
         // `depositWithFee` at 112 bytes.
         bytes memory fields = new bytes(112);
-        for (uint8 k = 0; k <= 48; k++) {
+        for (uint8 k = 0; k <= 50; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
-            bool exists = k <= 42 && !(k >= 1 && k <= 3) && !(k >= 5 && k <= 12)
+            bool exists = k <= 47 && !(k >= 1 && k <= 3) && !(k >= 5 && k <= 12)
                 && k != 17 && k != 18 && !(k >= 21 && k <= 25);
             checkEq(StepWrites.isAction(k), exists, "whether the kind exists");
             if (exists) {
