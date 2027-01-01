@@ -345,7 +345,7 @@ theorem derive_policy {f : Nat} (hA : ActionIn ctx a k d xs signer charge poster
   have h2 := hA.small
   have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 32) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-  steps_mem [hA.kind_enter, kind_word (show k.toU256.toNat < 256 by rwa [toNat_word (by omega)]), hf.ptr,
+  steps_mem [hA.kind_enter, low_byte (show k.toU256.toNat < 256 by rwa [toNat_word (by omega)]), hf.ptr,
     word_sub_eq_zero (show k < 2 ^ 256 by omega) (show 15 < 2 ^ 256 by omega), hroom]
   by_cases hk : k = 15
   · rw [ite_eq_left hk] at h ⊢
@@ -418,7 +418,7 @@ theorem derive_consumed {f r x : Nat} (hA : ActionIn ctx a k d xs signer charge 
     Derives ctx Q 4 xs.length d pos q a o n i p ret s m := by
   have h2 := hA.small
   unfold Derives
-  steps_mem [hA.kind_enter, kind_word (show k.toU256.toNat < 256 by rwa [toNat_word (by omega)]),
+  steps_mem [hA.kind_enter, low_byte (show k.toU256.toNat < 256 by rwa [toNat_word (by omega)]),
     code 253, kind_byte h2, kind_byte' h2, yes_eq (show 13 < 2 ^ 256 by omega) (show k < 2 ^ 256 by omega), yes_eq_zero]
   by_cases hk : 13 = k
   · obtain ⟨a1, a2⟩ := h13 hk.symm
@@ -802,7 +802,7 @@ theorem balance_round {M : Memory} {f b p qc j v : Nat} {cells : List Raw} {x y 
   replace a7 : M.wordAt c = k1 := a7
   replace a8 : M.wordAt (c + 32) = x1 := a8
   replace a9 : M.wordAt (c + 64) = y1 := a9
-  have byte : k1.and (Nat.toU256 255) = k1 := kind_word hsm
+  have byte : k1.and (Nat.toU256 255) = k1 := low_byte hsm
   have y0 : ¬ yes True = 0 := by decide +kernel
   unfold keyAAt at hx
   unfold keyBAt at hy

@@ -308,7 +308,7 @@ theorem balances_loop {o x2 x3 x4 x5 ret : U256} {p g n : Nat} {cells : List Raw
     obtain ⟨c, h7, h8, h9, e1, e2, e3⟩ := hL.array.cells (i + 1) (by rw [List.length_map]; exact hc) cells[i + 1]
       (by rw [List.getElem?_map, List.getElem?_eq_getElem]; rfl)
     rw [List.length_map] at h8
-    have hs := kind_word (hL.small _ (List.getElem_mem hc))
+    have hs := low_byte (hL.small _ (List.getElem_mem hc))
     have hs' := (word_and_comm ..).trans hs
     rw [it (by rw [wordAt_extend, wq]) hc]
     steps_mem [w, h7, e1, hs, hs', ↓at_x]

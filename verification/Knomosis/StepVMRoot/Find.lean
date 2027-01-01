@@ -343,25 +343,27 @@ theorem InData.value_le {i : Nat} (hcd : ctx.calldata.length < 2 ^ 32)
   · rw [h0]; decide +kernel
   · have := (h1 h0).2; omega
 
-/-- `StepWrites.openedNextWdId`. -/
-abbrev nextIdFn : Nat := 118
+/-- `StepWrites.openedCounter`. -/
+abbrev counterFn : Nat := 200
 
 /-- Its loop. -/
-abbrev nextIdLoop : Nat := 225
+abbrev counterLoop : Nat := 268
 
-/-- **Its loop** goes on from cell `i`, where none before is the withdrawal counter. -/
-theorem nextId_loop {n p : Nat} {ret : U256} (hn : n < 2 ^ 63) (hf : Free m p)
+/-- **Its loop** goes on from cell `i`, where none before is the counter of kind `k`. -/
+theorem counter_loop {n p k : Nat} {ret : U256} (hk : k < 256) (hn : n < 2 ^ 63) (hf : Free m p)
     (hcd : ctx.calldata.length < 2 ^ 32) (hp : p + 2 ^ 32 + 128 < 2 ^ 64)
     (hr : (¬ ∀ i < n, Fine ctx a i) → ∀ o, Q (.reverted o))
-    (h0 : (∀ i < n, kindAt ctx a i ≠ Nat.toU256 6) → Q (.returned ⟨Nat.toU256 0 :: s, m⟩))
-    (hz : ∀ i < n, kindAt ctx a i = Nat.toU256 6 → (∀ j < i, kindAt ctx a j ≠ Nat.toU256 6) →
+    (h0 : (∀ i < n, kindAt ctx a i ≠ k.toU256) → Q (.returned ⟨Nat.toU256 0 :: s, m⟩))
+    (hz : ∀ i < n, kindAt ctx a i = k.toU256 → (∀ j < i, kindAt ctx a j ≠ k.toU256) →
       decodeNatCellValue ⟨(valueAt ctx a i).toArray⟩ = none → ∀ o, Q (.reverted o))
-    (h1 : ∀ i < n, kindAt ctx a i = Nat.toU256 6 → (∀ j < i, kindAt ctx a j ≠ Nat.toU256 6) →
+    (h1 : ∀ i < n, kindAt ctx a i = k.toU256 → (∀ j < i, kindAt ctx a j ≠ k.toU256) →
       ∀ m' p' v, Grown m m' p p' → p' ≤ p + 2 ^ 32 + 64 → v < 2 ^ 64 →
       decodeNatCellValue ⟨(valueAt ctx a i).toArray⟩ = some v →
       Q (.returned ⟨v.toU256 :: s, m'⟩)) :
-    ∀ (d i : Nat), i + d = n → (∀ j < i, kindAt ctx a j ≠ Nat.toU256 6) →
-    Enter prog ctx nextIdLoop ⟨i.toU256 :: n.toU256 :: a :: ret :: s, m⟩ Q := by
+    ∀ (d i : Nat), i + d = n → (∀ j < i, kindAt ctx a j ≠ k.toU256) →
+    Enter prog ctx counterLoop ⟨i.toU256 :: a :: n.toU256 :: k.toU256 :: ret :: s, m⟩ Q := by
+  have hkk : k.toU256.and (Nat.toU256 255) = k.toU256 := low_byte (by rwa [toNat_word (by omega)])
+  have hkk' : (Nat.toU256 255).and k.toU256 = k.toU256 := by rw [word_and_comm]; exact hkk
   intro d
   induction d with
   | zero =>
@@ -369,7 +371,7 @@ theorem nextId_loop {n p : Nat} {ret : U256} (hn : n < 2 ^ 63) (hf : Free m p)
     obtain rfl : i = n := by omega
     have hlt : (Nat.toU256 i).ltCheck (Nat.toU256 i) = 0 :=
       U256.ltCheck_eq_zero_of_toNat_le (Nat.le_refl _)
-    steps [code nextIdLoop, hlt, ite_true]
+    steps [code counterLoop, hlt, ite_true]
     exact h0 hj
   | succ d ih =>
     intro i hi hj
@@ -379,12 +381,12 @@ theorem nextId_loop {n p : Nat} {ret : U256} (hn : n < 2 ^ 63) (hf : Free m p)
     have hbad : ¬ Fine ctx a i → ∀ o, Q (.reverted o) := fun h => hr fun hf => h (hf i (by omega))
     have hsucc : Nat.toU256 1 + Nat.toU256 i = (i + 1).toU256 := by
       rw [Nat.toU256_add_toU256, Nat.add_comm]
-    steps [code nextIdLoop, hlt, ite_false]
+    steps [code counterLoop, hlt, ite_false]
     refine cell_enter (by omega) (by omega) (fun h => hbad h) ?_
     steps []
     refine kind_enter (fun h => hbad h) fun hkb => ?_
-    steps [low_byte hkb, U256.eqCheck_eq_zero_iff, hsucc]
-    by_cases c : kindAt ctx a i = Nat.toU256 6
+    steps [low_byte hkb, hkk, hkk', U256.eqCheck_eq_zero_iff, hsucc]
+    by_cases c : kindAt ctx a i = k.toU256
     · simp only [c, ne_eq, not_true_eq_false, ite_false]
       refine cell_enter (by omega) (by omega) (fun h => hbad h) ?_
       steps []
@@ -404,21 +406,23 @@ theorem nextId_loop {n p : Nat} {ret : U256} (hn : n < 2 ^ 63) (hf : Free m p)
       · rw [hji]; exact c
       · exact hj j (by omega)
 
-/-- **`openedNextWdId`** reads the withdrawal counter, or gives zero where none is opened. -/
-theorem nextId_enter {n p : Nat} {ret : U256} (hn : n < 2 ^ 63) (hf : Free m p)
+/-- **`openedCounter`** reads the counter of kind `k`, or gives zero where none is opened. -/
+theorem counter_enter {n p k : Nat} {ret : U256} (hk : k < 256) (hn : n < 2 ^ 63) (hf : Free m p)
     (hcd : ctx.calldata.length < 2 ^ 32) (hp : p + 2 ^ 32 + 128 < 2 ^ 64)
     (hr : (¬ ∀ i < n, Fine ctx a i) → ∀ o, Q (.reverted o))
-    (h0 : (∀ i < n, kindAt ctx a i ≠ Nat.toU256 6) → Q (.returned ⟨Nat.toU256 0 :: s, m⟩))
-    (hz : ∀ i < n, kindAt ctx a i = Nat.toU256 6 → (∀ j < i, kindAt ctx a j ≠ Nat.toU256 6) →
+    (h0 : (∀ i < n, kindAt ctx a i ≠ k.toU256) → Q (.returned ⟨Nat.toU256 0 :: s, m⟩))
+    (hz : ∀ i < n, kindAt ctx a i = k.toU256 → (∀ j < i, kindAt ctx a j ≠ k.toU256) →
       decodeNatCellValue ⟨(valueAt ctx a i).toArray⟩ = none → ∀ o, Q (.reverted o))
-    (h1 : ∀ i < n, kindAt ctx a i = Nat.toU256 6 → (∀ j < i, kindAt ctx a j ≠ Nat.toU256 6) →
+    (h1 : ∀ i < n, kindAt ctx a i = k.toU256 → (∀ j < i, kindAt ctx a j ≠ k.toU256) →
       ∀ m' p' v, Grown m m' p p' → p' ≤ p + 2 ^ 32 + 64 → v < 2 ^ 64 →
       decodeNatCellValue ⟨(valueAt ctx a i).toArray⟩ = some v →
       Q (.returned ⟨v.toU256 :: s, m'⟩)) :
-    Enter prog ctx nextIdFn ⟨a :: n.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_1abf_c118 q Q ↔ Enter prog ctx nextIdLoop q Q :=
-    (Enter.of (show prog[nextIdLoop]? = some t_1abf_c118 from rfl)).symm
-  steps [code nextIdFn, ↓at_loop]
-  exact nextId_loop hn hf hcd hp hr h0 hz h1 n 0 (by omega) fun j hj => absurd hj (by omega)
+    Enter prog ctx counterFn ⟨a :: n.toU256 :: k.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_1b10_c200 q Q ↔ Enter prog ctx counterLoop q Q :=
+    (Enter.of (show prog[counterLoop]? = some t_1b10_c200 from rfl)).symm
+  have hkb : k.toU256.and (Nat.toU256 255) = k.toU256 := low_byte (by rwa [toNat_word (by omega)])
+  have hkb' : (Nat.toU256 255).and k.toU256 = k.toU256 := by rw [word_and_comm]; exact hkb
+  steps [code counterFn, ↓at_loop, hkb, hkb']
+  exact counter_loop hk hn hf hcd hp hr h0 hz h1 n 0 (by omega) fun j hj => absurd hj (by omega)
 
 end Knomosis.StepVMRoot

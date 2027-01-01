@@ -34,12 +34,6 @@ structure ListAt (m : Memory) (f q : Nat) (cells : List Raw) : Prop where
 theorem ListAt.grown {f' : Nat} (h : ListAt m f q cells) (g : Grown m m' f f') :
     ListAt m' f' q cells := ⟨g.free, h.array.grown g, h.small⟩
 
-/-- A kind is its last byte. -/
-theorem kind_word {k : U256} (h : k.toNat < 256) : k.and (Nat.toU256 255) = k :=
-  U256.toNat_inj _ _ (by
-    rw [U256.toNat_and, toNat_word (by omega), show 255 = 2 ^ 8 - 1 from rfl,
-      Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (by omega)])
-
 /-- **One item of it**: its place, and the words there. -/
 theorem ListAt.item {i : Nat} (h : ListAt m f q cells) (hi : i < cells.length) :
     ∃ c : Nat, c + 96 ≤ f ∧
@@ -133,8 +127,8 @@ theorem firstIndex_loop {n : Nat} {c : Raw} {ret : U256} (h : ListAt m f q cells
     have hlt : ¬ i.toU256.ltCheck n.toU256 = 0 := U256.ltCheck_ne_zero_of_toNat_lt (by
       rw [toNat_word (by omega), toNat_word (by omega)]; omega)
     obtain ⟨p, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := (h.grown g).item hi'
-    have hs := kind_word (h.small _ (List.getElem_mem hi'))
-    steps [code 215, code 69, hlt, ↓reduceIte, h10, implies_true, h2, wordAt_extend, h3, h4, h7, hs, kind_word hc,
+    have hs := low_byte (h.small _ (List.getElem_mem hi'))
+    steps [code 215, code 69, hlt, ↓reduceIte, h10, implies_true, h2, wordAt_extend, h3, h4, h7, hs, low_byte hc,
       Nat.toU256_add_toU256, h5, h6, h8, h9]
     have go {M : Memory} {w : U256} (g' : Grown m M f f) (hw : w = 0 ↔ cells[i] = c) :
         Enter prog ctx 68 ⟨w :: i.toU256 :: n.toU256 :: c.2.2 :: c.2.1 :: c.1 :: ret ::
@@ -228,7 +222,7 @@ theorem count_loop {a1 a2 a3 a4 b act z w : U256} {n : Nat}
     obtain ⟨p, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := (h.grown g).item hi'
     have hs := h.small _ (List.getElem_mem hi')
     steps [code 153, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ite_true, h10, implies_true, h2,
-      wordAt_extend, h3, h4, h7, kind_word hs, Nat.toU256_add_toU256, h5, h6, h8, h9]
+      wordAt_extend, h3, h4, h7, low_byte hs, Nat.toU256_add_toU256, h5, h6, h8, h9]
     refine firstIndex_enter h (by omega) hs ?_ fun m2 g2 => ?_
     · repeat refine Grown.extend ?_
       exact g
@@ -336,7 +330,7 @@ theorem require_loop {a1 a2 a3 a4 b act z w : U256} {n : Nat} (h : ListAt m f q 
     obtain ⟨p, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := (h.grown g).item hi'
     have hs := h.small _ (List.getElem_mem hi')
     steps [code 142, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ite_true, h10, implies_true, h2,
-      wordAt_extend, h3, h4, h7, kind_word hs, Nat.toU256_add_toU256, h5, h6, h8, h9, hn]
+      wordAt_extend, h3, h4, h7, low_byte hs, Nat.toU256_add_toU256, h5, h6, h8, h9, hn]
     refine find_enter hn' hs (fun hf => ?_) (fun j hj his _ => ?_) (fun hno => ?_)
     · steps []; exact hf' hf
     · have hne : j.toU256.eqCheck (~~~ Nat.toU256 0) = 0 := U256.eqCheck_eq_zero_iff.mpr fun e => by
