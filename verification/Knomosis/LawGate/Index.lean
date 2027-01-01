@@ -57,6 +57,11 @@ theorem minus_enter {x y : Nat} (h : y ≤ x) (hx : x < 2 ^ 256) : Enter prog ct
 /-- **The bytes of a word reversed.** -/
 theorem reverse_bytes {x : U256} : Enter prog ctx 78 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨reverse x :: s, m⟩) := Iff.trans as_laws reverse_enter
 
+/-- **A number's record**, made in free memory. -/
+theorem made_enter {f v : Nat} (hf : Free m f) (hp : f + 128 < 2 ^ 64) (hv : v < 2 ^ 64)
+    (hQ : ∀ M, Grown m M f (f + 64) → Held M (f + 64) f (num v) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
+    Enter prog ctx 80 ⟨v.toU256 :: ret :: s, m⟩ Q := Iff.mpr as_laws (StepLaws.made_enter hf hp hv hQ)
+
 /-- Memory that is only read keeps the values. -/
 theorem table_extend {f C a n : Nat} {P : Nat → Nat} {v : Nat → Bytes} : Table (m.extend a n) f C P v ↔ Table m f C P v :=
   have e {i : Nat} : (m.extend a n).wordAt i = m.wordAt i := wordAt_extend ..

@@ -297,7 +297,7 @@ theorem trade_enter {room : RoomId} {source : ResourceId} {round least : Nat} {n
   · have e0 : ¬ source = 0 := fun e => h0 (congrArg UInt64.toNat e)
     have e : g.trades.of source = (g.trades.mostBold, g.trades.keepBold) := ite_eq_right e0
     rw [e] at no yes_
-    rw [ite_eq_right (by rw [toU256_eq_zero (by omega)]; exact h0)]
+    rw [ite_eq_right fun e => h0 (by rw [← toNat_word (show source.toNat < 2 ^ 256 by omega), e]; rfl)]
     exact sell_enter (sells := 3) h hk hlen (by simpa only [table_extend] using T) hf (by simpa only [words_extend] using D) (by simpa only [words_extend] using w) v12 hW hW' ha
       b2 b4 (by decide) rfl rfl bad no yes_
 
