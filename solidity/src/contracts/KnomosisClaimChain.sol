@@ -154,8 +154,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @dev The most bytes of a refutation: what the nodes of L1 pass on.
     uint256 private constant REFUTATION_BYTES = 131_072;
 
-    /// @dev The gas of a claim and of settling a period by it.
-    uint256 private constant CLAIM_GAS = 175_000;
+    /// @dev The gas of a claim, and of settling a period by one, that the
+    ///      contract can't see itself: the transaction, its data and its events.
+    uint256 private constant UNMEASURED_GAS = 27_000;
 
     /// @dev The blob gas of one blob (EIP-4844).
     uint256 private constant BLOB_GAS = 131_072;
@@ -270,18 +271,20 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         bytes32 named,
         bool last
     ) external whileOpen {
+        uint256 before = _count(bond, period, last);
         _newClaim(bond, period, start, number, named);
-        _put(Claim(bond, period, start, _withBlobs(new bytes32[](0)), _now(), 0, 0), last);
+        _put(Claim(bond, period, start, _withBlobs(new bytes32[](0)), _now(), 0, 0), last, before);
     }
 
     /// @notice Add the blobs of this transaction to a claim that waits for
     ///         them.
     function addBlobs(Claim calldata k, bool last) external whileOpen {
+        uint256 before = _count(k.bond, k.period, last);
         _claimable(k.bond, k.period);
         _known(k);
         if (k.since != 0) revert NoSuchClaim();
         _young(k);
-        _put(Claim(k.bond, k.period, k.start, _withBlobs(k.blobs), k.oldest, 0, 0), last);
+        _put(Claim(k.bond, k.period, k.start, _withBlobs(k.blobs), k.oldest, 0, 0), last, before);
     }
 
     /// @notice Claim a period with the blobs of somebody else's claim.  The new
@@ -290,10 +293,11 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         external
         whileOpen
     {
+        uint256 before = _count(bond, other.period, true);
         _newClaim(bond, other.period, start, number, named);
         _complete(other);
         _young(other);
-        _put(Claim(bond, other.period, start, other.blobs, other.oldest, 0, 0), true);
+        _put(Claim(bond, other.period, start, other.blobs, other.oldest, 0, 0), true, before);
     }
 
     // -------------------------------------------------------------- Disputes
@@ -401,6 +405,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         external
         whileOpen
     {
+        uint256 before = gasleft();
         _complete(k);
         clearRivals(k.bond, k.period, dead);
         if (
@@ -412,18 +417,18 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         uint256 place = _place(k.period, Segment(turn, _segments(k.period, turn) - 1));
         bytes32 root = _rootAfter(k.blobs, place, opening);
         if (root == NONE) revert CannotSettle();
+        _settle(root, keccak256(abi.encodePacked(k.blobs)));
         Pay storage pay = _pay[k.period % ClaimClock.RING_PERIODS];
         if (pay.period == k.period && pay.claims != 0) {
             // As much for each period that can be open, whatever came in
             // during it.
             uint256 aside = INBOX.pot() / ClaimClock.OPEN_PERIODS;
-            uint256 cost = pay.cost;
+            uint256 cost = pay.cost + _costSince(before) / 1 gwei;
             if (cost > aside / 2) cost = aside / 2;
             // Neither is more than the pot, which has 64 bits.
             // forge-lint: disable-next-line(unsafe-typecast)
             (pay.cost, pay.share) = (uint64(cost), uint64((aside - cost) / pay.claims));
         }
-        _settle(root, keccak256(abi.encodePacked(k.blobs)));
     }
 
     /// @notice Settle the period at the marker because nothing is in it.
@@ -447,7 +452,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
             if (bonds[k.bond].owner != msg.sender) revert NotYourBond();
             Pay memory pay = _pay[k.period % ClaimClock.RING_PERIODS];
             if (
-                !_inTime(k) || pay.period != k.period || !_settledADay(_record(k.period))
+                !_inTime(k.period, k.since) || pay.period != k.period || !_settledADay(_record(k.period))
             ) revert NotPaid();
             // Without its word the claim is not paid again.
             delete _claims[k.bond][k.period % ClaimClock.RING_PERIODS];
@@ -609,7 +614,8 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     }
 
     /// @dev `complete`: the claim has all its blobs, and its time runs from now.
-    function _put(Claim memory k, bool complete) private {
+    ///      `before`: what `_count` returned.
+    function _put(Claim memory k, bool complete, uint256 before) private {
         if (complete) (k.since, k.time) = (_now(), block.timestamp);
         _claims[k.bond][k.period % ClaimClock.RING_PERIODS] = _word(k);
         Bond storage b = bonds[k.bond];
@@ -617,25 +623,43 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         // forge-lint: disable-next-line(unsafe-typecast)
         if (b.claimed <= k.period) b.claimed = uint64(k.period + 1);
         emit Claimed(k.bond, k.period, k);
-        if (complete && _inTime(k)) _countPaid(k);
+        if (before == 0) return;
+        // Of a claim in two transactions this has the gas of the second, and
+        // the blobs of both.
+        uint256 cost = _costSince(before) + k.blobs.length * BLOB_GAS * block.blobbasefee;
+        // That is in gwei, and far below 2^64 of them.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        _pay[k.period % ClaimClock.RING_PERIODS].cost = uint64(cost / 1 gwei);
     }
 
     /// @dev Is a complete claim one that is paid?
-    function _inTime(Claim memory k) private pure returns (bool) {
-        return k.since < ClaimClock.periodCloses(k.period) + ClaimClock.PAID_BLOCKS;
+    function _inTime(uint256 period, uint256 since) private pure returns (bool) {
+        return since < ClaimClock.periodCloses(period) + ClaimClock.PAID_BLOCKS;
     }
 
-    function _countPaid(Claim memory k) private {
-        Pay storage pay = _pay[k.period % ClaimClock.RING_PERIODS];
-        if (pay.period == k.period && pay.claims != 0) {
+    /// @dev Count a claim that is complete now, if it is paid.  Returns the gas
+    ///      that was left if it is its period's first, and else 0.  This comes
+    ///      first in a claim: with calls behind it the compiler keeps both
+    ///      writes of the first one's pay, and the cost has the gas of this one.
+    function _count(uint256 bond, uint256 period, bool complete)
+        private
+        returns (uint256 before)
+    {
+        before = gasleft();
+        if (!complete || !_inTime(period, _now())) return 0;
+        Pay storage pay = _pay[period % ClaimClock.RING_PERIODS];
+        if (pay.period == period && pay.claims != 0) {
             ++pay.claims;
-            return;
+            return 0;
         }
-        uint256 cost = (CLAIM_GAS * block.basefee
-                + k.blobs.length * BLOB_GAS * block.blobbasefee) / 1 gwei;
-        // Periods last six hours, a bond is dear, and the cost is in gwei.
+        // Periods last six hours, and a bond is dear.
         // forge-lint: disable-next-line(unsafe-typecast)
-        _pay[k.period % ClaimClock.RING_PERIODS] = Pay(uint32(k.period), 1, uint64(k.bond), uint64(cost), 0);
+        _pay[period % ClaimClock.RING_PERIODS] = Pay(uint32(period), 1, uint64(bond), 0, 0);
+    }
+
+    /// @dev What the gas of a transaction costs whose call had `before` left.
+    function _costSince(uint256 before) private view returns (uint256) {
+        return (before - gasleft() + UNMEASURED_GAS) * block.basefee;
     }
 
     function _settle(bytes32 root, bytes32 blobs) private {

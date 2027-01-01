@@ -76,7 +76,7 @@ contract RefutedSegmentsTest is CrossCheckFramework, SegmentCases {
                 c.turn,
                 IKnomosisInbox.Batch(
                     p.kind % 2 == 1, content, uint64(p.account), p.first, p.end,
-                    p.sharing, p.baseFee, p.blobBaseFee, p.placeFee, p.kind == 3
+                    p.sharing, p.gasUsed, p.baseFee, p.blobBaseFee, p.placeFee, p.kind == 3
                 )
             );
             shown[i] = KnomosisRefuter.Shown(number_, p.data);

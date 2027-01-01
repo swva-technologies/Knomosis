@@ -210,8 +210,8 @@ def addressOf (w : World) (account : ActorId) : Gen EthAddress := do
 
 /-- A call to the inbox. -/
 def genCall (w : World) (block : Nat) : Gen L1Call := do
-  let at_ (caller : EthAddress) (msg : L1Msg) (baseFee blobBaseFee : Nat := 1) : L1Call :=
-    ⟨caller, block, baseFee, blobBaseFee, msg⟩
+  let at_ (caller : EthAddress) (msg : L1Msg) (gas baseFee blobBaseFee : Nat := 1) : L1Call :=
+    ⟨caller, block, gas, baseFee, blobBaseFee, msg⟩
   let es := w.ahead
   let now := block / turnBlocks
   let turn := now + (← weighted (pure 1) [(9, pure 1), (1, pick 1 [0, 2])]) - 1
@@ -222,8 +222,8 @@ def genCall (w : World) (block : Nat) : Gen L1Call := do
   let genBatch (caller : EthAddress) (turn : Nat) (fees : L1Call → PostingFees)
       (msg : List Stream → L1Msg) : Gen L1Call := do
     let wanted ← range 1 12
-    let c := at_ caller (msg (List.replicate wanted [])) (← range 1 (40000 * wanted))
-      (← range 1 4000000)
+    let c := at_ caller (msg (List.replicate wanted [])) (← range 50000 150000)
+      (← range 1 (40000 * wanted)) (← range 1 4000000)
     let rates := (fees c).rates wanted
     let position := turn * Governance.slotsPerTurn + w.inbox.entriesEnd turn
     pure { c with msg := msg (← genPostedSlots es w.inbox.record w.inbox.drawOf rates turn position wanted) }
@@ -336,8 +336,8 @@ def signatures (w : World) (turn first count : Nat) : List Abi :=
       pure (.struct [.nat (slot - first), .nat (secret + 1), .nat nonce])
 
 /-- A call as the consumer's `InboxCall`: its kind, the caller, what a draw
-    in its period shows, its block's fees, its numbers, its bytes and the signatures in them, if the
-    inbox takes it. -/
+    in its period shows, its gas, its block's fees, its numbers, its bytes and the
+    signatures in them, if the inbox takes it. -/
 def callAbi (w : World) (c : L1Call) : ByteArray :=
   let slotBytes (slots : List Stream) : ByteArray := ⟨(slots.flatMap slotToElements).flatten.toArray⟩
   let (kind, numbers, data, signed) : Nat × List Nat × ByteArray × List Abi := match c.msg with
@@ -356,8 +356,8 @@ def callAbi (w : World) (c : L1Call) : ByteArray :=
     | .seat _ => (5, [], .empty, [])
   uint256BE 32 ++ (Abi.struct
     [ .nat kind, .nat c.caller.val
-    , .nat (w.rules.random (L1Inbox.drawBlock (periodAt c.block))), .nat c.baseFee, .nat c.blobBaseFee
-    , nats numbers, .bytes data, .array signed ]).encode
+    , .nat (w.rules.random (L1Inbox.drawBlock (periodAt c.block))), .nat c.gas, .nat c.baseFee
+    , .nat c.blobBaseFee, nats numbers, .bytes data, .array signed ]).encode
 
 /-- The steps that a watcher shows for a segment, as the consumer's
     `Step[]`. -/

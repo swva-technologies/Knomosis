@@ -42,7 +42,7 @@ def rules : InboxRules :=
   ⟨address 1, fun random turn => random + turn, (· / 420), (· = 125)⟩
 
 /-- A call of address `n`. -/
-def call (n block : Nat) (msg : L1Msg) : L1Call := ⟨address n, block, 10 ^ 9, 1, msg⟩
+def call (n block : Nat) (msg : L1Msg) : L1Call := ⟨address n, block, 80000, 10 ^ 9, 1, msg⟩
 
 /-- `n` slots that hold nothing. -/
 def blank (n : Nat) : List Stream := List.replicate n [0]
@@ -124,7 +124,7 @@ def relayPricing : TestCase := {
     let known := seated ++ [call 31 3500 (.queue .revokeLocalPolicy 200)]
     let ratesOf (calls : List L1Call) : Option SlotRates :=
       (L1Inbox.ofCalls rules (known ++ calls)).relays[0]?.map (·.rates)
-    let fees (fee : Nat) : PostingFees := ⟨4, 10 ^ 9, 1, some fee⟩
+    let fees (fee : Nat) : PostingFees := ⟨4, 80000, 10 ^ 9, 1, some fee⟩
     let small := call 31 3532 (.relay (blank 9) 200)
     assertEq (some ((fees (12 * 2000 * 10 ^ 9)).rates 9)) (ratesOf [small]) "three segments"
     assertEq (some ((fees (12 * 2250 * 10 ^ 9)).rates 9))
@@ -166,13 +166,13 @@ def pricing : TestCase := {
   body := do
     let ratesOf (before : List L1Call) (slots : Nat) : SlotRates :=
       ((L1Inbox.ofCalls rules (before ++ [call 21 3601 (.post 120 (blank slots))])).postedIn 120).rates
-    let fees (poster : ActorId) : PostingFees := ⟨poster, 10 ^ 9, 1, none⟩
+    let fees (poster : ActorId) : PostingFees := ⟨poster, 80000, 10 ^ 9, 1, none⟩
     assertEq ((fees bridgeActor).rates 100) (ratesOf seated 100) "a caller without an account"
     let known := seated ++ [call 21 3500 (.queue .revokeLocalPolicy 200)]
     assertEq ((fees 4).rates 100) (ratesOf known 100) "one with an account"
     assertThat ((ratesOf known 1).price > (ratesOf known 100).price) "slots share the cost"
     let inbox := L1Inbox.ofCalls rules
-      (known ++ [call 21 3601 (.post 120 (blank 100)), ⟨address 9, 3950, 10 ^ 12, 10 ^ 12, .draw⟩])
+      (known ++ [call 21 3601 (.post 120 (blank 100)), ⟨address 9, 3950, 0, 10 ^ 12, 10 ^ 12, .draw⟩])
     assertEq ((fees 4).rates 100) (inbox.postedIn 120).rates "later fees do not touch it"
 }
 

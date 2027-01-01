@@ -19,9 +19,6 @@ contract WatcherPayTest is ClaimTestBase, BlobFee {
     /// A price of blobs that L1 can have.
     uint256 internal constant FEE = 1000;
 
-    /// What the first claim costs.
-    uint256 internal constant COST = (175_000 gwei + 131_072 * FEE) / 1 gwei * 1 gwei;
-
     address internal carol = makeAddr("carol");
 
     /// Alice claims period 0.
@@ -69,19 +66,22 @@ contract WatcherPayTest is ClaimTestBase, BlobFee {
         KnomosisClaimChain.Claim memory c =
             _claim(carol, _lock(carol), 0, GENESIS, _truth(0, GENESIS));
         _settled();
-        uint256 share = (ASIDE - COST) / 3 / 1 gwei * 1 gwei;
-        assertEq(_collect(alice, first), share + COST);
-        assertEq(_collect(bob, b), share);
+        uint256 share = _collect(bob, b);
+        uint256 cost = _collect(alice, first) - share;
+        assertGt(cost, 131_072 * FEE);
+        assertEq(share, (ASIDE - cost) / 3 / 1 gwei * 1 gwei);
         assertEq(_collect(carol, c), share);
         assertApproxEqAbs(address(inbox).balance, POT - ASIDE, 3 gwei);
     }
 
     function test_the_first_gets_half_at_the_most() public {
         KnomosisClaimChain.Claim memory b = _join(bob, _lock(bob), GENESIS, first);
-        vm.deal(address(inbox), 128 * COST);
+        // A claim's gas costs more than this at 1 gwei.
+        uint256 aside = 50_000 gwei;
+        vm.deal(address(inbox), 128 * aside);
         _settled();
-        assertApproxEqAbs(_collect(alice, first), COST * 3 / 4, 2 gwei);
-        assertApproxEqAbs(_collect(bob, b), COST / 4, 2 gwei);
+        assertApproxEqAbs(_collect(alice, first), aside * 3 / 4, 2 gwei);
+        assertApproxEqAbs(_collect(bob, b), aside / 4, 2 gwei);
     }
 
     function test_a_claim_is_paid_once_and_to_its_owner() public {
@@ -140,8 +140,11 @@ contract WatcherPayTest is ClaimTestBase, BlobFee {
         chain.refute(lie, _seg(0, 0), "", post, "");
         _settled();
         _refuse(bob, lie, KnomosisClaimChain.NoSuchClaim.selector);
-        assertApproxEqAbs(_collect(alice, first), (ASIDE + COST) / 2, 2 gwei);
-        assertApproxEqAbs(address(inbox).balance, POT - (ASIDE + COST) / 2, 2 gwei);
+        // Half, and half of its cost.
+        uint256 paid = _collect(alice, first);
+        assertGt(paid, ASIDE / 2);
+        assertLt(paid, ASIDE * 51 / 100);
+        assertEq(address(inbox).balance, POT - paid);
     }
 
     function test_a_closed_chain_pays_nothing() public {

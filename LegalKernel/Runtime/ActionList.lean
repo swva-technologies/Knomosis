@@ -76,6 +76,8 @@ structure L1Call where
   caller : EthAddress
   /-- The block, counted from the opening of turn 0. -/
   block : Nat
+  /-- The gas that the contract counts for it, if it records a batch. -/
+  gas : Nat
   /-- The base fee of that block, in wei. -/
   baseFee : Nat
   /-- Its blob base fee, in wei. -/
@@ -167,11 +169,11 @@ def entriesEnd (s : L1Inbox) (turn : Nat) : Nat :=
 def postedIn (s : L1Inbox) (turn : Nat) : Posting :=
   (s.postings.find? (·.turn = turn)).getD { turn }
 
-/-- What a call's batch costs, at the fees of its block, and its caller's
+/-- What a call's batch costs, by its gas and the fees of its block, and its caller's
     account, which is paid.  A caller without one gives its pay to account 0,
     the bridge's, which spends nothing. -/
 def feesOf (s : L1Inbox) (c : L1Call) (relay? : Option Nat := none) : PostingFees :=
-  ⟨(s.queue.book.lookup c.caller).getD bridgeActor, c.baseFee, c.blobBaseFee, relay?⟩
+  ⟨(s.queue.book.lookup c.caller).getD bridgeActor, c.gas, c.baseFee, c.blobBaseFee, relay?⟩
 
 /-- The posting a call makes. -/
 def postingOf (s : L1Inbox) (c : L1Call) (turn : Nat) (slots : List Stream) : Posting :=
@@ -524,7 +526,7 @@ theorem entries_ignore_sequencers (R : InboxRules) (calls : List L1Call) :
   | cons c calls ih =>
     intro s t ⟨h_queue, h_deposits, h_relays⟩
     rw [List.filter_cons]
-    obtain ⟨caller, block, baseFee, blobBaseFee, msg⟩ := c
+    obtain ⟨caller, block, gas, baseFee, blobBaseFee, msg⟩ := c
     cases msg with
     | queue action latest =>
       refine ih _ _ ?_

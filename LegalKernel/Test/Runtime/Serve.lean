@@ -69,12 +69,12 @@ def entryBytes (slot account : Nat) (action : Stream) : ByteArray :=
     slots. -/
 def relayBytes (slot : Nat) (fees : PostingFees) (slots : List Stream) : ByteArray :=
   ByteArray.mk #[2] ++ beU64 slot ++ beU32 slots.length ++ beU64 fees.poster.toNat ++
-    beU64 fees.baseFee ++ beU64 fees.blobBaseFee ++
+    beU64 fees.gas ++ beU64 fees.baseFee ++ beU64 fees.blobBaseFee ++
     beU64 (fees.relay?.getD 0 / 2 ^ 64) ++ beU64 (fees.relay?.getD 0 % 2 ^ 64) ++
     ByteArray.mk (slots.flatMap slotToElements).flatten.toArray
 
 /-- L1 charges nothing. -/
-def noFees : PostingFees := ⟨0, 0, 0, none⟩
+def noFees : PostingFees := ⟨0, 0, 0, 0, none⟩
 
 /-- What a slot then costs: the least there is. -/
 def least : SlotRates := { price := 1 }
@@ -84,7 +84,8 @@ def least : SlotRates := { price := 1 }
 def turnHead (turn stop lease : Nat) (posted : Nat := 0) (fees := noFees)
     (draws : List (Nat × UInt64) := []) : ByteArray :=
   draws.foldl (init := question 2 [turn] ++ beU32 stop ++ beU32 lease ++ beU32 posted ++
-      beU64 fees.poster.toNat ++ beU64 fees.baseFee ++ beU64 fees.blobBaseFee ++ beU32 draws.length)
+      beU64 fees.poster.toNat ++ beU64 fees.gas ++ beU64 fees.baseFee ++ beU64 fees.blobBaseFee ++
+      beU32 draws.length)
     fun acc (period, random) => acc ++ beU64 period ++ beU64 random.toNat
 
 /-- The request to follow `turn` up to `stop`, whose list is runs of posted
@@ -179,7 +180,7 @@ def requestsDecode : TestCase := {
     ok (question 4 [7]) (.settle 7) "a settled turn"
     ok (question 5 [7]) (.events (.start 7)) "the events from a position on"
     ok (question 5 [7] ++ zeroHash) (.events (.behind 7 zeroHash)) "the events behind an entry"
-    let relay : PostingFees := ⟨9, 7, 3, some (2 ^ 70)⟩
+    let relay : PostingFees := ⟨9, 110000, 7, 3, some (2 ^ 70)⟩
     let batch := relayBytes 1 relay [slot]
     ok (turnHead 2 3272 0 ++ batch) (.follow 2 3272 0 noFees [] [(6545, .posted (relay.rates 1) [slot])])
       "a relayed batch keeps its own price"
@@ -402,7 +403,7 @@ def followsPrices : TestCase := {
     let slots := posted (.transfer 1 10 20 1) 10 0
     let n := slots.length
     -- 1.2 units a slot: 1.1 times that lies between one and two.
-    let fees : PostingFees := ⟨20, 15000 * n, 0, none⟩
+    let fees : PostingFees := ⟨20, 80000, 15000 * n, 0, none⟩
     assertEq (2, 1) ((fees.rates n).price, (fees.rates n).pay) "rates"
     let sv ← serverOn log
     assertEq 9 (sv.rs.state.budgets.balance 10) "submitted at the least price"
@@ -450,7 +451,8 @@ def choosesForRelayers : TestCase := {
   body := withLog fun log => do
     let relayOnly := transfers 1 { relayOnly := true }
     let ask (fees : PostingFees) (wanted : List SignedAction) : ByteArray :=
-      wanted.foldl (init := question 9 [1, 0, fees.poster.toNat, fees.baseFee, fees.blobBaseFee])
+      wanted.foldl (init := question 9
+          [1, 0, fees.poster.toNat, fees.gas, fees.baseFee, fees.blobBaseFee])
         fun frame st => frame ++ beU32 (bytesOf st).size ++ bytesOf st
     let answer (sts : List (Nat × SignedAction)) : UInt8 × String :=
       let slots := relaySlots sts
@@ -459,14 +461,14 @@ def choosesForRelayers : TestCase := {
     let [first, second, third] := (transfers 3).zipIdx.map (·.swap) | throw <| IO.userError "three"
     let some one := relayOnly[0]? | throw <| IO.userError "one"
     -- A slot costs a unit or more, and an action has two.
-    let dear : PostingFees := ⟨20, 10 ^ 5, 0, none⟩
+    let dear : PostingFees := ⟨20, 110000, 10 ^ 5, 0, none⟩
     let all := [first.2, second.2, third.2]
     let limited (n : Nat) := transfers 1 { maxCharge := UInt64.ofNat n }
     let replies ← talk (← serverOn log)
       -- The third action's nonce is not the ledger's before the second has run.
       [ask noFees all, ask noFees [first.2, third.2, second.2], ask noFees relayOnly,
         ask dear (limited 1), ask noFees [], request 0 (bytesOf one),
-        question 9 [1, 61, 0, 0, 0], ask noFees all ++ ByteArray.mk #[0]]
+        question 9 [1, 61, 0, 0, 0, 0], ask noFees all ++ ByteArray.mk #[0]]
     assertEq [answer [first, second, third], answer [first, (2, second.2)], answer [(0, one)],
         answer [], answer [], ((3 : UInt8), "RelayOnly"), (2, "unknown request"),
         (2, "unknown request")]

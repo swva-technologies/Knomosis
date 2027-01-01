@@ -34,6 +34,8 @@ structure PostingCost where
   slots : Nat
   /-- How many blobs it has. -/
   blobs : Nat
+  /-- The gas that recording it took, as the contract measured it. -/
+  gas : Nat
   /-- The base fee of its block, in wei. -/
   baseFee : Nat
   /-- The blob base fee of its block, in wei. -/
@@ -44,21 +46,12 @@ structure PostingCost where
 
 namespace PostingCost
 
-/-- The gas of a posting, and one sixtieth of the claims of its period, by the
-    prices of the Glamsterdam fork (`docs/planning/slot_price_design.md` §2). -/
-def gasOfPosting : Nat := 80000
-
-/-- The gas of relaying a batch, with the return of what it paid too much, by
-    the same prices. -/
-def gasOfRelay : Nat := 110000
-
 /-- The blob gas of one blob (EIP-4844). -/
 def gasOfBlob : Nat := 131072
 
 /-- What the posting costs its poster on L1, in wei. -/
 def wei (c : PostingCost) : Nat :=
-  (if c.relay?.isSome then gasOfRelay else gasOfPosting) * c.baseFee
-    + c.blobs * gasOfBlob * c.blobBaseFee + c.relay?.getD 0
+  c.gas * c.baseFee + c.blobs * gasOfBlob * c.blobBaseFee + c.relay?.getD 0
 
 /-- Ten slots' worth of wei in a budget unit, for each slot: what the cost
     is divided by. -/
@@ -104,10 +97,12 @@ def pay (c : PostingCost) : Nat := 11 * c.wei / c.tenths
 end PostingCost
 
 /-- What L1 says of a batch's price but for the number of slots: who posts,
-    and the fees. -/
+    the gas, and the fees. -/
 structure PostingFees where
   /-- The account of whoever posts. -/
   poster : ActorId
+  /-- The gas that recording the batch took. -/
+  gas : Nat
   /-- The base fee, in wei. -/
   baseFee : Nat
   /-- The blob base fee, in wei. -/
@@ -119,8 +114,8 @@ structure PostingFees where
 /-- The cost of a batch of `slots` slots, which fill their blobs one after
     the other. -/
 def PostingFees.cost (fees : PostingFees) (slots : Nat) : PostingCost :=
-  ⟨slots, (slots + (slotsPerBlob - 1)) / slotsPerBlob, fees.baseFee, fees.blobBaseFee,
-    fees.relay?⟩
+  ⟨slots, (slots + (slotsPerBlob - 1)) / slotsPerBlob, fees.gas, fees.baseFee,
+    fees.blobBaseFee, fees.relay?⟩
 
 /-- What a slot costs and pays in a batch of `slots` slots. -/
 def PostingFees.rates (fees : PostingFees) (slots : Nat) : SlotRates :=

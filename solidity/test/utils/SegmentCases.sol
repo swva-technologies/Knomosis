@@ -27,6 +27,7 @@ abstract contract SegmentCases is SlotSigner {
         uint256 first;
         uint256 end;
         uint256 sharing;
+        uint256 gasUsed;
         uint256 baseFee;
         uint256 blobBaseFee;
         uint256 placeFee;

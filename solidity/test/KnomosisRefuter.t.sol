@@ -354,9 +354,9 @@ contract KnomosisRefuterTest is Test {
                 TURN,
                 posted
                     ? IKnomosisInbox.Batch(
-                        true, content, POSTER, first, end, POSTING, BASE_FEE, BLOB_BASE_FEE, 0, false
+                        true, content, POSTER, first, end, POSTING, 80_000, BASE_FEE, BLOB_BASE_FEE, 0, false
                     )
-                    : IKnomosisInbox.Batch(false, content, SIGNER, first, end, 0, 0, 0, 0, false)
+                    : IKnomosisInbox.Batch(false, content, SIGNER, first, end, 0, 0, 0, 0, 0, false)
             ),
             data
         );

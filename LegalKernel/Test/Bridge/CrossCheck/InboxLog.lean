@@ -50,14 +50,14 @@ def genCall (block : Nat) : Gen L1Call := do
     let slots ← (List.range ((← below 20) + 1)).mapM fun _ => do
       pure (List.replicate (slotContentBytes + 1) (← below 256).toUInt8)
     -- L1's price of blobs passes through every value up to some millions.
-    pure ⟨who, block, ← below (10 ^ 12), ← range 1 4000000, .relay slots 10000⟩
+    pure ⟨who, block, ← below (10 ^ 6), ← below (10 ^ 12), ← range 1 4000000, .relay slots 10000⟩
   else if kind = 1 then
     let resource ← below 2
     let pool ← if resource = 0 then weighted (pure 0) [(1, pure 0), (2, below (10 ^ 20))] else pure 0
-    pure ⟨bridge, block, 0, 0, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
+    pure ⟨bridge, block, 0, 0, 0, .deposit who resource.toUInt64 (← below (10 ^ 24)) pool (pool / 3)⟩
   else
     let size ← weighted (pure 0) [(3, below 3), (1, below 109)]
-    pure ⟨who, block, 0, 0, .queue (InboxQueue.sized size) 10000⟩
+    pure ⟨who, block, 0, 0, 0, .queue (InboxQueue.sized size) 10000⟩
 
 /-- `n` calls, each after the one before it. -/
 def genCalls (block : Nat) : Nat → Gen (List L1Call)
@@ -73,7 +73,7 @@ def withDraws (drawn : Nat) : List L1Call → List L1Call
   | c :: cs =>
     let period := periodAt c.block
     if drawn ≤ period ∧ L1Inbox.drawBlock period < c.block then
-      ⟨c.caller, c.block, 0, 0, .draw⟩ :: c :: withDraws (period + 1) cs
+      ⟨c.caller, c.block, 0, 0, 0, .draw⟩ :: c :: withDraws (period + 1) cs
     else c :: withDraws drawn cs
 
 /-- The calls. -/
@@ -131,11 +131,11 @@ def entryLog (event : String) (topic account : Nat) (place : Placement) (action 
 
 /-- The log of a relayed batch. -/
 def batchLog (b : Batch) : Stream × Stream :=
-  (signature "Relayed(uint256,(uint256,uint256,uint256,uint64,bytes32,uint256,uint256,uint256))" ++
+  (signature "Relayed(uint256,(uint256,uint256,uint256,uint64,bytes32,uint256,uint256,uint256,uint256))" ++
       word b.place.turn,
     word b.place.turn ++ word b.place.first ++ word b.slots.length ++ word b.fees.poster.toNat ++
-      (hashBytes ⟨b.elements.toArray⟩).toList ++ word b.fees.baseFee ++ word b.fees.blobBaseFee ++
-      word (b.fees.relay?.getD 0))
+      (hashBytes ⟨b.elements.toArray⟩).toList ++ word b.fees.gas ++ word b.fees.baseFee ++
+      word b.fees.blobBaseFee ++ word (b.fees.relay?.getD 0))
 
 /-- What the last of these calls sent along, and its log. -/
 def lastLog (calls : List L1Call) : Option (Stream × Stream × Stream) := do
@@ -157,16 +157,16 @@ def lastLog (calls : List L1Call) : Option (Stream × Stream × Stream) := do
     pure ([], signature "Drawn(uint256,uint256)" ++ word period, word (random % 2 ^ 168))
   | _ => none
 
-/-- A call in seven numbers: the block, whom it is for, whether it queues
+/-- A call in eight numbers: the block, whom it is for, whether it queues
     (0), deposits (1), relays (2) or draws (3), a deposit's resource and
-    amounts, for a batch how many slots it has and the block's two base fees,
+    amounts, for a batch how many slots it has, the block's two base fees and its gas,
     and for a draw what the block it shows has. -/
 def callWords (c : L1Call) : Stream :=
   let (who, rest) : EthAddress × List Nat := match c.msg with
-    | .deposit owner r user pool seed => (owner, [1, r.toNat, user, pool, seed])
-    | .relay slots _ => (c.caller, [2, 0, slots.length, c.baseFee, c.blobBaseFee])
-    | .draw => (c.caller, [3, 0, rules.random (L1Inbox.drawBlock (periodAt c.block)), 0, 0])
-    | _ => (c.caller, [0, 0, 0, 0, 0])
+    | .deposit owner r user pool seed => (owner, [1, r.toNat, user, pool, seed, 0])
+    | .relay slots _ => (c.caller, [2, 0, slots.length, c.baseFee, c.blobBaseFee, c.gas])
+    | .draw => (c.caller, [3, 0, rules.random (L1Inbox.drawBlock (periodAt c.block)), 0, 0, 0])
+    | _ => (c.caller, [0, 0, 0, 0, 0, 0])
   ([c.block, who.val] ++ rest).flatMap word
 
 /-- Every call with what it sends along and its log. -/
@@ -191,7 +191,7 @@ def drawsOf (turn : Nat) : List (Nat × UInt64) :=
 def lease : Nat := 60
 
 /-- The fees every request here names, with 7 slots posted. -/
-def fees : PostingFees := ⟨5, 3 * 10 ^ 9, 2, none⟩
+def fees : PostingFees := ⟨5, 80000, 3 * 10 ^ 9, 2, none⟩
 
 /-- The request to follow a turn. -/
 def request (turn : Nat) : Stream :=
@@ -206,11 +206,11 @@ def request (turn : Nat) : Stream :=
   let relayed := (batches.filter (·.place.turn = turn)).flatMap fun b =>
     [2] ++ (beU64 (inbox.depositsEnd turn + b.place.first)).toList ++
       (beU32 b.slots.length).toList ++ (beU64 b.fees.poster.toNat).toList ++
-      (beU64 b.fees.baseFee).toList ++ (beU64 b.fees.blobBaseFee).toList ++
+      (beU64 b.fees.gas).toList ++ (beU64 b.fees.baseFee).toList ++ (beU64 b.fees.blobBaseFee).toList ++
       (word (b.fees.relay?.getD 0)).drop 16 ++ b.elements
   [2] ++ (beU64 turn).toList ++ (beU32 (inbox.entriesEnd turn)).toList ++ (beU32 lease).toList ++
-    (beU32 7).toList ++ (beU64 fees.poster.toNat).toList ++ (beU64 fees.baseFee).toList ++
-    (beU64 fees.blobBaseFee).toList ++ (beU32 (drawsOf turn).length).toList ++
+    (beU32 7).toList ++ (beU64 fees.poster.toNat).toList ++ (beU64 fees.gas).toList ++
+    (beU64 fees.baseFee).toList ++ (beU64 fees.blobBaseFee).toList ++ (beU32 (drawsOf turn).length).toList ++
     ((drawsOf turn).flatMap fun (period, random) =>
       (beU64 period).toList ++ (beU64 random.toNat).toList) ++ entries ++ relayed
 
@@ -222,7 +222,7 @@ def turns : List Nat := List.range (max (max (lastTurn inbox.queue.places)
 def buildFixture : Json :=
   let hex (bytes : Stream) : Json := .str (hexFromBytes ⟨bytes.toArray⟩)
   .obj
-    [ ("identifier", .str "knomosis-inbox/log/v3")
+    [ ("identifier", .str "knomosis-inbox/log/v4")
     , ("calls", .arr (rows.map fun (c, _) => hex (callWords c)))
     , ("actions", .arr (rows.map fun (_, short, _) => hex short))
     , ("topics", .arr (rows.map fun (_, _, topics, _) => hex topics))

@@ -10,6 +10,7 @@ import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {BlobFee} from "../utils/BlobFee.sol";
 import {L1Blocks} from "../utils/L1Blocks.sol";
+import {ToldInbox} from "../utils/ToldInbox.sol";
 import {CrossCheckFramework} from "./Framework.t.sol";
 
 /// @title InboxLogCrossCheck
@@ -21,7 +22,7 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee, L1Blocks {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/inbox_log.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-inbox/log/v3";
+    string internal constant IDENTIFIER = "knomosis-inbox/log/v4";
 
     /// What a call asks for.
     enum Kind {
@@ -44,6 +45,8 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee, L1Blocks {
         uint256 second;
         /// What of a deposit seeds the pool, or the base fee for blobs.
         uint256 third;
+        /// The gas of a batch.
+        uint256 gasUsed;
     }
 
     function test_every_entry_is_logged_as_lean_reads_it() public {
@@ -59,33 +62,37 @@ contract InboxLogCrossCheck is CrossCheckFramework, BlobFee, L1Blocks {
         vm.mockCall(chain, abi.encodeCall(IKnomosisClaimChain.marker, ()), abi.encode(uint256(0)));
         vm.mockCall(chain, abi.encodeCall(IKnomosisClaimChain.closed, ()), abi.encode(uint256(0)));
         vm.mockCall(chain, abi.encodePacked(IKnomosisClaimChain.paused.selector), abi.encode(false));
-        KnomosisInbox inbox = new KnomosisInbox(
+        ToldInbox inbox = new ToldInbox(
             IKnomosisClaimChain(chain), ISequencerSeats(address(0)), address(this)
         );
         for (uint256 i = 0; i < calls.length; ++i) {
-            Call memory c = abi.decode(calls[i], (Call));
-            address who = vm.addr(c.who);
-            vm.roll(inbox.START() + c.height);
-            // Only a batch's fees are in its log, so nothing else pays any.
-            vm.fee(c.kind == Kind.Relay ? c.second : 0);
-            vm.recordLogs();
-            if (c.kind == Kind.Deposit) {
-                inbox.deposit(who, c.resource, c.amount, c.second, c.third);
-            } else if (c.kind == Kind.Relay) {
-                _setBlobBaseFee(c.third);
-                bytes32[] memory blobs = new bytes32[](1);
-                blobs[0] = keccak256(actions[i]);
-                vm.blobhashes(blobs);
-                vm.deal(who, 1000 ether);
-                vm.prank(who);
-                inbox.relay{value: 1000 ether}(c.amount, type(uint256).max);
-            } else if (c.kind == Kind.Draw) {
-                _drawNow(inbox, c.amount);
-            } else {
-                vm.prank(who);
-                inbox.enqueue(actions[i], type(uint256).max);
-            }
+            _run(inbox, abi.decode(calls[i], (Call)), actions[i]);
             _assertLogged(vm.getRecordedLogs(), topics[i], data[i]);
+        }
+    }
+
+    function _run(ToldInbox inbox, Call memory c, bytes memory action) internal {
+        address who = vm.addr(c.who);
+        vm.roll(inbox.START() + c.height);
+        // Only a batch's fees are in its log, so nothing else pays any.
+        vm.fee(c.kind == Kind.Relay ? c.second : 0);
+        vm.recordLogs();
+        if (c.kind == Kind.Deposit) {
+            inbox.deposit(who, c.resource, c.amount, c.second, c.third);
+        } else if (c.kind == Kind.Relay) {
+            _setBlobBaseFee(c.third);
+            inbox.tell(c.gasUsed);
+            bytes32[] memory blobs = new bytes32[](1);
+            blobs[0] = keccak256(action);
+            vm.blobhashes(blobs);
+            vm.deal(who, 1000 ether);
+            vm.prank(who);
+            inbox.relay{value: 1000 ether}(c.amount, type(uint256).max);
+        } else if (c.kind == Kind.Draw) {
+            _drawNow(inbox, c.amount);
+        } else {
+            vm.prank(who);
+            inbox.enqueue(action, type(uint256).max);
         }
     }
 

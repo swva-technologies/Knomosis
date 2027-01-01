@@ -402,7 +402,7 @@ def batches (first : Nat) (rows : List Row) : List Batch := Id.run do
   -- As many slots as an action that begins in the last one may take.
   let held := max slots.length (first + segmentSlots + 9 - slot)
   slots := slots ++ List.replicate (held - slots.length) (List.replicate 124 0)
-  let fees : PostingFees := { poster, baseFee := 10 ^ 9, blobBaseFee := 10 ^ 9 }
+  let fees : PostingFees := { poster, gas := 80000, baseFee := 10 ^ 9, blobBaseFee := 10 ^ 9 }
   return before ++ [⟨slot, slot + held, .posted 1024 fees slots⟩]
 
 /-- A segment as the consumer's `SegmentCase`, in a state where each cell it

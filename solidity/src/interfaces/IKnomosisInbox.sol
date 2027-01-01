@@ -23,6 +23,7 @@ interface IKnomosisInbox {
     /// @param  sharing how many slots share the cost: those of all blobs of
     ///         the turn's posting, or those of the relayed batch; 0 if the
     ///         slots are not a blob's.
+    /// @param  gasUsed     the gas that recording them took.
     /// @param  baseFee     L1's prices in the block that recorded them.
     /// @param  blobBaseFee the same, for blobs.
     /// @param  placeFee    what the inbox took for the place of a relayed
@@ -36,6 +37,7 @@ interface IKnomosisInbox {
         uint256 first;
         uint256 end;
         uint256 sharing;
+        uint256 gasUsed;
         uint256 baseFee;
         uint256 blobBaseFee;
         uint256 placeFee;

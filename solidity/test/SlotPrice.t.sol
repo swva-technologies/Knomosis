@@ -16,24 +16,24 @@ contract SlotPriceTest is Test {
 
     function test_a_quiet_day_and_a_busy_one() public pure {
         // One blob and one slot: 80,000 gas and 131,072 of blob gas.
-        (uint256 price, uint256 pay) = SlotPrice.rates(1, 1 gwei, 1 gwei, 0, false);
+        (uint256 price, uint256 pay) = SlotPrice.rates(1, 80_000, 1 gwei, 1 gwei, 0);
         assertEq(price, 232_180, "1.1 times 211,072, rounded up");
         assertEq(pay, 232_179, "and rounded down");
         // The 1,025th slot takes a second blob.
-        (price, pay) = SlotPrice.rates(1024, 0, 1 gwei, 0, false);
+        (price, pay) = SlotPrice.rates(1024, 80_000, 0, 1 gwei, 0);
         assertEq(price, 141);
         assertEq(pay, 140);
-        (price, pay) = SlotPrice.rates(1025, 0, 1 gwei, 0, false);
+        (price, pay) = SlotPrice.rates(1025, 80_000, 0, 1 gwei, 0);
         assertEq(price, 282);
         assertEq(pay, 281);
-        // Relaying takes 110,000 gas, and the fee for the place is on top.
-        (price, pay) = SlotPrice.rates(10, 1 gwei, 0, 8000 gwei, true);
+        // For a relayed batch the fee for the place is on top.
+        (price, pay) = SlotPrice.rates(10, 110_000, 1 gwei, 0, 8000 gwei);
         assertEq(price, 12_980);
         assertEq(pay, 12_980);
     }
 
     function test_a_slot_always_costs_something() public pure {
-        (uint256 price, uint256 pay) = SlotPrice.rates(SLOTS, 0, 0, 0, false);
+        (uint256 price, uint256 pay) = SlotPrice.rates(SLOTS, 0, 0, 0, 0);
         assertEq(price, 1);
         assertEq(pay, 0);
     }
@@ -41,18 +41,19 @@ contract SlotPriceTest is Test {
     /// `pay_le_price`, `pay_le_cost_plus_margin` and `cost_le_price`.
     function testFuzz_prices_cover_the_cost(
         uint256 slots,
+        uint256 gasUsed,
         uint256 baseFee,
         uint256 blobBaseFee,
-        uint256 placeFee,
-        bool relayed
+        uint256 placeFee
     ) public pure {
         slots = bound(slots, 1, SLOTS);
+        gasUsed = bound(gasUsed, 0, 2 ** 24);
         baseFee = bound(baseFee, 0, type(uint64).max);
         blobBaseFee = bound(blobBaseFee, 0, type(uint64).max);
         placeFee = bound(placeFee, 0, type(uint128).max);
         (uint256 price, uint256 pay) =
-            SlotPrice.rates(slots, baseFee, blobBaseFee, placeFee, relayed);
-        uint256 cost = (relayed ? 110_000 : 80_000) * baseFee + (slots + 1023) / 1024 * 131_072 * blobBaseFee
+            SlotPrice.rates(slots, gasUsed, baseFee, blobBaseFee, placeFee);
+        uint256 cost = gasUsed * baseFee + (slots + 1023) / 1024 * 131_072 * blobBaseFee
             + placeFee;
         assertGt(price, 0);
         assertLe(pay, price);

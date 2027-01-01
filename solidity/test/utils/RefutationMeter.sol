@@ -217,7 +217,7 @@ abstract contract RefutationMeter is ClaimTestBase, SegmentCases {
                     c.turn,
                     IKnomosisInbox.Batch(
                         p.kind == 1, keccak256(p.data), uint64(p.account), p.first, p.end,
-                        p.sharing, p.baseFee, p.blobBaseFee, p.placeFee, false
+                        p.sharing, p.gasUsed, p.baseFee, p.blobBaseFee, p.placeFee, false
                     )
                 ),
                 p.kind == 1 ? opening : p.data

@@ -49,6 +49,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @param  poster      the account of whoever posted, or 0.  That is the
     ///                     bridge's, which has no use for what it is paid.
     /// @param  blobs       the versioned hashes of its blobs.
+    /// @param  gasUsed     the gas of the transaction that recorded it.
     /// @param  baseFee     L1's prices in the block that recorded it.
     /// @param  blobBaseFee the same, for blobs.
     /// @param  opening     the hash of the block that opened the turn.
@@ -58,6 +59,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint256 slots;
         uint64 poster;
         bytes32[] blobs;
+        uint256 gasUsed;
         uint256 baseFee;
         uint256 blobBaseFee;
         bytes32 opening;
@@ -87,6 +89,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     ///                     segments.
     /// @param  relayer     the account of whoever relayed them, or 0.
     /// @param  blob        the versioned hash of the blob.
+    /// @param  gasUsed     the gas of the transaction that recorded it.
     /// @param  baseFee     L1's prices in the block that recorded it.
     /// @param  blobBaseFee the same, for blobs.
     /// @param  placeFee    the fee that the call paid.
@@ -96,6 +99,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         uint256 slots;
         uint64 relayer;
         bytes32 blob;
+        uint256 gasUsed;
         uint256 baseFee;
         uint256 blobBaseFee;
         uint256 placeFee;
@@ -218,6 +222,17 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     ///         (`docs/planning/watcher_pay_design.md` §4).
     uint256 public constant POT_SLOT_GAS = 10_000;
 
+    /// @dev The gas of a call that records a batch which the contract can't see
+    ///      itself: the transaction and its data, the record's hash and its
+    ///      event.  And that of bringing a relayer's ether and of giving back what
+    ///      it was too much.
+    uint256 private constant UNMEASURED_GAS = 24_000;
+    uint256 private constant ETHER_GAS = 3500;
+    uint256 private constant GIVE_BACK_GAS = 9000;
+
+    /// @dev What a batch's place holds while its gas is measured.
+    uint256 private constant UNDER_WAY = 1;
+
     /// @dev The first number an account gets; the ledger keeps those below.
     uint64 private constant FIRST_ACCOUNT = 4;
 
@@ -271,6 +286,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @param  slots_ how many slots they hold.  Every blob but the last is
     ///                full.
     function post(uint256 turn, uint256 slots_) external {
+        uint256 before = gasleft();
         if (_now() <= ClaimClock.turnOpens(turn) || _now() >= ClaimClock.turnCloses(turn)) {
             revert NotOpen();
         }
@@ -279,8 +295,13 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         if (CHAIN.paused(turn)) revert Paused();
         uint256 number = turn / ClaimClock.PERIOD_TURNS;
         Period memory period = _period(number);
-        if (period.draw == 0 || msg.sender != SEATS.holder(turn, period.draw)) revert NotHolder();
         if (_word(turn) != 0) revert AlreadyPosted();
+        // The writes that cost most come first, so that the record can say what
+        // they cost.  With a call behind them the compiler keeps both writes of
+        // the place.
+        _postings[_place(turn)] = UNDER_WAY;
+        _mark(period);
+        if (period.draw == 0 || msg.sender != SEATS.holder(turn, period.draw)) revert NotHolder();
         uint256 first = _entriesEnd(turn);
         if (slots_ == 0 || slots_ > ClaimClock.TURN_SLOTS - first) revert WrongBlobs();
 
@@ -296,12 +317,13 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
             slots_,
             _accountOf[msg.sender],
             blobs,
+            0,
             block.basefee,
             block.blobbasefee,
             blockhash(START + ClaimClock.turnOpens(turn))
         );
+        posting.gasUsed = _gasSince(before);
         _postings[_place(turn)] = _hash(posting) | (_lap(number) << SLOT_BITS) | slots_;
-        _mark(period);
         emit Posted(turn, posting);
     }
 
@@ -343,6 +365,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     /// @param  slots_ how many slots the blob holds.
     /// @param  latest the last turn the caller accepts.
     function relay(uint256 slots_, uint256 latest) external payable {
+        uint256 before = gasleft();
         if (slots_ == 0 || slots_ > RELAY_SLOTS || blobhash(0) == 0 || blobhash(1) != 0) {
             revert WrongBlobs();
         }
@@ -350,13 +373,24 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         (uint256 turn, uint256 first, uint256 fee) =
             _placeFor(Lane.Relayed, whole, block.basefee);
         if (turn > latest) revert NoPlace();
-        if (CHAIN.paused(turn)) revert Paused();
         if (msg.value < fee) revert FeeTooLow(fee);
+        // As in `post`.
+        _record(Lane.Relayed, turn, first, whole, bytes32(UNDER_WAY));
+        if (CHAIN.paused(turn)) revert Paused();
 
         Relay memory r = Relay(
-            turn, first, slots_, _accountOf[msg.sender], blobhash(0), block.basefee, block.blobbasefee, fee
+            turn,
+            first,
+            slots_,
+            _accountOf[msg.sender],
+            blobhash(0),
+            0,
+            block.basefee,
+            block.blobbasefee,
+            fee
         );
-        _record(Lane.Relayed, turn, first, whole, keccak256(abi.encode(r)));
+        r.gasUsed = _gasSince(before + ETHER_GAS + (msg.value > fee ? GIVE_BACK_GAS : 0));
+        _entries[_entryPlace(Lane.Relayed, turn, first)] = keccak256(abi.encode(r));
         emit Relayed(turn, r);
         _giveBack(fee);
     }
@@ -552,6 +586,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
             first + blob * size,
             first + (end < used ? end : used),
             used,
+            p.gasUsed,
             p.baseFee,
             p.blobBaseFee,
             0,
@@ -600,6 +635,15 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
     }
 
     // -------------------------------------------------------------- Internals
+
+    /// @dev The gas of a batch's transaction, whose call had `before` left at
+    ///      its start.  The call runs no code of the caller's, and nothing in it
+    ///      takes longer for what the caller gives it, except for more blobs.
+    ///      Virtual for the tests that compare the contract with Lean, which
+    ///      is told the figure.
+    function _gasSince(uint256 before) internal view virtual returns (uint256) {
+        return before - gasleft() + UNMEASURED_GAS;
+    }
 
     function _now() private view returns (uint256) {
         return block.number - START;
@@ -799,7 +843,17 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         }
         if (slot >= end) return _noBlob(0, 0, end, first + _roundUp(r.slots));
         return Batch(
-            true, r.blob, r.relayer, first, end, r.slots, r.baseFee, r.blobBaseFee, r.placeFee, true
+            true,
+            r.blob,
+            r.relayer,
+            first,
+            end,
+            r.slots,
+            r.gasUsed,
+            r.baseFee,
+            r.blobBaseFee,
+            r.placeFee,
+            true
         );
     }
 
@@ -816,7 +870,7 @@ contract KnomosisInbox is IKnomosisInbox, IKnomosisDepositInbox {
         pure
         returns (Batch memory)
     {
-        return Batch(false, content, account, first, end, 0, 0, 0, 0, false);
+        return Batch(false, content, account, first, end, 0, 0, 0, 0, 0, false);
     }
 
     /// @dev Something was recorded in the period.
