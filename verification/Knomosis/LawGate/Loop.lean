@@ -218,7 +218,7 @@ theorem gateValues_at {i : Nat} {w : Bytes} (hm : i + 15 ∈ cellKinds) (h : ∀
 theorem cells_enter (h : Question ctx k xs signer pos cs n room) (hn : n ≤ 64) (hW : W < 2 ^ 32)
     (hj : ∀ i < n, ∃ j < 31, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (no : ∀ i < n, (cs i).1.1.toNat ∈ cellKinds → (¬ ∃ g, Said (cs i).1.1.toNat (cs i).2 g) → ∀ z, Q (.reverted z))
-    (hQ : (∀ i < n, (cs i).1.1.toNat ∈ cellKinds → ∃ g, Said (cs i).1.1.toNat (cs i).2 g) → ∀ M f P R gs, f ≤ 2 ^ 34 → Got k xs M f W q P R (gateValues cs n) gs →
+    (hQ : (∀ i < n, (cs i).1.1.toNat ∈ cellKinds → ∃ g, Said (cs i).1.1.toNat (cs i).2 g) → ∀ M f P R gs, f ≤ 2 ^ 33 → Got k xs M f W q P R (gateValues cs n) gs →
       Enter prog ctx 70 ⟨n.toU256 :: asked xs.length n pos W q ret s, M⟩ Q) :
     ∀ (r i f : Nat) (P R : Nat → Nat) (gs : Nat → List Field) (M : Memory), r + i = n → f ≤ 2 ^ 32 + 2 ^ 26 * i → Got k xs M f W q P R (gateValues cs i) gs →
       (∀ l < i, (cs l).1.1.toNat ∈ cellKinds → ∃ g, Said (cs l).1.1.toNat (cs l).2 g) →
