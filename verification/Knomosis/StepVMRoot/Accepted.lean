@@ -60,7 +60,7 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
   unfold plannedBalances at h
   cases a with
   | room a =>
-    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells] at hm
+    rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _ | _ | _ | _⟩ <;> simp [Action.writeCells, RoomAction.writeCells] at hm
     all_goals
       have h := transfer_needs h
       rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -84,6 +84,11 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
       exact payOut_needs h hy
   | swap a =>
     cases a <;> simp [Action.writeCells, SwapAction.writeCells] at hm <;> have h := transfer_needs h <;>
+      rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    all_goals first | exact h.1 | exact h.2
+  | agent a =>
+    cases a <;> simp [Action.writeCells, AgentAction.writeCells, paymentCells, Agents.AgentAction.payment?,
+      SwapAction.writeCells, Action.lawWrites] at hm <;> have h := transfer_needs h <;>
       rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     all_goals first | exact h.1 | exact h.2
   | _ =>
@@ -217,14 +222,14 @@ theorem accepted {H : ByteArray → ByteArray} {pre r : StateCommit} {position :
 /-- **The width gate**, on the contract's side. -/
 theorem gate_iff {v1 v2 : Nat} (hw : InWords st.action) (O : Opening ctx o n tag (bundleValueAt b))
     (hB : Budgets ctx o n (buyerOf st.action).toNat (budgetCreditTotal st.action) st.terms.poster.toNat st.terms.pay
-      (Checked st.action (bundleNextWdId b)) v1 v2) :
-    bundleWidthGate st b = true ↔ AllFit (Checked st.action (bundleNextWdId b)) (buyerOf st.action).toNat
+      (Checked st.action (bundleNextDeposit b) (bundleNextWdId b)) v1 v2) :
+    bundleWidthGate st b = true ↔ AllFit (Checked st.action (bundleNextDeposit b) (bundleNextWdId b)) (buyerOf st.action).toNat
       (budgetCreditTotal st.action) st.terms.poster.toNat st.terms.pay v1 v2 ∧ Holdable st.action := by
   have hlt (u : ActorId) : ((bundleValueAt b (.budget u)).bind decodeNatCellValue).getD 0 < 2 ^ 64 := by
     cases h : (bundleValueAt b (.budget u)).bind decodeNatCellValue with
     | none => decide
     | some c => obtain ⟨v, -, h⟩ := Option.bind_eq_some_iff.1 h; exact decodeNatCellValue_lt h
-  have e : bundleWidthGate st b = true ↔ Fitting st.action (bundleNextWdId b) ∧
+  have e : bundleWidthGate st b = true ↔ Fitting st.action (bundleNextDeposit b) (bundleNextWdId b) ∧
       budgetCreditFits st (fun x => ((bundleValueAt b (.budget x)).bind decodeNatCellValue).getD 0) = true := by
     unfold bundleWidthGate widthGateAt Fitting
     simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc]
