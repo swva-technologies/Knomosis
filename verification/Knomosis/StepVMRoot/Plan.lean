@@ -44,7 +44,7 @@ theorem credit_deposit {acc pool seed : Nat} {ret : U256} (h : BytesIn ctx d xs)
     (h2 : Has xs 80 (uint256BE seed).data.toList) (b2 : seed < 2 ^ 256) :
     Enter prog ctx 232 ⟨Nat.toU256 19 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨((pool - seed) / 1000000000).toU256 :: acc.toU256 :: s, m⟩) := by
-  steps_lit [lit_sub, code 232, field32_40 h h1 b1, field32_80 h h2 b2, code 58, field8_0 h h0 b0,
+  steps_lit [code 232, field32_40 h h1 b1, field32_80 h h2 b2, code 58, field8_0 h h0 b0,
     low64 b0]
   split
   · next hz =>
@@ -67,7 +67,7 @@ theorem credit_topUp {acc units : Nat} {ret : U256} (h : BytesIn ctx d xs)
     (h1 : Has xs 8 (uint64BE units).data.toList) (b1 : units < 2 ^ 64) :
     Enter prog ctx 232 ⟨Nat.toU256 20 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨units.toU256 :: acc.toU256 :: s, m⟩) := by
-  steps_lit [lit_sub, code 232, field8_0 h h0 b0, field8_8 h h1 b1, low64 b0, low64 b1]
+  steps_lit [code 232, field8_0 h h0 b0, field8_8 h h1 b1, low64 b0, low64 b1]
 
 /-- No other action buys. -/
 theorem credit_none {k : Nat} {ret l : U256} (hk : k < 256) (h1 : k ≠ 19) (h2 : k ≠ 20) :

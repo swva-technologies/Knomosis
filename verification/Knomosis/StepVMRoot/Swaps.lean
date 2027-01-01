@@ -66,15 +66,6 @@ theorem Making.put_two {k q1 q2 : Nat} (h : Making m₀ f₀ m f p cs) (c1 c2 : 
 
 variable {d nextWd : U256} {xs : List UInt8} {signer poster : Nat}
 
-/-- A difference of small literals is zero only for equal ones. -/
-theorem lit_sub {x y : Nat} (hx : x < 1000000) (hy : y < 1000000) :
-    (Nat.toU256 x - Nat.toU256 y = 0) = (x = y) := by
-  refine propext ⟨fun e => ?_, fun e => by subst e; exact eq_word (by rw [U256.toNat_sub]; simp [Nat.lowBits_eq])⟩
-  have e := congrArg U256.toNat e
-  rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq] at e
-  change _ = 0 at e
-  omega
-
 /-- The number of a round over the account's place: the first word of an order's cell. -/
 theorem pair_word {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     ((x.toU256 <<< 64).and (Nat.toU256 0xffffffffffffffff <<< 64)).or y.toU256 =
@@ -155,7 +146,7 @@ theorem order_writes {rnd fr : Nat} (h : ReadyToWrite ctx m f d xs signer)
         some (raw 13 signer 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [lit_sub, code 28, code 29, code 30, code 31, h.enough hl]
+  steps_lit [code 28, code 29, code 30, code 31, h.enough hl]
   refine array8 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps [field8_8 h.fields h1 b1]
@@ -194,7 +185,7 @@ theorem settle_writes {rnd fr acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
   have hf := h.free
   have := h.room
   have b3 : (if fr = 0 then 1 else 0) < 2 ^ 64 := by split <;> omega
-  steps_lit [lit_sub, code 28, code 29, code 30, code 31, h.enough hl]
+  steps_lit [code 28, code 29, code 30, code 31, h.enough hl]
   refine array8 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps_lit [field8_8 h.fields h1 b1, field8_16 h.fields h2 b2, code 31, paidIn_enter b1]

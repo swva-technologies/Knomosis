@@ -65,9 +65,18 @@ theorem lit_gt {a b : Nat} (ha : a < 1000000) (hb : b < 1000000) :
   simp only [U256.gtCheck, U256.lt_iff_toNat_lt_toNat, toNat_word (Nat.lt_trans ha (by omega)), toNat_word (Nat.lt_trans hb (by omega))]
   split <;> decide +kernel
 
+/-- A difference of small literals is zero only for equal ones. -/
+theorem lit_sub {x y : Nat} (hx : x < 1000000) (hy : y < 1000000) :
+    (Nat.toU256 x - Nat.toU256 y = 0) = (x = y) := by
+  refine propext ⟨fun e => ?_, fun e => by subst e; exact eq_word (by rw [U256.toNat_sub]; simp [Nat.lowBits_eq])⟩
+  have e := congrArg U256.toNat e
+  rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq] at e
+  change _ = 0 at e
+  omega
+
 /-- `steps`, deciding every branch on small literals. -/
 macro "steps_lit" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
-  `(tactic| simp only [evm_step, lit_eq, lit_zero, lit_and, lit_eqCheck, lit_isZero, lit_lt, lit_gt,
+  `(tactic| simp only [evm_step, lit_eq, lit_zero, lit_and, lit_eqCheck, lit_isZero, lit_lt, lit_gt, lit_sub,
     Nat.reduceLT, Nat.reduceAnd, Nat.reduceEqDiff, reduceIte, OfNat.ofNat_ne_zero, one_ne_zero,
     OfNat.zero_ne_ofNat, OfNat.ofNat_ne_one, OfNat.one_ne_ofNat, zero_ne_one, $ls,*])
 

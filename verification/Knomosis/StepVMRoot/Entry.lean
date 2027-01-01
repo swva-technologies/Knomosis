@@ -101,7 +101,7 @@ theorem select_enter (hl : ctx.calldata.length < 2 ^ 32) (h4 : 4 ≤ ctx.calldat
     rw [ne_eq, U256.eqCheck_eq_zero_iff, not_not, U256.ltCheck_eq_zero_iff, U256.lt_iff_toNat_lt_toNat, toNat_word (by omega),
       toNat_word (by omega)]
     omega
-  steps_lit [lit_sub, code 0, hsel, ite_eq_right e]
+  steps_lit [code 0, hsel, ite_eq_right e]
   rw [ite_eq_right (by decide)]
   exact (Enter.of (show prog[1]? = some t_023d_c1 from rfl)).2 h
 

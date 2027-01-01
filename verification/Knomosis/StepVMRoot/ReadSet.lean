@@ -94,12 +94,12 @@ macro "two_reads" h:term "," signer:term "," n:num "=>" h':ident : tactic => `(t
   have hf := ($h).free
   have := ($h).room
   have hlo := hf.low
-  steps_lit [lit_sub, code 20, code 26, code 24, code 25, code 23, code 22, code 21, pick_enter]
+  steps_lit [code 20, code 26, code 24, code 25, code 23, code 22, code 21, pick_enter]
   refine newArray (n := $n) hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   cell_into k0, 0, index0, (raw 2 $signer 0), [low64 ($h).signer] => k1
   cell_into k1, 1, index1, (raw 3 $signer 0), [low64 ($h).signer] => $h'
-  steps_lit [lit_sub, ↓at_merge]))
+  steps_lit [↓at_merge]))
 
 /-- Most kinds read those two and no more. -/
 theorem plain_reads (h : ReadyToWrite ctx m f d xs signer)
@@ -110,7 +110,7 @@ theorem plain_reads (h : ReadyToWrite ctx m f d xs signer)
   rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
   · two_reads h, signer, 2 => k2
-    steps_lit [lit_sub, code 39, code 13, code 41, code 16]
+    steps_lit [code 39, code 13, code 41, code 16]
     exact hQ _ _ _ (k2.extend h.free) (by omega)
 
 /-- The enactment of an effect that is no deal reads no more either. -/
@@ -119,9 +119,9 @@ theorem enact_reads {e : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 31 [raw 2 signer 0, raw 3 signer 0] := fun hQ => by
   have : e = 0 ∨ e = 1 ∨ e = 2 := by omega
   rcases this with rfl | rfl | rfl <;>
-  · steps_lit [lit_sub, readUint18 h.fields h0 (by omega)]
+  · steps_lit [readUint18 h.fields h0 (by omega)]
     two_reads h, signer, 2 => k2
-    steps_lit [lit_sub, code 39, code 13, code 41, code 16]
+    steps_lit [code 39, code 13, code 41, code 16]
     exact hQ _ _ _ (k2.extend h.free) (by omega)
 
 /-- Buying a budget for an account reads that account's policy. -/
@@ -169,11 +169,11 @@ theorem propose_reads {room : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 28
       [raw 2 signer 0, raw 3 signer 0, raw 16 room signer, raw 15 room 0] := fun hQ => by
   two_reads h, signer, 4 => k2
-  steps_lit [lit_sub, code 39, readFirst_enter h.fields h0 b0]
+  steps_lit [code 39, readFirst_enter h.fields h0 b0]
   cell_into k2, 2, index2, (raw 16 room signer), [low64 b0, low64 h.signer] => k3
-  steps_lit [lit_sub, code 13]
+  steps_lit [code 13]
   room_last k3, f, 3, room, b0 => k4
-  steps_lit [lit_sub, code 16, code 167]
+  steps_lit [code 16, code 167]
   exact hQ _ _ _ (k4.extend h.free) (by omega)
 
 /-- A vote reads the signer's role. -/
@@ -182,9 +182,9 @@ theorem castVote_reads {room : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 29
       [raw 2 signer 0, raw 3 signer 0, raw 16 room signer] := fun hQ => by
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 39, readFirst_enter h.fields h0 b0]
+  steps_lit [code 39, readFirst_enter h.fields h0 b0]
   cell_into k2, 2, index2, (raw 16 room signer), [low64 b0, low64 h.signer] => k3
-  steps_lit [lit_sub, code 13, code 16]
+  steps_lit [code 13, code 16]
   exact hQ _ _ _ (k3.extend h.free) (by omega)
 
 /-- A cancellation reads the room. -/
@@ -193,9 +193,9 @@ theorem cancel_reads {room : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 30
       [raw 2 signer 0, raw 3 signer 0, raw 15 room 0] := fun hQ => by
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 39, readFirst_enter h.fields h0 b0]
+  steps_lit [code 39, readFirst_enter h.fields h0 b0]
   room_last k2, f, 2, room, b0 => k3
-  steps_lit [lit_sub, code 16, code 167]
+  steps_lit [code 16, code 167]
   exact hQ _ _ _ (k3.extend h.free) (by omega)
 
 /-- The terms stand in the fields from here on. -/
@@ -221,7 +221,7 @@ theorem openDeal_reads {pool : Nat} (h : ReadyToWrite ctx m f d xs signer)
   have hp {M : Memory} {ret : U256} {s' : List U256} {Q' : Res → Prop} :=
     @readUint77 ctx Q' M s' _ ret _ _ (h.fields.drop (o := 9) (by omega)) (Has.drop (o := 9) h0) b0
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 39, code 41, code 139, hg, hz, hsub, hd, hp]
+  steps_lit [code 39, code 41, code 139, hg, hz, hsub, hd, hp]
   cell_into k2, 2, index2, (raw 22 pool 0), [low64 b0, code 16] => k3
   exact hQ _ _ _ (k3.extend h.free) (by omega)
 
@@ -235,9 +235,9 @@ theorem enactDeal_reads {pool : Nat} (h : ReadyToWrite ctx m f d xs signer)
   terms_at h, 27 => hg hz hsub hd
   have hp {M : Memory} {ret : U256} {s' : List U256} {Q' : Res → Prop} :=
     @readUint77 ctx Q' M s' _ ret _ _ (h.fields.drop (o := 27) (by omega)) (Has.drop (o := 27) h0) b0
-  steps_lit [lit_sub, readUint18 h.fields h1 (by omega), low64 (show 3 < 2 ^ 64 by omega)]
+  steps_lit [readUint18 h.fields h1 (by omega), low64 (show 3 < 2 ^ 64 by omega)]
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 39, code 13, code 41, code 139, hg, hz, hsub, hd, hp]
+  steps_lit [code 39, code 13, code 41, code 139, hg, hz, hsub, hd, hp]
   cell_into k2, 2, index2, (raw 22 pool 0), [low64 b0, code 16] => k3
   exact hQ _ _ _ (k3.extend h.free) (by omega)
 
@@ -248,7 +248,7 @@ theorem ballot_reads {pool place : Nat} (h : ReadyToWrite ctx m f d xs signer)
     ReadsOnly ctx m f d xs.length signer 40
       [raw 2 signer 0, raw 3 signer 0, raw 23 (pool <<< 64 ||| place) 0] := fun hQ => by
   two_reads h, signer, 3 => k2
-  steps_lit [lit_sub, code 39, readUint18 h.fields h0 b0, readUint45 h.fields h1 b1]
+  steps_lit [code 39, readUint18 h.fields h0 b0, readUint45 h.fields h1 b1]
   cell_into k2, 2, index2, (raw 23 (pool <<< 64 ||| place) 0),
     [low64 b1, low8 (show 23 < 256 by decide), pair_word b0 b1] => k3
   exact hQ _ _ _ (k3.extend h.free) (by omega)

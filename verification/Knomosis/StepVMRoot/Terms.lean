@@ -154,41 +154,76 @@ theorem opening_enter {d ret : U256} {xs : List UInt8} {res amount minPay : Nat}
     rw [(lit_mul (c := 3) (a := amount / 30) (by decide) (by omega)).1] at e4
     steps [code 100, e4, ↓reduceIte, (lit_mul (c := 3) (a := amount / 30) (by decide) (by omega)).1,
       sum_enter (show amount + 3 * (amount / 30) < 2 ^ 256 by omega)]
+/-- The treasury's account: the room's number with the top bit set. -/
+theorem treasury_top {room : Nat} (b0 : room < 2 ^ 64) :
+    (Nat.toU256 1 <<< 63).or room.toU256 = (0x8000000000000000 ||| room).toU256 := by
+  rw [show Nat.toU256 1 <<< 63 = Nat.toU256 0x8000000000000000 by decide +kernel]
+  exact eq_word (by rw [U256.toNat_or, toNat_word (by omega), toNat_word (by omega)])
+
+/-- The account of what a room has set aside: its number with the two top bits set. -/
+theorem aside_top {room : Nat} (b0 : room < 2 ^ 64) :
+    room.toU256.or (Nat.toU256 3 <<< 62) = (0xC000000000000000 ||| room).toU256 := by
+  rw [show Nat.toU256 3 <<< 62 = Nat.toU256 0xC000000000000000 by decide +kernel, Nat.or_comm]
+  exact eq_word (by rw [U256.toNat_or, toNat_word (by omega), toNat_word (by omega)])
+
 /-- **`isPayment`** of an enactment looks at the effect's tag. -/
 theorem isPayment_enter {d ret : U256} {xs : List UInt8} {e : Nat} (h : BytesIn ctx d xs)
-    (hx : Has xs 18 (Encodable.encode (T := Nat) e)) (he : e < 4) :
-    Enter prog ctx 221 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
-      Q (.returned ⟨(if 2 ≤ e then 1 else 0).toU256 :: s, m⟩) := by
-  have hz : (Nat.toU256 31).and (Nat.toU256 255) - Nat.toU256 31 = 0 := by decide +kernel
-  steps [code 221, hz, readUint18 h hx (by omega), low64 (show e < 2 ^ 64 by omega), ite_true]
-  have : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 := by omega
-  rcases this with rfl | rfl | rfl | rfl <;> steps_lit [] <;> exact Iff.rfl
+    (hx : Has xs 18 (Encodable.encode (T := Nat) e)) (he : e < 7) :
+    Enter prog ctx 220 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨(if e = 2 ∨ e = 3 ∨ e = 6 then 1 else 0).toU256 :: s, m⟩) := by
+  steps_lit [code 220, code 103, readUint18 h hx (by omega), low64 (show e < 2 ^ 64 by omega)]
+  have : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 ∨ e = 4 ∨ e = 5 ∨ e = 6 := by omega
+  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> steps_lit [code 103] <;> exact Iff.rfl
 
-/-- **`payment`** of a payout reads the resource, the recipient and the amount. -/
-theorem payout_enter {d ret : U256} {xs : List UInt8} {r acc amt : Nat} (h : BytesIn ctx d xs)
+/-- **`isPayment`** of the agent's actions: all but taking a payout back. -/
+theorem isPayment_agent {k : Nat} {b c ret : U256} (hk : k = 43 ∨ k = 44 ∨ k = 46 ∨ k = 47) :
+    Enter prog ctx 220 ⟨k.toU256 :: b :: c :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨Nat.toU256 1 :: s, m⟩) := by
+  rcases hk with rfl | rfl | rfl | rfl <;> steps_lit [code 220, code 182] <;> exact Iff.rfl
+
+section Parties
+
+variable {d ret : U256} {xs : List UInt8} {room r acc : Nat}
+
+/-- **`parties`** of a payout: the treasury pays the account the effect names. -/
+theorem payout_enter (h : BytesIn ctx d xs)
+    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
     (hx : Has xs 18 (Encodable.encode (T := Nat) 2))
-    (h0 : Has xs 27 (Encodable.encode (T := Nat) r)) (b0 : r < 2 ^ 64)
-    (h1 : Has xs 36 (Encodable.encode (T := Nat) acc)) (b1 : acc < 2 ^ 64)
-    (h2 : Has xs 45 (encodeAmount amt)) (b2 : amt < 2 ^ 256) :
-    Enter prog ctx 222 ⟨e0 :: e1 :: d :: ret :: s, m⟩ Q ↔
-      Q (.returned ⟨amt.toU256 :: acc.toU256 :: r.toU256 :: s, m⟩) := by
-  obtain ⟨g1, g2, g3⟩ := gather_uint h h0 b0
+    (h1 : Has xs 27 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64)
+    (h2 : Has xs 36 (Encodable.encode (T := Nat) acc)) (b2 : acc < 2 ^ 64) :
+    Enter prog ctx 183 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨acc.toU256 :: (0x8000000000000000 ||| room).toU256 :: r.toU256 :: s, m⟩) := by
+  obtain ⟨g1, g2, g3⟩ := gather_uint h h2 b2
   obtain ⟨r1, r2, r3, r4, r5⟩ := h.fitsAt g3
-  have at_loop {q : St} : Ends prog ctx t_53be_c222 q Q ↔ Enter prog ctx 168 q Q :=
-    (Enter.of (show prog[168]? = some t_53be_c222 from rfl)).symm
+  have at_loop {q : St} : Ends prog ctx t_4bcc_c101 q Q ↔ Enter prog ctx 222 q Q :=
+    (Enter.of (show prog[222]? = some t_4bcc_c101 from rfl)).symm
   simp only [Nat.reduceAdd] at r2 r4 r5
-  steps_lit [code 222, readUint18 h hx (by omega), low64 (show 2 < 2 ^ 64 by omega), r1, r2, r3, r4, r5, g2, ↓at_loop]
+  steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, code 101,
+    readUint18 h hx (by omega), low64 (show 2 < 2 ^ 64 by omega), readUint27 h h1 b1,
+    r1, r2, r3, r4, r5, g2, ↓at_loop]
   refine (gather222 8 0 rfl).trans ?_
-  steps [code 168, last_turn, ↓reduceIte, g1, readUint_enter h h1 b1, readAmount_enter h h2 b2]
+  steps [code 222, last_turn, ↓reduceIte, g1]
 
-/-- **`payment`** of a deal's opening pays the court. -/
-theorem dealPayment_enter {d ret : U256} {xs : List UInt8} {res amount minPay : Nat}
-    (h : BytesIn ctx d xs) (hx : Has xs 18 (Encodable.encode (T := Nat) 3))
-    (h1 : Has xs 68 (Encodable.encode (T := Nat) res)) (b1 : res < 2 ^ 64)
+/-- **`parties`** of shares: the treasury pays the account set aside for the members. -/
+theorem shares_enter (h : BytesIn ctx d xs)
+    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
+    (hx : Has xs 18 (Encodable.encode (T := Nat) 6))
+    (h1 : Has xs 27 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64) :
+    Enter prog ctx 183 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨(0xC000000000000000 ||| room).toU256 :: (0x8000000000000000 ||| room).toU256 ::
+        r.toU256 :: s, m⟩) := by
+  steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, aside_top b0, code 101,
+    readUint18 h hx (by omega), low64 (show 6 < 2 ^ 64 by omega), readUint27 h h1 b1]
+
+/-- **`parties`** of a deal's opening: the treasury pays the court. -/
+theorem dealPayment_enter {amount minPay : Nat} (h : BytesIn ctx d xs)
+    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
+    (hx : Has xs 18 (Encodable.encode (T := Nat) 3))
+    (h1 : Has xs 68 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64)
     (h2 : Has xs 113 (encodeAmount amount)) (b2 : amount < Swaps.sizeLimit)
     (h3 : Has xs 188 (encodeAmount minPay)) (b3 : minPay < Swaps.sizeLimit) :
-    Enter prog ctx 222 ⟨e0 :: e1 :: d :: ret :: s, m⟩ Q ↔
-      Q (.returned ⟨(amount + 3 * max minPay (amount / 30)).toU256 :: Nat.toU256 2 :: res.toU256 :: s, m⟩) := by
+    Enter prog ctx 183 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨Nat.toU256 2 :: (0x8000000000000000 ||| room).toU256 :: r.toU256 :: s, m⟩) := by
   have hs := h.short
   have hh := h.high
   have hl := (gather_amount h h3 (Nat.lt_trans b3 (by decide))).2.2
@@ -200,8 +235,51 @@ theorem dealPayment_enter {d ret : U256} {xs : List UInt8} {res amount minPay : 
   have hd : Nat.toU256 27 + d = d + Nat.toU256 27 :=
     U256.toNat_inj _ _ (by rw [U256.toNat_add, U256.toNat_add, Nat.add_comm])
   have ho {ret' : U256} {s' : List U256} {Q' : Res → Prop} :=
-    opening_enter (ctx := ctx) (m := m) (ret := ret') (s := s') (Q := Q') (h.drop (o := 27) (by omega)) (Has.drop (o := 27) h1) b1
-    (Has.drop (o := 27) h2) b2 (Has.drop (o := 27) h3) b3
-  steps_lit [code 222, readUint18 h hx (by omega), low64 (show 3 < 2 ^ 64 by omega), hg, hsub, hd, ho]
+    opening_enter (ctx := ctx) (m := m) (ret := ret') (s := s') (Q := Q')
+      (h.drop (o := 27) (by omega)) (Has.drop (o := 27) h1) b1
+      (Has.drop (o := 27) h2) b2 (Has.drop (o := 27) h3) b3
+  steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, code 101,
+    readUint18 h hx (by omega), low64 (show 3 < 2 ^ 64 by omega), hg, hsub, hd, ho]
+
+/-- **`parties`** of an agent's payment: the treasury pays the account named. -/
+theorem pay_enter (h : BytesIn ctx d xs)
+    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
+    (h1 : Has xs 18 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64)
+    (h2 : Has xs 27 (Encodable.encode (T := Nat) acc)) (b2 : acc < 2 ^ 64) :
+    Enter prog ctx 183 ⟨Nat.toU256 43 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨acc.toU256 :: (0x8000000000000000 ||| room).toU256 :: r.toU256 :: s, m⟩) := by
+  steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, code 101, code 102,
+    readUint_enter h h1 b1, readUint27 h h2 b2]
+
+/-- **`parties`** of an agent's trade: the treasury pays the pool's reserve. -/
+theorem trade_enter (h : BytesIn ctx d xs)
+    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
+    (h1 : Has xs 18 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64) :
+    Enter prog ctx 183 ⟨Nat.toU256 44 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨Nat.toU256 3 :: (0x8000000000000000 ||| room).toU256 :: r.toU256 :: s, m⟩) := by
+  steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, code 101, code 102,
+    readUint_enter h h1 b1]
+
+/-- **`parties`** of a claimed share: what is set aside pays the member. -/
+theorem claim_enter (h : BytesIn ctx d xs)
+    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
+    (h1 : Has xs 18 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64)
+    (h2 : Has xs 9 (Encodable.encode (T := Nat) acc)) (b2 : acc < 2 ^ 64) :
+    Enter prog ctx 183 ⟨Nat.toU256 46 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨acc.toU256 :: (0xC000000000000000 ||| room).toU256 :: r.toU256 :: s, m⟩) := by
+  steps_lit [code 183, readFirst_enter h h0 b0, aside_top b0, code 102,
+    readUint_enter h h1 b1, readUint9 h h2 b2]
+
+/-- **`parties`** of a round's return: what is set aside pays the treasury. -/
+theorem return_enter (h : BytesIn ctx d xs)
+    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
+    (h1 : Has xs 9 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64) :
+    Enter prog ctx 183 ⟨Nat.toU256 47 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨(0x8000000000000000 ||| room).toU256 :: (0xC000000000000000 ||| room).toU256 ::
+        r.toU256 :: s, m⟩) := by
+  steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, aside_top b0, code 102,
+    readUint_enter h h1 b1]
+
+end Parties
 
 end Knomosis.StepVMRoot

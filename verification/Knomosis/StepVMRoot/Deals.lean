@@ -81,7 +81,7 @@ theorem openPool_writes {pool : Nat} (h : ReadyToWrite ctx m f d xs signer)
   have hf := h.free
   have hlo := hf.low
   have hroom := h.room
-  steps_lit [lit_sub, code 28, code 29, code 33, code 180, code 181,
+  steps_lit [code 28, code 29, code 33, code 180, code 181,
     readFirst_enter h.fields h0 b0]
   refine newArray (n := 4) hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
@@ -101,7 +101,7 @@ theorem setPlace_writes {pool place : Nat} (h : ReadyToWrite ctx m f d xs signer
   have hf := h.free
   have hlo := hf.low
   have hroom := h.room
-  steps_lit [lit_sub, code 28, code 29, code 33, code 180, code 181,
+  steps_lit [code 28, code 29, code 33, code 180, code 181,
     readFirst_enter h.fields h0 b0, pick_enter]
   refine newArray (n := 5) hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
@@ -116,7 +116,7 @@ theorem setPlace_writes {pool place : Nat} (h : ReadyToWrite ctx m f d xs signer
 
 /-- What the code does first for an action on a deal: it reads the deal's name. -/
 macro "deal_first" h:term "," h0:term "," b0:term "," h1:term "," b1:term : tactic => `(tactic|
-  steps_lit [lit_sub, code 28, code 29, code 33, code 180, code 181,
+  steps_lit [code 28, code 29, code 33, code 180, code 181,
     readFirst_enter ($h).fields $h0 $b0, readUint9 ($h).fields $h1 $b1, low64 $b0, low64' $b0,
     pick_enter])
 
@@ -139,7 +139,7 @@ macro "deal_pays" h:term "," h0:term "," b0:term "," h1:term "," b1:term "," h2:
     (keep p1 (by omega) (by simp only [List.length_replicate]; omega) (by omega)), [] => k2 _keep
   steps_lit [code 85, low64 $b1, low64' $b1, pair_word $b0 $b1]
   cell_into k2, 3, Making.item, $deal, [Nat.reduceAdd] => $k
-  steps_lit [lit_sub, code 81, code 82, code 86]))
+  steps_lit [code 81, code 82, code 86]))
 
 /-- An array that is being filled stays, when more memory is taken. -/
 theorem Making.after {f' : Nat} (h : Making m₀ f₀ m f p cs) (hf : Free m₀ f₀)
@@ -161,7 +161,7 @@ theorem accept_writes {payer num : Nat} (h : ReadyToWrite ctx m f d xs signer)
   have k0 := Making.new g1 c1
   steps_lit [code 85, low64 b1, low64' b1, pair_word b0 b1]
   cell_into k0, 1, Making.item, (raw 25 (payer <<< 64 ||| num) 0), [] => k1
-  steps_lit [lit_sub, code 86]
+  steps_lit [code 86]
   uniform_last k1, 2, hf, h.signer => k2
   exact hQ _ _ _ k2 (by omega)
 
@@ -303,7 +303,7 @@ theorem openDeal_writes {num res payer : Nat} (h : ReadyToWrite ctx m f d xs sig
       (show f + 32 * (7 + 1) < 2 ^ 64 by omega)
   have hw : ~~~ Nat.toU256 31 + Nat.toU256 (32 * (7 + 1)) = (32 * 7).toU256 := by decide +kernel
   simp only [Nat.reduceAdd, Nat.reduceMul] at hr hw
-  steps_lit [lit_sub, code 28, code 29, code 33, code 180, code 181,
+  steps_lit [code 28, code 29, code 33, code 180, code 181,
     readFirst_enter h.fields h0 b0, low64 b0, low64' b0, hf.ptr, hr, hw,
     toNat_word (show f < 2 ^ 256 by omega), ↓at_fill255]
   refine fill255 (n := 7) (by omega) (by omega) 7 0 _ rfl ?_ fun m1 h3 h4 => ?_
@@ -369,9 +369,9 @@ theorem close_writes {payer num r payee appellant : Nat} (h : ReadyToWrite ctx m
   refine (gather249 8 0 rfl).mpr ?_
   steps [code 249, last_turn, ↓reduceIte]
   cell_into k3, 4, index4, (raw 0 r appellant), [low64 b2, low64' b2, low64 b4, low64' b4, r5, gather_number h.fields h4 b4] => k4
-  steps_lit [lit_sub, code 85]
+  steps_lit [code 85]
   cell_into k4, 5, Making.item, (raw 25 (payer <<< 64 ||| num) 0), [Nat.reduceAdd, low64 b1, low64' b1, pair_word b0 b1] => k5
-  steps_lit [lit_sub, code 86]
+  steps_lit [code 86]
   uniform_last k5, 6, hf, h.signer => k6
   exact hQ _ _ _ k6 (by omega)
 
