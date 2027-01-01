@@ -149,8 +149,10 @@ structure Got (k : Nat) (xs : Bytes) (m : Memory) (f W q : Nat) (P R : Nat → N
   rows : Rows m f W R gs
   /-- They are what the values say. -/
   said : ∀ i < 16, Said (i + 15) (v i) (gs i)
+  /-- No value stands in the array of the words. -/
+  past : ∀ i < 16, P i = 96 ∨ W + 512 ≤ P i
   /-- The action's fields. -/
-  given : Given k xs m q f
+  given : Given k xs m q W
 
 set_option maxRecDepth 8000 in
 /-- The array for the words is filled with empty ones. -/
@@ -172,7 +174,7 @@ theorem rows_enter {W : Nat} (hf : W + 512 < 2 ^ 63) (t : Table m (W + 512) 128 
     rw [ite_eq_left (by decide +kernel)]
     refine hQ M ⟨⟨hf', by omega, by omega, fun i hi => (hs.wordAt (by omega) (by omega)).trans (t.ptr i hi),
       fun i hi => ⟨⟨hf'.zero, nofun⟩, by omega, by simp⟩, fun _ _ => .inl ⟨rfl, rfl⟩, fun _ _ _ _ _ => .inl rfl⟩,
-      ⟨hW, Nat.le_refl _, hm, fun i hi => ⟨nofun, hf'.zero, .inl ⟨rfl, rfl⟩⟩⟩, fun i hi => .inl ⟨rfl, rfl⟩,
+      ⟨hW, Nat.le_refl _, hm, fun i hi => ⟨nofun, hf'.zero, .inl ⟨rfl, rfl⟩⟩⟩, fun i hi => .inl ⟨rfl, rfl⟩, fun _ _ => .inl rfl,
       g.same (hs.part (by omega) (by omega)) (h96 hs) (by omega)⟩
   | succ r ih =>
     intro j M hj hs hp hm
