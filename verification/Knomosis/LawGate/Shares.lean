@@ -256,7 +256,8 @@ theorem return_enter {room : RoomId} {resource : ResourceId} {amount : Amount} {
     refine yes_ ⟨UInt64.lt_iff_toNat_lt.2 k1, (UInt64.toNat_inj.1 k2).symm, k3.trans (Nat.mod_eq_of_lt h)⟩ _ (f + 32) (fun j => if j = 14 then f else P j) (by omega) ?_
     exact TM.clear (i := 14) (by decide) (by omega)
   by_cases k4 : p.left.toNat = 0
-  · answer [← k3, k4]
+  · have k3 : p.each * 0 % 2 ^ 256 = amount := by rw [k3, k4]
+    answer [k4, k3]
     exact paid (by rw [k4, Nat.mul_zero]; decide) (by simpa only [table_extend] using T)
   have hd := Nat.lt_of_le_of_lt (Nat.div_le_self amount p.left.toNat) ha
   answer [← k3, k4, word_div ha (show p.left.toNat < 2 ^ 256 by omega) k4, code 83, cr, g2, ↓at26, code 26]
