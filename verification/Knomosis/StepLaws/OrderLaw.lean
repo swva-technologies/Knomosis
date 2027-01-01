@@ -65,13 +65,13 @@ theorem Running.bounds {St : Prop} {now : UInt64} {X Y : Nat} {q q' : Pool} (h :
 
 set_option maxRecDepth 4000 in
 /-- **`_order`.** -/
-theorem order_run {number paid least C a X Y f1 w : Nat} {source : LegalKernel.ResourceId} {now orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8}
+theorem order_run {number account paid least C a X Y f1 w : Nat} {source : LegalKernel.ResourceId} {now orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8}
     (h : Question ctx k xs signer pos cs n room) (hn : n ≤ 64) (hj : ∀ i < n, (cs i).1.1.toNat < 256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
-    (R : RequestAt m w ⟨number, source.toNat, signer, paid, least⟩) (hw0 : 96 ≤ w) (hw : w + 160 ≤ p) (hnb : number < 2 ^ 64) (hsg : signer < 2 ^ 64) (hpd : paid < 2 ^ 256) (hls : least < 2 ^ 256)
+    (R : RequestAt m w ⟨number, source.toNat, account, paid, least⟩) (hw0 : 96 ≤ w) (hw : w + 160 ≤ p) (hnb : number < 2 ^ 64) (hsg : account < 2 ^ 64) (hpd : paid < 2 ^ 256) (hls : least < 2 ^ 256)
     (hX : source.toNat ≤ 1 → Owns cs n 0 X ∧ Owns cs n 1 Y) (hXb : X < 2 ^ 256) (hYb : Y < 2 ^ 256) (t : Table m' f1 C P v)
-    (hs : Same m' m 96 (p - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 16, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112)
-    (no : (∀ q', ¬ Orders v now X Y signer number source paid least q orders.toNat a q') → ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
-    (go : ∀ q', Orders v now X Y signer number source paid least q orders.toNat a q' → ∀ M f' P', f' < 2 ^ 39 →
+    (hs : Same m' m 96 (f1 - 96)) (hf1 : f1 ≤ p) (hv : ∀ i < 16, (v i).length < 2 ^ 32) (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p (p + 128) q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112)
+    (no : (∀ q', ¬ Orders v now X Y account number source paid least q orders.toNat a q') → ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
+    (go : ∀ q', Orders v now X Y account number source paid least q orders.toNat a q' → ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode ({ q' with round := q'.round.payIn source paid } : Pool))) 5
         (Encodable.encode (⟨q'.round.payIn source paid, if (v 6).length = 0 then orders + 1 else orders⟩ : RoundRecord)))
         6 (Encodable.encode (⟨a + paid⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
@@ -80,13 +80,13 @@ theorem order_run {number paid least C a X Y f1 w : Nat} {source : LegalKernel.R
   have := t.low; have := t.high; have := t.free.low
   have := hq.low; have := hq.after; have := hq.high
   have hs0 := hs
-  have t1 : Table m f C P v := t.grown ⟨hf, by omega, hs.part (by omega) (by omega)⟩
+  have t1 : Table m f C P v := t.grown ⟨hf, by omega, hs⟩
   have p4 := t.held 4 (by omega)
   have := p4.high
   -- A refusal leaves the values as they were.
   have out {M : Memory} {f' : Nat} (hM : Free M f') (hle : f1 ≤ f') (hf' : f' < 2 ^ 39) (hs : Same m M 96 (p - 96))
-      (hno : ∀ q', ¬ Orders v now X Y signer number source paid least q orders.toNat a q') : Q (.returned ⟨Nat.toU256 0 :: s, M⟩) :=
-    no hno M f' P hf' (t.grown ⟨hM, hle, (hs0.trans hs).part (by omega) (by omega)⟩)
+      (hno : ∀ q', ¬ Orders v now X Y account number source paid least q orders.toNat a q') : Q (.returned ⟨Nat.toU256 0 :: s, M⟩) :=
+    no hno M f' P hf' (t.grown ⟨hM, hle, hs0.trans (hs.part (by omega) (by omega))⟩)
   refine order_begins R (by omega) hnb source.toNat_lt hsg hq.pool.one (by omega) (by omega) (t1.ptr 4 (by omega)) (by omega) (t1.held 4 (by omega)).str.1 (hv 4 (by omega))
     (fun hc M hM => out (hM.free hf) (by omega) (by omega) (hM.part (by omega) (by omega)) fun q' o => hc ⟨o.round, o.known, o.trader⟩) fun h1 h2 h3 M1 l1 => ?_
   have f1' := l1.free hf
@@ -117,7 +117,7 @@ theorem order_run {number paid least C a X Y f1 w : Nat} {source : LegalKernel.R
   have s5 := s4'.trans (l5.part (by omega) (by omega))
   have fr5 := l5.free fr4
   have sm := small_of_sound d1
-  refine ordered_enter (q := { q' with round := q'.round.payIn source paid }) (t.grown ⟨fr5, by omega, (hs0.trans s5).part (by omega) (by omega)⟩) (by omega)
+  refine ordered_enter (q := { q' with round := q'.round.payIn source paid }) (t.grown ⟨fr5, by omega, hs0.trans (s5.part (by omega) (by omega))⟩) (by omega)
     ⟨q4.like l5 (by omega), r4.like l5 (by omega), hq2.low, hq2.after, hq2.high⟩ ⟨⟨c4 ▸ sm.1, c5 ▸ sm.2.1, sm.2.2.2.1, sm.2.2.2.2⟩, b6, b7⟩ ha c3 (by omega)
     (hv 6 (by omega)) (fun hc M hM hs => out hM (by omega) (by omega) (s5.trans (hs.part (by omega) (by omega))) fun q'' o => hc ⟨o.counted, o.added⟩)
     fun e1 e2 => go q' ⟨h1, h2, h3, hr, d1, d2, e1, e2⟩
