@@ -112,14 +112,14 @@ def tests : List TestCase :=
           "its pay cannot cover its own charge" }
   , { name := "a deposit is not charged"
     , body := do
-        let es ← deposited start (.deposit 0 20 7 1)
+        let es ← deposited start (.deposit 0 20 7 0)
         for a in [bridgeActor, 10, 20] do
           assertEq (start.budgets.balance a) (es.budgets.balance a) s!"budget of {a}" }
   , { name := "a fee deposit buys one unit per gwei the pool keeps"
     , body := do
         -- 9 gwei and a remainder reach the pool; 3 gwei seed the reserve.
         let es ← deposited start
-          (.depositWithFee 20 7 (12 * weiPerBudgetUnit + 5) 1 (3 * weiPerBudgetUnit))
+          (.depositWithFee 20 7 (12 * weiPerBudgetUnit + 5) 0 (3 * weiPerBudgetUnit))
         assertEq (expected := 9) (actual := es.budgets.balance 20) "whole gwei only"
         assertEq (expected := 5) (actual := es.budgets.balance 10) "another actor"
         assertEq (expected := getBalance start.base 0 gasPoolActor + 9 * weiPerBudgetUnit + 5)
@@ -128,7 +128,7 @@ def tests : List TestCase :=
           (actual := getBalance es.base 0 ammReserveActor) "reserve" }
   , { name := "a deposit without a fee buys nothing"
     , body := do
-        let es ← deposited start (.depositWithFee 20 7 0 1 0)
+        let es ← deposited start (.depositWithFee 20 7 0 0 0)
         assertEq (expected := 0) (actual := es.budgets.balance 20) "no fee, no budget" }
   , { name := "a top-up pays the pool the exact price and is charged after its credit"
     , body := do
@@ -183,7 +183,7 @@ def tests : List TestCase :=
         let covered (es : ExtendedState) : Bool :=
           decide (weiPerBudgetUnit * es.budgets.total ≤ getBalance es.base 0 gasPoolActor)
         let es ← deposited start
-          (.depositWithFee 20 7 (12 * weiPerBudgetUnit + 5) 1 (3 * weiPerBudgetUnit))
+          (.depositWithFee 20 7 (12 * weiPerBudgetUnit + 5) 0 (3 * weiPerBudgetUnit))
         let es ← accept es 20 (.topUpActionBudget 20 40)
         let es ← accept es 20 (.transfer 0 20 10 1)
         assertEq (expected := 5 + 9 + 38 - 2 + 2) (actual := es.budgets.total) "total"

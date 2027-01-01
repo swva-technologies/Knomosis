@@ -51,9 +51,7 @@ def tests : List TestCase :=
   , { name := "post-deposit state-root changes"
     , body := do
         let es0 := ExtendedState.empty
-        let dep : DepositRecord := { resource := 0, amount := 1000 }
-        let bs1 := es0.bridge.markConsumed 42 dep
-        let es1 : ExtendedState := { es0 with bridge := bs1 }
+        let es1 : ExtendedState := { es0 with bridge := es0.bridge.countDeposit }
         let c0 := commitExtendedState es0
         let c1 := commitExtendedState es1
         assertThat (c0 ≠ c1) "post-deposit commit differs from genesis"

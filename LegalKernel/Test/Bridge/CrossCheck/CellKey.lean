@@ -61,9 +61,9 @@ def corpusTags : List CellTag :=
   , .registry 5                     -- same key, different kind
   , .localPolicy 5
   , .budget 5
-  , .bridgeConsumed 9
-  , .bridgePending 9                -- same key, different kind
-  , .bridgeConsumed 0x1_0000_0000_0000_0000  -- beyond 2^64
+  , .bridgeNextDeposit
+  , .bridgePending 9
+  , .bridgePending 0x1_0000_0000_0000_0000  -- beyond 2^64
   , .bridgeNextWdId
   , .room 5
   , .role 5 6
@@ -144,12 +144,12 @@ def tests : List TestCase :=
   , { name := "cell-key: the beyond-2^64 deposit id does not alias"
     , body := do
         -- The reason the key is hashed rather than packed into
-        -- `1 + 8 + 8` bytes: `DepositId` is an unbounded `Nat`, so a
+        -- `1 + 8 + 8` bytes: `WithdrawalId` is an unbounded `Nat`, so a
         -- u64-truncating derivation would collapse these two.
-        let a := cellKeyPreimage (.bridgeConsumed 0)
-        let b := cellKeyPreimage (.bridgeConsumed 0x1_0000_0000_0000_0000)
+        let a := cellKeyPreimage (.bridgePending 0)
+        let b := cellKeyPreimage (.bridgePending 0x1_0000_0000_0000_0000)
         assertThat (a.toList != b.toList)
-          "deposit ids differing by exactly 2^64 must not alias"
+          "withdrawal ids differing by exactly 2^64 must not alias"
     }
   , { name := "cell-key: write cell_key.json fixture file"
     , body := writeCorpus

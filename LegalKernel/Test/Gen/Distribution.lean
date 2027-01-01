@@ -60,9 +60,9 @@ def kindsWithPrecondition : List Nat :=
     own room. -/
 def kindsWithDuplicates : List Nat := [0, 19, 20, 31, 32, 33, 34, 37, 39, 40, 41, 42, 43]
 
-/-- The kinds the width gate can refuse: a key change, a
+/-- The kinds the width gate can refuse: a key change, a deposit, a
     withdrawal, a declared policy, and the two that grant budget. -/
-def kindsWithWidths : List Nat := [4, 14, 15, 19, 20]
+def kindsWithWidths : List Nat := [4, 13, 14, 15, 19, 20]
 
 /-- The cases of kind `k`. -/
 def ofKind (k : Nat) : List GenCase := corpus.filter (·.st.action.tag == k)

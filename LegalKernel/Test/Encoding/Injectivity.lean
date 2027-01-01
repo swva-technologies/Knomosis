@@ -1197,124 +1197,6 @@ def test_localPolicies_encode_distinguishes_policy : TestCase := {
     assertThat (e1 != e2) "LocalPolicies.encodeMap collided on distinct policies"
 }
 
-/-! ### EI.6.a — `Bridge.DepositRecord.encode_injective` -/
-
-/-- Term-level API stability for `Bridge.DepositRecord.encode_injective`. -/
-def test_depositRecord_encode_injective_api : TestCase := {
-  name := "Bridge.DepositRecord.encode_injective API stability"
-  body := do
-    let _proof : ∀ (rec₁ rec₂ : LegalKernel.Bridge.DepositRecord),
-        rec₁.resource.toNat < 256 ^ 8 ∧ rec₁.amount < 256 ^ 32 →
-        rec₂.resource.toNat < 256 ^ 8 ∧ rec₂.amount < 256 ^ 32 →
-        Bridge.DepositRecord.encode rec₁ = Bridge.DepositRecord.encode rec₂ →
-        rec₁ = rec₂ :=
-      Bridge.DepositRecord.encode_injective
-    pure ()
-}
-
-/-- Records that differ in either field encode differently, bare and
-    framed. -/
-def test_depositRecord_encode_distinguishes : TestCase := {
-  name := "Bridge.DepositRecord.encode distinguishes every field"
-  body := do
-    let base : LegalKernel.Bridge.DepositRecord := { resource := 1, amount := 100 }
-    for other in [{ base with resource := 2 }, { base with amount := 200 }] do
-      assertThat (Bridge.DepositRecord.encode base != Bridge.DepositRecord.encode other)
-        s!"encode collided on {repr other}"
-      assertThat (Bridge.DepositRecord.encodeAsBytes base != Bridge.DepositRecord.encodeAsBytes other)
-        s!"encodeAsBytes collided on {repr other}"
-}
-
-/-- Records at zero, small and near the amount ceiling read back. -/
-def test_depositRecord_roundtrip_value : TestCase := {
-  name := "Bridge.DepositRecord round-trip"
-  body := do
-    let cases : List LegalKernel.Bridge.DepositRecord :=
-      [ { resource := 0, amount := 0 }
-      , { resource := 7, amount := 168 }
-      , { resource := 18446744073709551615, amount := 256 ^ 32 - 1 } ]
-    for dr in cases do
-      match Bridge.DepositRecord.decode (Bridge.DepositRecord.encode dr) with
-      | .ok (dr', rest) =>
-          assertThat (decide (dr = dr')) s!"round-trip mismatch for {repr dr}"
-          assertThat rest.isEmpty s!"trailing bytes for {repr dr}"
-      | .error e => throw <| IO.userError s!"decode failed for {repr dr}: {repr e}"
-}
-
-/-- The decoder rejects a record cut before its amount, and the empty
-    stream. -/
-def test_depositRecord_decode_rejects_truncated : TestCase := {
-  name := "Bridge.DepositRecord.decode rejects a truncated record"
-  body := do
-    for bytes in [([] : Stream), Encodable.encode (T := Nat) (7 : Nat)] do
-      match Bridge.DepositRecord.decode bytes with
-      | .error _ => pure ()
-      | .ok _    => throw <| IO.userError "decode accepted a truncated record"
-}
-
-/-! ### EI.6.b — `Bridge.DepositRecord.encodeAsBytes_injective` -/
-
-/-- Term-level API stability for `Bridge.DepositRecord.encodeAsBytes_injective`. -/
-def test_depositRecord_encodeAsBytes_injective_api : TestCase := {
-  name := "Bridge.DepositRecord.encodeAsBytes_injective API stability"
-  body := do
-    let _proof : ∀ (rec₁ rec₂ : LegalKernel.Bridge.DepositRecord),
-        rec₁.resource.toNat < 256 ^ 8 ∧ rec₁.amount < 256 ^ 32 →
-        rec₂.resource.toNat < 256 ^ 8 ∧ rec₂.amount < 256 ^ 32 →
-        Bridge.DepositRecord.encodeAsBytes rec₁ = Bridge.DepositRecord.encodeAsBytes rec₂ →
-        rec₁ = rec₂ :=
-      Bridge.DepositRecord.encodeAsBytes_injective
-    pure ()
-}
-
-/-! ### EI.6.c — `Bridge.BridgeState.encodeConsumed_injective` -/
-
-/-- Empty bridge-state fixture. -/
-def genBridgeState_empty : LegalKernel.Bridge.BridgeState :=
-  LegalKernel.Bridge.BridgeState.empty
-
-/-- Single-deposit bridge-state fixture. -/
-def genBridgeState_single_consumed : LegalKernel.Bridge.BridgeState :=
-  { consumed := (∅ : Std.TreeMap LegalKernel.Bridge.DepositId LegalKernel.Bridge.DepositRecord compare).insert
-      (1 : LegalKernel.Bridge.DepositId)
-      { resource := 1, amount := 100 }
-    pending  := ∅
-    nextWdId := 0 }
-
-/-- Term-level API stability for `BridgeState.encodeConsumed_injective`. -/
-def test_bridgeState_encodeConsumed_injective_api : TestCase := {
-  name := "Bridge.BridgeState.encodeConsumed_injective API stability"
-  body := do
-    let _proof : ∀ (bs₁ bs₂ : LegalKernel.Bridge.BridgeState),
-        bs₁.consumed.toList.length < 256 ^ 8 → bs₂.consumed.toList.length < 256 ^ 8 →
-        (∀ p ∈ bs₁.consumed.toList, p.1 < 256 ^ 8) →
-        (∀ p ∈ bs₂.consumed.toList, p.1 < 256 ^ 8) →
-        (∀ p ∈ bs₁.consumed.toList, (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8) →
-        (∀ p ∈ bs₂.consumed.toList, (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8) →
-        (∀ p ∈ bs₁.consumed.toList, p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32) →
-        (∀ p ∈ bs₂.consumed.toList, p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32) →
-        Bridge.BridgeState.encodeConsumed bs₁ = Bridge.BridgeState.encodeConsumed bs₂ →
-        bs₁.consumed.Equiv bs₂.consumed :=
-      Bridge.BridgeState.encodeConsumed_injective
-    pure ()
-}
-
-/-- Distinct consumed maps produce distinct encodings. -/
-def test_bridgeState_encodeConsumed_distinguishes : TestCase := {
-  name := "Bridge.BridgeState.encodeConsumed distinguishes distinct consumed maps"
-  body := do
-    let bs1 := genBridgeState_single_consumed
-    let bs2 : LegalKernel.Bridge.BridgeState :=
-      { consumed := (∅ : Std.TreeMap LegalKernel.Bridge.DepositId LegalKernel.Bridge.DepositRecord compare).insert
-          (1 : LegalKernel.Bridge.DepositId)
-          { resource := 1, amount := 200 }
-        pending  := ∅
-        nextWdId := 0 }
-    let e1 := Bridge.BridgeState.encodeConsumed bs1
-    let e2 := Bridge.BridgeState.encodeConsumed bs2
-    assertThat (e1 != e2) "encodeConsumed collided on distinct amounts"
-}
-
 /-- Distinct EthAddresses produce distinct byte serialisations. -/
 def test_ethAddress_toBytes_distinguishes : TestCase := {
   name := "Bridge.EthAddress.toBytes distinguishes distinct addresses"
@@ -1416,13 +1298,7 @@ def test_bridgeState_encode_injective_api : TestCase := {
   name := "Bridge.BridgeState.encode_injective API stability"
   body := do
     let _proof : ∀ (bs₁ bs₂ : LegalKernel.Bridge.BridgeState),
-        bs₁.consumed.toList.length < 256 ^ 8 → bs₂.consumed.toList.length < 256 ^ 8 →
-        (∀ p ∈ bs₁.consumed.toList, p.1 < 256 ^ 8) →
-        (∀ p ∈ bs₂.consumed.toList, p.1 < 256 ^ 8) →
-        (∀ p ∈ bs₁.consumed.toList, (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8) →
-        (∀ p ∈ bs₂.consumed.toList, (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8) →
-        (∀ p ∈ bs₁.consumed.toList, p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32) →
-        (∀ p ∈ bs₂.consumed.toList, p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32) →
+        bs₁.nextDeposit < 256 ^ 8 → bs₂.nextDeposit < 256 ^ 8 →
         bs₁.pending.toList.length < 256 ^ 8 → bs₂.pending.toList.length < 256 ^ 8 →
         (∀ p ∈ bs₁.pending.toList, p.1 < 256 ^ 8) →
         (∀ p ∈ bs₂.pending.toList, p.1 < 256 ^ 8) →
@@ -1436,7 +1312,7 @@ def test_bridgeState_encode_injective_api : TestCase := {
             p.2.maxFee < 256 ^ 32 ∧ p.2.position < 256 ^ 8 ∧ p.2.wdId < 256 ^ 8) →
         bs₁.nextWdId < 256 ^ 8 → bs₂.nextWdId < 256 ^ 8 →
         Bridge.BridgeState.encode bs₁ = Bridge.BridgeState.encode bs₂ →
-        bs₁.consumed.Equiv bs₂.consumed ∧ bs₁.pending.Equiv bs₂.pending ∧
+        bs₁.nextDeposit = bs₂.nextDeposit ∧ bs₁.pending.Equiv bs₂.pending ∧
         bs₁.nextWdId = bs₂.nextWdId :=
       Bridge.BridgeState.encode_injective
     pure ()
@@ -1446,11 +1322,10 @@ def test_bridgeState_encode_injective_api : TestCase := {
 def test_bridgeState_encode_distinguishes : TestCase := {
   name := "Bridge.BridgeState.encode distinguishes distinct bridges"
   body := do
-    let bs1 := genBridgeState_single_consumed
-    let bs2 : LegalKernel.Bridge.BridgeState := { bs1 with nextWdId := 1 }
-    let e1 := Bridge.BridgeState.encode bs1
-    let e2 := Bridge.BridgeState.encode bs2
-    assertThat (e1 != e2) "BridgeState.encode collided on distinct nextWdId"
+    let states : List LegalKernel.Bridge.BridgeState :=
+      [.empty, { LegalKernel.Bridge.BridgeState.empty with nextDeposit := 1 },
+        { LegalKernel.Bridge.BridgeState.empty with nextWdId := 1 }]
+    assertThat (decide (states.map Bridge.BridgeState.encode).Nodup) "the counters collide"
 }
 
 /-! ## Suite registration
@@ -1627,19 +1502,6 @@ def tests : List TestCase :=
   , test_localPolicies_encodeMap_injective_api
   , test_localPolicies_lookup_corollary_api
   , test_localPolicies_encode_distinguishes_policy
-    -- EI.6.a — Bridge.DepositRecord.encode_injective.
-  , test_depositRecord_encode_injective_api
-  , test_depositRecord_encode_distinguishes
-  , test_depositRecord_roundtrip_value
-
-
-  , test_depositRecord_decode_rejects_truncated
-
-    -- EI.6.b — Bridge.DepositRecord.encodeAsBytes_injective.
-  , test_depositRecord_encodeAsBytes_injective_api
-    -- EI.6.c — Bridge.BridgeState.encodeConsumed_injective.
-  , test_bridgeState_encodeConsumed_injective_api
-  , test_bridgeState_encodeConsumed_distinguishes
   , test_ethAddress_toBytes_distinguishes
     -- EI.7.b — Bridge.PendingWithdrawal.encode_injective.
   , test_pendingWithdrawal_encode_injective_api

@@ -243,7 +243,9 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (draws : Nat → Opt
         let caller ← if signer = bridgeActor then pick 4 users else pure signer
         pure (listed (.queued caller action) caller action)),
       (3, do
-        let id ← below record.length
+        -- Nearly always the next one.
+        let id ← weighted (below record.length)
+          [(7, pure es.bridge.nextDeposit), (1, below record.length)]
         pure (match record[id]? with
           | some d => listed (.deposit id) bridgeActor (d.action id)
           | none => ⟨first, first + 1, .nothing⟩)),

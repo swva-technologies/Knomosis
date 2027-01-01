@@ -45,10 +45,7 @@ def populated : ExtendedState :=
   , bridge        :=
       { LegalKernel.Bridge.BridgeState.empty with
           nextWdId    := 5
-        , consumed    :=
-            (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
-                   LegalKernel.Bridge.DepositRecord compare).insert 11
-              { resource := 1, amount := 50 }
+        , nextDeposit := 3
         , pending     :=
             (∅ : Std.TreeMap LegalKernel.Bridge.WithdrawalId
                    LegalKernel.Bridge.PendingWithdrawal compare).insert 4
@@ -60,7 +57,7 @@ def populated : ExtendedState :=
 /-- Tags that are absent from `populated` in every keyed sub-state. -/
 def absentTags : List CellTag :=
   [ .balance 1 999, .balance 99 7, .nonce 999, .registry 999
-  , .localPolicy 999, .bridgeConsumed 999, .bridgePending 999
+  , .localPolicy 999, .bridgePending 999
   , .budget 999 ]
 
 /-- Tests. -/
@@ -125,7 +122,7 @@ def tests : List TestCase :=
         assertThat (tags.contains (.nonce 7)) "nonce"
         assertThat (tags.contains (.registry 7)) "registry"
         assertThat (tags.contains (.localPolicy 7)) "localPolicy"
-        assertThat (tags.contains (.bridgeConsumed 11)) "bridgeConsumed"
+        assertThat (tags.contains .bridgeNextDeposit) "bridgeNextDeposit"
         assertThat (tags.contains (.bridgePending 4)) "bridgePending"
         assertThat (tags.contains (.budget 7)) "budget"
         assertThat (tags.contains (.balance 1 7)) "balance, resource 1"
@@ -185,7 +182,7 @@ def tests : List TestCase :=
     , body := do
         let root := commitExtendedState populated
         for t in [CellTag.balance 1 7, .nonce 7, .registry 7, .budget 7,
-                  .bridgeConsumed 11, .bridgePending 4, .bridgeNextWdId] do
+                  .bridgeNextDeposit, .bridgePending 4, .bridgeNextWdId] do
           let p := proveStateCells hashBytes populated [t]
           assertEq (expected := true)
             (actual := verifyStateCell hashBytes root t (getCellValue populated t) p)

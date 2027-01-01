@@ -233,7 +233,6 @@ def coreTests : List TestCase :=
         let _complete : ∀ {H : ByteArray → ByteArray}, Hash32 H →
             ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
-            Encoding.Action.fieldsBounded st.action →
             CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) H →
             verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx
                 (stepMultiBundleWith H es st)
@@ -242,7 +241,6 @@ def coreTests : List TestCase :=
         let _refuses : ∀ {H : ByteArray → ByteArray}, Hash32 H →
             ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat) (b : MultiBundle),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
-            Encoding.Action.fieldsBounded st.action →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
             (verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b
                 = none ↔
@@ -409,16 +407,10 @@ def claiming (H : ByteArray → ByteArray) (es : ExtendedState) (st : LedgerActi
   let b := stepMultiBundleWith H es st
   { b with cells := b.cells.map fun c => if c.1 == t then (t, v) else c }
 
-/-- Two deposit ids that agree modulo `2 ^ 256`, the width of a cell
+/-- Two withdrawal ids that agree modulo `2 ^ 256`, the width of a cell
     key. -/
 def narrowId : Nat := 9
 @[inherit_doc narrowId] def wideId : Nat := 2 ^ 256 + narrowId
-
-/-- `base` with one consumed deposit. -/
-def withDeposit (d : Nat) : ExtendedState :=
-  { base with bridge := { base.bridge with
-      consumed := base.bridge.consumed.insert d
-        { resource := 1, amount := 5 } } }
 
 /-- Tests for the necessity of each hypothesis. -/
 def necessityTests : List TestCase :=
@@ -433,25 +425,16 @@ def necessityTests : List TestCase :=
         assertThat (steered H base st (claiming H base st (.balance 1 7) (enc 90)))
           "the false balance is accepted"
     }
-  , { name := "an action wider than a cell key steers nothing"
-    , body := do
-        -- The deposit id aliases one the state has consumed.
-        let es := withDeposit narrowId
-        let st := sign (.deposit 1 8 5 wideId)
-        assertThat (!decide (Encoding.Action.fieldsBounded st.action)) "the action is too wide"
-        let b := claiming hashBytes es st (.bridgeConsumed wideId)
-          (getCellValue es (.bridgeConsumed narrowId))
-        assertEq (expected := some (commitExtendedState es))
-          (actual := verifierPostRootMulti (commitExtendedState es) st 0 b)
-          "the aliased record opens, and the step is a no-op"
-        assertThat (!steered hashBytes es st b) "so is the published one"
-    }
   , { name := "a state key wider than its word steers the root"
     , body := do
-        let es := withDeposit wideId
-        let st := sign (.deposit 1 8 5 narrowId)
-        assertThat (steered hashBytes es st (claiming hashBytes es st (.bridgeConsumed narrowId)
-          (getCellValue es (.bridgeConsumed wideId)))) "the aliased record is accepted"
+        -- The withdrawal that the step adds has the narrow id.
+        let es := { base with bridge := { base.bridge with
+          nextWdId := narrowId
+          pending := base.bridge.pending.insert wideId
+            { resource := 1, recipient := .zero, amount := 5, maxFee := 2, position := 0 } } }
+        let st := sign (.withdraw 1 7 5 .zero 2)
+        assertThat (steered hashBytes es st (claiming hashBytes es st (.bridgePending narrowId)
+          (getCellValue es (.bridgePending wideId)))) "the aliased record is accepted"
     }
   , { name := "a balance wider than its head steers the root"
     , body := do

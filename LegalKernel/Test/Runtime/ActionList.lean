@@ -254,8 +254,8 @@ def apiPins : TestCase := {
           ∃ c ∈ calls, L1Inbox.drawBlock before < c.block ∧ c.block < turnOpens (period * periodTurns) :=
       @L1Inbox.draw_from_fixed_block
     let _ : ∀ (R : InboxRules) (calls : List L1Call) (turns : Nat),
-        (depositIds ((L1Inbox.ofCalls R calls).actionList turns)).Nodup :=
-      @L1Inbox.actionList_deposits_nodup
+        ∃ n, depositIds ((L1Inbox.ofCalls R calls).actionList turns) = List.range n :=
+      @L1Inbox.actionList_deposits_in_order
     let _ : ∀ (R : InboxRules) (calls : List L1Call) (turn : Nat),
         ∀ e ∈ (L1Inbox.ofCalls R calls).turnList turn, e.2.terms.pay ≤ e.2.terms.charge :=
       @L1Inbox.poster_pay_le_charges

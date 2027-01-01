@@ -141,14 +141,14 @@ def apiPins : TestCase := {
     let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (book : AddressBook)
         (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim)
         (openings : List ExitClaim.Opening), StateCellsWellFormed es →
-        ExtendedState.CanonicalBounds es → record.length ≤ 2 ^ 64 →
+        ExtendedState.CanonicalBounds es →
         CollisionFreeOn (c.preimages H record es openings) (cutHash H) → ∀ p : Payment,
         c.shown H book record (commitExtendedStateWith H es) now openings = some p →
         c.payment book record es now = some p :=
       @ExitClaim.exit_claim_sound
     let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (book : AddressBook)
         (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim),
-        StateCellsWellFormed es → ExtendedState.CanonicalBounds es → record.length ≤ 2 ^ 64 →
+        StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
         CollisionFreeOn ((c.keyCells record es).map cellKeyPreimage) H →
         c.shown H book record (commitExtendedStateWith H es) now (c.openings H record es) =
           c.payment book record es now :=

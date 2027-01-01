@@ -25,8 +25,8 @@ Coverage:
 
   * Happy-path deposit: the runtime step admits a
     recorded deposit, advances the kernel state (recipient
-    credited), and marks the `depositId` as consumed in
-    `bridge.consumed`.
+    credited), and counts it in
+    `bridge.nextDeposit`.
   * Replay-rejection: a second deposit with the same `depositId` is
     rejected at admission.
   * Happy-path withdrawal: a properly-signed user-initiated
@@ -92,10 +92,10 @@ def safeRemoveFile (path : System.FilePath) : IO Unit := do
     structure's defaults) so the test fixture is robust against
     future refactoring that might change those defaults.  In
     particular, the `bridge := BridgeState.empty` line is the
-    load-bearing precondition for `depositReplayRejected`: if
-    `bridge.consumed` were non-empty at fixture construction, the
-    first deposit in the test could be silently rejected at the
-    deposit-id-freshness conjunct, masking the test's actual
+    load-bearing precondition for `depositOutOfOrderRejected`: if
+    `bridge.nextDeposit` were not 0 at fixture construction, the
+    first deposit in the test would be rejected at the
+    deposit-order conjunct, masking the test's actual
     intent. -/
 def es0 : ExtendedState :=
   let base0 : State := setBalance emptyState 1 10 100
@@ -143,28 +143,24 @@ def accepted (es : ExtendedState) (position : Nat) (st : LedgerAction) : IO Exte
   | .ok es' => pure es'
   | .error e => throw <| IO.userError s!"unexpectedly rejected: {repr e}"
 
-/-- A deposit from L1's record credits its recipient and marks its id as
-    consumed, with what it brought in. -/
-def depositMarksConsumed : TestCase := {
-  name := "RB.3: a deposit credits its recipient and marks its id consumed"
+/-- A deposit from L1's record credits its recipient and is counted. -/
+def depositCounted : TestCase := {
+  name := "RB.3: a deposit credits its recipient and is counted"
   body := do
-    let es ← accepted es0 0 (recorded (.deposit 1 10 50 42))
+    let es ← accepted es0 0 (recorded (.deposit 1 10 50 0))
     assertEq (expected := 150) (actual := getBalance es.base 1 10) "recipient credited"
-    match es.bridge.consumed[(42 : DepositId)]? with
-    | some rec =>
-      assertEq (expected := (1 : Nat)) (actual := rec.resource.toNat) "its resource"
-      assertEq (expected := (50 : Nat)) (actual := rec.amount) "its amount"
-    | none => throw <| IO.userError "the id is not marked consumed"
+    assertEq (expected := 1) (actual := es.bridge.nextDeposit) "counted"
     assertEq (expected := 0) (actual := expectsNonce es bridgeActor) "a deposit uses no nonce"
 }
 
-/-- A second deposit with the same id is rejected. -/
-def depositReplayRejected : TestCase := {
-  name := "RB.3: a deposit with a consumed id is rejected"
+/-- Only the next deposit is taken: not one again, nor one ahead of its turn. -/
+def depositOutOfOrderRejected : TestCase := {
+  name := "RB.3: a deposit that is not the next one is rejected"
   body := do
-    let st := recorded (.deposit 1 10 25 99)
-    let es ← accepted es0 0 st
-    assertThat (step es 1 st matches .error .notAdmissible) "the same deposit again"
+    let es ← accepted es0 0 (recorded (.deposit 1 10 25 0))
+    for id in [0, 2] do
+      for again in [Action.deposit 1 10 25 id, .depositWithFee 10 20 5 id 0] do
+        assertThat (step es 1 (recorded again) matches .error .notAdmissible) s!"deposit {id}"
 }
 
 /-- A properly-signed user-initiated withdrawal appends a
@@ -223,8 +219,8 @@ def forgedDepositRejected : TestCase := {
   name := "RB.3: a deposit anybody signs or queues is rejected (impersonation guard)"
   body := do
     for signer in [10, bridgeActor] do
-      for st in [(mkSignedAction (.deposit 1 10 50 42) signer es0 : LedgerAction),
-          ⟨.deposit 1 10 50 42, signer, .queued⟩] do
+      for st in [(mkSignedAction (.deposit 1 10 50 0) signer es0 : LedgerAction),
+          ⟨.deposit 1 10 50 0, signer, .queued⟩] do
         assertThat (step es0 0 st matches .error .notAdmissible) s!"a deposit by {signer}"
 }
 
@@ -256,8 +252,8 @@ def transferUnaffectedByBridgeWiring : TestCase := {
       -- Bridge state unchanged (transfer is bridge-state-identity).
       assertEq (expected := 0) (actual := pr.state.state.bridge.nextWdId)
         "bridge.nextWdId unchanged by transfer"
-      assertEq (expected := 0) (actual := pr.state.state.bridge.consumed.size)
-        "bridge.consumed unchanged by transfer"
+      assertEq (expected := 0) (actual := pr.state.state.bridge.nextDeposit)
+        "bridge.nextDeposit unchanged by transfer"
     | .error e =>
       throw <| IO.userError s!"transfer unexpectedly rejected: {repr e}"
     safeRemoveFile (System.FilePath.mk tmp)
@@ -265,15 +261,15 @@ def transferUnaffectedByBridgeWiring : TestCase := {
 
 /-! ## RB.3 — Multi-action bridge-state threading -/
 
-/-- Two deposits with different ids, then a withdrawal, which records its
+/-- Two deposits, then a withdrawal, which records its
     own place in the log. -/
 def multiStepBridgeChain : TestCase := {
   name := "RB.3: multi-step chain threads bridge state across actions"
   body := do
-    let es ← accepted es0 0 (recorded (.deposit 1 10 30 100))
-    let es ← accepted es 1 (recorded (.deposit 1 10 20 200))
+    let es ← accepted es0 0 (recorded (.deposit 1 10 30 0))
+    let es ← accepted es 1 (recorded (.deposit 1 10 20 1))
     assertEq (expected := 150) (actual := getBalance es.base 1 10) "both credited"
-    assertThat (es.bridge.isConsumed 100 && es.bridge.isConsumed 200) "both ids consumed"
+    assertEq (expected := 2) (actual := es.bridge.nextDeposit) "both counted"
     let es ← accepted es 2 (mkSignedAction (.withdraw 1 10 50 EthAddress.zero 2) 10 es)
     assertEq (expected := 100) (actual := getBalance es.base 1 10) "sender debited"
     assertEq (expected := 1) (actual := es.bridge.nextWdId) "one withdrawal"
@@ -316,8 +312,8 @@ def bridgeAdmissibleDecidableAPI : TestCase := {
 
 /-- All RB.3 bridge-admission runtime tests. -/
 def tests : List TestCase :=
-  [ depositMarksConsumed
-  , depositReplayRejected
+  [ depositCounted
+  , depositOutOfOrderRejected
   , withdrawAppendsToPending
   , forgedDepositRejected
   , onlyDepositsRecorded

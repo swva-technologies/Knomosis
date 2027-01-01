@@ -447,11 +447,7 @@ def genState : Gen ExtendedState := do
   let mut policies : LocalPolicies := ∅
   for a in users do
     if ← chance 1 3 then policies := policies.insert a (← genLocalPolicy)
-  let mut consumed : Std.TreeMap DepositId DepositRecord compare := ∅
-  for d in List.range 6 do
-    if ← chance 1 3 then
-      consumed := consumed.insert d
-        { resource := ← genResource, amount := ← range 0 50 }
+  let nextDeposit ← genCounter 4
   let nextWdId ← genCounter 4
   let mut pending : Std.TreeMap WithdrawalId PendingWithdrawal compare := ∅
   for w in List.range (min nextWdId 4) do
@@ -460,7 +456,7 @@ def genState : Gen ExtendedState := do
         { resource := ← genResource, recipient := ← genEthAddress,
           amount := ← range 1 40, maxFee := ← range 0 40,
           position := ← range 0 20, wdId := w }
-  pure { base, nonces, registry, bridge := { consumed, pending, nextWdId }, localPolicies := policies, budgets,
+  pure { base, nonces, registry, bridge := { nextDeposit, pending, nextWdId }, localPolicies := policies, budgets,
          governance, swaps := ← genSwaps base, deals, laws }
 
 /-- What the runtime keeps true of every state and the commitment
@@ -469,7 +465,6 @@ def genState : Gen ExtendedState := do
     stored at its own id below `nextWdId`. -/
 def wellFormed (es : ExtendedState) : Bool :=
   es.base.balances.toList.all (fun p => p.2.toList.all (fun q => decide (q.2 < Laws.maxAmount))) &&
-  es.bridge.consumed.toList.all (fun p => decide (p.2.amount < Laws.maxAmount)) &&
   es.bridge.pending.toList.all (fun p =>
     decide (p.1 < es.bridge.nextWdId ∧ p.2.wdId = p.1 ∧ p.2.amount < Laws.maxAmount)) &&
   es.governance.rooms.toList.all (fun p => decide (Encoding.Room.fieldsBounded p.2)) &&
@@ -497,6 +492,9 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
   let a ← weighted genActor
     [(30, pure signer), (9, genActor), (1, pure (Governance.treasuryOf 1))]
   let b ← weighted genActor [(1, pure a), (4, genActor)]
+  -- The next deposit, or one next to it.
+  let genDepositId : Gen DepositId := weighted (pure es.bridge.nextDeposit)
+    [(9, pure es.bridge.nextDeposit), (1, do pure (es.bridge.nextDeposit + 1 - (← range 0 2)))]
   match kind with
   | 0  => do
       -- Sometimes a receiver with little room left under the ceiling.
@@ -504,7 +502,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       let b ← weighted (pure b) [(3, pure b), (1, pick b full)]
       pure (.transfer r a b (← genAmountFor (bal r a)))
   | 4  => pure (.replaceKey a (← genKey))
-  | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
+  | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← genDepositId))
   | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress) (← genAmountFor (bal r a)))
   | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))
   | 16 => pure .revokeLocalPolicy
@@ -521,7 +519,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       let seed ← weighted (range 0 10)
         [ (3, range 0 (min 10 poolAmount)), (1, pure poolAmount),
           (1, pure (min (poolAmount + 1) (Laws.maxAmount - 1))) ]
-      pure (.depositWithFee a userAmount poolAmount (← range 0 7) seed)
+      pure (.depositWithFee a userAmount poolAmount (← genDepositId) seed)
   | 20 => do
       -- Usually units the signer can pay for, bought for itself or for a
       -- recipient that consented.

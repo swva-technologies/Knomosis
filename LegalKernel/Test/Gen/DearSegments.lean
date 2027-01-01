@@ -227,7 +227,7 @@ def proposal (afterEpoch : Nat) (effect : Governance.Effect) : Governance.Propos
 def before : ExtendedState := Id.run do
   let mut es : ExtendedState :=
     { base := genesisState, nonces := .empty, registry := ∅, localPolicies := ∅, budgets := ∅
-      bridge := { consumed := ∅, pending := ∅, nextWdId := 1000 }
+      bridge := { nextDeposit := 0, pending := ∅, nextWdId := 1000 }
       governance := .empty, swaps := .empty, deals := .empty }
   let mut base := es.base
   for r in ([0, 1] : List ResourceId) do
@@ -277,12 +277,6 @@ def before : ExtendedState := Id.run do
     budgets := es.budgets.insert poster (2 ^ 40)
     swaps := { es.swaps with pool := some ⟨roundNumber 3, round, 10 ^ 25, 10 ^ 25⟩ } }
 
-/-- The deposits L1 recorded: some that buy budget, then as many plain ones. -/
-def record : List L1Deposit :=
-  let deposits (pool seed : Amount) := (List.range segmentSlots).map fun i =>
-    (⟨other i, 0, 10 ^ 18, pool, seed⟩ : L1Deposit)
-  deposits (10 ^ 18) (10 ^ 17) ++ deposits 0 0
-
 /-! ## The segments -/
 
 /-- What a slot, or a few, are to hold. -/
@@ -291,10 +285,20 @@ inductive Row where
   | signed (action : Nat → Action)
   /-- This action of the `i`-th signer, from the queue. -/
   | queued (action : Nat → Action)
-  /-- The deposit with id `first + i`. -/
-  | deposit (first : Nat)
+  /-- Deposit `i`, which adds so much to the pool and to the swap pool.
+      Deposits come first in a segment. -/
+  | deposit (pool seed : Amount)
   /-- These bytes, whatever they are. -/
   | bytes (slots : List Stream)
+
+/-- Deposit `i` of a segment. -/
+def depositAt (i : Nat) (pool seed : Amount) : L1Deposit := ⟨other i, 0, 10 ^ 18, pool, seed⟩
+
+/-- The deposits that L1 recorded for a segment. -/
+def recordOf (rows : List Row) : List L1Deposit :=
+  rows.zipIdx.filterMap fun
+    | (.deposit pool seed, i) => some (depositAt i pool seed)
+    | _ => none
 
 /-- What the signers here agree to. -/
 def limits : Limits := { maxCharge := 10 ^ 9, lastTurn := UInt64.ofNat (2 * epoch), relayOnly := false }
@@ -326,11 +330,11 @@ def segments : List (String × List Row) :=
   let longest := slotsOf 0 (.declareLocalPolicy (policy 1))
   [ ("transfer", signed transfer),
     ("replaceKey", signed fun i => .replaceKey (user i) (ourKey 5)),
-    ("deposit", all (.deposit segmentSlots)),
+    ("deposit", all (.deposit 0 0)),
     ("withdraw", signed fun i => .withdraw 0 (user i) (10 ^ 18) (address i) (10 ^ 15)),
     ("declareLocalPolicy", signed fun i => .declareLocalPolicy (policy (i + 1))),
     ("revokeLocalPolicy", signed fun _ => .revokeLocalPolicy),
-    ("depositWithFee", all (.deposit 0)),
+    ("depositWithFee", all (.deposit (10 ^ 18) (10 ^ 17))),
     ("topUpActionBudget", signed topUp),
     ("openRoom", signed fun i => .room (.openRoom (UInt64.ofNat (90 + i)) (user i) (other i)
       (digest i) (address i) rule rule)),
@@ -368,7 +372,7 @@ def segments : List (String × List Row) :=
     ("swaps, budget and a transfer",
       [.signed order, .signed settle, .signed topUp, .signed transfer]),
     ("a deposit, the queue and swaps",
-      [.deposit 0, .queued order, .signed order, .signed settle]),
+      [.deposit (10 ^ 18) (10 ^ 17), .queued order, .signed order, .signed settle]),
     ("empty slots", all (.bytes [List.replicate 124 0])),
     ("a longest action with a spoiled end",
       [.bytes (longest.modify (longest.length - 1) (·.set 123 1))]),
@@ -394,9 +398,8 @@ def batches (first : Nat) (rows : List Row) : List Batch := Id.run do
     | .queued action =>
       before := before ++ [entry (.queued (user i) (action i)) (user i) (action i)]
       slot := slot + 1
-    | .deposit first =>
-      let some d := record[first + i]? | continue
-      before := before ++ [entry (.deposit (first + i)) bridgeActor (d.action (first + i))]
+    | .deposit pool seed =>
+      before := before ++ [entry (.deposit i) bridgeActor ((depositAt i pool seed).action i)]
       slot := slot + 1
   if slots.isEmpty then return before
   -- As many slots as an action that begins in the last one may take.
@@ -414,9 +417,9 @@ def segmentLine (name : String) (rows : List Row) (levels : Nat) (steps : Nat :=
   let seg := (List.range' (segmentSlots * number) segmentSlots).map fun slot =>
     (turn * Governance.slotsPerTurn + slot, (entryAt batches slot).drawn ([draw].lookup ·) turn)
   let reached := (seg.foldl (init := (before, [])) fun (es, acc) (idx, e) =>
-    (e.run config record es idx, acc ++ [((idx, e), es)]))
+    (e.run config (recordOf rows) es idx, acc ++ [((idx, e), es)]))
   let asked := (reached.2.take steps).filterMap fun ((idx, e), es) =>
-    (e.action? record es).map fun st => (idx, es, multiFrontierOf hashBytes st es.bridge.nextWdId)
+    (e.action? (recordOf rows) es).map fun st => (idx, es, multiFrontierOf hashBytes st es.bridge.nextWdId)
   let opened := (asked.flatMap (·.2.2)).eraseDups.map (smtCellKey hashBytes)
   let ground := opened.flatMap (neighbours levels)
   let entries (es : ExtendedState) := stateCellEntries hashBytes es ++ ground
@@ -453,7 +456,7 @@ def write (path : System.FilePath) : IO UInt32 := do
 def kindsOf (rows : List Row) : List Nat :=
   rows.zipIdx.filterMap fun (row, i) => match row with
     | .signed action | .queued action => some (action i).tag
-    | .deposit first => record[first + i]?.map fun d => (d.action (first + i)).tag
+    | .deposit pool seed => some ((depositAt i pool seed).action i).tag
     | .bytes _ => none
 
 /-- Tests. -/

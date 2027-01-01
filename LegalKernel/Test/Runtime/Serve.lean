@@ -202,7 +202,7 @@ def requestsDecode : TestCase := {
     let short := encodeShortAction credit
     let deposit := beU64 5 ++ beU64 3 ++ beU32 short.length ++ ByteArray.mk short.toArray
     ok (question 16 [7, 0] ++ owner ++ deposit) (.owed 7 0 nine [(5, 3, credit)]) "with a deposit"
-    ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (49 + 13 + 128)))
+    ok (request 12 ((turnFrame 2 [(9, .inl [slot])] (lease := 5)).extract 1 (57 + 13 + 128)))
       (.steps 2 5 [(6553, .posted least [slot])]) "a segment's steps"
     let entry := encodeShortAction .revokeLocalPolicy
     -- Anybody can queue any bytes, and they must not stop the list.

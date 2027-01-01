@@ -284,11 +284,6 @@ def recordWriteGoldens : List Test.Bridge.CrossCheck.Json :=
          , ("a", .str (h256 0)), ("b", .str (h256 0))
          , ("c", .str (h256 0)), ("d", .str (h256 0))
          , ("encodedHex", .str (hx deriveRevokedPolicyCellValue)) ]
-  , .obj [ ("kind", .str "consumed"), ("payloadHex", .str "0x")
-         , ("a", .str (h256 1)), ("b", .str (h256 5))
-         , ("c", .str (h256 0)), ("d", .str (h256 0))
-         , ("encodedHex", .str (hx (deriveConsumedCellValue
-             { resource := 1, amount := 5 }))) ]
   , .obj [ ("kind", .str "pending")
          , ("payloadHex", .str (hx (LegalKernel.Bridge.EthAddress.toBytes rcp)))
          , ("a", .str (h256 1)), ("b", .str (h256 5))
@@ -498,7 +493,7 @@ step crediting a fresh actor opens one on its first line.
     handful a step happens to touch. -/
 def absentValueProbeTags : List CellTag :=
   [ .balance 1 7, .nonce 7, .registry 7, .localPolicy 7
-  , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
+  , .bridgeNextDeposit, .bridgePending 4, .bridgeNextWdId
   , .budget 7
   , .room 1, .role 1 7, .proposal 1 0, .vote 1 0 7
   , .swapPool, .swapRound 1, .swapOrder 1 0 7

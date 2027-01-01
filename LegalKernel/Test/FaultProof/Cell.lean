@@ -42,7 +42,7 @@ def tests : List TestCase :=
         assertEq (expected := 1) (actual := (CellTag.nonce 5).kindIndex) "nonce"
         assertEq (expected := 2) (actual := (CellTag.registry 5).kindIndex) "registry"
         assertEq (expected := 3) (actual := (CellTag.localPolicy 5).kindIndex) "localPolicy"
-        assertEq (expected := 4) (actual := (CellTag.bridgeConsumed 100).kindIndex) "bridgeConsumed"
+        assertEq (expected := 4) (actual := CellTag.bridgeNextDeposit.kindIndex) "bridgeNextDeposit"
         assertEq (expected := 5) (actual := (CellTag.bridgePending 50).kindIndex) "bridgePending"
         assertEq (expected := 6) (actual := CellTag.bridgeNextWdId.kindIndex) "bridgeNextWdId"
         -- Kinds 7 to 12 and 14 are retired; the neighbouring pins guard
@@ -75,8 +75,8 @@ def tests : List TestCase :=
         assertThat (¬ (CellTag.balance 1 2 = CellTag.nonce 2)) "balance ≠ nonce"
         assertThat (¬ (CellTag.registry 2 = CellTag.localPolicy 2))
           "registry ≠ localPolicy"
-        assertThat (¬ (CellTag.bridgeConsumed 1 = CellTag.bridgePending 1))
-          "bridgeConsumed ≠ bridgePending"
+        assertThat (¬ (CellTag.bridgeNextDeposit = CellTag.bridgeNextWdId))
+          "bridgeNextDeposit ≠ bridgeNextWdId"
     }
   , { name := "setCell writes the nonce cell (was a no-op)"
     , body := do
@@ -144,7 +144,7 @@ def tests : List TestCase :=
         let es' := setCell es target v
         let others : List CellTag :=
           [ .balance 1 8, .balance 2 7, .nonce 7, .registry 7, .localPolicy 7
-          , .bridgeConsumed 3, .bridgePending 4, .bridgeNextWdId
+          , .bridgeNextDeposit, .bridgePending 4, .bridgeNextWdId
           , .budget 7
           , .room 1, .role 1 7, .proposal 1 7, .vote 1 7 7
           , .swapPool, .swapRound 1, .swapOrder 1 0 7
@@ -179,7 +179,7 @@ def tests : List TestCase :=
         let tags : List CellTag :=
           [ .balance 1 2, .balance 2 1, .balance 1 3
           , .nonce 5, .registry 5, .localPolicy 5, .budget 5
-          , .bridgeConsumed 9, .bridgePending 9
+          , .bridgeNextDeposit, .bridgePending 9
           , .bridgeNextWdId
           , .room 5, .role 5 6, .role 6 5, .proposal 5 6, .proposal 6 5
           , .vote 5 6 7, .vote 5 7 6, .vote 6 5 7
@@ -235,7 +235,7 @@ def tests : List TestCase :=
         -- and the fixture writer both consume; this pins that it
         -- really is the composition of the two projections.
         for t in [CellTag.balance 3 4, .budget 9, .bridgeNextWdId,
-                  .bridgeConsumed 77] do
+                  .bridgePending 77] do
           let (k, a, b) := t.flatKey
           assertEq (expected := t.kindIndex) (actual := k) "kind agrees"
           assertEq (expected := t.keyParts.1) (actual := a) "keyA agrees"

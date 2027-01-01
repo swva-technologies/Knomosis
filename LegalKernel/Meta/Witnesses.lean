@@ -418,12 +418,12 @@ def replayWitnessLog : List (Nat × LedgerAction) :=
   [(0, witnessSend 100 0), (1, witnessSend 100 0), (2, witnessSend 50 1), (3, witnessSend 25 2)]
 
 /-- One deposit submitted twice, the second time as a `depositWithFee`
-    with the same id, then two fresh deposits. -/
+    with the same id, then the next two. -/
 def depositReplayWitnessLog : List (Nat × LedgerAction) :=
-  [ (0, { action := .deposit 0 7 5 70, signer := bridgeActor, origin := .deposited }),
-    (1, { action := .depositWithFee 7 5 0 70 0, signer := bridgeActor, origin := .deposited }),
-    (2, { action := .deposit 0 7 5 71, signer := bridgeActor, origin := .deposited }),
-    (3, { action := .deposit 0 7 5 72, signer := bridgeActor, origin := .deposited }) ]
+  [ (0, { action := .deposit 0 7 5 0, signer := bridgeActor, origin := .deposited }),
+    (1, { action := .depositWithFee 7 5 0 0 0, signer := bridgeActor, origin := .deposited }),
+    (2, { action := .deposit 0 7 5 1, signer := bridgeActor, origin := .deposited }),
+    (3, { action := .deposit 0 7 5 2, signer := bridgeActor, origin := .deposited }) ]
 
 /-- The repeated transfer, folded from `witnessGenesis`. -/
 @[witness_for Runtime.nonce_never_reused]
