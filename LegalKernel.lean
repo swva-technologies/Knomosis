@@ -142,7 +142,7 @@ import LegalKernel.FaultProof.Cell
 import LegalKernel.FaultProof.CellValue
 import LegalKernel.FaultProof.CellStore
 import LegalKernel.FaultProof.CellWrites
-import LegalKernel.FaultProof.RoomCells
+import LegalKernel.FaultProof.RecordSteps
 import LegalKernel.FaultProof.CanonicalBounds
 import LegalKernel.FaultProof.BoundsReachable
 import LegalKernel.FaultProof.Smt

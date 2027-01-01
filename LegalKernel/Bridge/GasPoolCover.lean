@@ -271,7 +271,7 @@ theorem pool_covers_budget_step
     (hpay : st.terms.pay ≤ st.terms.charge)
     (hcov : weiPerBudgetUnit * es.budgets.total ≤ getBalance es.base 0 gasPoolActor) :
     weiPerBudgetUnit * es'.budgets.total ≤ getBalance es'.base 0 gasPoolActor := by
-  obtain ⟨_, hgate, _, b, hb, _, _, _, _, _, _, hes⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
+  obtain ⟨_, hgate, _, _, b, hb, hes⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
   have hbud : es'.budgets = b := by rw [← hes]
   rw [hbud, apply_bridge_admissible_with_budget_base_eq_apply verify P d es st idx h hsuc]
   have htotal := total_nextBudgets hb

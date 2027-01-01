@@ -291,8 +291,8 @@ library SlotReader {
     /// @dev Read the short form of a deal action's fields and write each in
     ///      CBE.  A hash is its 32 bytes, and a yes or no and a side are
     ///      numbers.  An amount that no deal can hold is refused, because
-    ///      nobody shows the cells of such an action.  Mirrors
-    ///      `readShortDeal`, and `isAsked` of what that reads.
+    ///      nobody shows the cells of such an action.  Mirrors the deal
+    ///      kinds of `readShortAction`.
     function _deal(Cursor memory c, uint8 kind) private pure returns (bytes memory fields) {
         bytes memory list = RoomFields.actionFields(kind);
         // No field is wider than a hash and its head.

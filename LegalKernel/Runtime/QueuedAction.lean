@@ -52,21 +52,17 @@ theorem queued_ignores_nonce (cfg : RuntimeConfig) (es : ExtendedState) (idx : N
         es ⟨action, signer, .queued⟩ idx h with
       | some _ => rfl
       | none =>
-        dsimp only [Option.map]
-        cases nextGovernance (Governance.turnOf idx) action signer es.governance <;>
-          cases nextSwaps (Governance.turnOf idx) action signer es.base es.swaps <;>
-          cases nextDeals (Governance.turnOf idx) action signer es.deals <;> rfl
+        show (if _ then _ else if es.records.accepts (Governance.turnOf idx) action signer es.base then _ else _) =
+          Except.map _ (if _ then _ else if es.records.accepts (Governance.turnOf idx) action signer es.base
+            then _ else _)
+        cases es.records.accepts (Governance.turnOf idx) action signer es.base <;> rfl
     · unfold apply_bridge_admissible_with_budget
       rw [show (widthGate ⟨action, signer, .queued⟩ { es with nonces := nonces } &&
         topUpGate action signer { es with nonces := nonces }) =
-        (widthGate ⟨action, signer, .queued⟩ es && topUpGate action signer es) from rfl]
+        (widthGate ⟨action, signer, .queued⟩ es && topUpGate action signer es) from rfl,
+        show ({ es with nonces := nonces } : ExtendedState).records = es.records from rfl]
       split
-      · cases nextBudgets (LedgerAction.terms ⟨action, signer, .queued⟩) action signer
-            es.budgets with
-        | none => rfl
-        | some _ => cases nextGovernance (Governance.turnOf idx) action signer es.governance <;>
-            cases nextSwaps (Governance.turnOf idx) action signer es.base es.swaps <;>
-            cases nextDeals (Governance.turnOf idx) action signer es.deals <;> rfl
+      · cases nextBudgets (LedgerAction.terms ⟨action, signer, .queued⟩) action signer es.budgets <;> rfl
       · rfl
   · rw [dite_eq_right h, dite_eq_right (mt h_adm.mp h)]
     rfl
@@ -86,7 +82,7 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
         ∃ es'', runtimeStep cfg { es with budgets := budgets } idx ⟨action, signer, .queued⟩ =
           .ok es'' := by
   obtain ⟨h_adm, h_apply⟩ := (runtimeStep_ok_iff ..).mp h
-  obtain ⟨h_width, h_topUp, _, _, h_next, _, h_gov, _, h_swaps, _, h_deals, rfl⟩ :=
+  obtain ⟨h_width, h_topUp, _, h_rules, _, h_next, rfl⟩ :=
     apply_bridge_admissible_with_budget_eq_some_iff.mp h_apply
   refine ⟨fun a => ?_, fun budgets h_le h_sold => ?_⟩
   · have := budget_changes_only_by_grant_or_charge h_next a
@@ -113,7 +109,7 @@ theorem queued_needs_no_budget (cfg : RuntimeConfig) (es es' : ExtendedState) (i
       omega
     exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm,
       apply_bridge_admissible_with_budget_eq_some_iff.mpr
-        ⟨h_width', h_topUp, rfl, _, h_next', _, h_gov, _, h_swaps, _, h_deals, rfl⟩⟩⟩
+        ⟨h_width', h_topUp, rfl, h_rules, _, h_next', rfl⟩⟩⟩
 
 /-- **A disabled key signs nothing.**  While the registry holds the empty key
     for an account, the runtime refuses every signed action of it, whatever

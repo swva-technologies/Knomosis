@@ -186,7 +186,7 @@ theorem widthGate_of_stepGatesAdmit {es : ExtendedState} {st : LedgerAction}
     {idx : Nat} (h : stepGatesAdmit es st idx = true) :
     widthGate st es = true := by
   simp only [stepGatesAdmit, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1
+  exact h.1.1.1.1
 
 end FaultProof
 end LegalKernel

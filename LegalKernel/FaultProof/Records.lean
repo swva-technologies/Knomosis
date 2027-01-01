@@ -313,22 +313,6 @@ theorem keys_nodup (s : Records) : s.keys.Nodup := by
     rintro _ h _ ⟨_, _, rfl⟩ rfl
     simp at h
 
-/-! ## Rules -/
-
-/-- **A rule that keeps to its records is a function of the cells it opens.**
-    `n` and `n'` are what it makes of two states that agree at the cells it
-    writes.  If both take it or both refuse it, it leaves the other records
-    alone and the written ones come out the same, the two agree there
-    afterwards. -/
-theorem getD_congr {s s' : Records} {n n' : Option Records} {cells : RecordKey → Prop}
-    (h : ∀ k, cells k → s.get k = s'.get k) (h_some : n.isSome = n'.isSome)
-    (h_key : ∀ k, cells k → n.map (·.get k) = n'.map (·.get k)) :
-    ∀ k, cells k → (n.getD s).get k = (n'.getD s').get k := by
-  intro k hk
-  cases n <;> cases n' <;> simp only [Option.isSome, reduceCtorEq] at h_some
-  · exact h k hk
-  · exact Option.some.inj (h_key k hk)
-
 /-! ## What a cell holds -/
 
 /-- The bytes of a record; where there is none, none. -/

@@ -174,7 +174,8 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
         · rfl
         · next h_a =>
           have := h (.room (a - firstTreasury)) (by simp [payeeCells, h_a])
-          rw [CellDatum.room.inj this]
+          have : es.governance.room? _ = es'.governance.room? _ := CellDatum.record_inj this
+          rw [this]
     funext r amount
     rw [payTo, payTo, this]
   cases c with
@@ -198,9 +199,9 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
         h_payTo d.recipient fun t ht => h t (List.mem_cons_of_mem _ ht)]
   | order n r a =>
     have h₁ : es.swaps.round? n = es'.swaps.round? n :=
-      CellDatum.round.inj (h (.swapRound n) (List.mem_cons_of_mem _ List.mem_cons_self))
+      CellDatum.record_inj (h (.swapRound n) (List.mem_cons_of_mem _ List.mem_cons_self))
     have h₂ : es.swaps.order? n r a = es'.swaps.order? n r a :=
-      CellDatum.order.inj (h (.swapOrder n r a) List.mem_cons_self)
+      CellDatum.record_inj (h (.swapOrder n r a) List.mem_cons_self)
     rw [payment, payment, h₁, h₂,
       h_payTo a fun t ht => h t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))]
   | deal n party a =>

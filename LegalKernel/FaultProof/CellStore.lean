@@ -317,9 +317,6 @@ theorem cellDatum_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteAr
       split
       · simp only [cellDatum, BudgetState.balance_insert, ite_eq_right hne]
       · rfl
-    all_goals
-      refine congrArg _ (getElem?_writeEntry_ne _ _ fun he => h ?_)
-      simp_all
   · -- Different kind: after both tags are concrete the write is a
     -- record update of one component and the read a projection of a
     -- different one, so each pair reduces.

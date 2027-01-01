@@ -55,8 +55,7 @@ def bundlesFrom (cfg : RuntimeConfig) :
       let next := match runtimeStep cfg cs.state position st with
         | .ok es' => cs.advance es' st
         | .error _ => cs
-      let shown := bundlesFrom cfg next rest
-      if isAsked st.action then (position, cs.bundle st) :: shown else shown
+      (position, cs.bundle st) :: bundlesFrom cfg next rest
 
 namespace History
 

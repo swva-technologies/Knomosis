@@ -238,11 +238,6 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   bs_pend_wd := by decide
   bs_nxt := by decide
   budget_val := BudgetState.balance_lt (by decide) (by decide)
-  gov_room := by decide
-  gov_effect := by decide
-  swap_pool := fun _ h => nomatch h
-  swap_round := by decide
-  swap_order := by decide
   records_fit := by decide
 
 /-! ## A withdrawal -/
@@ -277,11 +272,6 @@ theorem oneWithdrawn_canonical : ExtendedState.CanonicalBounds oneWithdrawn wher
   bs_pend_wd := by decide +kernel
   bs_nxt := by decide +kernel
   budget_val := oneHolder_canonical.budget_val
-  gov_room := oneHolder_canonical.gov_room
-  gov_effect := oneHolder_canonical.gov_effect
-  swap_pool := oneHolder_canonical.swap_pool
-  swap_round := oneHolder_canonical.swap_round
-  swap_order := oneHolder_canonical.swap_order
   records_fit := oneHolder_canonical.records_fit
 
 /-- Nothing the check of the honest proof hashes collides. -/
@@ -580,12 +570,7 @@ theorem oneRoom_canonical {approve : UInt64} (h : approve = 0 ∨ approve = 1) :
   bs_pend_wd := oneHolder_canonical.bs_pend_wd
   bs_nxt := oneHolder_canonical.bs_nxt
   budget_val := oneHolder_canonical.budget_val
-  gov_room := by rcases h with rfl | rfl <;> decide +kernel
-  gov_effect := by rcases h with rfl | rfl <;> decide +kernel
-  swap_pool := oneHolder_canonical.swap_pool
-  swap_round := oneHolder_canonical.swap_round
-  swap_order := oneHolder_canonical.swap_order
-  records_fit := oneHolder_canonical.records_fit
+  records_fit := by rcases h with rfl | rfl <;> decide +kernel
 
 /-- So does every cell key. -/
 theorem oneRoom_wellFormed {approve : UInt64} (h : approve = 0 ∨ approve = 1) :

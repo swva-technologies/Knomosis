@@ -161,14 +161,10 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
       rw [Bool.eq_iff_iff, Option.isSome_iff_ne_none, Option.isSome_iff_ne_none, ne_eq, ne_eq,
         nextBudgets_eq_none_iff, nextBudgets_eq_none_iff,
         budget (signer_mem_writeCells _ _).2]
-    have h_rooms := (nextGovernance_congr (Governance.turnOf idx) st.action st.signer
-      fun t ht => roomDatum_of_cellDatum (h t (List.mem_cons_of_mem _ ht))).1
-    have h_swaps := (nextSwaps_congr (Governance.turnOf idx) st.action st.signer
+    have h_records := (Records.after_congr (Governance.turnOf idx) st.action st.signer
       fun t ht => h t (List.mem_cons_of_mem _ ht)).1
-    have h_deals := (nextDeals_congr (Governance.turnOf idx) st.action st.signer
-      fun k hk => CellDatum.record_inj (h _ (List.mem_cons_of_mem _ hk))).1
     unfold stepGatesAdmit
-    rw [h_width, h_topUp, h_pays, h_rooms, h_swaps, h_deals]
+    rw [h_width, h_topUp, h_pays, h_records]
 
 /-! ## The verifier's check -/
 

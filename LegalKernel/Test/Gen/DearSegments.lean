@@ -370,10 +370,7 @@ def segmentLine (name : String) (rows : List Row) (levels : Nat) (steps : Nat :=
   let reached := (seg.foldl (init := (before, [])) fun (es, acc) (idx, e) =>
     (e.run config record es idx, acc ++ [((idx, e), es)]))
   let asked := (reached.2.take steps).filterMap fun ((idx, e), es) =>
-    match e.action? record es with
-    | some st => if isAsked st.action then
-        some (idx, es, multiFrontierOf hashBytes st es.bridge.nextWdId) else none
-    | none => none
+    (e.action? record es).map fun st => (idx, es, multiFrontierOf hashBytes st es.bridge.nextWdId)
   let opened := (asked.flatMap (·.2.2)).eraseDups.map (smtCellKey hashBytes)
   let ground := opened.flatMap (neighbours levels)
   let entries (es : ExtendedState) := stateCellEntries hashBytes es ++ ground

@@ -524,14 +524,7 @@ theorem deposit_always_applies {cfg : RuntimeConfig}
         Nat.lt_of_le_of_lt (Nat.le_of_eq (congrArg (_ + ·) (ite_self 0))) h_budget⟩
   have h_top : topUpGate (d.action id) bridgeActor es = true := by
     unfold L1Deposit.action; split <;> rfl
-  have h_gov : nextGovernance (Governance.turnOf idx) (d.action id) bridgeActor es.governance =
-      some es.governance := by
-    unfold L1Deposit.action; split <;> rfl
-  have h_swaps : nextSwaps (Governance.turnOf idx) (d.action id) bridgeActor es.base es.swaps =
-      some es.swaps := by
-    unfold L1Deposit.action; split <;> rfl
-  have h_deals : nextDeals (Governance.turnOf idx) (d.action id) bridgeActor es.deals =
-      some es.deals := by
+  have h_rules : es.records.accepts (Governance.turnOf idx) (d.action id) bridgeActor es.base = true := by
     unfold L1Deposit.action; split <;> rfl
   have h_sold : budgetSold (d.action id) = 0 := by
     unfold L1Deposit.action; split <;> rfl
@@ -540,6 +533,6 @@ theorem deposit_always_applies {cfg : RuntimeConfig}
     rw [← Option.ne_none_iff_exists', ne_eq, nextBudgets_eq_none_iff, h_sold]
     exact Nat.not_lt_zero _
   exact ⟨_, (runtimeStep_ok_iff ..).mpr ⟨h_adm, apply_bridge_admissible_with_budget_eq_some_iff.mpr
-    ⟨h_width, h_top, rfl, _, h_pays, _, h_gov, _, h_swaps, _, h_deals, rfl⟩⟩⟩
+    ⟨h_width, h_top, rfl, h_rules, _, h_pays, rfl⟩⟩⟩
 
 end LegalKernel.Runtime

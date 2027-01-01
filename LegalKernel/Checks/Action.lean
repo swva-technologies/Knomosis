@@ -295,12 +295,11 @@ theorem gateChecks_iff (es : ExtendedState) (st : LedgerAction) :
   cases st.action <;>
     simp [ActionCheck.holds, registeredKeyFits, withdrawalIdFits, topUpGate, and_assoc, and_comm, and_left_comm]
 
-/-- The law's answers are the three gates of the rooms, the swap rounds and
-    the deals. -/
+/-- The law's answers are the gate of the records. -/
 theorem lawAnswers_iff (es : ExtendedState) (now : Turn) (signer : ActorId) (a : Action) :
     (∀ x ∈ lawAnswers es now signer a, x.holds) ↔
-      (nextGovernance now a signer es.governance).isSome ∧ (nextSwaps now a signer es.base es.swaps).isSome ∧
-        (nextDeals now a signer es.deals).isSome := by
+      es.records.accepts now a signer es.base = true := by
+  simp only [Records.accepts, ExtendedState.records, Bool.and_eq_true, and_assoc]
   have h_free (p : Prop) [Decidable p] {α : Type} (x : α) : (if p then some x else none).isSome ↔ p := by
     split <;> simp [*]
   cases a with
@@ -367,12 +366,12 @@ theorem runs_iff_answers (cfg : RuntimeConfig) (es : ExtendedState) (position : 
     List.forall_mem_append, List.forall_mem_map, lawAnswers_iff, ActionCheck.answer, Answer.of, moneyChecks_iff,
     gateChecks_iff, Option.isSome_iff_exists]
   constructor
-  · rintro ⟨es', h, hw, ht, hl, b, hb, g, hg, s, hs, d, hd, -⟩
+  · rintro ⟨es', h, hw, ht, hl, hr, b, hb, -⟩
     have := h_consent.mpr ⟨h, hl⟩
-    exact ⟨⟨⟨⟨g, hg⟩, ⟨s, hs⟩, ⟨d, hd⟩⟩, ⟨this.2, hw, ht, ⟨b, hb⟩⟩, this.1.1⟩, this.1.2⟩
-  · rintro ⟨⟨⟨⟨g, hg⟩, ⟨s, hs⟩, ⟨d, hd⟩⟩, ⟨hp, hw, ht, ⟨b, hb⟩⟩, hc⟩, hsig⟩
+    exact ⟨⟨hr, ⟨this.2, hw, ht, ⟨b, hb⟩⟩, this.1.1⟩, this.1.2⟩
+  · rintro ⟨⟨hr, ⟨hp, hw, ht, ⟨b, hb⟩⟩, hc⟩, hsig⟩
     have := h_consent.mp ⟨⟨hc, hsig⟩, hp⟩
-    exact ⟨_, this.1, hw, ht, this.2, b, hb, g, hg, s, hs, d, hd, rfl⟩
+    exact ⟨_, this.1, hw, ht, this.2, hr, b, hb, rfl⟩
 
 end Checks
 end LegalKernel
