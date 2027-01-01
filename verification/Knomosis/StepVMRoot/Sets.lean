@@ -107,10 +107,9 @@ local macro "uniform_of" fn:num i:num j:num name:ident : command => `(
     steps []
     exact hQ _ (h4.extend hf))
 
-uniform_of 127 2 3 uniform2_enter
-uniform_of 125 3 4 uniform3_enter
-uniform_of 150 5 6 uniform5_enter
-uniform_of 153 6 7 uniform6_enter
+uniform_of 131 2 3 uniform2_enter
+uniform_of 129 3 4 uniform3_enter
+uniform_of 176 5 6 uniform5_enter
 
 /-- **`_appendUniform`** at any place: the signer's nonce cell, then its budget cell. -/
 theorem uniform_enter {i signer : Nat} {ret : U256} (hf : Free m₀ f₀) (h : Making m₀ f₀ m f p cs)
@@ -186,12 +185,12 @@ local macro "index_of" fn:num i:num name:ident : command => `(
       ite_true]
     rw [show ∀ k, k + p = p + k from fun k => Nat.add_comm k p])
 
-index_of 122 1 index1
-index_of 124 2 index2
-index_of 148 3 index3
-index_of 144 4 index4
-index_of 146 5 index5
-index_of 151 7 index7
+index_of 126 1 index1
+index_of 128 2 index2
+index_of 175 3 index3
+index_of 171 4 index4
+index_of 173 5 index5
+index_of 177 7 index7
 
 /-- `out[0]`. -/
 theorem index0 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)

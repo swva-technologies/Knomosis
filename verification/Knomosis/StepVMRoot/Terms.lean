@@ -129,11 +129,11 @@ theorem opening_enter {d ret : U256} {xs : List UInt8} {res amount minPay : Nat}
     (Enter.of (show prog[269]? = some t_4888_c270 from rfl)).symm
   simp only [Nat.reduceAdd] at p2 p4 q2 q4 r2 r4
   steps [code 206, p1, q1, q2, q3, q4, t2, z6, ↓loop1, ite_true]
-  refine (gather278 32 0 rfl).trans ?_
+  refine (gather271 32 0 rfl).trans ?_
   steps [code 271, hlt, ↓reduceIte, p1, p2, p3, p4, t1, ↓loop2]
-  refine (gather277 8 0 rfl).trans ?_
+  refine (gather270 8 0 rfl).trans ?_
   steps [code 270, last_turn, ↓reduceIte, r1, r2, r3, r4, t3, z6, ↓loop3]
-  refine (gather276 32 0 rfl).trans ?_
+  refine (gather269 32 0 rfl).trans ?_
   steps [code 269, hlt, ↓reduceIte, g1, g2, g3]
   have sub {a : Nat} (ha : a < 2 ^ 112) :
       Nat.toU256 3 * a.toU256 / Nat.toU256 3 - a.toU256 = 0 := by
@@ -178,7 +178,7 @@ theorem payout_enter {d ret : U256} {xs : List UInt8} {r acc amt : Nat} (h : Byt
     (Enter.of (show prog[168]? = some t_53be_c222 from rfl)).symm
   simp only [Nat.reduceAdd] at r2 r4 r5
   steps_lit [code 222, readUint18 h hx (by omega), low64 (show 2 < 2 ^ 64 by omega), r1, r2, r3, r4, r5, g2, ↓at_loop]
-  refine (gather282 8 0 rfl).trans ?_
+  refine (gather222 8 0 rfl).trans ?_
   steps [code 168, last_turn, ↓reduceIte, g1, readUint_enter h h1 b1, readAmount_enter h h2 b2]
 
 /-- **`payment`** of a deal's opening pays the court. -/

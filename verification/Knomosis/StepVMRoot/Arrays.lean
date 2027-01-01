@@ -179,10 +179,10 @@ local macro "array_of" n:num fn:num loop:num head:ident name:ident : command => 
         rw [List.getElem?_replicate_of_lt hi] at hc
         cases hc)
 
-array_of 4 126 226 t_1c88_c130 array4
-array_of 5 118 225 t_1c08_c122 array5
-array_of 6 145 233 t_1c48_c172 array6
-array_of 8 147 234 t_1bc8_c174 array8
+array_of 4 130 227 t_1c88_c130 array4
+array_of 5 122 226 t_1c08_c122 array5
+array_of 6 172 246 t_1c48_c172 array6
+array_of 8 174 247 t_1bc8_c174 array8
 
 /-! ### An array of any size -/
 

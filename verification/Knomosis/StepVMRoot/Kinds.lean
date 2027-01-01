@@ -22,8 +22,8 @@ variable {ctx : Env} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
   {f f₀ p : Nat} {cs : List (Option Raw)}
 
 /-- Where the write set is complete but for its first place. -/
-theorem at_first {q : St} : Ends prog ctx t_02a6_c2 q Q ↔ Enter prog ctx 2 q Q :=
-  (Enter.of (show prog[2]? = some t_02a6_c2 from rfl)).symm
+theorem at_first {q : St} : Ends prog ctx t_023d_c1 q Q ↔ Enter prog ctx 1 q Q :=
+  (Enter.of (show prog[1]? = some t_023d_c1 from rfl)).symm
 
 /-- Where both lists are complete. -/
 theorem at_merge {q : St} : Ends prog ctx t_037f_c3 q Q ↔ Enter prog ctx 3 q Q :=
@@ -71,11 +71,12 @@ macro "cell_into" h:term "," i:num "," idx:ident "," c:term "," "[" ls:Lean.Pars
 first place is still empty, and goes on to the budget cell. -/
 def Writes (ctx : Env) (m : Memory) (f : Nat) (d : U256) (len signer poster : Nat)
     (nextWd : U256) (k : Nat) (cs : List (Option Raw)) : Prop :=
-  ∀ {Q : Res → Prop} {x64 act a : U256} {s : List U256},
+  ∀ {Q : Res → Prop} {y a1 a2 a3 a4 a5 a6 a7 : U256} {s : List U256},
     (∀ m' p f', Making m f m' f' p cs → f' ≤ f + 2560 →
-      Enter prog ctx 2 ⟨poster.toU256 :: act :: x64 :: p.toU256 :: a :: s, m'⟩ Q) →
-    Ends prog ctx t_0ef0_c276 ⟨poster.toU256 :: k.toU256 :: d :: signer.toU256 :: nextWd :: act ::
-      x64 :: len.toU256 :: a :: s, m⟩ Q
+      Enter prog ctx 1 ⟨poster.toU256 :: y :: Nat.toU256 665 :: a1 :: a2 :: a3 :: a4 :: a5 :: a6 ::
+        a7 :: p.toU256 :: s, m'⟩ Q) →
+    Ends prog ctx t_0176_c283 ⟨poster.toU256 :: k.toU256 :: len.toU256 :: signer.toU256 :: y ::
+      nextWd :: a1 :: a2 :: a3 :: a4 :: a5 :: a6 :: a7 :: d :: s, m⟩ Q
 
 /-- A new array of `n` places. -/
 theorem Making.new {n : Nat} (g : Grown m m' f f₀) (h : CellsAt m' f₀ f (List.replicate n none)) :
@@ -119,11 +120,12 @@ theorem transfer_writes {r snd rcv : Nat} (h : ReadyToWrite ctx m f d xs signer)
   refine array5 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps [field8_0 h.fields h0 hr, field8_8 h.fields h1 hs]
-  cell_into k0, 1, index1, (raw 0 r snd), [low64 hr, low64 hs] => k1
+  cell_into k0, 1, index1, (raw 0 r snd), [low64 hr, low64' hr, low64 hs, low64' hs] => k1
   steps [field8_16 h.fields h2 hv]
-  cell_into k1, 2, index2, (raw 0 r rcv), [low64 hr, low64 hv] => k2
+  cell_into k1, 2, index2, (raw 0 r rcv), [low64 hr, low64' hr, low64 hv, low64' hv] => k2
   refine uniform3_enter hf (k2.extend hf) (by simp) h.signer (by omega) fun m' k3 => ?_
-  rw [then_returned, at_first]
+  rw [then_returned]
+  steps [↓at_first]
   exact hQ _ _ _ k3 (by omega)
 
 /-- `replaceKey`. -/
@@ -134,11 +136,11 @@ theorem replaceKey_writes {acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
       [none, some (raw 2 acc 0), some (raw 1 signer 0), some (raw 13 signer 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 50, code 50, h.enough hl]
+  steps_lit [code 28, h.enough hl]
   refine array4 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps [field8_0 h.fields hacc bacc]
-  cell_into k0, 1, index1, (raw 2 acc 0), [low64 bacc] => k1
+  cell_into k0, 1, index1, (raw 2 acc 0), [low64 bacc, low64' bacc] => k1
   refine uniform2_enter hf (k1.extend hf) (by simp) h.signer (by omega) fun _ k2 => ?_
   steps []
   exact hQ _ _ _ k2 (by omega)
@@ -148,10 +150,10 @@ theorem declarePolicy_writes (h : ReadyToWrite ctx m f d xs signer) :
       [none, some (raw 3 signer 0), some (raw 1 signer 0), some (raw 13 signer 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 50, code 50, code 50]
+  steps_lit [code 28, code 50]
   refine array4 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
-  cell_into k0, 1, index1, (raw 3 signer 0), [low64 h.signer] => k1
+  cell_into k0, 1, index1, (raw 3 signer 0), [low64 h.signer, low64' h.signer] => k1
   refine uniform2_enter hf (k1.extend hf) (by simp) h.signer (by omega) fun _ k2 => ?_
   steps []
   exact hQ _ _ _ k2 (by omega)
@@ -162,54 +164,51 @@ theorem revokePolicy_writes (h : ReadyToWrite ctx m f d xs signer) :
       [none, some (raw 3 signer 0), some (raw 1 signer 0), some (raw 13 signer 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 50, code 50, code 50]
+  steps_lit [code 28, code 50]
   refine array4 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
-  cell_into k0, 1, index1, (raw 3 signer 0), [low64 h.signer] => k1
+  cell_into k0, 1, index1, (raw 3 signer 0), [low64 h.signer, low64' h.signer] => k1
   refine uniform2_enter hf (k1.extend hf) (by simp) h.signer (by omega) fun _ k2 => ?_
   steps []
   exact hQ _ _ _ k2 (by omega)
 /-- `deposit`. -/
-theorem deposit_writes {r acc dep : Nat} (h : ReadyToWrite ctx m f d xs signer)
+theorem deposit_writes {r acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
     (hr : Has xs 0 (uint64BE r).data.toList) (br : r < 2 ^ 64)
     (hacc : Has xs 8 (uint64BE acc).data.toList) (bacc : acc < 2 ^ 64)
-    (hdep : Has xs 48 (uint64BE dep).data.toList) (bdep : dep < 2 ^ 64)
     (hl : 56 ≤ xs.length) :
     Writes ctx m f d xs.length signer poster nextWd 13
-      [none, some (raw 0 r acc), some (raw 1 signer 0), some (raw 13 signer 0), some (raw 4 dep 0)] := fun hQ => by
+      [none, some (raw 0 r acc), some (raw 1 signer 0), some (raw 13 signer 0), some (raw 4 0 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 50, code 50, code 50, h.enough hl]
+  steps_lit [code 28, h.enough hl]
   refine array5 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps [field8_0 h.fields hr br, field8_8 h.fields hacc bacc]
-  cell_into k0, 1, index1, (raw 0 r acc), [low64 br, low64 bacc] => k1
+  cell_into k0, 1, index1, (raw 0 r acc), [low64 br, low64' br, low64 bacc, low64' bacc] => k1
   refine uniform2_enter hf (k1.extend hf) (by simp) h.signer (by omega) fun _ k2 => ?_
   rw [then_returned]
-  steps [field8_48 h.fields hdep bdep]
-  cell_into k2, 4, index4, (raw 4 dep 0), [low64 bdep] => k3
+  steps []
+  cell_into k2, 4, index4, (raw 4 0 0), [] => k3
   exact hQ _ _ _ (k3.extend hf) (by omega)
 /-- `depositWithFee`. -/
-theorem depositWithFee_writes {acc dep : Nat} (h : ReadyToWrite ctx m f d xs signer)
+theorem depositWithFee_writes {acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
     (hacc : Has xs 0 (uint64BE acc).data.toList) (bacc : acc < 2 ^ 64)
-    (hdep : Has xs 72 (uint64BE dep).data.toList) (bdep : dep < 2 ^ 64)
     (hl : 112 ≤ xs.length) :
     Writes ctx m f d xs.length signer poster nextWd 19
-      [none, some (raw 0 0 acc), some (raw 0 0 1), some (raw 0 0 3), some (raw 4 dep 0), some (raw 1 signer 0), some (raw 13 signer 0), some (raw 13 acc 0)] := fun hQ => by
+      [none, some (raw 0 0 acc), some (raw 0 0 1), some (raw 0 0 3), some (raw 4 0 0), some (raw 1 signer 0), some (raw 13 signer 0), some (raw 13 acc 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 50, code 50, code 50, h.enough hl]
+  steps_lit [code 28, h.enough hl]
   refine array8 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps [field8_0 h.fields hacc bacc]
-  cell_into k0, 1, index1, (raw 0 0 acc), [low64 bacc] => k1
+  cell_into k0, 1, index1, (raw 0 0 acc), [low64 bacc, low64' bacc] => k1
   cell_into k1, 2, index2, (raw 0 0 1), [] => k2
   cell_into k2, 3, index3, (raw 0 0 3), [] => k3
-  steps [field8_72 h.fields hdep bdep]
-  cell_into k3, 4, index4, (raw 4 dep 0), [low64 bdep] => k4
+  cell_into k3, 4, index4, (raw 4 0 0), [] => k4
   refine uniform5_enter hf (k4.extend hf) (by simp) h.signer (by omega) fun _ k5 => ?_
   steps []
-  cell_into k5, 7, index7, (raw 13 acc 0), [low64 bacc] => k6
+  cell_into k5, 7, index7, (raw 13 acc 0), [low64 bacc, low64' bacc] => k6
   exact hQ _ _ _ (k6.extend hf) (by omega)
 /-- `topUpActionBudget`. -/
 theorem topUp_writes {acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
@@ -219,15 +218,15 @@ theorem topUp_writes {acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
       [none, some (raw 0 0 signer), some (raw 0 0 1), some (raw 1 signer 0), some (raw 13 signer 0), some (raw 13 acc 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 50, code 50, code 50, h.enough hl]
+  steps_lit [code 28, h.enough hl]
   refine array6 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
-  cell_into k0, 1, index1, (raw 0 0 signer), [low64 h.signer] => k1
+  cell_into k0, 1, index1, (raw 0 0 signer), [low64 h.signer, low64' h.signer] => k1
   cell_into k1, 2, index2, (raw 0 0 1), [] => k2
   refine uniform3_enter hf (k2.extend hf) (by simp) h.signer (by omega) fun _ k3 => ?_
   rw [then_returned]
   steps [field8_0 h.fields hacc bacc]
-  cell_into k3, 5, index5, (raw 13 acc 0), [low64 bacc] => k4
+  cell_into k3, 5, index5, (raw 13 acc 0), [low64 bacc, low64' bacc] => k4
   exact hQ _ _ _ (k4.extend hf) (by omega)
 /-- `sellBudget`. -/
 theorem sellBudget_writes (h : ReadyToWrite ctx m f d xs signer)
@@ -236,11 +235,11 @@ theorem sellBudget_writes (h : ReadyToWrite ctx m f d xs signer)
       [none, some (raw 0 0 1), some (raw 0 0 signer), some (raw 1 signer 0), some (raw 13 signer 0)] := fun hQ => by
   have hf := h.free
   have := h.room
-  steps_lit [code 50, code 50, code 50, h.enough hl]
+  steps_lit [code 28, h.enough hl]
   refine array5 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   cell_into k0, 1, index1, (raw 0 0 1), [] => k1
-  cell_into k1, 2, index2, (raw 0 0 signer), [low64 h.signer] => k2
+  cell_into k1, 2, index2, (raw 0 0 signer), [low64 h.signer, low64' h.signer] => k2
   refine uniform3_enter hf (k2.extend hf) (by simp) h.signer (by omega) fun _ k3 => ?_
   steps []
   exact hQ _ _ _ k3 (by omega)

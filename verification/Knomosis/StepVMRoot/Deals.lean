@@ -322,7 +322,7 @@ theorem openDeal_writes {num res payer : Nat} (h : ReadyToWrite ctx m f d xs sig
   have s4 := h.fields.inPlace q3
   simp only [Nat.reduceAdd] at r2 r4 s2 s4
   steps [r1, r2, r3, r4, p2, ↓at_resource, ite_true]
-  refine (gather255 8 0 rfl).mpr ?_
+  refine (gather254 8 0 rfl).mpr ?_
   steps [code 254, last_turn, ↓reduceIte, p1]
   refine payIn_enter k0.grown.free (by omega) b1 h.signer fun m2 g2 c1 c2 => ?_
   have k0 := k0.after hf g2
@@ -332,7 +332,7 @@ theorem openDeal_writes {num res payer : Nat} (h : ReadyToWrite ctx m f d xs sig
     (keep c1 (by omega) (by simp only [List.length_replicate]; omega) (by omega)), [] => k2 _keep
   cell_into k2, 3, index3, (raw 24 signer 0), [low64 h.signer, ↓at_payer] => k3
   steps [s1, s2, s3, s4, q2, ↓at_payer, ite_true]
-  refine (gather254 8 0 rfl).mpr ?_
+  refine (gather253 8 0 rfl).mpr ?_
   steps [code 253, last_turn, ↓reduceIte, gather_number h.fields h2 b2]
   cell_into k3, 4, index4, (raw 25 (payer <<< 64 ||| num) 0),
     [and_again, pair_word b2 b0, low8 (show 25 < 256 by decide)] => k4
@@ -373,7 +373,7 @@ theorem close_writes {payer num r payee appellant : Nat} (h : ReadyToWrite ctx m
   refine (gather239 8 0 rfl).mpr ?_
   steps [code 239, last_turn, ↓reduceIte]
   cell_into k2, 3, index3, (raw 0 r payee), [low64 b2, low64 b3, u4, gather_number h.fields h3 b3, r1, r2, r3, r4, r5, p2, ↓at_appellant, ite_true] => k3
-  refine (gather252 8 0 rfl).mpr ?_
+  refine (gather249 8 0 rfl).mpr ?_
   steps [code 249, last_turn, ↓reduceIte]
   cell_into k3, 4, index4, (raw 0 r appellant), [low64 b2, low64 b4, r5, gather_number h.fields h4 b4] => k4
   steps_lit [lit_sub, code 85]
