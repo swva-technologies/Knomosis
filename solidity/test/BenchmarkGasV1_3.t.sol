@@ -971,7 +971,7 @@ contract BenchmarkGasV1_3ClaimTest is BenchmarkGasV1_3Base, InboxTestBase {
     function _claim(uint256 period) private returns (KnomosisClaimChain.Claim memory) {
         _call(_claiming(period));
         uint256 made = block.number - start;
-        return KnomosisClaimChain.Claim(bonds[0], period, ROOT, _blobs(99, 1), made, made);
+        return KnomosisClaimChain.Claim(bonds[0], period, ROOT, _blobs(99, 1), made, made, vm.getBlockTimestamp());
     }
 
     function _join(KnomosisClaimChain.Claim memory k) private view returns (bytes memory) {

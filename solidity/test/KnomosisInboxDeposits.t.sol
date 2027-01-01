@@ -276,6 +276,8 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
     function test_a_closed_chain_takes_nothing() public {
         vm.prank(ann);
         inbox.enqueue{value: 1 ether}(hex"0301", type(uint256).max);
+        _goto(24 * DAY);
+        chain.giveNotice();
         _goto(32 * DAY);
         chain.close();
         vm.startPrank(ann);

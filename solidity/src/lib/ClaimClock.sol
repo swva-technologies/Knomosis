@@ -8,7 +8,14 @@ pragma solidity 0.8.36;
 /// @notice The lengths of the claim chain, in L1 blocks from its first, and
 ///         what follows from them
 ///         (`LegalKernel/FaultProof/ClaimChain.lean`, "The clock").
+/// @dev    A window that protects somebody is over when its blocks have passed
+///         and its time has, at `BLOCK_SECONDS` a block: blocks alone would end
+///         it early on an L1 with quicker ones, and time alone while L1 stands
+///         still.
 library ClaimClock {
+    /// @dev The seconds a window counts for each of its blocks.
+    uint256 internal constant BLOCK_SECONDS = 12;
+
     /// @dev A turn, and a period: six hours.
     uint256 internal constant TURN_BLOCKS = 30;
     uint256 internal constant PERIOD_TURNS = 60;
@@ -20,24 +27,28 @@ library ClaimClock {
     /// @dev A claim stands this long before it can settle: seven days.
     uint256 internal constant STAND_BLOCKS = 50_400;
 
-    /// @dev A rival counts if it is shown this long before the end of a
-    ///      claim's time: a day.
-    uint256 internal constant CUTOFF_BLOCKS = 7200;
+    /// @dev Rivals can be shown against a claim for this long: six days, so that
+    ///      the last one can be refuted in the seventh.
+    uint256 internal constant RIVAL_BLOCKS = 43_200;
 
     /// @dev Blobs are used while they are younger than this: ten days.
     uint256 internal constant DATA_BLOCKS = 72_000;
 
     /// @dev A turn takes no blob if it opens later than this after the start
-    ///      of the oldest unsettled period: nine days.
+    ///      of the oldest unsettled period, and nothing has settled lately: nine
+    ///      days.
     uint256 internal constant PAUSE_BLOCKS = 64_800;
 
-    /// @dev A period may be claimed only if the claim's time ends this long
-    ///      after the period: thirty days.
-    uint256 internal constant EXIT_BLOCKS = 216_000;
+    /// @dev What "lately" means there: two days.
+    uint256 internal constant QUIET_BLOCKS = 14_400;
 
-    /// @dev What can settle then has this long before anybody may close the
-    ///      chain: a day.
-    uint256 internal constant NOTICE_BLOCKS = 7200;
+    /// @dev A period can be claimed until this long after its end: twenty-three
+    ///      days.  From then on anybody may give notice that the chain is stuck.
+    uint256 internal constant EXIT_BLOCKS = 165_600;
+
+    /// @dev The chain can be closed this long after the notice: the time of the
+    ///      last claim that could be made, and a day for settling it.
+    uint256 internal constant NOTICE_BLOCKS = STAND_BLOCKS + 7200;
 
     /// @dev A bond is free this long after the last period it was used for
     ///      has settled: a day.
@@ -94,7 +105,8 @@ library ClaimClock {
         return periodOpens(period + 1) + CLOSING_BLOCKS;
     }
 
-    /// @dev The block at which the time of every claim of a period is over.
+    /// @dev The block from which a period takes no claim, and notice may be given
+    ///      if it has not settled.
     function exitOpens(uint256 period) internal pure returns (uint256) {
         return periodOpens(period + 1) + EXIT_BLOCKS;
     }

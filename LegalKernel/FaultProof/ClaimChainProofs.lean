@@ -204,22 +204,22 @@ inductive Burns (R : Refuter Root) (c : ClaimChain Root) (t : Transaction Root) 
   /-- Its owner took it back. -/
   | released (h_t : t = .release bond) (h_free : c.isFree bond = true)
 
-/-- The eight things an accepted transaction can do. -/
+/-- The nine things an accepted transaction can do. -/
 inductive Effect (R : Refuter Root) (c : ClaimChain Root) (t : Transaction Root) :
     ClaimChain Root → Prop where
   /-- More slots in a turn that is still open. -/
-  | record (turn n : Nat) (h : c.block < turnCloses turn)
+  | record (turn n : Nat) (h : c.now.block < turnCloses turn)
       (h_ring : turn / periodTurns < c.marker + openPeriods) :
       Effect R c t { c with slots := fun t => if t = turn then c.slots t + n else c.slots t }
   /-- Fresh blobs for a period. -/
   | postAgain (period : Nat) :
-      Effect R c t { c with reposted := fun p => if p = period then c.block else c.reposted p }
+      Effect R c t { c with reposted := fun p => if p = period then c.now.block else c.reposted p }
   /-- One more bond. -/
   | bond : Effect R c t { c with bonds := c.nextBond :: c.bonds, nextBond := c.nextBond + 1 }
   /-- A new claim, or a longer one. -/
   | put (k : Claim Root) (h_bond : k.bond ∈ c.bonds) (h_marker : c.marker ≤ k.period)
-      (h_batch : c.hasBatch k.period = true) (h_closed : periodCloses k.period ≤ c.block)
-      (h_time : ∀ b, k.since = some b → b + standBlocks ≤ exitOpens k.period)
+      (h_batch : c.hasBatch k.period = true) (h_closed : periodCloses k.period ≤ c.now.block)
+      (h_open : c.now.block < exitOpens k.period) (h_since : ∀ m, k.since = some m → m = c.now)
       (h_rivals : k.rivals = [])
       (h_old : ∀ k₀, c.claimOf k.bond k.period = some k₀ → k₀.since = none) :
       Effect R c t (c.putClaim k)
@@ -236,16 +236,18 @@ inductive Effect (R : Refuter Root) (c : ClaimChain Root) (t : Transaction Root)
   /-- A period settled by a claim. -/
   | settleClaim (k : Claim Root) (root : Root) (h_open : c.closed = none)
       (h_t : t = .settle (some k.bond)) (h_k : c.claimOf k.bond c.marker = some k)
-      (h_can : c.canSettle c.block k = true) (h_root : c.endRoot k = some root) :
-      Effect R c t { c with settled := c.settled ++ [⟨root, c.block, k.elements⟩] }
+      (h_can : c.canSettle k = true) (h_root : c.endRoot k = some root) :
+      Effect R c t { c with settled := c.settled ++ [⟨root, c.now, k.elements⟩] }
   /-- An empty period settled. -/
-  | settleEmpty (root : Root) (h_closed : periodCloses c.marker ≤ c.block)
+  | settleEmpty (root : Root) (h_closed : periodCloses c.marker ≤ c.now.block)
       (h_empty : c.hasBatch c.marker = false) (h_root : c.rootBefore c.marker = some root) :
-      Effect R c t { c with settled := c.settled ++ [⟨root, c.block, []⟩] }
+      Effect R c t { c with settled := c.settled ++ [⟨root, c.now, []⟩] }
+  /-- Notice given. -/
+  | notice (h_batch : c.hasBatch c.marker = true) (h_block : exitOpens c.marker ≤ c.now.block) :
+      Effect R c t { c with notice := some (c.marker, c.now) }
   /-- The chain closed. -/
-  | close (h_batch : c.hasBatch c.marker = true)
-      (h_time : exitOpens c.marker + noticeBlocks ≤ c.block) :
-      Effect R c t { c with closed := some c.block }
+  | close (m : Moment) (h_notice : c.notice = some (c.marker, m))
+      (h_time : m + noticeBlocks ≤ c.now) : Effect R c t { c with closed := some c.now }
 
 omit [DecidableEq Root] in
 /-- A claim found for a bond and a period is one of the claims, theirs. -/
@@ -273,29 +275,28 @@ theorem act_effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
   case claim b p start elements last =>
     obtain ⟨⟨_, h_c⟩, h⟩ := guard_bind_eq_some.mp h
     obtain ⟨h_b, h_m, h_h, h_cl, _, h_end⟩ := of_decide_eq_true h_c
-    have h_since {n : Nat} (h_end : c.block + standBlocks ≤ n) (b : Nat)
-        (h : (if last then some c.block else none) = some b) : b + standBlocks ≤ n := by
+    have h_since (m : Moment) (h : (if last then some c.now else none) = some m) : m = c.now := by
       split at h <;> cases h
-      exact h_end
+      rfl
     cases h_o : c.claimOf b p with
     | none =>
       simp only [h_o] at h
       obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
       cases h
-      exact .put _ h_b h_m h_h h_cl (h_since h_end) rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
+      exact .put _ h_b h_m h_h h_cl h_end h_since rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
     | some k =>
       simp only [h_o] at h
       obtain ⟨⟨h_s, _⟩, h⟩ := guard_bind_eq_some.mp h
       obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
       cases h
-      exact .put _ h_b h_m h_h h_cl (h_since h_end) rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀; exact h_s
+      exact .put _ h_b h_m h_h h_cl h_end h_since rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀; exact h_s
   case join b p start other =>
     obtain ⟨⟨_, h_c, h_o⟩, h⟩ := guard_bind_eq_some.mp h
     obtain ⟨h_b, h_m, h_h, h_cl, _, h_end⟩ := of_decide_eq_true h_c
     obtain ⟨k, _, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨_, h⟩ := guard_bind_eq_some.mp h
     cases h
-    exact .put _ h_b h_m h_h h_cl (fun _ h => Option.some.inj h ▸ h_end) rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
+    exact .put _ h_b h_m h_h h_cl h_end (fun _ h => (Option.some.inj h).symm) rfl fun k₀ h₀ => by rw [h_o] at h₀; cases h₀
   case refute b s =>
     obtain ⟨k, h_k, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨⟨h₁, h₂, h₃, h₄⟩, h⟩ := guard_bind_eq_some.mp h
@@ -338,10 +339,16 @@ theorem act_effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
     obtain ⟨⟨_, h₁⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
     exact .burn b (.released rfl h₁)
-  case close =>
-    obtain ⟨⟨_, h₁, h₂⟩, h⟩ := guard_bind_eq_some.mp h
+  case giveNotice =>
+    obtain ⟨⟨_, h₁, h₂, _⟩, h⟩ := guard_bind_eq_some.mp h
     cases h
-    exact .close h₁ h₂
+    exact .notice h₁ h₂
+  case close =>
+    obtain ⟨⟨_, h₁⟩, h⟩ := guard_bind_eq_some.mp h
+    cases h
+    obtain ⟨⟨p, m⟩, h_n, h₁⟩ := (Option.any_eq_true _ _).mp h₁
+    obtain ⟨rfl, h₂⟩ := of_decide_eq_true h₁
+    exact .close m h_n h₂
 
 /-! ## What always holds -/
 
@@ -352,7 +359,7 @@ structure Inv (c : ClaimChain Root) : Prop where
   /-- A claim has a live bond. -/
   bonded : ∀ k ∈ c.claims, k.bond ∈ c.bonds
   /-- A claimed period is closed and has a batch. -/
-  over : ∀ k ∈ c.claims, periodCloses k.period ≤ c.block ∧ c.hasBatch k.period = true
+  over : ∀ k ∈ c.claims, periodCloses k.period ≤ c.now.block ∧ c.hasBatch k.period = true
   /-- Bonds are numbered in order. -/
   fresh : ∀ b ∈ c.bonds, b < c.nextBond
   /-- Batches lie within reach of the marker. -/
@@ -368,9 +375,9 @@ structure Later (c c' : ClaimChain Root) : Prop where
   /-- Both start from one root. -/
   genesis : c'.genesis = c.genesis
   /-- Time does not go back. -/
-  block : c.block ≤ c'.block
+  now : c.now ≤ c'.now
   /-- A closed turn takes nothing more. -/
-  slots : ∀ turn, turnCloses turn ≤ c.block → c'.slots turn = c.slots turn
+  slots : ∀ turn, turnCloses turn ≤ c.now.block → c'.slots turn = c.slots turn
 
 omit [DecidableEq Root] in
 /-- Every turn of a closed period is closed. -/
@@ -387,28 +394,28 @@ variable {c c' c'' : ClaimChain Root}
 omit [DecidableEq Root]
 
 /-- Nothing has happened. -/
-theorem refl (c : ClaimChain Root) : Later c c := ⟨rfl, Nat.le_refl _, fun _ _ => rfl⟩
+theorem refl (c : ClaimChain Root) : Later c c := ⟨rfl, Moment.le_refl _, fun _ _ => rfl⟩
 
 /-- One after the other. -/
 theorem trans (h : Later c c') (h' : Later c' c'') : Later c c'' where
   genesis := h'.genesis.trans h.genesis
-  block := Nat.le_trans h.block h'.block
-  slots turn ht := (h'.slots turn (Nat.le_trans ht h.block)).trans (h.slots turn ht)
+  now := Moment.le_trans h.now h'.now
+  slots turn ht := (h'.slots turn (Nat.le_trans ht h.now.1)).trans (h.slots turn ht)
 
 /-- The segments of a closed period stay. -/
 theorem segments (h : Later c c') {p t : Nat} (h_t : t < periodTurns)
-    (h_p : periodCloses p ≤ c.block) : c'.segments p t = c.segments p t := by
+    (h_p : periodCloses p ≤ c.now.block) : c'.segments p t = c.segments p t := by
   unfold ClaimChain.segments; rw [h.slots _ (turnCloses_le h_t h_p)]
 
 /-- Whether a segment is one of a closed period stays. -/
-theorem isSegment (h : Later c c') {s : SegmentId} (h_p : periodCloses s.period ≤ c.block) :
+theorem isSegment (h : Later c c') {s : SegmentId} (h_p : periodCloses s.period ≤ c.now.block) :
     c'.isSegment s = c.isSegment s := by
   rw [Bool.eq_iff_iff, isSegment_iff, isSegment_iff]
   refine and_congr_right fun h_t => ?_
   rw [h.segments h_t h_p]
 
 /-- Whether a closed period has a batch stays. -/
-theorem hasBatch (h : Later c c') {p : Nat} (h_p : periodCloses p ≤ c.block) :
+theorem hasBatch (h : Later c c') {p : Nat} (h_p : periodCloses p ≤ c.now.block) :
     c'.hasBatch p = c.hasBatch p := by
   rw [Bool.eq_iff_iff]
   simp only [ClaimChain.hasBatch, List.any_eq_true, List.mem_range]
@@ -418,7 +425,7 @@ theorem hasBatch (h : Later c c') {p : Nat} (h_p : periodCloses p ≤ c.block) :
 /-- What a claim says of the root before a segment of a closed period
     stays. -/
 theorem before (h : Later c c') (k : Claim Root) {s : SegmentId}
-    (h_p : periodCloses k.period ≤ c.block) (h_t : s.turn < periodTurns) :
+    (h_p : periodCloses k.period ≤ c.now.block) (h_t : s.turn < periodTurns) :
     c'.before k s = c.before k s := by
   obtain ⟨p, t, j⟩ := s
   match j, t with
@@ -430,7 +437,7 @@ theorem before (h : Later c c') (k : Claim Root) {s : SegmentId}
     rw [h.segments (Nat.lt_of_succ_lt h_t) h_p]
 
 /-- So does the end root of its claims. -/
-theorem endRoot (h : Later c c') {k : Claim Root} (h_p : periodCloses k.period ≤ c.block) :
+theorem endRoot (h : Later c c') {k : Claim Root} (h_p : periodCloses k.period ≤ c.now.block) :
     c'.endRoot k = c.endRoot k := by
   unfold ClaimChain.endRoot turnEnd
   rw [h.segments (by decide) h_p]
@@ -442,9 +449,9 @@ theorem Effect.later {R : Refuter Root} {c c' : ClaimChain Root} {t : Transactio
     (h : Effect R c t c') : Later c c' := by
   cases h with
   | record turn n h h_ring =>
-    refine ⟨rfl, Nat.le_refl _, fun turn' h' => ite_eq_right fun h_eq => ?_⟩
+    refine ⟨rfl, Moment.le_refl _, fun turn' h' => ite_eq_right fun h_eq => ?_⟩
     subst h_eq; omega
-  | _ => exact ⟨rfl, Nat.le_refl _, fun _ _ => rfl⟩
+  | _ => exact ⟨rfl, Moment.le_refl _, fun _ _ => rfl⟩
 
 omit [DecidableEq Root] in
 /-- A claim is found under its bond and period. -/
@@ -474,11 +481,11 @@ theorem Inv.init (g : Root) : (init g).Inv := by
 
 omit [DecidableEq Root] in
 /-- Waiting changes nothing. -/
-theorem Inv.wait {c : ClaimChain Root} (h : c.Inv) {b : Nat} (h_b : c.block ≤ b) :
-    ({ c with block := b } : ClaimChain Root).Inv where
+theorem Inv.wait {c : ClaimChain Root} (h : c.Inv) {now : Moment} (h_b : c.now ≤ now) :
+    ({ c with now } : ClaimChain Root).Inv where
   unique := h.unique
   bonded := h.bonded
-  over k hk := ⟨Nat.le_trans (h.over k hk).1 h_b, (h.over k hk).2⟩
+  over k hk := ⟨Nat.le_trans (h.over k hk).1 h_b.1, (h.over k hk).2⟩
   fresh := h.fresh
   ring := h.ring
   rivals := h.rivals
@@ -497,8 +504,8 @@ theorem Inv.near {c : ClaimChain Root} (h : c.Inv) {p : Nat} (h_p : c.hasBatch p
 theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction Root}
     (h : c.Inv) (e : Effect R c t c') : c'.Inv := by
   have h_later := e.later
-  have h_over : ∀ k ∈ c.claims, periodCloses k.period ≤ c'.block ∧ c'.hasBatch k.period = true :=
-    fun k hk => ⟨Nat.le_trans (h.over k hk).1 h_later.block,
+  have h_over : ∀ k ∈ c.claims, periodCloses k.period ≤ c'.now.block ∧ c'.hasBatch k.period = true :=
+    fun k hk => ⟨Nat.le_trans (h.over k hk).1 h_later.now.1,
       by rw [h_later.hasBatch (h.over k hk).1]; exact (h.over k hk).2⟩
   cases e with
   | record turn n h_open h_ring =>
@@ -523,7 +530,7 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
       rcases List.mem_cons.mp hb with rfl | hb
       · exact absurd h_lt (Nat.lt_irrefl _)
       · exact hb
-  | put k h_bond h_marker h_batch h_closed h_time h_rivals h_old =>
+  | put k h_bond h_marker h_batch h_closed h_open h_since h_rivals h_old =>
     refine ⟨?_, ?_, ?_, h.fresh, h.ring, ?_⟩
     · intro a ha b hb h₁ h₂
       rcases mem_putClaim.mp ha with rfl | ⟨ha, hna⟩ <;> rcases mem_putClaim.mp hb with rfl | ⟨hb, hnb⟩
@@ -618,29 +625,29 @@ theorem Inv.effect {R : Refuter Root} {c c' : ClaimChain Root} {t : Transaction 
       · refine ⟨(h.rivals k hk r hr).1, fun hb hm => (h.rivals k hk r hr).2 hb ?_⟩
         simp only [marker, List.length_append, List.length_singleton] at *
         omega
-  | close _ _ => exact ⟨h.unique, h.bonded, h_over, h.fresh, h.ring, h.rivals⟩
+  | notice | close => exact ⟨h.unique, h.bonded, h_over, h.fresh, h.ring, h.rivals⟩
 
 /-! ## A run -/
 
 /-- An accepted transaction leads to a later chain, on which the invariant
     holds. -/
-theorem step_inv {R : Refuter Root} {c c' : ClaimChain Root} {b : Nat} {t : Transaction Root}
-    (h : c.Inv) (h_step : c.step R b t = some c') :
-    c.block ≤ b ∧ Effect R { c with block := b } t c' ∧ Later c c' ∧ c'.Inv := by
+theorem step_inv {R : Refuter Root} {c c' : ClaimChain Root} {now : Moment}
+    {t : Transaction Root} (h : c.Inv) (h_step : c.step R now t = some c') :
+    c.now ≤ now ∧ Effect R { c with now } t c' ∧ Later c c' ∧ c'.Inv := by
   unfold step at h_step
   split at h_step
   · next h_b =>
     have e := act_effect h_step
-    have h_wait : Later c { c with block := b } := ⟨rfl, h_b, fun _ _ => rfl⟩
+    have h_wait : Later c { c with now } := ⟨rfl, h_b, fun _ _ => rfl⟩
     exact ⟨h_b, e, h_wait.trans e.later, (h.wait h_b).effect e⟩
   · cases h_step
 
 /-- The chain after one transaction, taken or refused. -/
-def next (R : Refuter Root) (c : ClaimChain Root) (t : Nat × Transaction Root) : ClaimChain Root :=
+def next (R : Refuter Root) (c : ClaimChain Root) (t : Moment × Transaction Root) : ClaimChain Root :=
   (c.step R t.1 t.2).getD c
 
 /-- One transaction, taken or refused. -/
-theorem next_inv (R : Refuter Root) {c : ClaimChain Root} (t : Nat × Transaction Root)
+theorem next_inv (R : Refuter Root) {c : ClaimChain Root} (t : Moment × Transaction Root)
     (h : c.Inv) : Later c (c.next R t) ∧ (c.next R t).Inv := by
   unfold next
   cases h_step : c.step R t.1 t.2 with
@@ -648,7 +655,7 @@ theorem next_inv (R : Refuter Root) {c : ClaimChain Root} (t : Nat × Transactio
   | some c' => exact ⟨(step_inv h h_step).2.2.1, (step_inv h h_step).2.2.2⟩
 
 /-- A run leads to a later chain, on which the invariant holds. -/
-theorem run_inv (R : Refuter Root) (ts : List (Nat × Transaction Root)) :
+theorem run_inv (R : Refuter Root) (ts : List (Moment × Transaction Root)) :
     ∀ {c : ClaimChain Root}, c.Inv → Later c (c.run R ts) ∧ (c.run R ts).Inv := by
   induction ts with
   | nil => exact fun h => ⟨.refl _, h⟩
@@ -671,7 +678,7 @@ instance decidableSegments (c : ClaimChain Root) (period : Nat) (P : SegmentId �
 /-- **Somebody watches.**  At every transaction of the run, a claim that
     could settle the period at the marker and has stood its time cannot be
     refuted anywhere: whoever watches did it before. -/
-def Watched (R : Refuter Root) : ClaimChain Root → List (Nat × Transaction Root) → Prop
+def Watched (R : Refuter Root) : ClaimChain Root → List (Moment × Transaction Root) → Prop
   | _, [] => True
   | c, t :: ts =>
     (∀ k ∈ c.claims, k.period = c.marker → some k.start = c.rootBefore c.marker →
@@ -681,7 +688,7 @@ def Watched (R : Refuter Root) : ClaimChain Root → List (Nat × Transaction Ro
 
 /-- A run is watched or not, and it can be checked. -/
 instance decidableWatched (R : Refuter Root) :
-    (c : ClaimChain Root) → (ts : List (Nat × Transaction Root)) → Decidable (Watched R c ts)
+    (c : ClaimChain Root) → (ts : List (Moment × Transaction Root)) → Decidable (Watched R c ts)
   | _, [] => .isTrue trivial
   | c, t :: ts =>
     have := decidableWatched R (c.next R t) ts
@@ -690,7 +697,7 @@ instance decidableWatched (R : Refuter Root) :
 /-- What is settled is true, seen from a later chain `f`. -/
 structure Truthful (L : Ledger Root) (c f : ClaimChain Root) : Prop where
   /-- A settled period is closed and its root is the true one. -/
-  roots : ∀ p x, c.settled[p]? = some x → periodCloses p ≤ c.block ∧ x.root = L.rootAt f (p + 1)
+  roots : ∀ p x, c.settled[p]? = some x → periodCloses p ≤ c.now.block ∧ x.root = L.rootAt f (p + 1)
   /-- So is every root of the claim it settled by. -/
   elements : ∀ (s : SegmentId) (x : Settled Root), c.settled[s.period]? = some x →
     f.hasBatch s.period = true → f.isSegment s = true →
@@ -712,11 +719,11 @@ theorem Truthful.effect {R : Refuter Root} {L : Ledger Root} {f c c' : ClaimChai
     {t : Transaction Root} (h : c.Truthful L f) (h_inv : c.Inv) (h_later : Later c f)
     (h_R : R.Decides L f) (h_idle : L.Idle f)
     (h_watch : ∀ k ∈ c.claims, k.period = c.marker → some k.start = c.rootBefore c.marker →
-      k.since.any (· + standBlocks ≤ c.block) = true → ∀ s : SegmentId, s.period = k.period →
+      k.since.any (· + standBlocks ≤ c.now) = true → ∀ s : SegmentId, s.period = k.period →
         c.isSegment s = true → R.refuted s (c.before k s) (k.element s.place) = false)
     (e : Effect R c t c') : c'.Truthful L f := by
   -- One more settled period.
-  have more (x : Settled Root) (h_closed : periodCloses c.marker ≤ c.block)
+  have more (x : Settled Root) (h_closed : periodCloses c.marker ≤ c.now.block)
       (h_root : x.root = L.rootAt f (c.marker + 1))
       (h_el : ∀ s : SegmentId, s.period = c.marker → f.hasBatch s.period = true →
         f.isSegment s = true → x.elements[s.place]?.join = some (L.after s (L.before f s))) :
@@ -762,7 +769,7 @@ theorem Truthful.effect {R : Refuter Root} {L : Ledger Root} {f c c' : ClaimChai
 
 /-- Along a watched run everything settled is true. -/
 theorem run_truthful {R : Refuter Root} {L : Ledger Root} {f : ClaimChain Root}
-    (h_R : R.Decides L f) (h_idle : L.Idle f) (ts : List (Nat × Transaction Root)) :
+    (h_R : R.Decides L f) (h_idle : L.Idle f) (ts : List (Moment × Transaction Root)) :
     ∀ {c : ClaimChain Root}, c.Inv → c.Truthful L f → Later (c.run R ts) f → Watched R c ts →
       (c.run R ts).Truthful L f := by
   induction ts with
@@ -778,9 +785,9 @@ theorem run_truthful {R : Refuter Root} {L : Ledger Root} {f : ClaimChain Root}
     | some c' =>
       rw [h_step] at h_f
       obtain ⟨h_b, e, -, -⟩ := step_inv h_inv h_step
-      refine Truthful.effect (c := { c with block := t.1 }) ⟨?_, h.elements⟩ (h_inv.wait h_b)
+      refine Truthful.effect (c := { c with now := t.1 }) ⟨?_, h.elements⟩ (h_inv.wait h_b)
         (e.later.trans h_f) h_R h_idle h_watch.1 e
-      exact fun p x h_x => ⟨Nat.le_trans (h.roots p x h_x).1 h_b, (h.roots p x h_x).2⟩
+      exact fun p x h_x => ⟨Nat.le_trans (h.roots p x h_x).1 h_b.1, (h.roots p x h_x).2⟩
 
 omit [DecidableEq Root] in
 /-- Nothing is settled at first. -/
@@ -796,7 +803,7 @@ theorem Truthful.init (L : Ledger Root) (f : ClaimChain Root) (g : Root) :
     false claim has stood its seven days. -/
 @[headline "RF" "Every settled root is true"]
 theorem settled_root_true (R : Refuter Root) (L : Ledger Root) (genesis : Root)
-    (ts : List (Nat × Transaction Root)) (h_R : R.Decides L ((init genesis).run R ts))
+    (ts : List (Moment × Transaction Root)) (h_R : R.Decides L ((init genesis).run R ts))
     (h_idle : L.Idle ((init genesis).run R ts)) (h_watch : Watched R (init genesis) ts) :
     ∀ p x, ((init genesis).run R ts).settled[p]? = some x →
       x.root = L.rootAt ((init genesis).run R ts) (p + 1) :=
@@ -813,7 +820,7 @@ def BondTrue (L : Ledger Root) (c f : ClaimChain Root) (bond : Nat) : Prop :=
 
 /-- They are, all along a run. -/
 def Honest (R : Refuter Root) (L : Ledger Root) (f : ClaimChain Root) (bond : Nat) :
-    ClaimChain Root → List (Nat × Transaction Root) → Prop
+    ClaimChain Root → List (Moment × Transaction Root) → Prop
   | c, [] => c.BondTrue L f bond
   | c, t :: ts => c.BondTrue L f bond ∧ Honest R L f bond (c.next R t) ts
 
@@ -826,7 +833,7 @@ instance decidableIsTrue (L : Ledger Root) (c : ClaimChain Root) (k : Claim Root
 
 /-- So can the claims of a bond, all along a run. -/
 instance decidableHonest (R : Refuter Root) (L : Ledger Root) (f : ClaimChain Root) (bond : Nat) :
-    (c : ClaimChain Root) → (ts : List (Nat × Transaction Root)) →
+    (c : ClaimChain Root) → (ts : List (Moment × Transaction Root)) →
       Decidable (Honest R L f bond c ts)
   | c, [] => inferInstanceAs (Decidable (∀ k ∈ c.claims, _))
   | c, t :: ts =>
@@ -837,7 +844,7 @@ omit [DecidableEq Root] in
 /-- A claim's roots, as L1 reads them at a segment of a closed period, are the
     true ones. -/
 private theorem read_true {L : Ledger Root} {c f : ClaimChain Root} {k : Claim Root}
-    (h_later : Later c f) (h_closed : periodCloses k.period ≤ c.block) (h : k.IsTrue L f)
+    (h_later : Later c f) (h_closed : periodCloses k.period ≤ c.now.block) (h : k.IsTrue L f)
     {s : SegmentId} (h_p : s.period = k.period) (h_s : c.isSegment s = true) :
     f.isSegment s = true ∧ c.before k s = some (L.before f s) ∧
       k.element s.place = some (L.after s (L.before f s)) := by
@@ -885,7 +892,7 @@ private theorem safe_effect {R : Refuter Root} {L : Ledger Root} {c c' f : Claim
   cases e with
   | bond =>
     exact ⟨List.mem_cons_of_mem _ h_live, Nat.le_refl _, fun k hk _ _ _ => ⟨k.rivals, hk⟩⟩
-  | put k h_bond h_marker h_batch h_closed h_time h_rivals h_old =>
+  | put k h_bond h_marker h_batch h_closed h_open h_since h_rivals h_old =>
     refine ⟨h_live, Nat.le_refl _, fun x hx h_b h_since h_x => ?_⟩
     refine ⟨x.rivals, mem_putClaim.mpr (.inr ⟨hx, fun ⟨h₁, h₂⟩ => ?_⟩)⟩
     have h_near := h_inv.near h_batch
@@ -913,7 +920,7 @@ private theorem safe_effect {R : Refuter Root} {L : Ledger Root} {c c' f : Claim
 
 /-- The same along a run. -/
 private theorem safe_run {R : Refuter Root} {L : Ledger Root} {f : ClaimChain Root} {bond : Nat}
-    (h_R : R.Decides L f) (h_idle : L.Idle f) (ts : List (Nat × Transaction Root)) :
+    (h_R : R.Decides L f) (h_idle : L.Idle f) (ts : List (Moment × Transaction Root)) :
     ∀ {c : ClaimChain Root}, c.Inv → c.Truthful L f → Later (c.run R ts) f → Watched R c ts →
       Honest R L f bond c ts → (∀ b, (b, .release bond) ∉ ts) → bond ∈ c.bonds →
       bond ∈ (c.run R ts).bonds ∧ c.marker ≤ (c.run R ts).marker ∧
@@ -936,9 +943,9 @@ private theorem safe_run {R : Refuter Root} {L : Ledger Root} {f : ClaimChain Ro
       | some c' =>
         rw [h_step] at h_f
         obtain ⟨h_b, e, -, -⟩ := step_inv h_inv h_step
-        refine safe_effect (c := { c with block := t.1 }) h_R (e.later.trans h_f) (h_inv.wait h_b)
+        refine safe_effect (c := { c with now := t.1 }) h_R (e.later.trans h_f) (h_inv.wait h_b)
           ⟨fun p x h_x => ?_, h.elements⟩ h_honest.1 (fun h_t => ?_) h_live e
-        · exact ⟨Nat.le_trans (h.roots p x h_x).1 h_b, (h.roots p x h_x).2⟩
+        · exact ⟨Nat.le_trans (h.roots p x h_x).1 h_b.1, (h.roots p x h_x).2⟩
         · exact h_kept t.1 (h_t ▸ List.mem_cons_self)
     obtain ⟨h₂, h₃, h₄⟩ := ih h₁.2 h_truthful h_later h_watch.2 h_honest.2
       (fun b hb => h_kept b (List.mem_cons_of_mem _ hb)) h_one.1
@@ -950,11 +957,11 @@ private theorem safe_run {R : Refuter Root} {L : Ledger Root} {f : ClaimChain Ro
 omit [DecidableEq Root] in
 /-- A run and then another are one run. -/
 theorem run_append [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root)
-    (ts us : List (Nat × Transaction Root)) : c.run R (ts ++ us) = (c.run R ts).run R us :=
+    (ts us : List (Moment × Transaction Root)) : c.run R (ts ++ us) = (c.run R ts).run R us :=
   List.foldl_append
 
 /-- A watched run is watched to its end. -/
-private theorem watched_append {R : Refuter Root} (ts us : List (Nat × Transaction Root)) :
+private theorem watched_append {R : Refuter Root} (ts us : List (Moment × Transaction Root)) :
     ∀ {c : ClaimChain Root}, Watched R c (ts ++ us) → Watched R c ts ∧ Watched R (c.run R ts) us := by
   induction ts with
   | nil => exact fun h => ⟨trivial, h⟩
@@ -966,13 +973,13 @@ private theorem watched_append {R : Refuter Root} (ts us : List (Nat × Transact
     claim is the list of rivals shown against it. -/
 @[headline "RF" "An honest claimant loses nothing"]
 theorem honest_bond_safe (R : Refuter Root) (L : Ledger Root) (genesis : Root)
-    (ts us : List (Nat × Transaction Root)) (bond : Nat)
+    (ts us : List (Moment × Transaction Root)) (bond : Nat)
     (h_R : R.Decides L ((init genesis).run R (ts ++ us)))
     (h_idle : L.Idle ((init genesis).run R (ts ++ us)))
     (h_watch : Watched R (init genesis) (ts ++ us))
     (h_live : bond ∈ ((init genesis).run R ts).bonds)
     (h_honest : Honest R L ((init genesis).run R (ts ++ us)) bond ((init genesis).run R ts) us)
-    (h_kept : ∀ block, (block, .release bond) ∉ us) :
+    (h_kept : ∀ now, (now, .release bond) ∉ us) :
     bond ∈ ((init genesis).run R (ts ++ us)).bonds ∧
       ∀ k ∈ ((init genesis).run R ts).claims, k.bond = bond → k.since.isSome = true →
         ((init genesis).run R (ts ++ us)).marker ≤ k.period →
@@ -998,15 +1005,15 @@ private theorem bind_guard {p : Prop} [Decidable p] {β : Type} {f : Unit → Op
 theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : ClaimChain Root}
     (h_inv : c.Inv) (h_truthful : c.Truthful L f) (h_later : Later c f) (h_R : R.Decides L f)
     (h_open : c.closed = none) {k : Claim Root} (h_k : k ∈ c.claims) (h_next : k.period = c.marker)
-    (h_true : k.IsTrue L f) {block : Nat} (h_block : c.block ≤ block)
-    (h_time : k.since.any (· + standBlocks ≤ block) = true) :
-    (∃ c', c.step R block (.settle (some k.bond)) = some c' ∧
-      c'.settled = c.settled ++ [⟨L.rootAt f (k.period + 1), block, k.elements⟩]) ∨
+    (h_true : k.IsTrue L f) {now : Moment} (h_now : c.now ≤ now)
+    (h_time : k.since.any (· + standBlocks ≤ now) = true) :
+    (∃ c', c.step R now (.settle (some k.bond)) = some c' ∧
+      c'.settled = c.settled ++ [⟨L.rootAt f (k.period + 1), now, k.elements⟩]) ∨
     ∃ r ∈ k.rivals, r ∈ c.bonds ∧ ∃ s c', s.period = c.marker ∧
-      c.step R block (.refute r s) = some c' ∧ r ∉ c'.bonds := by
+      c.step R now (.refute r s) = some c' ∧ r ∉ c'.bonds := by
   by_cases h_rivals : ∀ r ∈ k.rivals, r ∉ c.bonds
-  · refine .inl ⟨{ c with block, settled := c.settled ++
-      [⟨L.rootAt f (k.period + 1), block, k.elements⟩] }, ?_, rfl⟩
+  · refine .inl ⟨{ c with now, settled := c.settled ++
+      [⟨L.rootAt f (k.period + 1), now, k.elements⟩] }, ?_, rfl⟩
     have h_root : c.rootBefore c.marker = some k.start := by
       have : ∃ r, c.rootBefore c.marker = some r := by
         unfold marker
@@ -1018,7 +1025,7 @@ theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : Claim
       rw [h_r, h_truthful.rootBefore h_later.genesis h_r, h_true.start, h_next]
     have h_end := h_true.endRoot
     rw [h_later.endRoot (h_inv.over k h_k).1] at h_end
-    have h_can : ({ c with block } : ClaimChain Root).canSettle block k = true := by
+    have h_can : ({ c with now } : ClaimChain Root).canSettle k = true := by
       unfold canSettle
       have h₁ : decide (k.period = c.marker ∧ some k.start = c.rootBefore c.marker) = true :=
         decide_eq_true ⟨h_next, h_root.symm⟩
@@ -1029,7 +1036,7 @@ theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : Claim
         ⟨Bool.and_eq_true_iff.mpr ⟨h₁, h_time⟩, h₂⟩, h₃⟩
     have h_find : c.claimOf k.bond c.marker = some k := h_next ▸ h_inv.claimOf h_k
     unfold step
-    rw [ite_eq_left h_block]
+    rw [ite_eq_left h_now]
     simp only [act]
     rw [bind_guard h_open]
     refine Option.bind_eq_some_iff.mpr ⟨k, h_find, ?_⟩
@@ -1052,11 +1059,11 @@ theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : Claim
       refine isTrue_of_not_refuted h_R (h_start.trans (h_p ▸ h_true.start)) fun s h₁ h₂ => ?_
       rw [h_later.before k' h_closed (isSegment_iff.mp h₂).1]
       exact Bool.eq_false_iff.mpr fun h₃ => h_none ⟨s, h₁, (seg h₁).symm.trans h₂, h₃⟩
-    refine ⟨s', ({ c with block } : ClaimChain Root).burn r, h_p'.trans (h_p.trans h_next), ?_,
+    refine ⟨s', ({ c with now } : ClaimChain Root).burn r, h_p'.trans (h_p.trans h_next), ?_,
       by simp [burn]⟩
     have h_find : c.claimOf r s'.period = some k' := by rw [h_p', ← h_b]; exact h_inv.claimOf h_k'
     unfold step
-    rw [ite_eq_left h_block]
+    rw [ite_eq_left h_now]
     simp only [act]
     refine Option.bind_eq_some_iff.mpr ⟨k', h_find, ?_⟩
     rw [bind_guard ⟨h_since, Nat.le_of_eq (h_p'.trans (h_p.trans h_next)).symm, h_seg', h_ref⟩]
@@ -1069,23 +1076,23 @@ theorem Inv.settles_or_refutes {R : Refuter Root} {L : Ledger Root} {c f : Claim
     never comes back, so it settles when the last of them is gone. -/
 @[headline "RF" "A true claim settles"]
 theorem true_claim_settles (R : Refuter Root) (L : Ledger Root) (genesis : Root)
-    (ts : List (Nat × Transaction Root)) (h_R : R.Decides L ((init genesis).run R ts))
+    (ts : List (Moment × Transaction Root)) (h_R : R.Decides L ((init genesis).run R ts))
     (h_idle : L.Idle ((init genesis).run R ts)) (h_watch : Watched R (init genesis) ts)
     (h_open : ((init genesis).run R ts).closed = none) (k : Claim Root)
     (h_k : k ∈ ((init genesis).run R ts).claims)
     (h_next : k.period = ((init genesis).run R ts).marker)
-    (h_true : k.IsTrue L ((init genesis).run R ts)) (block : Nat)
-    (h_block : ((init genesis).run R ts).block ≤ block)
-    (h_time : k.since.any (· + standBlocks ≤ block) = true) :
-    (∃ c, ((init genesis).run R ts).step R block (.settle (some k.bond)) = some c ∧
+    (h_true : k.IsTrue L ((init genesis).run R ts)) (now : Moment)
+    (h_now : ((init genesis).run R ts).now ≤ now)
+    (h_time : k.since.any (· + standBlocks ≤ now) = true) :
+    (∃ c, ((init genesis).run R ts).step R now (.settle (some k.bond)) = some c ∧
       c.settled = ((init genesis).run R ts).settled ++
-        [⟨L.rootAt ((init genesis).run R ts) (k.period + 1), block, k.elements⟩]) ∨
+        [⟨L.rootAt ((init genesis).run R ts) (k.period + 1), now, k.elements⟩]) ∨
     ∃ r ∈ k.rivals, r ∈ ((init genesis).run R ts).bonds ∧ ∃ s c,
-      ((init genesis).run R ts).step R block (.refute r s) = some c ∧ r ∉ c.bonds :=
+      ((init genesis).run R ts).step R now (.refute r s) = some c ∧ r ∉ c.bonds :=
   have h_inv := (run_inv R ts (.init genesis)).2
   (h_inv.settles_or_refutes
     (run_truthful h_R h_idle ts (.init genesis) (.init L _ genesis) (.refl _) h_watch) (.refl _)
-    h_R h_open h_k h_next h_true h_block h_time).imp_right
+    h_R h_open h_k h_next h_true h_now h_time).imp_right
       fun ⟨r, h_r, h_live, s, c, _, h⟩ => ⟨r, h_r, h_live, s, c, h⟩
 
 end ClaimChain

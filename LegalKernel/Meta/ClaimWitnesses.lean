@@ -36,16 +36,19 @@ def countingLedger : ClaimChain.Ledger Nat := ⟨fun s r => if s = ⟨0, 0, 0⟩
 def countingRefuter : ClaimChain.Refuter Nat :=
   ⟨fun s pre post => post != pre.map (countingLedger.after s)⟩
 
+/-- On an L1 with a block every twelve seconds, a block is a moment. -/
+instance (block : Nat) : OfNat ClaimChain.Moment block := ⟨⟨block, 12 * block⟩⟩
+
 /-- A batch in the first turn; bond 0 claims the true roots of the first
     period and bond 1 false ones, which it shows against bond 0. -/
-def falseClaim : List (Nat × ClaimChain.Transaction Nat) :=
+def falseClaim : List (ClaimChain.Moment × ClaimChain.Transaction Nat) :=
   [ (0, .bond), (0, .bond), (1, .record 0 1 false),
     (1825, .claim 0 0 0 (List.replicate 60 (some 1)) true),
     (1826, .claim 1 0 0 (List.replicate 60 (some 7)) true),
     (1827, .showRival 0 1 ⟨0, 0, 0⟩) ]
 
 /-- Somebody refutes bond 1, and seven days later bond 0 settles. -/
-def itsRefutation : List (Nat × ClaimChain.Transaction Nat) :=
+def itsRefutation : List (ClaimChain.Moment × ClaimChain.Transaction Nat) :=
   [(1828, .refute 1 ⟨0, 0, 0⟩), (52225, .settle (some 0))]
 
 /-- The refuter decides, on any chain. -/

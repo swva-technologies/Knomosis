@@ -147,8 +147,7 @@ contract WatcherPayTest is ClaimTestBase, BlobFee {
     function test_a_closed_chain_pays_nothing() public {
         _record(1);
         _settled();
-        _goto(_closes(1) + 300_000);
-        chain.close();
+        _closeOver(1);
         _refuse(alice, first, KnomosisClaimChain.IsClosed.selector);
     }
 

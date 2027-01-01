@@ -36,8 +36,8 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @param  start  the root before the period.
     /// @param  blobs  the versioned hashes of the blobs that hold the roots.
     /// @param  oldest the block of the first blob.
-    /// @param  since  the block of the last one, from which the claim's time
-    ///                runs; 0 while blobs may still be added.
+    /// @param  since  the block of the last one, and `time` its time, from which
+    ///                the claim's time runs; 0 while blobs may still be added.
     struct Claim {
         uint256 bond;
         uint256 period;
@@ -45,6 +45,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         bytes32[] blobs;
         uint256 oldest;
         uint256 since;
+        uint256 time;
     }
 
     /// @notice A segment of a claim's period, by its turn in the period and its
@@ -65,7 +66,21 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     struct Settled {
         bytes32 root;
         bytes32 blobs;
-        uint256 inBlock;
+        uint64 inBlock;
+        uint64 time;
+    }
+
+    /// @dev That the chain is stuck at a period, and when this was said.
+    struct Notice {
+        uint128 period;
+        uint64 inBlock;
+        uint64 time;
+    }
+
+    /// @dev When the chain was closed.
+    struct Closed {
+        uint64 inBlock;
+        uint64 time;
     }
 
     /// @dev Who is paid for a period, and how much, in gwei
@@ -97,6 +112,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     event PeriodSettled(uint256 indexed period, bytes32 root);
     /// @notice The bond's owner was paid for its claim of the period, in gwei.
     event Collected(uint256 indexed bond, uint256 indexed period, uint256 amount);
+    /// @notice Unless the period settles, the chain can be closed eight days from
+    ///         now.
+    event NoticeGiven(uint256 indexed period);
     event ChainClosed();
 
     /// @notice The chain is closed for good.
@@ -160,8 +178,10 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @inheritdoc IKnomosisClaimChain
     uint256 public marker;
 
-    /// @notice One more than the block the chain was closed in, or 0.
-    uint256 public closed;
+    /// @notice The last notice that the chain is stuck.
+    Notice public notice;
+
+    Closed private _closed;
 
     /// @notice The number of the next bond.  No number is used twice, so a
     ///         burned bond stays dead.
@@ -190,7 +210,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     }
 
     modifier whileOpen() {
-        if (closed != 0) revert IsClosed();
+        if (_closed.time != 0) revert IsClosed();
         _;
     }
 
@@ -219,15 +239,14 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     function release(uint256 bond) external {
         Bond memory b = bonds[bond];
         if (b.owner != msg.sender) revert NotYourBond();
-        if (closed != 0) {
-            if (closed - 1 + ClaimClock.RELEASE_BLOCKS > _now()) revert BondNotFree();
+        Closed memory c = _closed;
+        if (c.time != 0) {
+            if (!_over(c.inBlock, c.time, ClaimClock.RELEASE_BLOCKS)) revert BondNotFree();
         } else if (b.claimed != 0) {
             uint256 period = b.claimed - 1;
-            if (
-                period >= marker
-                    || _settled[period % ClaimClock.RING_PERIODS].inBlock + ClaimClock.RELEASE_BLOCKS
-                        > _now()
-            ) revert BondNotFree();
+            if (period >= marker || !_settledADay(_settled[period % ClaimClock.RING_PERIODS])) {
+                revert BondNotFree();
+            }
         }
         delete bonds[bond];
         emit BondReleased(bond);
@@ -252,7 +271,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         bool last
     ) external whileOpen {
         _newClaim(bond, period, start, number, named);
-        _put(Claim(bond, period, start, _withBlobs(new bytes32[](0)), _now(), last ? _now() : 0));
+        _put(Claim(bond, period, start, _withBlobs(new bytes32[](0)), _now(), 0, 0), last);
     }
 
     /// @notice Add the blobs of this transaction to a claim that waits for
@@ -262,7 +281,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         _known(k);
         if (k.since != 0) revert NoSuchClaim();
         _young(k);
-        _put(Claim(k.bond, k.period, k.start, _withBlobs(k.blobs), k.oldest, last ? _now() : 0));
+        _put(Claim(k.bond, k.period, k.start, _withBlobs(k.blobs), k.oldest, 0, 0), last);
     }
 
     /// @notice Claim a period with the blobs of somebody else's claim.  The new
@@ -274,7 +293,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         _newClaim(bond, other.period, start, number, named);
         _complete(other);
         _young(other);
-        _put(Claim(bond, other.period, start, other.blobs, other.oldest, _now()));
+        _put(Claim(bond, other.period, start, other.blobs, other.oldest, 0, 0), true);
     }
 
     // -------------------------------------------------------------- Disputes
@@ -323,10 +342,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         _complete(k);
         _complete(rival);
         if (rival.period != k.period || rival.start != k.start) revert NothingShown();
-        if (
-            k.period < marker
-                || _now() + ClaimClock.CUTOFF_BLOCKS >= k.since + ClaimClock.STAND_BLOCKS
-        ) revert TooLate();
+        if (k.period < marker || _over(k.since, k.time, ClaimClock.RIVAL_BLOCKS)) revert TooLate();
         uint256 place = _place(k.period, s);
         if (_rootAfter(k.blobs, place, opening) == _rootAfter(rival.blobs, place, rivalOpening)) {
             revert NothingShown();
@@ -389,7 +405,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         clearRivals(k.bond, k.period, dead);
         if (
             k.period != marker || k.start != _rootBefore(k.period)
-                || k.since + ClaimClock.STAND_BLOCKS > _now()
+                || !_over(k.since, k.time, ClaimClock.STAND_BLOCKS)
                 || _rivals[k.bond][k.period].count != 0
         ) revert CannotSettle();
         uint256 turn = ClaimClock.PERIOD_TURNS - 1;
@@ -431,8 +447,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
             if (bonds[k.bond].owner != msg.sender) revert NotYourBond();
             Pay memory pay = _pay[k.period % ClaimClock.RING_PERIODS];
             if (
-                !_inTime(k) || pay.period != k.period
-                    || _record(k.period).inBlock + ClaimClock.RELEASE_BLOCKS > _now()
+                !_inTime(k) || pay.period != k.period || !_settledADay(_record(k.period))
             ) revert NotPaid();
             // Without its word the claim is not paid again.
             delete _claims[k.bond][k.period % ClaimClock.RING_PERIODS];
@@ -443,19 +458,40 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         INBOX.payFromPot(msg.sender, total);
     }
 
-    /// @notice Close the chain for good: a period with a batch is unsettled 31
-    ///         days after its end.  The time of its last claim was over a day
+    /// @notice Give notice that the chain is stuck: a period with a batch is
+    ///         unsettled 23 days after its end, and takes no claim any more.
+    function giveNotice() external whileOpen {
+        uint256 period = marker;
+        if (
+            (notice.time != 0 && notice.period == period) || _now() < ClaimClock.exitOpens(period)
+                || !INBOX.hasBatch(period)
+        ) revert CannotClose();
+        // Periods, blocks and seconds are far below 2^64.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        notice = Notice(uint128(period), uint64(_now()), uint64(block.timestamp));
+        emit NoticeGiven(period);
+    }
+
+    /// @notice Close the chain for good: the period is still unsettled eight days
+    ///         after the notice.  The time of its last claim was over a day
     ///         before that, so whatever could settle it has had that day.
     function close() external whileOpen {
+        Notice memory n = notice;
         if (
-            _now() < ClaimClock.exitOpens(marker) + ClaimClock.NOTICE_BLOCKS
-                || !INBOX.hasBatch(marker)
+            n.time == 0 || n.period != marker
+                || !_over(n.inBlock, n.time, ClaimClock.NOTICE_BLOCKS)
         ) revert CannotClose();
-        closed = _now() + 1;
+        // forge-lint: disable-next-line(unsafe-typecast)
+        _closed = Closed(uint64(_now()), uint64(block.timestamp));
         emit ChainClosed();
     }
 
     // ----------------------------------------------------------------- Views
+
+    /// @inheritdoc IKnomosisClaimChain
+    function closed() external view returns (uint256) {
+        return _closed.time;
+    }
 
     /// @inheritdoc IKnomosisClaimChain
     function confirmedStateRoot(uint256 period) external view returns (bytes32) {
@@ -470,10 +506,10 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @inheritdoc IKnomosisClaimChain
     function paused(uint256 turn) external view returns (bool) {
         uint256 opens = ClaimClock.turnOpens(turn);
-        if (opens <= ClaimClock.PAUSE_BLOCKS) return false;
-        // Periods settle in order, so the youngest of the old ones decides.
-        uint256 period = (opens - ClaimClock.PAUSE_BLOCKS - 1) / ClaimClock.PERIOD_BLOCKS;
-        return period >= marker || _settled[period % ClaimClock.RING_PERIODS].inBlock > opens;
+        uint256 next = marker;
+        if (opens <= ClaimClock.periodOpens(next) + ClaimClock.PAUSE_BLOCKS) return false;
+        uint256 last = next == 0 ? 0 : _settled[(next - 1) % ClaimClock.RING_PERIODS].inBlock;
+        return last + ClaimClock.QUIET_BLOCKS <= opens;
     }
 
     /// @notice How many of the rivals shown against a claim are not struck off.
@@ -491,6 +527,18 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
 
     function _now() private view returns (uint256) {
         return block.number - START;
+    }
+
+    /// @dev Is the window of so many blocks from a block and its time over, by
+    ///      both clocks?
+    function _over(uint256 inBlock, uint256 time, uint256 blocks) private view returns (bool) {
+        return inBlock + blocks <= _now()
+            && time + blocks * ClaimClock.BLOCK_SECONDS <= block.timestamp;
+    }
+
+    /// @dev Has a period been settled for a day?
+    function _settledADay(Settled storage s) private view returns (bool) {
+        return _over(s.inBlock, s.time, ClaimClock.RELEASE_BLOCKS);
     }
 
     /// @dev The word kept for a claim.  Its last byte is the period's lap round
@@ -528,7 +576,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         if (
             !INBOX.hasBatch(period)
                 || _now() >= (posted > opened ? posted : opened) + ClaimClock.DATA_BLOCKS
-                || _now() + ClaimClock.STAND_BLOCKS > ClaimClock.exitOpens(period)
+                || _now() >= ClaimClock.exitOpens(period)
         ) revert NotClaimable();
     }
 
@@ -560,14 +608,16 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
         }
     }
 
-    function _put(Claim memory k) private {
+    /// @dev `complete`: the claim has all its blobs, and its time runs from now.
+    function _put(Claim memory k, bool complete) private {
+        if (complete) (k.since, k.time) = (_now(), block.timestamp);
         _claims[k.bond][k.period % ClaimClock.RING_PERIODS] = _word(k);
         Bond storage b = bonds[k.bond];
         // Periods are counted in blocks.
         // forge-lint: disable-next-line(unsafe-typecast)
         if (b.claimed <= k.period) b.claimed = uint64(k.period + 1);
         emit Claimed(k.bond, k.period, k);
-        if (k.since != 0 && _inTime(k)) _countPaid(k);
+        if (complete && _inTime(k)) _countPaid(k);
     }
 
     /// @dev Is a complete claim one that is paid?
@@ -590,7 +640,7 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
 
     function _settle(bytes32 root, bytes32 blobs) private {
         uint256 period = marker++;
-        _settled[period % ClaimClock.RING_PERIODS] = Settled(root, blobs, _now());
+        _settled[period % ClaimClock.RING_PERIODS] = Settled(root, blobs, uint64(_now()), uint64(block.timestamp));
         emit PeriodSettled(period, root);
     }
 

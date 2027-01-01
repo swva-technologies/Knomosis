@@ -16,16 +16,22 @@ import {CrossCheckFramework} from "../CrossCheck/Framework.t.sol";
 ///         the same transactions, and all that can be seen of it after each is
 ///         the same.
 /// @dev    A claim's blobs are made up: the precompile is told what each
-///         element is.  A transaction in a block before the last one's cannot
-///         happen on L1 and is skipped.
+///         element is.  A transaction before the last one cannot happen on
+///         L1 and is skipped.
 abstract contract ClaimRunner is CrossCheckFramework {
+    /// One more than the block, and the time; both 0 for none.
+    struct Moment {
+        uint256 inBlock;
+        uint256 time;
+    }
+
     struct ClaimView {
         uint256 bond;
         uint256 period;
         uint256 start;
         uint256 elements;
         uint256 oldest;
-        uint256 since;
+        Moment since;
         uint256[] rivals;
     }
 
@@ -36,13 +42,16 @@ abstract contract ClaimRunner is CrossCheckFramework {
         uint256 nextBond;
         uint256[] bonds;
         ClaimView[] claims;
-        uint256 closed;
+        uint256 stuckAt;
+        Moment notice;
+        Moment closed;
         uint256 slots;
         uint256 reposted;
     }
 
     struct ClaimStep {
         uint256 inBlock;
+        uint256 time;
         uint256 kind;
         uint256[] numbers;
         uint256[] elements;
@@ -65,6 +74,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
 
     uint256 internal constant BOND = 1 ether;
     uint256 internal constant BLANK = 1 << 248;
+    uint256 internal constant FIRST_TIME = 1_800_000_000;
 
     // State of a run; a run is a call that is undone.
     IKnomosisInbox internal inbox;
@@ -78,8 +88,8 @@ abstract contract ClaimRunner is CrossCheckFramework {
     mapping(uint256 period => bytes32[]) internal settledBlobs;
     uint256[] internal none;
 
-    uint256[12] internal taken;
-    uint256[12] internal refused;
+    uint256[13] internal taken;
+    uint256[13] internal refused;
 
     receive() external payable {}
 
@@ -103,7 +113,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
         uint256 runs = 0;
         while (this.next(path, runs)) ++runs;
         assertEq(runs, vm.envUint(count), "runs in the file");
-        for (uint256 i = 0; i < 12; ++i) {
+        for (uint256 i = 0; i < 13; ++i) {
             assertGt(taken[i], 0, string.concat("never taken: ", vm.toString(i)));
             assertGt(refused[i], 0, string.concat("never refused: ", vm.toString(i)));
         }
@@ -115,10 +125,10 @@ abstract contract ClaimRunner is CrossCheckFramework {
         string memory line = vm.readLine(path);
         if (bytes(line).length == 0) return false;
         uint256 snapshot = vm.snapshotState();
-        (uint256[12] memory t, uint256[12] memory r) =
+        (uint256[13] memory t, uint256[13] memory r) =
             this.run(number, abi.decode(vm.parseBytes(line), (Run)));
         vm.revertToStateAndDelete(snapshot);
-        for (uint256 i = 0; i < 12; ++i) {
+        for (uint256 i = 0; i < 13; ++i) {
             taken[i] += t[i];
             refused[i] += r[i];
         }
@@ -127,25 +137,27 @@ abstract contract ClaimRunner is CrossCheckFramework {
 
     function run(uint256 number, Run calldata all)
         external
-        returns (uint256[12] memory t, uint256[12] memory r)
+        returns (uint256[13] memory t, uint256[13] memory r)
     {
         vm.roll(5_000_000);
         start = vm.getBlockNumber();
         _deploy(all.deployed);
         ClaimStep[] calldata steps = all.steps;
         uint256 last = 0;
+        uint256 lastTime = 0;
         for (uint256 i = 0; i < steps.length; ++i) {
             ClaimStep calldata step = steps[i];
             string memory where_ = _where(number, i, step.kind);
-            if (step.inBlock < last) {
-                assertEq(step.taken, 0, string.concat(where_, "a block back"));
+            if (step.inBlock < last || step.time < lastTime) {
+                assertEq(step.taken, 0, string.concat(where_, "back in time"));
                 continue;
             }
             vm.roll(start + step.inBlock);
+            vm.warp(FIRST_TIME + step.time);
             bool ok = _send(step, i == 0 ? step.chain : steps[i - 1].chain);
             assertEq(ok, step.taken == 1, string.concat(where_, "taken"));
             if (ok) {
-                last = step.inBlock;
+                (last, lastTime) = (step.inBlock, step.time);
                 ++t[step.kind];
             } else {
                 ++r[step.kind];
@@ -183,7 +195,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
                     0,
                     abi.encodeCall(chain.join, (n[0], bytes32(n[2]), k, _tip(), blockhash(_tip())))
                 )) return false;
-            _keep(KnomosisClaimChain.Claim(n[0], n[1], bytes32(n[2]), k.blobs, k.oldest, inBlock));
+            _keep(KnomosisClaimChain.Claim(n[0], n[1], bytes32(n[2]), k.blobs, k.oldest, inBlock, _time()));
             return true;
         }
         if (step.kind == 5) {
@@ -256,7 +268,12 @@ abstract contract ClaimRunner is CrossCheckFramework {
             return true;
         }
         if (step.kind == 10) return _call(0, abi.encodeCall(chain.release, (n[0])));
+        if (step.kind == 11) return _call(0, abi.encodeCall(chain.giveNotice, ()));
         return _call(0, abi.encodeCall(chain.close, ()));
+    }
+
+    function _time() internal view returns (uint256) {
+        return vm.getBlockTimestamp();
     }
 
     function _call(uint256 value, bytes memory data) internal returns (bool ok) {
@@ -287,7 +304,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
                 all[i] = i < k.blobs.length ? k.blobs[i] : more[i - k.blobs.length];
             }
             k.blobs = all;
-            k.since = since;
+            (k.since, k.time) = (since, last ? _time() : 0);
         } else {
             ok = _call(
                 0,
@@ -295,7 +312,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
                     chain.claim, (bond, period, bytes32(from), _tip(), blockhash(_tip()), last)
                 )
             );
-            k = KnomosisClaimChain.Claim(bond, period, bytes32(from), more, inBlock, since);
+            k = KnomosisClaimChain.Claim(bond, period, bytes32(from), more, inBlock, since, last ? _time() : 0);
         }
         if (ok) _keep(k);
     }
@@ -362,7 +379,17 @@ abstract contract ClaimRunner is CrossCheckFramework {
             );
         }
         assertEq(chain.nextBond(), c.nextBond, string.concat(where_, "next bond"));
-        assertEq(chain.closed(), c.closed, string.concat(where_, "closed"));
+        assertEq(
+            chain.closed(),
+            c.closed.inBlock == 0 ? 0 : FIRST_TIME + c.closed.time,
+            string.concat(where_, "closed")
+        );
+        if (c.stuckAt != 0) {
+            (uint128 period, uint64 inBlock, uint64 time) = chain.notice();
+            assertEq(period, c.stuckAt - 1, string.concat(where_, "notice"));
+            assertEq(inBlock, c.notice.inBlock - 1, string.concat(where_, "its block"));
+            assertEq(time, FIRST_TIME + c.notice.time, string.concat(where_, "its time"));
+        }
         for (uint256 bond = 0; bond < c.nextBond; ++bond) {
             (address owner,) = chain.bonds(bond);
             assertEq(owner != address(0), _has(c.bonds, bond), string.concat(where_, "bond"));
@@ -378,7 +405,9 @@ abstract contract ClaimRunner is CrossCheckFramework {
             assertTrue(chain.isClaim(k), string.concat(where_, "claim"));
             assertEq(k.start, bytes32(v.start), string.concat(where_, "start"));
             assertEq(k.oldest, v.oldest, string.concat(where_, "oldest"));
-            assertEq(k.since, v.since == 0 ? 0 : v.since - 1, string.concat(where_, "since"));
+            bool whole = v.since.inBlock != 0;
+            assertEq(k.since, whole ? v.since.inBlock - 1 : 0, string.concat(where_, "since"));
+            assertEq(k.time, whole ? FIRST_TIME + v.since.time : 0, string.concat(where_, "time"));
             if (v.period >= c.marker) {
                 assertEq(
                     chain.rivalCount(v.bond, v.period),

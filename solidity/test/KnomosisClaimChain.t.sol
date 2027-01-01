@@ -107,10 +107,10 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
         _claim(alice, bond, 0, GENESIS, _truth(0, GENESIS));
     }
 
-    function test_a_claim_has_to_end_before_the_exit_opens() public {
+    function test_a_period_takes_no_claim_once_notice_may_be_given() public {
         _record(0);
         uint256 bond = _lock(alice);
-        uint256 last = PERIOD + EXIT - STAND;
+        uint256 last = PERIOD + EXIT - 1;
         inbox.postAgain(0, last);
         _goto(last + 1);
         _refuseClaim(alice, bond, 0, KnomosisClaimChain.NotClaimable.selector);
@@ -216,7 +216,7 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
             false
         );
         KnomosisClaimChain.Claim memory k =
-            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), blobs, made, 0);
+            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), blobs, made, 0, 0);
         assertTrue(chain.isClaim(k));
         KnomosisClaimChain.Claim memory whole =
             _claim(bob, other, 0, GENESIS, _truth(0, GENESIS + 1));
@@ -251,7 +251,7 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
         k.blobs = new bytes32[](2);
         k.blobs[0] = blobs[0];
         k.blobs[1] = second;
-        k.since = made + 100;
+        (k.since, k.time) = (made + 100, vm.getBlockTimestamp());
         assertTrue(chain.isClaim(k), "both blobs, the first one's age");
         vm.prank(alice);
         _expect(no);
@@ -286,7 +286,7 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
         vm.blobhashes(blobs);
         chain.claim(bond, 0, bytes32(GENESIS), vm.getBlockNumber() - 1, named, false);
         KnomosisClaimChain.Claim memory k =
-            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), blobs, made, 0);
+            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), blobs, made, 0, 0);
         assertTrue(chain.isClaim(k));
         vm.blobhashes(_one(blobs[0]));
         _expect(KnomosisClaimChain.WrongBlobs.selector);
@@ -663,16 +663,30 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
     function test_a_stuck_chain_closes_after_a_month_and_a_day() public {
         KnomosisClaimChain.Claim memory k = _claimed();
         _false(0, 5);
-        uint256 end = PERIOD + EXIT + DAY;
+        bytes4 early = KnomosisClaimChain.CannotClose.selector;
+        uint256 end = PERIOD + EXIT + NOTICE;
+        _goto(PERIOD + EXIT - 1);
+        _expect(early);
+        chain.giveNotice();
+        _expect(early);
+        chain.close();
+        _goto(PERIOD + EXIT);
+        chain.giveNotice();
+        // A second notice would move the day on which the chain can be closed.
+        _goto(PERIOD + EXIT + 1);
+        _expect(early);
+        chain.giveNotice();
         _goto(end - 1);
-        _expect(KnomosisClaimChain.CannotClose.selector);
+        _expect(early);
         chain.close();
         _goto(end);
         chain.close();
-        assertEq(chain.closed(), end + 1);
+        assertEq(chain.closed(), vm.getBlockTimestamp());
 
         bytes4 no = KnomosisClaimChain.IsClosed.selector;
         bytes memory opening = _endOpening(k);
+        _expect(no);
+        chain.giveNotice();
         _expect(no);
         chain.close();
         _expect(no);
@@ -698,9 +712,8 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
         uint256[] memory roots = _truth(0, GENESIS);
         roots[0] = 5;
         KnomosisClaimChain.Claim memory bad = _claim(bob, bond, 0, GENESIS, roots);
-        uint256 end = PERIOD + EXIT + DAY;
-        _goto(end);
-        chain.close();
+        uint256 end = PERIOD + EXIT + NOTICE;
+        _closeOver(0);
         bytes memory post = _open(bad, 0);
         chain.refute(bad, _seg(0, 0), "", post, "");
         vm.startPrank(alice);
@@ -716,22 +729,116 @@ contract KnomosisClaimChainTest is ClaimTestBase, RefundAssert {
     function test_an_idle_chain_does_not_close() public {
         _goto(10 * EXIT);
         _expect(KnomosisClaimChain.CannotClose.selector);
+        chain.giveNotice();
+    }
+
+    /// A notice is about one period: once that has settled nobody can close the
+    /// chain by it, and the next period takes a notice of its own.
+    function test_a_notice_ends_with_its_period() public {
+        KnomosisClaimChain.Claim memory k = _claimed();
+        _record(1);
+        _goto(PERIOD + EXIT);
+        chain.giveNotice();
+        _settle(k);
+        _goto(PERIOD + EXIT + NOTICE);
+        _expect(KnomosisClaimChain.CannotClose.selector);
+        chain.close();
+        chain.giveNotice();
+        _goto(PERIOD + EXIT + 2 * NOTICE);
+        chain.close();
+    }
+
+    // ----------------------------------------------------------- Two clocks
+
+    /// An L1 with a block every six seconds: every window lasts its time.
+    function test_quick_blocks_shorten_no_window() public {
+        (KnomosisClaimChain.Claim memory good, KnomosisClaimChain.Claim memory bad) = _rivals();
+        bytes memory opening = _open(good, 59);
+        bytes memory other = _open(bad, 59);
+        bytes memory before = _open(bad, 58);
+        bytes memory end = _endOpening(good);
+        vm.roll(start + good.since + STAND);
+        vm.warp(good.time + 6 days - 1);
+        chain.showRival(good, bad, _seg(59, 0), opening, other);
+        vm.warp(good.time + 6 days);
+        _expect(KnomosisClaimChain.TooLate.selector);
+        chain.showRival(bad, good, _seg(59, 0), other, opening);
+        chain.refute(bad, _seg(59, 0), before, other, "");
+        vm.warp(good.time + 7 days - 1);
+        _expect(KnomosisClaimChain.CannotSettle.selector);
+        chain.settle(good, end, _dead(bad.bond));
+        vm.warp(good.time + 7 days);
+        chain.settle(good, end, _dead(bad.bond));
+        vm.roll(start + good.since + STAND + DAY);
+        vm.warp(good.time + 8 days - 1);
+        vm.startPrank(alice);
+        _expect(KnomosisClaimChain.BondNotFree.selector);
+        chain.release(good.bond);
+        vm.warp(good.time + 8 days);
+        chain.release(good.bond);
+        vm.stopPrank();
+    }
+
+    /// An L1 that stands still: every window has its blocks.
+    function test_a_standstill_shortens_no_window() public {
+        (KnomosisClaimChain.Claim memory good, KnomosisClaimChain.Claim memory bad) = _rivals();
+        bytes memory opening = _open(good, 59);
+        bytes memory other = _open(bad, 59);
+        bytes memory before = _open(bad, 58);
+        bytes memory end = _endOpening(good);
+        vm.warp(good.time + 30 days);
+        vm.roll(start + good.since + STAND - DAY - 1);
+        chain.showRival(good, bad, _seg(59, 0), opening, other);
+        vm.roll(start + good.since + STAND - DAY);
+        _expect(KnomosisClaimChain.TooLate.selector);
+        chain.showRival(bad, good, _seg(59, 0), other, opening);
+        chain.refute(bad, _seg(59, 0), before, other, "");
+        vm.roll(start + good.since + STAND - 1);
+        _expect(KnomosisClaimChain.CannotSettle.selector);
+        chain.settle(good, end, _dead(bad.bond));
+        vm.roll(start + good.since + STAND);
+        chain.settle(good, end, _dead(bad.bond));
+    }
+
+    function test_the_notice_lasts_by_both_clocks() public {
+        _claimed();
+        _goto(PERIOD + EXIT);
+        chain.giveNotice();
+        uint256 given = vm.getBlockTimestamp();
+        vm.roll(start + PERIOD + EXIT + NOTICE);
+        vm.warp(given + 8 days - 1);
+        _expect(KnomosisClaimChain.CannotClose.selector);
+        chain.close();
+        vm.roll(start + PERIOD + EXIT + NOTICE - 1);
+        vm.warp(given + 8 days);
+        _expect(KnomosisClaimChain.CannotClose.selector);
+        chain.close();
+        vm.roll(start + PERIOD + EXIT + NOTICE);
         chain.close();
     }
 
     // ----------------------------------------------------------- The pause
 
-    function test_a_turn_is_paused_by_the_period_nine_days_before_it_opens() public {
+    function test_a_turn_is_paused_while_nothing_settles() public {
         // Turn 2160 opens at block 64,800, nine days after period 0 did.
         assertFalse(chain.paused(2160));
         assertTrue(chain.paused(2161));
-        _goto(64_830);
+        _goto(64_831);
         chain.settleEmpty();
-        assertFalse(chain.paused(2161), "settled when it opened");
-        assertTrue(chain.paused(2221), "period 1 is not");
-        _goto(66_631);
+        assertFalse(chain.paused(2161), "what settles later opens it again");
+        // Period 1 is old from turn 2221 on, and two days without a settlement
+        // are over with turn 2642.
+        assertFalse(chain.paused(2221));
+        assertFalse(chain.paused(2641));
+        assertTrue(chain.paused(2642));
+        _goto(64_831 + 2 * DAY);
         chain.settleEmpty();
-        assertTrue(chain.paused(2221), "settled too late for it");
-        assertFalse(chain.paused(2222));
+        assertFalse(chain.paused(2642));
+        for (uint256 p = 2; p < 30; ++p) {
+            chain.settleEmpty();
+        }
+        // Period 30 is young, however long nothing settles.
+        assertFalse(chain.paused(30 * 60 + 2160));
+        assertTrue(chain.paused(30 * 60 + 2161));
     }
 }

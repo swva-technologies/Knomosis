@@ -179,7 +179,7 @@ def apiPins : TestCase := {
       @exit_covered
     let _ : ∀ {Root : Type} [DecidableEq Root] (R : ClaimChain.Refuter Root)
         (L : ClaimChain.Ledger Root) (genesis : Root)
-        (ts : List (Nat × ClaimChain.Transaction Root)) (bond : Nat),
+        (ts : List (ClaimChain.Moment × ClaimChain.Transaction Root)) (bond : Nat),
         R.Decides L ((ClaimChain.init genesis).run R ts) →
         L.Idle ((ClaimChain.init genesis).run R ts) →
         ClaimChain.Honest R L ((ClaimChain.init genesis).run R ts) bond

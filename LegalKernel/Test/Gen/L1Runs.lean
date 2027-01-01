@@ -179,26 +179,26 @@ def lastRecorded (old new : L1Inbox) : Option (Nat × Bool) :=
 /-- A call to the inbox, which tells the claim chain what it records; `none`
     if either refuses.  The inbox draws while the ring of periods has a place
     for it. -/
-def World.call (w : World) (c : L1Call) : Option World := do
+def World.call (w : World) (now : Moment) (c : L1Call) : Option World := do
   let inbox := w.inbox.step w.rules c
   let chain ← match lastRecorded w.inbox inbox with
     | some (turn, posted) =>
       match inbox.slotsOf turn - w.inbox.slotsOf turn with
       -- It has a place in a segment that was begun.
       | 0 => do
-        guard (w.chain.closed = none ∧ w.chain.block ≤ c.block)
-        pure { w.chain with block := c.block }
-      | more => w.chain.step w.judge c.block (.record turn more posted)
+        guard (w.chain.closed = none ∧ w.chain.now ≤ now)
+        pure { w.chain with now }
+      | more => w.chain.step w.judge now (.record turn more posted)
     | none => do
-      guard (w.inbox.draws.length < inbox.draws.length ∧ w.chain.block ≤ c.block ∧
+      guard (w.inbox.draws.length < inbox.draws.length ∧ w.chain.now ≤ now ∧
         periodAt c.block + 1 < w.chain.marker + openPeriods)
-      pure { w.chain with block := c.block }
+      pure { w.chain with now }
   pure { w with inbox, chain }
 
-/-- A move in a block; `none` if L1 refuses it. -/
-def World.move (w : World) (block : Nat) : Move → Option World
-  | .call c => w.call c
-  | .chain t => (w.chain.step w.judge block t).map ({ w with chain := · })
+/-- A move at a moment; `none` if L1 refuses it. -/
+def World.move (w : World) (now : Moment) : Move → Option World
+  | .call c => w.call now c
+  | .chain t => (w.chain.step w.judge now t).map ({ w with chain := · })
 
 /-- The address with an account number, or the next to get one. -/
 def addressOf (w : World) (account : ActorId) : Gen EthAddress := do
@@ -257,8 +257,8 @@ def genCall (w : World) (block : Nat) : Gen L1Call := do
 
 /-- A move as L1 saw it. -/
 structure Seen where
-  /-- The block. -/
-  block : Nat
+  /-- When. -/
+  now : Moment
   /-- What it is. -/
   move : Move
   /-- Does L1 take it? -/
@@ -277,10 +277,10 @@ structure GenRun where
   moves : List Seen
 
 /-- One more move.  Only if L1 takes it has the time come. -/
-def extend (w : World) (seen : Array Seen) (block : Nat) (m : Move) : World × Array Seen :=
-  let next := (w.advance block).move block m
+def extend (w : World) (seen : Array Seen) (now : Moment) (m : Move) : World × Array Seen :=
+  let next := (w.advance now.block).move now m
   let w := next.getD w
-  (w, seen.push ⟨block, m, next.isSome, w.chain⟩)
+  (w, seen.push ⟨now, m, next.isSome, w.chain⟩)
 
 /-- A run of about `n` moves.  Most draw for the second period as soon as
     they can, and then go there. -/
@@ -288,29 +288,30 @@ def genRun (n : Nat) : Gen GenRun := do
   let watched ← chance 2 3
   let mut w := World.start (← genOurState)
   let mut seen := #[]
-  for _ in [0:2] do (w, seen) := extend w seen 0 (.chain .bond)
+  for _ in [0:2] do (w, seen) := extend w seen ⟨0, 0⟩ (.chain .bond)
+  let sent (block : Nat) : Moment := ⟨block, 12 * block⟩
   if ← chance 3 4 then
     let block := L1Inbox.drawBlock 0 + 1
     let c ← genCall w block
-    (w, seen) := extend w seen block (.call { c with msg := .draw })
-    for _ in [0:← below 4] do (w, seen) := extend w seen block (.call (← genCall w block))
+    (w, seen) := extend w seen (sent block) (.call { c with msg := .draw })
+    for _ in [0:← below 4] do (w, seen) := extend w seen (sent block) (.call (← genCall w block))
     let block := periodOpens 1 + (← below 20)
-    (w, seen) := extend w seen block (.call (← genCall w block))
+    (w, seen) := extend w seen (sent block) (.call (← genCall w block))
   for _ in [0:n] do
-    let block := max w.chain.block (← genBlock w.chain)
+    let now ← genMoment w.chain
     if watched then
       for k in w.chain.claims do
-        if k.period = w.chain.marker ∧ k.since.any (· + standBlocks ≤ block) then
+        if k.period = w.chain.marker ∧ k.since.any (· + standBlocks ≤ now) then
           if let some s := falseAt w.ledger w.chain k then
-            (w, seen) := extend w seen w.chain.block (.chain (.refute k.bond s))
+            (w, seen) := extend w seen w.chain.now (.chain (.refute k.bond s))
     -- Where a transaction for the chain would make no sense, and one time in
     -- four besides, somebody calls the inbox.
-    let later := w.advance block
-    let c := { w.chain with block }
+    let later := w.advance now.block
+    let c := { w.chain with now }
     let nothing : Transaction Nat := .record 0 0 false
     let t ← genTransaction later.ledger watched c (pure nothing)
-    let m ← if t = nothing || (← chance 1 4) then pure (.call (← genCall later block)) else pure (.chain t)
-    (w, seen) := extend w seen block m
+    let m ← if t = nothing || (← chance 1 4) then pure (.call (← genCall later now.block)) else pure (.chain t)
+    (w, seen) := extend w seen now m
   pure ⟨watched, w, seen.toList⟩
 
 /-- The first `n` runs of the stream `seed` names. -/
@@ -373,8 +374,8 @@ def runLine (r : GenRun) : String :=
     [ .bytes (Encoding.PolicyTable.encodeAsBytes table), .word genDeploymentId,
       .nat w.chain.genesis ]).encode
   runAbi deployed <| r.moves.map fun m => match m.move with
-    | .call c => moveAbi m.block (.record 0 0 false) m.taken m.chain (callAbi w c)
-    | .chain t => moveAbi m.block t m.taken m.chain <| match t with
+    | .call c => moveAbi m.now (.record 0 0 false) m.taken m.chain (callAbi w c)
+    | .chain t => moveAbi m.now t m.taken m.chain <| match t with
       | .refute _ s => stepsAbi w s
       | _ => .empty
 

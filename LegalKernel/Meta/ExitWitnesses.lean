@@ -160,11 +160,11 @@ theorem exit_covered_witness : witness_type% exit_covered :=
 
 /-! ## A chain that is not stuck -/
 
-/-- The dispute, after which somebody tries to close the chain. -/
+/-- The dispute, after which somebody gives notice and tries to close the chain. -/
 @[witness_for ClaimChain.exit_only_when_stuck]
 theorem exit_only_when_stuck_witness : witness_type% ClaimChain.exit_only_when_stuck :=
   ⟨Nat, inferInstance, countingRefuter, countingLedger, 0,
-   falseClaim ++ itsRefutation ++ [(300000, .close)], 0,
+   falseClaim ++ itsRefutation ++ [(300000, .giveNotice), (400000, .close)], 0,
    countingRefuter_decides _, counting_idle _ (by decide +kernel), by decide +kernel,
    by decide +kernel, trivial⟩
 

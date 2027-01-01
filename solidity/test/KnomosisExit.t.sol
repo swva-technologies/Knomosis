@@ -221,8 +221,11 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
 
     /// Close the chain in the first block that lets anybody.
     function _close() private {
-        uint256 stuck = (late.turn / 60 + 1) * PERIOD + 30 * DAY + DAY;
+        uint256 over = (late.turn / 60 + 1) * PERIOD + 23 * DAY;
+        uint256 stuck = over + 8 * DAY;
         while (chain.marker() < late.turn / 60) chain.settleEmpty();
+        _goto(over);
+        chain.giveNotice();
         _goto(stuck - 1);
         vm.expectRevert(KnomosisClaimChain.CannotClose.selector);
         chain.close();

@@ -4,10 +4,10 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {Test} from "forge-std/Test.sol";
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
 import {BlobDomain} from "src/lib/BlobDomain.sol";
+import {L1Clock} from "./L1Clock.sol";
 import {TestInbox} from "./TestInbox.sol";
 
 /// @notice A ledger over numbers: a segment of a turn with a batch adds one,
@@ -35,7 +35,7 @@ contract TestRefuter is IKnomosisRefuter {
 /// @notice A claim chain over that ledger, and claims in it.
 /// @dev    Blobs are made up: the precompile is told what each element is.
 ///         `ElementOpening.t.sol` opens real ones.
-abstract contract ClaimTestBase is Test {
+abstract contract ClaimTestBase is L1Clock {
     uint256 internal constant BOND = 17 ether;
     uint256 internal constant GENESIS = uint256(2) << 248 | 1000;
     uint256 internal constant NOT_A_ROOT = 3 << 248;
@@ -43,7 +43,8 @@ abstract contract ClaimTestBase is Test {
     uint256 internal constant PERIOD = 1800;
     uint256 internal constant STAND = 50_400;
     uint256 internal constant DAY = 7200;
-    uint256 internal constant EXIT = 216_000;
+    uint256 internal constant EXIT = 165_600;
+    uint256 internal constant NOTICE = 57_600;
 
     TestInbox internal inbox;
     KnomosisClaimChain internal chain;
@@ -57,7 +58,7 @@ abstract contract ClaimTestBase is Test {
     uint256[] internal none;
 
     function setUp() public virtual {
-        vm.roll(5_000_000);
+        _toBlock(FIRST_BLOCK);
         inbox = new TestInbox();
         chain = new KnomosisClaimChain(
             inbox, new TestRefuter(inbox), BOND, bytes32((GENESIS << 8) | 2)
@@ -70,7 +71,16 @@ abstract contract ClaimTestBase is Test {
     // ------------------------------------------------------------- Helpers
 
     function _goto(uint256 blockNumber) internal {
-        vm.roll(start + blockNumber);
+        _toBlock(start + blockNumber);
+    }
+
+    /// Close the chain over a period that did not settle, in the first block
+    /// that lets anybody.
+    function _closeOver(uint256 period) internal {
+        _goto((period + 1) * PERIOD + EXIT);
+        chain.giveNotice();
+        _goto((period + 1) * PERIOD + EXIT + NOTICE);
+        chain.close();
     }
 
     function _closes(uint256 period) internal pure returns (uint256) {
@@ -149,7 +159,7 @@ abstract contract ClaimTestBase is Test {
         returns (KnomosisClaimChain.Claim memory k)
     {
         uint256 made = vm.getBlockNumber() - start;
-        k = KnomosisClaimChain.Claim(bond, period, bytes32(from), _attach(roots), made, made);
+        k = KnomosisClaimChain.Claim(bond, period, bytes32(from), _attach(roots), made, made, vm.getBlockTimestamp());
         vm.prank(who);
         chain.claim(
             bond,
@@ -197,7 +207,7 @@ abstract contract ClaimTestBase is Test {
         vm.prank(who);
         chain.join(bond, bytes32(from), k, vm.getBlockNumber() - 1, named);
         joined = KnomosisClaimChain.Claim(
-            bond, k.period, bytes32(from), k.blobs, k.oldest, vm.getBlockNumber() - start
+            bond, k.period, bytes32(from), k.blobs, k.oldest, vm.getBlockNumber() - start, vm.getBlockTimestamp()
         );
         assertTrue(chain.isClaim(joined));
     }
