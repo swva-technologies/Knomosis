@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.Kernel
+import LegalKernel.Agents.Terms
 import LegalKernel.Bridge.AddressBook
 import LegalKernel.Deals.Terms
 
@@ -109,6 +110,13 @@ inductive Effect
   /-- Open a deal that the room's treasury pays (§8.13), numbered as the
       proposal is. -/
   | deal (terms : Deals.DealTerms)
+  /-- Name the account that acts for the room, and how it may trade (§8.14). -/
+  | agent (account : ActorId) (trades : Agents.TradeLimits)
+  /-- Write budget `number`.  One of nothing in a period ends it. -/
+  | allowance (number : UInt64) (terms : Agents.AllowanceTerms)
+  /-- Set one equal share aside for each of the `count` members, who have
+      `window` turns to be paid. -/
+  | shares (resource : ResourceId) (each : Amount) (count window : UInt64)
   deriving Repr, DecidableEq
 
 /-- Where a proposal stands. -/

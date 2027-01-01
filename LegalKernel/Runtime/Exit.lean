@@ -47,7 +47,7 @@ namespace LegalKernel.Runtime
 
 open LegalKernel.Authority LegalKernel.Bridge LegalKernel.FaultProof
 open LegalKernel.Deals (DealId Deal)
-open LegalKernel.Governance (firstTreasury Turn)
+open LegalKernel.Governance (firstTreasury roomOf Turn)
 open LegalKernel.Swaps (RoundId paidIn)
 
 /-! ## What is owed -/
@@ -77,14 +77,14 @@ structure Payment where
   deriving Repr, DecidableEq
 
 /-- **Whom L1 pays for an account**: the address in the charter for a room's
-    account, and the address that has the number for any other.  The gas pool,
+    accounts, and the address that has the number for any other.  The gas pool,
     the court and the swap pool belong to nobody, and nothing is sent to the zero
     address. -/
 def payee (book : AddressBook) (es : ExtendedState) (a : ActorId) : Option EthAddress :=
   let to :=
     if a = gasPoolActor ∨ a = courtActor ∨ a = ammReserveActor then none
     else if a < firstTreasury then book.lookupRev a
-    else (es.governance.room? (a - firstTreasury)).map (·.exitAddress)
+    else (es.governance.room? (roomOf a)).map (·.exitAddress)
   to.filter (· ≠ EthAddress.zero)
 
 /-- The payment of `amount` to an account; `none` for nothing. -/
@@ -116,7 +116,7 @@ def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) 
 /-- The cells that name an account's payee: the room's, for a room's
     account. -/
 def payeeCells (a : ActorId) : List CellTag :=
-  if a < firstTreasury then [] else [.room (a - firstTreasury)]
+  if a < firstTreasury then [] else [.room (roomOf a)]
 
 /-- The cells that say what a claim is worth. -/
 def cells (record : List L1Deposit) : ExitClaim → List CellTag
@@ -173,7 +173,7 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
       · split
         · rfl
         · next h_a =>
-          have := h (.room (a - firstTreasury)) (by simp [payeeCells, h_a])
+          have := h (.room (roomOf a)) (by simp [payeeCells, h_a])
           have : es.governance.room? _ = es'.governance.room? _ := CellDatum.record_inj this
           rw [this]
     funext r amount

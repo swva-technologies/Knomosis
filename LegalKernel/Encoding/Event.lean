@@ -167,6 +167,10 @@ def Event.encode : Event → Stream
       Encodable.encode (T := Nat) a.tag ++
       Encodable.encode (T := Nat) signer.toNat ++
       Codec.dealAction.encodeFields a
+  | .agent signer a =>
+      Encodable.encode (T := Nat) a.tag ++
+      Encodable.encode (T := Nat) signer.toNat ++
+      Codec.agentAction.encodeFields a
 
 /-! ## `Event.decode` (§8.9.2)
 
@@ -351,6 +355,10 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
       let (signer, s₂) ← Action.readUInt64Field s₁
       let (a, s₃) ← Codec.dealAction.decodeFields n s₂
       return (.deal signer a, s₃)
+    else if 43 ≤ n ∧ n ≤ 47 then do
+      let (signer, s₂) ← Action.readUInt64Field s₁
+      let (a, s₃) ← Codec.agentAction.decodeFields n s₂
+      return (.agent signer a, s₃)
     else .error (.invalidConstructorIndex n)
 
 /-- `Encodable Event` — the symmetric CBE codec used by the
@@ -394,6 +402,7 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | budgetSold _ _ _                    => exact ⟨_, rfl⟩
   | swap _ _                            => exact ⟨_, rfl⟩
   | deal _ _                            => exact ⟨_, rfl⟩
+  | agent _ _                           => exact ⟨_, rfl⟩
 
 end Encoding
 end LegalKernel

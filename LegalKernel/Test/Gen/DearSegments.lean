@@ -144,6 +144,38 @@ def terms (i : Nat) (payer agent payee : ActorId) : Deals.DealTerms :=
 def roomDeal (i : Nat) : Governance.Effect :=
   .deal (terms i (Governance.treasuryOf (room i)) (user i) (other i))
 
+/-- A room without a vote, whose payment to all members is over. -/
+def annex (i : Nat) : Governance.RoomId := UInt64.ofNat (70 + i)
+
+/-- What an agent may trade. -/
+def trades : Agents.TradeLimits := ⟨10 ^ 19, 10 ^ 19, 10 ^ 18, 10 ^ 18, 3⟩
+
+/-- What a budget allows. -/
+def allowance (i : Nat) : Agents.AllowanceTerms :=
+  { resource := 0, recipient := other i, perPayment := 10 ^ 18, perPeriod := 10 ^ 19, period := 2
+    last := UInt64.ofNat (3 * epoch) }
+
+/-- The newer laws' records of the `i`-th room: everything that the signer's
+    next step asks for. -/
+def laws (i : Nat) : List ((k : LawKey) × k.Value) :=
+  let shares (last : Nat) : Agents.Shares := ⟨9, 0, 10 ^ 18, UInt64.ofNat epoch, 900, UInt64.ofNat last⟩
+  [ ⟨.agent (room i), (⟨user i, false, trades, 5⟩ : Agents.Agent)⟩
+  , ⟨.allowance (room i) 1, (⟨allowance i, UInt64.ofNat epoch, 4, 10 ^ 18⟩ : Agents.Allowance)⟩
+  , ⟨.shares (room i), shares (2 * epoch)⟩, ⟨.shares (annex i), shares (turn - 1)⟩
+  , ⟨.lastShare (room i) (user i), (8 : Governance.ProposalId)⟩ ]
+
+/-- What the `i`-th room has its agent, its steward or anyone do. -/
+def agentAction (n i : Nat) : Action :=
+  .agent <| match n with
+    | 0 => .spend (room i) 1 0 (other i) (10 ^ 18)
+    | 1 => .trade (room i) (Swaps.roundOf (UInt64.ofNat turn)) (UInt64.ofNat (i % 2)) (10 ^ 18) (10 ^ 17)
+    | 2 => .pauseAgent (room i) true
+    | 3 => .payShare (room i) (user i) 0 (10 ^ 18)
+    | _ => .returnShares (annex i) 0 (900 * 10 ^ 18)
+
+/-- A payment to all members, voted in a room that has none open. -/
+def allMembers : Governance.Effect := .shares 0 (10 ^ 18) 1000 300
+
 /-- The jury's round of every case: one vote is missing. -/
 def juryRound (votes : UInt64) : Deals.JuryRound :=
   ⟨UInt64.ofNat (epoch - 2 * periodTurns), votes, votes, none⟩
@@ -200,7 +232,9 @@ def before : ExtendedState := Id.run do
   let mut base := es.base
   for r in ([0, 1] : List ResourceId) do
     for i in List.range segmentSlots do
-      for a in [user i, other i, Governance.treasuryOf (room i)] do
+      for a in [user i, other i, Governance.treasuryOf (room i), Governance.treasuryOf (annex i),
+          Governance.treasuryOf (UInt64.ofNat (60 + i)),
+          Governance.setAsideOf (room i), Governance.setAsideOf (annex i)] do
         base := setBalance base r a rich
     base := setBalance base r ammReserveActor rich
     base := setBalance base r gasPoolActor rich
@@ -217,13 +251,16 @@ def before : ExtendedState := Id.run do
     es := { es with
       governance :=
         { es.governance with
-          rooms := es.governance.rooms.insert (room i)
+          rooms := es.governance.rooms.insertMany ([room i, UInt64.ofNat (60 + i)].map fun k => (k,
             { registrar := user i, steward := user i, charterHash := digest i
-              exitAddress := address i, members := 1000, charterRule := rule, payoutRule := rule }
+              exitAddress := address i, members := 1000, charterRule := rule, payoutRule := rule }))
           roles := es.governance.roles.insert (room i, user i) 1
           proposals := es.governance.proposals.insertMany
             [ ((room i, 1), proposal 8 charter), ((room i, 2), proposal 3 (payout i)),
-              ((room i, 3), proposal 3 charter), ((room i, 4), proposal 3 (roomDeal i)) ] }
+              ((room i, 3), proposal 3 charter), ((room i, 4), proposal 3 (roomDeal i)),
+              ((room i, 5), proposal 3 (.agent (other i) trades)),
+              ((room i, 6), proposal 3 (.allowance 1 (allowance i))),
+              ((UInt64.ofNat (60 + i), 5), proposal 3 allMembers) ] }
       swaps :=
         { es.swaps with
           rounds := es.swaps.rounds.insert number ⟨round, 100⟩
@@ -233,7 +270,8 @@ def before : ExtendedState := Id.run do
           places := es.deals.places.insert (pool, 0) ⟨user i, 1, none, none⟩
           counts := es.deals.counts.insert (user i) 9
           deals := es.deals.deals.insertMany (deals i)
-          ballots := es.deals.ballots } }
+          ballots := es.deals.ballots }
+      laws := es.laws.insertMany (laws i) }
   return { es with
     base
     budgets := es.budgets.insert poster (2 ^ 40)
@@ -316,6 +354,14 @@ def segments : List (String × List Row) :=
     ("ballot", signed (dealAction 2)),
     ("appeal", signed (dealAction 3)),
     ("close", signed (dealAction 4)),
+    ("enact an agent", signed fun i => .room (.enact (room i) 5 (.agent (other i) trades))),
+    ("enact a budget", signed fun i => .room (.enact (room i) 6 (.allowance 1 (allowance i)))),
+    ("enact a payment to all", signed fun i => .room (.enact (UInt64.ofNat (60 + i)) 5 allMembers)),
+    ("spend", signed (agentAction 0)),
+    ("trade", signed (agentAction 1)),
+    ("pauseAgent", signed (agentAction 2)),
+    ("payShare", signed (agentAction 3)),
+    ("returnShares", signed (agentAction 4)),
     ("queued ballots", all (.queued (dealAction 2))),
     ("queued orders", all (.queued order)),
     ("queued policies", all (.queued fun i => .declareLocalPolicy (policy (i + 1)))),
@@ -420,16 +466,17 @@ def tests : List TestCase :=
             if let some st := e.action? g.record g.es then
               assertThat (held.contains st.action.tag) s!"kind {st.action.tag}"
     }
-  , { name := "and the ledger takes every deal action in them"
+  , { name := "and the laws take every action in them"
     , body := do
-        let mut base := 0
+        let mut taken := 0
         for (name, rows) in segments do
           for (row, i) in rows.zipIdx do
             let .signed action := row | continue
-            let .deal a := action i | continue
-            assertThat (a.apply (UInt64.ofNat turn) (user i) before.deals).isSome s!"{name} {i}"
-            base := base + 1
-        assertEq 32 base "deal actions"
+            let law := (action i).toTransition (user i)
+            assertThat (@decide _ (law.decPre before.base) &&
+              before.records.accepts (UInt64.ofNat turn) (action i) (user i) before.base) s!"{name} {i}"
+            taken := taken + 1
+        assertEq 150 taken "signed actions"
     }
   , { name := "dear_segments.json has the dearest segment and the dearest slot"
     , body := do

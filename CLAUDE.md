@@ -391,7 +391,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | GL.2 | A vote counts once | `Runtime.vote_counted_once` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | A tally is the votes cast | `Runtime.tally_eq_votes_cast` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
-| GL.2 | Only an enacted payout takes money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
+| GL.2 | Only an enacted payout and the room's agent take money from a treasury | `Runtime.treasury_outflow_requires_enactment` | `Runtime/GovernanceReachable.lean` |
 | SR | One price for a round, inside the band | `Runtime.round_price_uniform` | `Runtime/SwapReachable.lean` |
 | SR | An order gets its minimum | `Runtime.order_gets_its_minimum` | `Runtime/SwapReachable.lean` |
 | SR | An accepted order settles, once | `Runtime.accepted_order_settles` | `Runtime/SwapReachable.lean` |
@@ -406,6 +406,12 @@ The Genesis Plan promises a small set of type-level guarantees
 | JL | Only a drawn juror votes, and never in its own case | `Runtime.juror_is_drawn` | `Runtime/DealReachable.lean` |
 | JL | A juror votes once in a deal | `Runtime.juror_votes_once` | `Runtime/DealReachable.lean` |
 | JL | A jury's count is the ballots cast | `Runtime.tally_is_ballots` | `Runtime/DealReachable.lean` |
+| GL.9 | Only a vote sets a room's agent and its limits | `Runtime.agent_limits_only_by_vote` | `Runtime/AgentReachable.lean` |
+| GL.9 | An agent never pays more than its budget allows | `Runtime.agent_spends_within_budget` | `Runtime/AgentReachable.lean` |
+| GL.9 | Every trade for a room is the agent's, within what was voted | `Runtime.agent_trades_within_limits` | `Runtime/AgentReachable.lean` |
+| GL.9 | A stopped agent pays and trades nothing | `Runtime.paused_agent_moves_nothing` | `Runtime/AgentReachable.lean` |
+| GL.9 | No member gets two shares of one payment | `Runtime.share_paid_once` | `Runtime/SharesReachable.lean` |
+| GL.9 | Every member who is owed a share can be paid it | `Runtime.share_always_paid` | `Runtime/SharesReachable.lean` |
 | CK.5 | The incremental root is the published root | `FaultProof.incrementalRoot_eq_commitExtendedState` | `FaultProof/StateTree.lean` |
 | RF | An answer about a claimed root is right | `FaultProof.refute_sound` | `FaultProof/Refutation.lean` |
 | RF | Every false root can be refuted | `FaultProof.refute_complete` | `FaultProof/Refutation.lean` |

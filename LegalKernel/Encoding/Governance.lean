@@ -8,6 +8,7 @@
 -/
 
 
+import LegalKernel.Encoding.AgentTerms
 import LegalKernel.Encoding.DealTerms
 import LegalKernel.Governance.Action
 
@@ -37,6 +38,9 @@ def Effect.fieldsBounded : Effect → Prop
   | .officers _ _ => True
   | .payout _ _ amount => amount < 256 ^ 32
   | .deal terms => DealTerms.fieldsBounded terms
+  | .agent _ trades => TradeLimits.fieldsBounded trades
+  | .allowance _ terms => AllowanceTerms.fieldsBounded terms
+  | .shares _ each _ _ => each < 256 ^ 32
 
 instance (r : Room) : Decidable (Room.fieldsBounded r) :=
   inferInstanceAs (Decidable (_ = _))
@@ -87,7 +91,16 @@ def Codec.effectKinds : Kinds Effect where
       (fun (r, a, n) => .payout r a n),
     .mk 3 "Deal" _ .dealTerms
       (fun | .deal t => some t | _ => none)
-      .deal]
+      .deal,
+    .mk 4 "Agent" _ (.id "account" ⊕ .tradeLimits)
+      (fun | .agent a t => some (a, t) | _ => none)
+      (fun (a, t) => .agent a t),
+    .mk 5 "Allowance" _ (.id "number" ⊕ .allowanceTerms)
+      (fun | .allowance n t => some (n, t) | _ => none)
+      (fun (n, t) => .allowance n t),
+    .mk 6 "Shares" _ (.id "resource" ⊕ .amount "each" ⊕ .id "count" ⊕ .id "window")
+      (fun | .shares r x c w => some (r, x, c, w) | _ => none)
+      (fun (r, x, c, w) => .shares r x c w)]
 
 /-- The table holds the effects whose fields are bounded. -/
 theorem Effect.fits_iff (e : Effect) : Codec.effectKinds.Fits e ↔ Effect.fieldsBounded e := by

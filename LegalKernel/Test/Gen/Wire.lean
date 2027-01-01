@@ -68,9 +68,12 @@ def wireTerms : Gen Deals.DealTerms := do
   pure ⟨← wireBytes 32, ← wireId, ← wireId, ← wireId, ← wireId, ← wireId, ← wireDealAmount,
     ← wireDealAmount, ← wireId, ← wireDealAmount⟩
 
-/-- An effect of any of the four kinds. -/
+/-- An effect of any kind. -/
 def wireEffect : Gen Governance.Effect := do
-  match ← below 4 with
+  match ← below 7 with
+  | 4 => pure (.agent (← wireId) ⟨← wireAmount, ← wireAmount, ← wireAmount, ← wireAmount, ← wireId⟩)
+  | 5 => pure (.allowance (← wireId) ⟨← wireId, ← wireId, ← wireAmount, ← wireAmount, ← wireId, ← wireId⟩)
+  | 6 => pure (.shares (← wireId) (← wireAmount) (← wireId) (← wireId))
   | 3 => pure (.deal (← wireTerms))
   | 0 => pure (.charter (← wireBytes 32) (← wireAddress) (← wireRule) (← wireRule))
   | 1 => pure (.officers (← wireId) (← wireId))
@@ -119,6 +122,11 @@ def wireAction (kind : Nat) : Gen Action := do
   | 40 => pure (.deal (.ballot (← wireId, ← wireId) (← wireId) (← chance 1 2) (← wireId) (← wireId)
                   (← wireId) (← wireId) (← pick .payer [.payer, .payee]) (← wireId) (← wireAmount)))
   | 41 => pure (.deal (.appeal (← wireId, ← wireId) (← wireId) (← wireAmount)))
+  | 43 => pure (.agent (.spend (← wireId) (← wireId) (← wireId) (← wireId) (← wireAmount)))
+  | 44 => pure (.agent (.trade (← wireId) (← wireId) (← wireId) (← wireAmount) (← wireAmount)))
+  | 45 => pure (.agent (.pauseAgent (← wireId) (← chance 1 2)))
+  | 46 => pure (.agent (.payShare (← wireId) (← wireId) (← wireId) (← wireAmount)))
+  | 47 => pure (.agent (.returnShares (← wireId) (← wireId) (← wireAmount)))
   | _  => pure (.deal (.close (← wireId, ← wireId) (← wireId) (← wireId) (← wireId)
                   (← wireAmount) (← wireAmount) (← wireAmount)))
 

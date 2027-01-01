@@ -52,6 +52,7 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Identity
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.Budget
+import LegalKernel.Authority.LawRecords
 import LegalKernel.Bridge.State
 import LegalKernel.Governance.State
 import LegalKernel.Swaps.State
@@ -151,6 +152,8 @@ structure ExtendedState where
   swaps : Swaps.SwapState := .empty
   /-- The jury pools, the open deals and the ballots (`Deals/State.lean`). -/
   deals : Deals.DealState := .empty
+  /-- The records of the newer laws (`Authority/LawRecords.lean`). -/
+  laws : LawRecords := ∅
   deriving Repr
 
 /-- The genesis extended state: empty `base`, empty nonce ledger,

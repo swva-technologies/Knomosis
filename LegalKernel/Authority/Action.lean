@@ -65,6 +65,7 @@ import LegalKernel.Bridge.State
 import LegalKernel.Governance.Action
 import LegalKernel.Swaps.Action
 import LegalKernel.Deals.Action
+import LegalKernel.Agents.Action
 
 namespace LegalKernel
 namespace Authority
@@ -179,6 +180,11 @@ inductive Action
       35 to 42 (`Deals.DealAction.tag`).  Its effect on the deals is
       `Deals.DealAction.apply`, run by the admission layer. -/
   | deal (a : Deals.DealAction)
+  /-- A payment, a trade or a pause of a room's agent, or a payment to the
+      room's members (Genesis Plan §8.14), frozen indices 43 to 47
+      (`Agents.AgentAction.tag`).  Its effect on the records is
+      `AgentAction.apply`, run by the admission layer. -/
+  | agent (a : Agents.AgentAction)
   -- Indices 1 to 3, 5 to 12, 17, 18 and 21 to 25 are retired: every decoder
   -- refuses them and none is ever used again.
   deriving Repr, DecidableEq
@@ -198,7 +204,9 @@ inductive Action
     * a room action that pays → `Laws.transfer` out of the treasury;
     * a swap action → `Laws.transfer` into the reserve or out of it;
     * a deal action that pays → `Laws.payOut` into the court or out of
-      it. -/
+      it;
+    * an action under a room's votes that pays → `Laws.transfer` out of the
+      room's accounts. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
   | .transfer r s r' a            => Laws.transfer r s r' a
@@ -238,6 +246,18 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
     match a.payment? signer with
     | some (r, payer, credits) => Laws.payOut r payer credits
     | none => Laws.noop
+  | .agent a =>
+    match a.payment? with
+    | some (r, payer, payee, amount) => Laws.transfer r payer payee amount
+    | none => Laws.noop
+
+/-- The swap action that an action is, and for whom: a room's agent orders
+    for the treasury. -/
+def Action.swap? (signer : ActorId) : Action → Option (ActorId × Swaps.SwapAction)
+  | .swap a => some (signer, a)
+  | .agent (.trade k round fromResource amount minOut) =>
+    some (Governance.treasuryOf k, .order round fromResource amount minOut)
+  | _ => none
 
 end Authority
 end LegalKernel

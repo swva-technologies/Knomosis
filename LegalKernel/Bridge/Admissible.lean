@@ -258,7 +258,7 @@ theorem apply_bridge_admissible_with_budget_eq_some_iff
   · simp only [reduceCtorEq, false_iff]
     exact fun hs => hg ⟨⟨⟨hs.1, hs.2.1⟩, hs.2.2.1⟩, hs.2.2.2.1⟩
 
-/-- An accepted step leaves every field but the budgets, rooms, swap rounds and deals where the
+/-- An accepted step leaves every field but the budgets and the records where the
     unbudgeted step puts it. -/
 theorem apply_bridge_admissible_with_budget_eq_with_budgets
     {verify : PublicKey → ByteArray → Signature → Bool}
@@ -267,7 +267,7 @@ theorem apply_bridge_admissible_with_budget_eq_with_budgets
     (hsuc : apply_bridge_admissible_with_budget verify P d es st idx h = some es') :
     es' = { apply_bridge_admissible_with verify P d es st idx h with
               budgets := es'.budgets, governance := es'.governance, swaps := es'.swaps,
-              deals := es'.deals } := by
+              deals := es'.deals, laws := es'.laws } := by
   obtain ⟨_, _, _, _, _, _, rfl⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp hsuc
   rfl
 

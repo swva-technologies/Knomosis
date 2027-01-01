@@ -185,6 +185,14 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
       | some p =>
         simp only [hp] at hpre ⊢
         exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
+  -- So does an agent's action.
+  | agent a =>
+      unfold Action.toTransition at hpre ⊢
+      cases hp : a.payment? with
+      | none => simp only [hp]; exact hs
+      | some p =>
+        simp only [hp] at hpre ⊢
+        exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
   -- So does a deal action, by the law that pays several.
   | deal a =>
       unfold Action.toTransition at hpre ⊢

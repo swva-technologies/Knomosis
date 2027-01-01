@@ -77,7 +77,7 @@ private theorem runList_fold (cfg : RuntimeConfig) (record : List L1Deposit) :
           exact h_log
         · simp only [runtimeFold, ite_eq_left (h_from e List.mem_cons_self), h_step]
           exact h_idx n (h e List.mem_cons_self) fun x hx => h x (List.mem_cons_of_mem _ hx)
-        · simp only [runtimeFoldLogged, ite_eq_left (h_from e List.mem_cons_self), h_step] at hx
+        · simp only [runtimeFoldLogged, runtimeFoldPlaced, ite_eq_left (h_from e List.mem_cons_self), h_step] at hx
           rcases List.mem_cons.mp hx with rfl | hx
           · rw [ListEntry.action_terms record p.state e.2 _ h_a]
             exact h_pay e List.mem_cons_self

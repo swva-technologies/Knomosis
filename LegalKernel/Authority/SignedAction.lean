@@ -465,7 +465,7 @@ def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
-  | .room .. | .deal .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
+  | .room .. | .deal .. | .agent .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
 /-! ## Authority-layer local-policy update (Workstream LP / LP.5)
 
@@ -501,7 +501,7 @@ def applyActionToLocalPolicies
   -- Every other constructor, by name: a new `Action` must decide.
   | .transfer .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
-  | .room .. | .deal .. | .replaceKey .. => lp
+  | .room .. | .deal .. | .agent .. | .replaceKey .. => lp
 
 /-! ## apply_admissible (§8.2 / WU 3.7)
 
@@ -693,18 +693,8 @@ theorem non_replaceKey_preserves_registry
   -- `advanceNonce` and the `base` update don't touch the registry,
   -- the result is `es.registry`.
   cases hact : st.action with
-  | transfer _ _ _ _              => rfl
   | replaceKey actor newKey       => exact absurd hact (hneReplace actor newKey)
-  | deposit _ _ _ _               => rfl
-  | withdraw _ _ _ _ _            => rfl
-  | declareLocalPolicy _          => rfl
-  | revokeLocalPolicy             => rfl
-  | depositWithFee _ _ _ _ _  => rfl
-  | topUpActionBudget _ _     => rfl
-  | sellBudget _              => rfl
-  | swap _                    => rfl
-  | deal _                    => rfl
-  | room _                        => rfl
+  | _ => rfl
 
 /-- After applying a `replaceKey actor₁ newKey` action via
     `apply_admissible`, *other* actors' registry entries are
@@ -843,18 +833,9 @@ theorem non_meta_preserves_localPolicies
   -- Case-split on the action; for every non-LP variant the helper falls through
   -- to `_ => lp`, leaving the localPolicies field unchanged.
   cases hact : st.action with
-  | transfer _ _ _ _              => rfl
-  | replaceKey _ _                => rfl
-  | deposit _ _ _ _               => rfl
-  | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy p          => exact absurd hact (hneDeclare p)
   | revokeLocalPolicy             => exact absurd hact hneRevoke
-  | depositWithFee _ _ _ _ _  => rfl
-  | topUpActionBudget _ _     => rfl
-  | sellBudget _              => rfl
-  | swap _                    => rfl
-  | deal _                    => rfl
-  | room _                        => rfl
+  | _ => rfl
 
 /-- LP.5: a different actor's `localPolicies` entry is unchanged by
     `apply_admissible` regardless of the action.  The local-policy
@@ -871,10 +852,6 @@ theorem localPolicies_other_actor_untouched
   -- entry (LP-meta actions).  In both cases, the lookup at `a ≠ signer`
   -- is unchanged.
   cases hact : st.action with
-  | transfer _ _ _ _              => rfl
-  | replaceKey _ _                => rfl
-  | deposit _ _ _ _               => rfl
-  | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy policy     =>
     -- After `declare st.signer policy`, lookup at `a ≠ signer` is unchanged.
     show (es.localPolicies.declare st.signer policy).lookup a = es.localPolicies.lookup a
@@ -883,12 +860,7 @@ theorem localPolicies_other_actor_untouched
     -- After `revoke st.signer`, lookup at `a ≠ signer` is unchanged.
     show (es.localPolicies.revoke st.signer).lookup a = es.localPolicies.lookup a
     exact LocalPolicies.lookup_revoke_other _ st.signer a h_ne
-  | depositWithFee _ _ _ _ _  => rfl
-  | topUpActionBudget _ _     => rfl
-  | sellBudget _              => rfl
-  | swap _                    => rfl
-  | deal _                    => rfl
-  | room _                        => rfl
+  | _ => rfl
 
 /-- LP.5: field-projection: the post-application `localPolicies`
     equals the result of `applyActionToLocalPolicies` applied to

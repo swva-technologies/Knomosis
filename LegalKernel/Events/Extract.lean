@@ -142,6 +142,10 @@ def actionEvents
     | some (r, treasury, recipient, _) =>
       balanceChangeEvents preState postState r ([treasury, recipient].eraseDups)
     | none => []
+  | .agent a =>
+    match a.payment? with
+    | some (r, payer, payee, _) => balanceChangeEvents preState postState r ([payer, payee].eraseDups)
+    | none => []
   | .swap (.order _ r _ _) =>
     -- The payer is the signer, as for a top-up.
     balanceChangeEvents preState postState r [Bridge.ammReserveActor]
@@ -210,6 +214,7 @@ def extractEvents
     | .room a => [Event.room st.signer a]
     | .swap a => [Event.swap st.signer a]
     | .deal a => [Event.deal st.signer a]
+    | .agent a => [Event.agent st.signer a]
     | _                                     => []
   -- A top-up and an order also debit their signer, and a sale pays it.  All
   -- balances of a deal are here.
@@ -439,6 +444,12 @@ theorem extractEvents_topUpActionBudget_emits_topUp
 @[api] theorem extractEvents_deal_emits
     (pre post : ExtendedState) (a : Deals.DealAction) (signer : ActorId) (origin : Origin) :
     Event.deal signer a ∈ extractEvents pre post ⟨.deal a, signer, origin⟩ := by
+  simp [extractEvents]
+
+/-- So does an action under a room's votes. -/
+@[api] theorem extractEvents_agent_emits
+    (pre post : ExtendedState) (a : Agents.AgentAction) (signer : ActorId) (origin : Origin) :
+    Event.agent signer a ∈ extractEvents pre post ⟨.agent a, signer, origin⟩ := by
   simp [extractEvents]
 
 /-- `sellBudget` always emits a `budgetSold` event. -/

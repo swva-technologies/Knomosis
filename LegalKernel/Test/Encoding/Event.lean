@@ -20,6 +20,7 @@ the Workstream-GP gas-pool family, value-level tag-agreement checks
 constructor distinctness, and API-stability term checks.
 -/
 
+import LegalKernel.Test.Agents.Laws
 import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Swaps.Rounds
@@ -70,6 +71,7 @@ def sampleEvents : List Event :=
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
   ++ [ .posterPaid 8 3, .budgetSold 7 3 3000000000 ]
   ++ Swaps.Rounds.sampleSwapActions.map (.swap 9) ++ Deals.Laws.sampleDealActions.map (.deal 9)
+  ++ Agents.Laws.sampleAgentActions.map (.agent 9)
 
 /-- The frozen tag every `Event` constructor must carry, spelled out
     by hand rather than read back from `Event.tag` — so this table is
@@ -116,6 +118,11 @@ def requiredTag : Event → Nat
   | .deal _ (.ballot ..)           => 40
   | .deal _ (.appeal ..)           => 41
   | .deal _ (.close ..)            => 42
+  | .agent _ (.spend ..)           => 43
+  | .agent _ (.trade ..)           => 44
+  | .agent _ (.pauseAgent ..)      => 45
+  | .agent _ (.payShare ..)        => 46
+  | .agent _ (.returnShares ..)    => 47
 
 /-- Assert that `e` encodes and decodes back to itself, consuming
     the whole stream (no trailing bytes). -/
@@ -136,7 +143,7 @@ def roundtripAllConstructors : TestCase := {
       assertRoundtrips e
 }
 
-/-- The round-trip sweep covers exactly the live frozen tags, 0..42
+/-- The round-trip sweep covers exactly the live frozen tags, 0..47
     minus the retired ones, in order (catches an omitted constructor in `sampleEvents`), and each
     sample's `Event.tag` agrees with the hand-spelled `requiredTag`
     table (catches a renumbering). -/
@@ -145,7 +152,7 @@ def roundtripCoversAllTags : TestCase := {
   body := do
     let tags := (sampleEvents.map Event.tag).eraseReps
     assertEq liveEventTags tags
-      "sample tags are 0..42 minus the retired ones, in order"
+      "sample tags are 0..47 minus the retired ones, in order"
     -- Non-circular cross-check against the total `requiredTag` match:
     -- `Event.tag` must agree with the independently spelled table, so
     -- a renumbering of either is caught here rather than silently

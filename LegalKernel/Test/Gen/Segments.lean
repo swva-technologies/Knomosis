@@ -165,6 +165,7 @@ def genAimedAction (es : ExtendedState) (draws : Nat → Option UInt64) (turn : 
   let kind ← if dealEpoch ≤ turn then weighted any [(1, any), (3, range 35 42)] else any
   if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (UInt64.ofNat turn) kind
   else if kind ∈ [33, 34] then genSwapStep es (UInt64.ofNat turn) kind
+  else if 43 ≤ kind then genAgentStep es (UInt64.ofNat turn) kind
   else if 35 ≤ kind then
     let other ← word
     let step ← genDealStep es (UInt64.ofNat turn) (fun period => (draws period).getD other) kind
@@ -371,7 +372,7 @@ def tests : List TestCase :=
         let mut early := 0
         let mut late := 0
         let mut cut := 0
-        for g in genSegments 41 120 do
+        for g in genSegments 41 150 do
           for (slot, (_, e)) in (List.range' (segmentSlots * g.segment) segmentSlots).zip g.seg do
             if let some st := e.action? g.record g.es then
               kinds := st.action.tag :: kinds

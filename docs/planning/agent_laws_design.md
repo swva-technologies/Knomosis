@@ -56,7 +56,7 @@ A room that has no agent has no cell, so no existing root changes.
 structure Agent where
   account : ActorId
   paused  : Bool
-  trades  : Option TradeLimits
+  trades  : TradeLimits
   traded  : Turn                -- when it last traded; 0 before
 
 structure TradeLimits where
@@ -64,14 +64,18 @@ structure TradeLimits where
   keepEth  keepBold : Amount    -- what a trade must leave in the treasury
   interval : UInt64             -- turns from one trade to the next, at least 1
 
-/-- A budget. -/
-structure Allowance where
+/-- What a budget allows. -/
+structure AllowanceTerms where
   resource   : ResourceId
   recipient  : ActorId          -- the only one it pays; 0 for anyone
   perPayment : Amount
-  perPeriod  : Amount
+  perPeriod  : Amount           -- 0 ends the budget
   period     : UInt64           -- turns, at least 1
   last       : Turn             -- the last turn it pays in
+
+/-- A budget. -/
+structure Allowance where
+  terms      : AllowanceTerms
   since      : Turn             -- when the vote was enacted
   number     : UInt64           -- the period `spent` is about
   spent      : Amount
@@ -83,7 +87,7 @@ structure Shares where
   each     : Amount
   opened   : Turn               -- the proposal's
   left     : UInt64             -- shares not paid yet
-  until    : Turn
+  last     : Turn               -- the last turn a share is paid in
 ```
 
 | Cell | Kind | Key |
@@ -104,8 +108,8 @@ the steward can cancel them.
 
 | Effect | What enacting it does |
 |---|---|
-| `agent account limits` | Names the agent and its trade limits, or that it may not trade. A pause stays |
-| `allowance n terms` | Writes budget `n`, replacing one with that number; without terms, deletes it |
+| `agent account limits` | Names the agent and its trade limits; an agent whose trades are limited to 0 may not trade. A pause stays, and so does the turn of the last trade |
+| `allowance n terms` | Writes budget `n`, replacing one with that number; terms that allow 0 a period delete it |
 | `shares resource each count window` | Moves `each · count` out of the treasury and writes the shares. The room has no other payment open. `count` has to be the number of members when the proposal opens |
 
 And there are five actions.
@@ -115,8 +119,8 @@ And there are five actions.
 | `spend room n resource recipient amount` | 43 | the agent | not paused; the budget has not ended; same resource; the recipient is allowed; the amount is within the limit for one payment; with it, the period's payments are within the limit for a period | The treasury pays; the budget counts it |
 | `trade room round fromResource amount minOut` | 44 | the agent | not paused; it may trade; the amount is within the limit; the interval has passed; the treasury keeps the least amount; the swap round takes the order (§8.12) | An order of the treasury in the round |
 | `pauseAgent room paused` | 45 | the steward | it changes something | The agent stops, or may go on |
-| `payShare room member resource amount` | 46 | anyone | the member's role was written before the proposal opened, and it still has it; no share of this payment taken yet; `now ≤ until`; the amount is `each` | The member gets its share; the last share closes the payment |
-| `returnShares room resource amount` | 47 | anyone | `now > until`; the amount is `each · left` | What nobody took goes back to the treasury, and the payment is closed |
+| `payShare room member resource amount` | 46 | anyone | the member's role was written before the proposal opened, and it still has it; no share of this payment taken yet; `now ≤ last`; the amount is `each` | The member gets its share; the last share closes the payment |
+| `returnShares room resource amount` | 47 | anyone | `now > last`; the amount is `each · left` | What nobody took goes back to the treasury, and the payment is closed |
 
 An order of a treasury is paid like any other, by `settle`, which anyone may
 sign and which pays only the account that ordered: the treasury.

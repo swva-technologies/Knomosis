@@ -461,7 +461,11 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
     , .deal (.openPool 5 30 40), .deal (.setPlace 5 6 8), .deal (.openDeal 6 Deals.Laws.terms)
     , .deal (.accept (8, 6)), .deal (.offer (8, 6) 30 Deals.Laws.textHash 1 3)
     , .deal (.ballot (8, 6) 5 false 1 2 3 4 .payer 1 3), .deal (.appeal (8, 6) 1 70)
-    , .deal (.close (8, 6) 1 9 10 11 12 13) ]
+    , .deal (.close (8, 6) 1 9 10 11 12 13)
+    , .room (.enact 5 6 (.agent 9 ⟨10, 10, 0, 0, 2⟩)), .room (.enact 5 6 (.allowance 2 ⟨1, 0, 5, 9, 4, 7⟩))
+    , .room (.enact 5 6 (.shares 1 5 3 9))
+    , .agent (.spend 5 2 1 8 30), .agent (.trade 5 7 0 30 1), .agent (.pauseAgent 5 true)
+    , .agent (.payShare 5 8 1 30), .agent (.returnShares 5 1 60) ]
   probes.map (fun action =>
     let poster : ActorId := 6
     let st : LedgerAction := ⟨action, signer, .signed 0 .empty { charge := 1, poster, pay := 1 }⟩

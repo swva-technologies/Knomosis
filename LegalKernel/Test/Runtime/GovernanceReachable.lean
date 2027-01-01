@@ -98,9 +98,10 @@ def apiPins : TestCase := {
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
         p.state.governance = .empty → ∀ room : RoomId, room < firstTreasury → ∀ r : ResourceId,
         let paid := (runtimeFoldLogged cfg p log).filterMap (payoutFrom room r)
+        let taken := (runtimeFoldLogged cfg p log).filterMap (agentTakes room r)
         getBalance p.state.base r (treasuryOf room)
             ≤ getBalance (runtimeFold cfg p log).state.base r (treasuryOf room)
-              + (paid.map Prod.snd).sum ∧
+              + ((paid.map Prod.snd).sum + taken.sum) ∧
           (paid.map Prod.fst).Nodup ∧
           ∀ x ∈ paid, ∃ pr,
             (runtimeFold cfg p log).state.governance.proposal? room x.1 = some pr ∧

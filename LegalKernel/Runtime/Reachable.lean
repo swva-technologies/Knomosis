@@ -98,7 +98,7 @@ admission check reads. -/
 /-- `es` with its budgets, rooms, swap rounds and deals reset. -/
 def offBudget (es : ExtendedState) : ExtendedState :=
   { es with
-    budgets := BudgetState.empty, governance := .empty, swaps := .empty, deals := .empty }
+    budgets := BudgetState.empty, governance := .empty, swaps := .empty, deals := .empty, laws := ∅ }
 
 /-- Two states agree on every field but `budgets`, `governance`,
     `swaps` and `deals`. -/

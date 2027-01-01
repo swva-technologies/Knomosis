@@ -127,7 +127,7 @@ theorem balance_nondecreasing_of_not_debited (s : State) (action : Action) (sign
         refine Nat.le_trans (Nat.le_of_eq ?_) (Laws.getBalance_le_creditAll p.1 r₀ a₀ p.2.2 _)
         exact (getBalance_setBalance_other s p.1 r₀ p.2.1 a₀ _
           (ne_of_not_mem_debits h (by simp [Action.debits, hp]))).symm
-  | room a =>
+  | room a | agent a =>
       simp only [Action.toTransition]
       cases hp : a.payment? with
       | none => exact Nat.le_refl _

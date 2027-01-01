@@ -75,7 +75,7 @@ open LegalKernel.Bridge
   obtain ⟨e, he⟩ := runtimeStep_refused_of_width cfg p.state pos st hcross
   constructor
   · simp only [runtimeFold, he, ite_self]
-  · simp only [runtimeFoldLogged, he, ite_self]
+  · simp only [runtimeFoldLogged, runtimeFoldPlaced, he, ite_self]
 
 /-- **An oversized action is a no-op**: one that encodes past
     `MAX_SIGNED_ACTION_BYTES` cannot have passed the width gate, so a

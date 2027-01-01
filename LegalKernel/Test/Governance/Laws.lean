@@ -50,15 +50,26 @@ def roomTerms : Deals.DealTerms :=
   { text := charterHash, resource := 1, payer := treasuryOf 1, agent := 7, payee := 9, pool := 4
     amount := 2 ^ 112 - 1, fallback := 40, last := 700, minPay := 10 }
 
+/-- What an agent of a room may trade. -/
+def trades : Agents.TradeLimits :=
+  { mostEth := 2 ^ 90, mostBold := 2 ^ 255 + 1, keepEth := 7, keepBold := 0, interval := 240 }
+
+/-- A budget of a room's. -/
+def budget : Agents.AllowanceTerms :=
+  { resource := 1, recipient := 9, perPayment := 100, perPeriod := 2 ^ 255 + 1, period := 240, last := 9000 }
+
 /-- One action of every kind and every effect, by kind. -/
 def sampleRoomActions : List RoomAction :=
   [ opening, .setRole 1 7 true, .setRole 1 7 false
   , .propose 1 0 (.charter charterHash exitAddress rule rule), .propose 1 0 (.officers 7 8)
   , .propose 1 0 (.payout 1 9 (2 ^ 255 + 1)), .propose 1 0 (.deal roomTerms)
+  , .propose 1 0 (.agent 7 trades), .propose 1 0 (.allowance 2 budget)
+  , .propose 1 0 (.shares 1 (2 ^ 200) 3 240)
   , .castVote 1 0 .approve, .castVote 1 0 .reject, .castVote 1 0 .abstain
   , .cancelProposal 1 0
   , .enact 1 0 (.charter charterHash exitAddress rule rule), .enact 1 0 (.officers 7 8)
-  , .enact 1 0 (.payout 1 9 (2 ^ 255 + 1)), .enact 1 0 (.deal roomTerms) ]
+  , .enact 1 0 (.payout 1 9 (2 ^ 255 + 1)), .enact 1 0 (.deal roomTerms)
+  , .enact 1 0 (.agent 7 trades), .enact 1 0 (.allowance 2 budget), .enact 1 0 (.shares 1 (2 ^ 200) 3 240) ]
 
 /-- Take the steps in order; `none` as soon as one is refused. -/
 private def run (g : GovernanceState) (steps : List (Turn × ActorId × RoomAction)) :
@@ -89,14 +100,14 @@ private def refuses (label : String) (steps : List (Turn × ActorId × RoomActio
 
 /-- Test cases for the room actions. -/
 def tests : List TestCase :=
-  [ { name := "a room opens once, with valid rules and a number below the treasuries"
+  [ { name := "a room opens once, with valid rules and a number below the limit"
     , body := do
         let g ← accepts "open" opened
         assertEq (some 3) ((g.room? 1).map (·.members)) "three members"
         refuses "opened twice" opened (0, 42, opening)
         let with_ (room : RoomId) (r : VoteRule) : RoomAction :=
           .openRoom room registrar steward charterHash exitAddress r rule
-        refuses "a treasury's number" [] (0, 42, with_ firstTreasury rule)
+        refuses "a number past the last" [] (0, 42, with_ roomLimit rule)
         refuses "a quorum over 100%" [] (0, 42, with_ 1 { rule with quorumBps := 10001 })
         refuses "a threshold over 100%" [] (0, 42, with_ 1 { rule with thresholdBps := 10001 })
         refuses "no turn to vote in" [] (0, 42, with_ 1 { rule with window := 0 })
@@ -119,6 +130,13 @@ def tests : List TestCase :=
         refuses "the number is taken" (passed payout) (1, 8, .propose 1 0 (.officers 7 8))
         refuses "a charter with no turn to vote in" opened
           (1, 7, .propose 1 0 (.charter charterHash exitAddress { rule with window := 0 } rule))
+        refuses "a budget with periods of no turns" opened
+          (1, 7, .propose 1 0 (.allowance 2 { budget with period := 0 }))
+        discard <| accepts "the end of a budget"
+          (opened ++ [(1, 7, .propose 1 0 (.allowance 2 { budget with perPeriod := 0, period := 0 }))])
+        refuses "a share less than there are members" opened (1, 7, .propose 1 0 (.shares 1 5 2 240))
+        refuses "shares of nothing" opened (1, 7, .propose 1 0 (.shares 1 0 3 240))
+        refuses "more than can be written down" opened (1, 7, .propose 1 0 (.shares 1 (2 ^ 255) 3 240))
     }
   , { name := "a vote counts once, in time, from a member the proposal found"
     , body := do

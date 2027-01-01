@@ -17,8 +17,8 @@ is to the budgets: the state after the action, or `none` where the ledger
 refuses it.
 
 It also keeps the promise a treasury rests on.  A treasury is an account
-nobody holds a key for, and only `enact` pays from it.  So an action that
-would write a key for one, or that names one as the account to take
+nobody holds a key for, and only `enact` and the room's agent pay from it.
+So an action that would write a key for one, or that names one as the account to take
 money from, is refused.
 
 This module is not part of the trusted computing base.
@@ -38,6 +38,7 @@ def Action.debits (action : Action) (signer : ActorId) : List (ResourceId × Act
   | .room a => (a.payment?.map fun (r, treasury, _, _) => (r, treasury)).toList
   | .swap a => [((a.payment signer).1, (a.payment signer).2.1)]
   | .deal a => ((a.payment? signer).map fun (r, payer, _) => (r, payer)).toList
+  | .agent a => (a.payment?.map fun (r, payer, _, _) => (r, payer)).toList
   -- Every other constructor, by name: a new `Action` must decide.
   | .deposit .. | .depositWithFee .. | .replaceKey ..
   | .declareLocalPolicy .. | .revokeLocalPolicy => []
@@ -50,11 +51,12 @@ def Action.controls (action : Action) (signer : ActorId) : List ActorId :=
 
 /-- **The rooms after one action**, taken in turn `now`; `none` where a
     room action does not apply, or where another action would reach into
-    a treasury. -/
+    a treasury.  What an agent does there, `nextLaws` decides. -/
 def nextGovernance (now : Turn) (action : Action) (signer : ActorId) (g : GovernanceState) :
     Option GovernanceState :=
   match action with
   | .room a => a.apply now signer g
+  | .agent _ => some g
   | _ => if (action.controls signer).all (· < firstTreasury) then some g else none
 
 end Authority

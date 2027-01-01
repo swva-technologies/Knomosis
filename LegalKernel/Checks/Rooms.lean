@@ -29,7 +29,7 @@ open LegalKernel.Governance
 inductive RuleOf
   /-- The rule for votes on the charter and on who holds an office. -/
   | charter
-  /-- The rule for votes on payouts and deals. -/
+  /-- The rule for votes on money: payouts, deals, the agent and its budgets. -/
   | payout
   deriving Repr, DecidableEq
 
@@ -78,6 +78,12 @@ inductive RoomCheck
   | steward (you steward : ActorId)
   /-- The proposal is not one to replace the officers. -/
   | cancellable (officers : Bool)
+  /-- A budget that pays anything has periods of a turn at least. -/
+  | periodLength (perPeriod : Amount) (period : UInt64)
+  /-- There is one share for each member, and a member at least. -/
+  | oneShareEach (count members : UInt64)
+  /-- A share is more than nothing, and all of them can be written down. -/
+  | shareSize (each : Amount) (count : UInt64)
   /-- The action names what was voted on. -/
   | sameEffect (same : Bool)
   /-- Enough members voted. -/
@@ -94,7 +100,7 @@ inductive RoomCheck
 
 /-- Whether the values pass. -/
 def RoomCheck.holds : RoomCheck → Bool
-  | .roomNumber room => room < firstTreasury
+  | .roomNumber room => room < roomLimit
   | .newRoom taken | .newProposal taken => !taken
   | .ruleShares _ least most => least ≤ 10000 && most ≤ 10000
   | .ruleTimes _ window grace => 0 < window && 0 < grace
@@ -110,6 +116,9 @@ def RoomCheck.holds : RoomCheck → Bool
   | .roomForVote votes => votes + 1 < 2 ^ 64
   | .steward you holder => you = holder
   | .cancellable officers => !officers
+  | .periodLength perPeriod period => perPeriod = 0 || 0 < period
+  | .oneShareEach count members => count = members && 0 < count
+  | .shareSize each count => 0 < each && each * count.toNat < Laws.maxAmount
   | .sameEffect same => same
   | .quorum voted members least => least.toNat * members ≤ 10000 * voted
   | .approval approve reject threshold => threshold.toNat * (approve + reject) < 10000 * approve
@@ -121,7 +130,7 @@ def RoomCheck.holds : RoomCheck → Bool
     whole.  A sentence says when `holds` is true of the values. -/
 def RoomCheck.said : RoomCheck → Said
   | .roomNumber room =>
-    ⟨"roomNumber", "The room's number must be below 9223372036854775808 (2 to the power of 63).",
+    ⟨"roomNumber", "The room's number must be below 4611686018427387904 (2 to the power of 62).",
       [("the room's number", room.toNat)]⟩
   | .newRoom _ => ⟨"newRoom", "No room may have this number yet.", []⟩
   | .ruleShares r q t =>
@@ -156,6 +165,15 @@ def RoomCheck.said : RoomCheck → Said
     ⟨"steward", "You must be the room's steward.", [("your account", you.toNat), ("the steward", s.toNat)]⟩
   | .cancellable _ =>
     ⟨"cancellable", "The proposal must not be one to replace the registrar and the steward, because nobody can cancel that.", []⟩
+  | .periodLength s p =>
+    ⟨"periodLength", "A budget that pays anything must have periods of at least one turn.",
+      [("the most in one period", s), ("turns in a period", p.toNat)]⟩
+  | .oneShareEach c m =>
+    ⟨"oneShareEach", "There must be exactly as many shares as the room has members now, and at least one.",
+      [("shares", c.toNat), ("members now", m.toNat)]⟩
+  | .shareSize e c =>
+    ⟨"shareSize", "A share must be more than 0, and all shares together must be below 2 to the power of 256 of the smallest unit.",
+      [("one share", e), ("shares", c.toNat)]⟩
   | .sameEffect _ => ⟨"sameEffect", "What you ask to carry out must be exactly what was voted on.", []⟩
   | .quorum v m q =>
     ⟨"quorum", "Of the members the room had when the proposal was opened, the share who voted, abstentions included, must be at least the quorum. The quorum is in hundredths of a percent.",
@@ -176,9 +194,12 @@ def RoomCheck.said : RoomCheck → Said
 /-- The nearest values that would pass, where the signer or time can bring
     them about. -/
 def RoomCheck.near : RoomCheck → Option RoomCheck
-  | .roomNumber _ => some (.roomNumber (firstTreasury - 1))
+  | .roomNumber _ => some (.roomNumber (roomLimit - 1))
   | .ruleShares rule least most => some (.ruleShares rule (min least 10000) (min most 10000))
   | .ruleTimes rule window grace => some (.ruleTimes rule (max window 1) (max grace 1))
+  | .periodLength most _ => some (.periodLength most 1)
+  | .oneShareEach _ members => some (.oneShareEach members members)
+  | .shareSize each count => some (.shareSize (max 1 (min each ((Laws.maxAmount - 1) / count.toNat))) count)
   | .quorum _ members least => some (.quorum ((least.toNat * members + 9999) / 10000) members least)
   | .approval _ reject most =>
     some (.approval (most.toNat * reject / (10000 - most.toNat) + 1) reject most)
@@ -222,7 +243,10 @@ def roomChecks (now : Turn) (signer : ActorId) (g : GovernanceState) : RoomActio
       .newProposal (g.proposal? room number).isSome] ++ match effect with
       | .charter _ _ charterRule payoutRule =>
         ruleChecks .charter charterRule ++ ruleChecks .payout payoutRule
-      | _ => []
+      | .allowance _ terms => [.periodLength terms.perPeriod terms.period]
+      | .shares _ each count _ =>
+        [.oneShareEach count ((g.room? room).elim 0 (·.members)), .shareSize each count]
+      | .officers .. | .payout .. | .deal _ | .agent .. => []
   | .castVote room number choice =>
     [.youAreMember (g.role? room signer).isSome, .proposalExists (g.proposal? room number).isSome] ++
       match g.role? room signer, g.proposal? room number with
@@ -241,7 +265,7 @@ def roomChecks (now : Turn) (signer : ActorId) (g : GovernanceState) : RoomActio
       | some p => [.sameEffect (p.effect = effect), .undecided p.outcome] ++ enactChecks now p
       | none => []) ++ match effect with
       | .charter .. | .officers .. => [.roomExists (g.room? room).isSome]
-      | .payout .. | .deal _ => [])
+      | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => [])
 
 /-- **The list is the law**: a room action applies exactly when every check on
     its list holds.  Strategy: by the action, and by which of the records it

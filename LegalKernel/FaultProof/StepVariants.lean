@@ -23,6 +23,7 @@ H.10.1) since the Solidity step VM mirrors these declarations
 line-for-line.
 -/
 
+import LegalKernel.Authority.LawGate
 import LegalKernel.Authority.SignedAction
 import LegalKernel.FaultProof.Cell
 
@@ -53,6 +54,11 @@ def RoomAction.writeCells (signer : ActorId) : Governance.RoomAction → List Ce
   | .enact room n (.deal t) =>
       [.balance t.resource (Governance.treasuryOf room), .balance t.resource Bridge.courtActor,
        .proposal room n, .deal (Governance.treasuryOf room, n)]
+  | .enact room n (.agent ..) => [.proposal room n, .record (.law (.agent room))]
+  | .enact room n (.allowance b _) => [.proposal room n, .record (.law (.allowance room b))]
+  | .enact room n (.shares r ..) =>
+      [.balance r (Governance.treasuryOf room), .balance r (Governance.setAsideOf room),
+       .proposal room n, .record (.law (.shares room))]
   | .enact room n _ => [.room room, .proposal room n]
 
 /-- The cells a room action reads and does not write. -/
@@ -99,6 +105,19 @@ def DealAction.reads : Deals.DealAction → List RecordKey
   | .openDeal _ t => [.juryPool t.pool]
   | .ballot _ pool _ _ place _ _ _ _ _ => [.juryPlace pool place]
   | _ => []
+
+/-- The cells an action under a room's votes writes: the balances of its
+    payment lead, then a trade's order, then what its rule declares. -/
+def AgentAction.writeCells : Agents.AgentAction → List CellTag
+  | .trade room n r amount least =>
+    SwapAction.writeCells (Governance.treasuryOf room) (.order n r amount least) ++ [.record (.law (.agent room))]
+  | a => paymentCells (a.payment?.map fun (r, payer, payee, amount) => (r, payer, [(payee, amount)])) ++
+      (Action.agent a).lawWrites.map (.record ∘ .law)
+
+/-- The cells it reads and does not write. -/
+def AgentAction.readCells : Agents.AgentAction → List CellTag
+  | .trade _ n r amount least => SwapAction.readCells (.order n r amount least)
+  | a => (Action.agent a).lawReads.map .record
 
 /-- The cell tags an action writes.  Per the §4.13 contract,
     every action advances the signer's nonce; the per-action
@@ -148,6 +167,7 @@ def Action.writeCells : Action → ActorId → List CellTag
   | .room a, signer => RoomAction.writeCells signer a ++ [.nonce signer, .budget signer]
   | .swap a, signer => SwapAction.writeCells signer a ++ [.nonce signer, .budget signer]
   | .deal a, signer => DealAction.writeCells signer a ++ [.nonce signer, .budget signer]
+  | .agent a, signer => AgentAction.writeCells a ++ [.nonce signer, .budget signer]
 
 /-- The cells admission reads besides those the action writes: the
     signer's key and policy, the policy of an actor whose budget somebody
@@ -159,6 +179,7 @@ def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
      | .room a                          => RoomAction.readCells signer a
      | .swap a                          => SwapAction.readCells a
      | .deal a                          => (DealAction.reads a).map .record
+     | .agent a                         => AgentAction.readCells a
      | _                                => [])
 
 /-- The cells an action writes whose KEY is a function of the

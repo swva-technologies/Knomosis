@@ -53,7 +53,7 @@ theorem shortFits_iff (a : Action) :
   | replaceKey actor key =>
     show (∀ k ∈ [key], _) ↔ _
     simp [registeredKeyFits]
-  | room a | swap a | deal a => cases a <;> exact ⟨fun _ => rfl, fun _ => nofun⟩
+  | room a | swap a | deal a | agent a => cases a <;> exact ⟨fun _ => rfl, fun _ => nofun⟩
   | _ => exact ⟨fun _ => rfl, fun _ => nofun⟩
 
 /-! ## Posted actions -/

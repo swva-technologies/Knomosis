@@ -83,12 +83,12 @@ status: approved
       LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
             localPolicies := x4, budgets := x0.budgets, governance := x0.governance,
-            swaps := x0.swaps, deals := x0.deals }
+            swaps := x0.swaps, deals := x0.deals, laws := x0.laws }
           x1 x2 ↔
         LegalKernel.Authority.localPolicyPermits
           { base := x0.base, nonces := x0.nonces, registry := x0.registry, bridge := x0.bridge,
             localPolicies := x5, budgets := x0.budgets, governance := x0.governance,
-            swaps := x0.swaps, deals := x0.deals }
+            swaps := x0.swaps, deals := x0.deals, laws := x0.laws }
           x1 x2
 ```
 
@@ -380,13 +380,13 @@ status: approved
   LegalKernel.Runtime.runtimeStep x0
       { base := x1.base, nonces := x5, registry := x1.registry, bridge := x1.bridge,
         localPolicies := x1.localPolicies, budgets := x1.budgets, governance := x1.governance,
-        swaps := x1.swaps, deals := x1.deals }
+        swaps := x1.swaps, deals := x1.deals, laws := x1.laws }
       x2 { action := x3, signer := x4, origin := LegalKernel.Authority.Origin.queued } =
     Except.map
       (fun x6 =>
         { base := x6.base, nonces := x5, registry := x6.registry, bridge := x6.bridge,
           localPolicies := x6.localPolicies, budgets := x6.budgets, governance := x6.governance,
-          swaps := x6.swaps, deals := x6.deals })
+          swaps := x6.swaps, deals := x6.deals, laws := x6.laws })
       (LegalKernel.Runtime.runtimeStep x0 x1 x2
         { action := x3, signer := x4, origin := LegalKernel.Authority.Origin.queued })
 ```
@@ -410,7 +410,8 @@ status: approved
               LegalKernel.Runtime.runtimeStep x0
                   { base := x1.base, nonces := x1.nonces, registry := x1.registry,
                     bridge := x1.bridge, localPolicies := x1.localPolicies, budgets := x7,
-                    governance := x1.governance, swaps := x1.swaps, deals := x1.deals }
+                    governance := x1.governance, swaps := x1.swaps, deals := x1.deals,
+                    laws := x1.laws }
                   x3 { action := x4, signer := x5, origin := LegalKernel.Authority.Origin.queued } =
                 Except.ok x10
 ```
@@ -1324,18 +1325,21 @@ status: approved
           have x7 :=
             List.filterMap (LegalKernel.Runtime.payoutFrom x4 x6)
               (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2);
+          have x8 :=
+            List.filterMap (LegalKernel.Runtime.agentTakes x4 x6)
+              (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2);
           LegalKernel.getBalance x1.state.base x6 (LegalKernel.Governance.treasuryOf x4) ≤
               LegalKernel.getBalance (LegalKernel.Runtime.runtimeFold x0 x1 x2).state.base x6
                   (LegalKernel.Governance.treasuryOf x4) +
-                (List.map Prod.snd x7).sum ∧
+                ((List.map Prod.snd x7).sum + x8.sum) ∧
             (List.map Prod.fst x7).Nodup ∧
-              ∀ (x8 : LegalKernel.Governance.ProposalId × LegalKernel.Amount),
-                x8 ∈ x7 →
-                  ∃ x10,
+              ∀ (x9 : LegalKernel.Governance.ProposalId × LegalKernel.Amount),
+                x9 ∈ x7 →
+                  ∃ x11,
                     (LegalKernel.Runtime.runtimeFold x0 x1 x2).state.governance.proposal? x4
-                          x8.fst =
-                        Option.some x10 ∧
-                      x10.outcome = LegalKernel.Governance.Outcome.enacted
+                          x9.fst =
+                        Option.some x11 ∧
+                      x11.outcome = LegalKernel.Governance.Outcome.enacted
 ```
 
 ## LegalKernel.Runtime.round_price_uniform
@@ -1598,6 +1602,168 @@ status: approved
                   (List.filter (fun x10 => Decidable.decide (x10.fst = x7))
                       (List.filterMap LegalKernel.Runtime.dealBallot
                         (LegalKernel.Runtime.runtimeFoldLogged x0 x2 x3))).length
+```
+
+## LegalKernel.Runtime.agent_limits_only_by_vote
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
+  x1.state.laws = ∅ →
+    ∀ (x4 : LegalKernel.Governance.RoomId),
+      have x5 := LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2;
+      have x6 := (LegalKernel.Runtime.runtimeFold x0 x1 x2).state;
+      Option.map (fun x7 => (x7.account, x7.trades))
+            (Std.DTreeMap.get? x6.laws (LegalKernel.Authority.LawKey.agent x4)) =
+          (List.filterMap (LegalKernel.Runtime.agentVote x4) x5).getLast? ∧
+        (∀ (x7 : UInt64),
+            Option.map (fun x8 => x8.terms)
+                (Std.DTreeMap.get? x6.laws (LegalKernel.Authority.LawKey.allowance x4 x7)) =
+              Option.filter (fun x8 => Decidable.decide (x8.perPeriod ≠ 0))
+                (List.filterMap (LegalKernel.Runtime.budgetVote x4 x7) x5).getLast?) ∧
+          ∀ (x7 : LegalKernel.Authority.LedgerAction),
+            x7 ∈ x5 →
+              ∀ (x9 : LegalKernel.Governance.ProposalId) (x10 : LegalKernel.Governance.Effect),
+                x7.action =
+                    LegalKernel.Authority.Action.room
+                      (LegalKernel.Governance.RoomAction.enact x4 x9 x10) →
+                  ∃ x12,
+                    x6.governance.proposal? x4 x9 = Option.some x12 ∧
+                      x12.effect = x10 ∧ x12.outcome = LegalKernel.Governance.Outcome.enacted
+```
+
+## LegalKernel.Runtime.agent_spends_within_budget
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
+  (LegalKernel.Runtime.runtimeFold x0 x1 x2).idx ≤ 2 ^ 64 →
+    ∀ {x4 : LegalKernel.Governance.RoomId} {x5 : UInt64}
+      {x6 x7 : List (Nat × LegalKernel.Authority.LedgerAction)} {x8 : Nat}
+      {x9 : LegalKernel.Authority.LedgerAction} {x10 : LegalKernel.Agents.AllowanceTerms},
+      LegalKernel.Runtime.runtimeFoldPlaced x0 x1 x2 = x6 ++ (x8, x9) :: x7 →
+        LegalKernel.Runtime.budgetVote x4 x5 x9 = Option.some x10 →
+          (∀ (x13 : Nat × LegalKernel.Authority.LedgerAction),
+              x13 ∈ x7 → LegalKernel.Runtime.budgetVote x4 x5 x13.snd = Option.none) →
+            (∀ (x14 : Nat × LegalKernel.Authority.LedgerAction),
+                x14 ∈ x7 →
+                  ∀ (x16 : LegalKernel.ResourceId) (x17 : LegalKernel.ActorId)
+                    (x18 : LegalKernel.Amount),
+                    LegalKernel.Runtime.budgetPayment x4 x5 x14.snd = Option.some (x16, x17, x18) →
+                      x16 = x10.resource ∧
+                        (x10.recipient = 0 ∨ x17 = x10.recipient) ∧
+                          x18 ≤ x10.perPayment ∧
+                            x14.fst / LegalKernel.Governance.slotsPerTurn ≤ x10.last.toNat) ∧
+              ∀ (x14 : Nat), LegalKernel.Runtime.paidInPeriod x4 x5 x8 x10 x14 x7 ≤ x10.perPeriod
+```
+
+## LegalKernel.Runtime.agent_trades_within_limits
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
+  x1.state.laws = ∅ →
+    ∀ {x4 : LegalKernel.Governance.RoomId} {x5 : Nat},
+      (LegalKernel.Runtime.runtimeFold x0 x1 x2).idx ≤ x5 →
+        x5 < 2 ^ 64 →
+          ∀ {x8 : LegalKernel.Authority.LedgerAction} {x9 : LegalKernel.Authority.ExtendedState},
+            LegalKernel.Runtime.runtimeStep x0 (LegalKernel.Runtime.runtimeFold x0 x1 x2).state x5
+                  x8 =
+                Except.ok x9 →
+              ∀ {x11 : LegalKernel.Swaps.RoundId} {x12 : LegalKernel.ResourceId}
+                {x13 x14 : LegalKernel.Amount},
+                x8.action =
+                    LegalKernel.Authority.Action.agent
+                      (LegalKernel.Agents.AgentAction.trade x4 x11 x12 x13 x14) →
+                  ∃ x16,
+                    (List.filterMap (LegalKernel.Runtime.agentVote x4)
+                            (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).getLast? =
+                        Option.some (x8.signer, x16) ∧
+                      x13 ≤ (x16.of x12).fst ∧
+                        (x16.of x12).snd ≤
+                            LegalKernel.getBalance x9.base x12
+                              (LegalKernel.Governance.treasuryOf x4) ∧
+                          ∀ (x17 : Nat × LegalKernel.Authority.LedgerAction),
+                            x17 ∈ LegalKernel.Runtime.runtimeFoldPlaced x0 x1 x2 →
+                              LegalKernel.Runtime.isTrade x4 x17.snd = Bool.true →
+                                x17.fst / LegalKernel.Governance.slotsPerTurn + x16.interval.toNat ≤
+                                  x5 / LegalKernel.Governance.slotsPerTurn
+```
+
+## LegalKernel.Runtime.paused_agent_moves_nothing
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
+  x1.state.laws = ∅ →
+    ∀ {x4 : LegalKernel.Governance.RoomId},
+      (List.filterMap (LegalKernel.Runtime.pauseOf x4)
+              (LegalKernel.Runtime.runtimeFoldLogged x0 x1 x2)).getLast? =
+          Option.some Bool.true →
+        ∀ {x6 : Nat} {x7 : LegalKernel.Authority.LedgerAction}
+          {x8 : LegalKernel.Authority.ExtendedState},
+          LegalKernel.Runtime.runtimeStep x0 (LegalKernel.Runtime.runtimeFold x0 x1 x2).state x6
+                x7 =
+              Except.ok x8 →
+            LegalKernel.Runtime.isTrade x4 x7 = Bool.false ∧
+              ∀ (x10 : UInt64), LegalKernel.Runtime.budgetPayment x4 x10 x7 = Option.none
+```
+
+## LegalKernel.Runtime.share_paid_once
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)) {x3 : LegalKernel.Governance.RoomId}
+  {x4 x5 : List (Nat × LegalKernel.Authority.LedgerAction)} {x6 : Nat}
+  {x7 : LegalKernel.Authority.LedgerAction},
+  LegalKernel.Runtime.runtimeFoldPlaced x0 x1 x2 = x4 ++ (x6, x7) :: x5 →
+    (LegalKernel.Runtime.sharesVote x3 x7).isSome = Bool.true →
+      (∀ (x10 : Nat × LegalKernel.Authority.LedgerAction),
+          x10 ∈ x5 → LegalKernel.Runtime.sharesVote x3 x10.snd = Option.none) →
+        (List.filterMap (fun x11 => LegalKernel.Runtime.sharePaid x3 x11.snd) x5).Nodup
+```
+
+## LegalKernel.Runtime.share_always_paid
+status: approved
+```lean
+∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : LegalKernel.Runtime.ReplayPoint)
+  (x2 : List (Nat × LegalKernel.Authority.LedgerAction)),
+  (LegalKernel.Runtime.runtimeFold x0 x1 x2).idx ≤ 2 ^ 64 →
+    x1.state.laws = ∅ →
+      x1.state.governance = LegalKernel.Governance.GovernanceState.empty →
+        ∀ {x6 : LegalKernel.Governance.RoomId}
+          {x7 x8 : List (Nat × LegalKernel.Authority.LedgerAction)} {x9 : Nat}
+          {x10 : LegalKernel.Authority.LedgerAction} {x11 : LegalKernel.Governance.ProposalId}
+          {x12 : LegalKernel.ResourceId} {x13 : LegalKernel.Amount} {x14 x15 : UInt64},
+          LegalKernel.Runtime.runtimeFoldPlaced x0 x1 x2 = x7 ++ (x9, x10) :: x8 →
+            LegalKernel.Runtime.sharesVote x6 x10 = Option.some (x11, x12, x13, x14, x15) →
+              (∀ (x18 : Nat × LegalKernel.Authority.LedgerAction),
+                  x18 ∈ x8 → LegalKernel.Runtime.sharesVote x6 x18.snd = Option.none) →
+                have x19 := (LegalKernel.Runtime.runtimeFold x0 x1 x2).state;
+                ∃ x20,
+                  x19.governance.proposal? x6 x11 = Option.some x20 ∧
+                    ∀ (x21 : LegalKernel.ActorId),
+                      LegalKernel.Runtime.JoinedBefore x19.governance x6 x20.opened x21 →
+                        ¬x21 ∈
+                              List.filterMap (fun x23 => LegalKernel.Runtime.sharePaid x6 x23.snd)
+                                x8 →
+                          ∀ (x24 : LegalKernel.Governance.Turn),
+                            (LegalKernel.Runtime.runtimeFold x0 x1 x2).idx /
+                                  LegalKernel.Governance.slotsPerTurn ≤
+                                UInt64.toNat x24 →
+                              UInt64.toNat x24 ≤
+                                  x9 / LegalKernel.Governance.slotsPerTurn + x15.toNat →
+                                ∀ (x27 : LegalKernel.ActorId),
+                                  (LegalKernel.Authority.nextLaws x24
+                                          (LegalKernel.Authority.Action.agent
+                                            (LegalKernel.Agents.AgentAction.payShare x6 x21 x12
+                                              x13))
+                                          x27 x19.base x19.records).isSome =
+                                      Bool.true ∧
+                                    0 < x13 ∧
+                                      x13 ≤
+                                        LegalKernel.getBalance x19.base x12
+                                          (LegalKernel.Governance.setAsideOf x6)
 ```
 
 ## LegalKernel.FaultProof.incrementalRoot_eq_commitExtendedState

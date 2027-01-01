@@ -52,7 +52,7 @@ def Row.ok {α : Type} (holds : α → Bool) (said : α → Said) (r : Row α) :
 
 /-- The conditions of the room laws, as read from the sentences. -/
 def readRoom : RoomCheck → Bool
-  | .roomNumber a => a.toNat < 9223372036854775808
+  | .roomNumber a => a.toNat < 4611686018427387904
   | .newRoom f | .newMember f | .newProposal f | .notVoted f | .cancellable f => !f
   | .roomExists f | .theyAreMember f | .youAreMember f | .proposalExists f | .sameEffect f => f
   | .ruleShares _ a b => a.toNat ≤ 10000 && b.toNat ≤ 10000
@@ -63,6 +63,9 @@ def readRoom : RoomCheck → Bool
   | .undecided o => !(o = .enacted) && !(o = .cancelled)
   | .voteOpen a b => a.toNat < b
   | .roomForVote a => a + 1 < 18446744073709551616
+  | .periodLength a b => a = 0 || b.toNat ≥ 1
+  | .oneShareEach a b => a.toNat = b.toNat && a.toNat ≥ 1
+  | .shareSize a b => a > 0 && a * b.toNat < 2 ^ 256
   | .quorum a b c => a * 10000 ≥ c.toNat * b
   | .approval a b c => a * 10000 > c.toNat * (a + b) && a > 0
   | .minApprovals a b => a ≥ b.toNat
@@ -116,6 +119,22 @@ def readDeal : DealCheck → Bool
   | .notLeftBefore a b => b.all fun l => a.toNat < l.toNat
   | .rightParts a b c d e f => a = b && c = d && e = f
 
+/-- The conditions of the laws of a room's agent, as read from the sentences. -/
+def readAgent : AgentCheck → Bool
+  | .agentExists f | .budgetExists f | .roomExists f | .sharesExist f | .isMember f => f
+  | .notPaused f | .shareUnpaid f | .noOpenShares f => !f
+  | .theAgent a b | .steward a b | .budgetMoney a b | .sharesMoney a b => a.toNat = b.toNat
+  | .budgetInTime a b | .sharesInTime a b => a.toNat ≤ b.toNat
+  | .budgetPays a b => a.toNat = b.toNat || b.toNat = 0
+  | .paymentSize a b | .tradeSize a b => a ≤ b
+  | .periodSize a b c => a + b ≤ c
+  | .leavesEnough a b c => a ≥ b + c
+  | .tradeWait a b => a.toNat ≥ b
+  | .changesPause now asked => if asked then !now else now
+  | .joinedBefore a b | .sharesOver b a => a.toNat < b.toNat
+  | .sharesAmount a b => a = b
+  | .sharesEnd a b => a.toNat + b.toNat < 2 ^ 64
+
 /-- The conditions of every action, as read from the sentences. -/
 def readAction : ActionCheck → Bool
   | .takesIt f | .hasKey f | .ownPolicy f | .lawTakesIt f | .notARoomsMoney f | .fieldsFit f
@@ -133,9 +152,13 @@ def readAction : ActionCheck → Bool
 
 /-- The room checks are what their sentences say. -/
 theorem rooms_read (c : RoomCheck) : c.holds = readRoom c := by
-  have : Governance.firstTreasury.toNat = 9223372036854775808 := rfl
+  have : Governance.roomLimit.toNat = 4611686018427387904 := rfl
   cases c
   case undecided o => cases o <;> rfl
+  case periodLength a b =>
+    rw [Bool.eq_iff_iff]
+    simp [RoomCheck.holds, readRoom, UInt64.lt_iff_toNat_lt, Nat.one_le_iff_ne_zero, Nat.pos_iff_ne_zero]
+  case shareSize a b => rfl
   all_goals
     rw [Bool.eq_iff_iff]
     simp [RoomCheck.holds, readRoom, *, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, ← UInt64.toNat_inj]
@@ -150,6 +173,22 @@ theorem swaps_read (c : SwapCheck) : c.holds = readSwap c := by
     simp [SwapCheck.holds, readSwap, *, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, ← UInt64.toNat_inj]
   case getsMinimum => rw [Nat.one_le_iff_ne_zero, and_comm]
   all_goals exact Iff.rfl
+
+/-- The agent checks are what their sentences say. -/
+theorem agents_read (c : AgentCheck) : c.holds = readAgent c := by
+  cases c
+  case sharesEnd => rfl
+  case leavesEnough a b c =>
+    rw [Bool.eq_iff_iff]
+    simp [AgentCheck.holds, readAgent, Nat.add_comm]
+  case changesPause a b => cases a <;> cases b <;> rfl
+  case budgetPays a b =>
+    rw [Bool.eq_iff_iff]
+    simp [AgentCheck.holds, readAgent, ← UInt64.toNat_inj, or_comm]
+  all_goals
+    rw [Bool.eq_iff_iff]
+    simp [AgentCheck.holds, readAgent, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, ← UInt64.toNat_inj]
+  all_goals omega
 
 /-- The deal checks are what their sentences say. -/
 theorem deals_read (c : DealCheck) : c.holds = readDeal c := by
@@ -183,8 +222,8 @@ theorem canEnd_read (result : Option Deals.Deal.Result) (first : Option Deals.Ju
 
 /-- The sentences of the room laws. -/
 def roomRows : List (Row RoomCheck) := [
-  ⟨"The room's number must be below 9223372036854775808 (2 to the power of 63).",
-    [.roomNumber 9223372036854775807], [.roomNumber 9223372036854775808]⟩,
+  ⟨"The room's number must be below 4611686018427387904 (2 to the power of 62).",
+    [.roomNumber 4611686018427387903], [.roomNumber 4611686018427387904]⟩,
   ⟨"No room may have this number yet.",
     [.newRoom false], [.newRoom true]⟩,
   ⟨"In the rule for charter votes, neither the quorum nor the threshold may be above 100% (10000).",
@@ -225,6 +264,12 @@ def roomRows : List (Row RoomCheck) := [
     [.steward 7 7], [.steward 7 8]⟩,
   ⟨"The proposal must not be one to replace the registrar and the steward, because nobody can cancel that.",
     [.cancellable false], [.cancellable true]⟩,
+  ⟨"A budget that pays anything must have periods of at least one turn.",
+    [.periodLength 5 1, .periodLength 0 0], [.periodLength 5 0]⟩,
+  ⟨"There must be exactly as many shares as the room has members now, and at least one.",
+    [.oneShareEach 3 3], [.oneShareEach 2 3, .oneShareEach 4 3, .oneShareEach 0 0]⟩,
+  ⟨"A share must be more than 0, and all shares together must be below 2 to the power of 256 of the smallest unit.",
+    [.shareSize 1 5, .shareSize (2 ^ 255 - 1) 2], [.shareSize 0 5, .shareSize (2 ^ 255) 2]⟩,
   ⟨"What you ask to carry out must be exactly what was voted on.",
     [.sameEffect true], [.sameEffect false]⟩,
   ⟨"Of the members the room had when the proposal was opened, the share who voted, abstentions included, must be at least the quorum. The quorum is in hundredths of a percent.",
@@ -237,6 +282,61 @@ def roomRows : List (Row RoomCheck) := [
     [.waited 50 50], [.waited 49 50]⟩,
   ⟨"The turn now must be earlier than the first turn in which it is too late to carry it out.",
     [.inTime 49 50], [.inTime 50 50]⟩]
+
+/-- The sentences of the laws of a room's agent. -/
+def agentRows : List (Row AgentCheck) := [
+  ⟨"The room must have an agent.",
+    [.agentExists true], [.agentExists false]⟩,
+  ⟨"You must be the room's agent.",
+    [.theAgent 7 7], [.theAgent 7 8]⟩,
+  ⟨"The room's steward must not have stopped the agent.",
+    [.notPaused false], [.notPaused true]⟩,
+  ⟨"The room must have a budget with this number.",
+    [.budgetExists true], [.budgetExists false]⟩,
+  ⟨"The turn now must be no later than the budget's last turn. That turn itself is in time.",
+    [.budgetInTime 50 50, .budgetInTime 49 50], [.budgetInTime 51 50]⟩,
+  ⟨"The payment must be in the kind of money that the budget is for.",
+    [.budgetMoney 1 1], [.budgetMoney 0 1]⟩,
+  ⟨"The budget must pay the account you named. It pays one account only, or any account if it names account 0.",
+    [.budgetPays 9 9, .budgetPays 9 0], [.budgetPays 9 8, .budgetPays 0 8]⟩,
+  ⟨"The payment must be no more than the budget allows at once.",
+    [.paymentSize 10 10, .paymentSize 9 10], [.paymentSize 11 10]⟩,
+  ⟨"The payment and what the budget has already paid in this period must together be no more than the budget allows in one period.",
+    [.periodSize 60 40 100], [.periodSize 60 41 100, .periodSize 100 1 100]⟩,
+  ⟨"The trade must sell no more than the room allows in one trade.",
+    [.tradeSize 10 10, .tradeSize 9 10], [.tradeSize 11 10]⟩,
+  ⟨"After the trade, the room must still have at least what it chose to keep of the money it sells.",
+    [.leavesEnough 100 40 60], [.leavesEnough 100 41 60, .leavesEnough 50 10 60]⟩,
+  ⟨"The wait since the agent's last trade must be over. The first turn to trade in again counts.",
+    [.tradeWait 50 50], [.tradeWait 49 50]⟩,
+  ⟨"The room must exist.",
+    [.roomExists true], [.roomExists false]⟩,
+  ⟨"You must be the room's steward.",
+    [.steward 7 7], [.steward 7 8]⟩,
+  ⟨"The agent must not be stopped already.",
+    [.changesPause false true], [.changesPause true true]⟩,
+  ⟨"The agent must be stopped now.",
+    [.changesPause true false], [.changesPause false false]⟩,
+  ⟨"The room must have a payment to all members that is not finished.",
+    [.sharesExist true], [.sharesExist false]⟩,
+  ⟨"The account that gets the share must be a member of the room.",
+    [.isMember true], [.isMember false]⟩,
+  ⟨"The member must have joined the room in an earlier turn than the one the payment was proposed in. The same turn is too late.",
+    [.joinedBefore 40 41], [.joinedBefore 41 41, .joinedBefore 42 41]⟩,
+  ⟨"The member must not have had a share of this payment already.",
+    [.shareUnpaid false], [.shareUnpaid true]⟩,
+  ⟨"The turn now must be no later than the last turn for shares. That turn itself is in time.",
+    [.sharesInTime 50 50, .sharesInTime 49 50], [.sharesInTime 51 50]⟩,
+  ⟨"The last turn for shares must be over.",
+    [.sharesOver 51 50], [.sharesOver 50 50]⟩,
+  ⟨"The kind of money you named must be the one of the payment to all members.",
+    [.sharesMoney 1 1], [.sharesMoney 0 1]⟩,
+  ⟨"The amount you named must be exactly what is due: one share, or all shares that are left when the money goes back to the room.",
+    [.sharesAmount 5 5], [.sharesAmount 4 5, .sharesAmount 6 5]⟩,
+  ⟨"The room's last payment to all members must be finished: every share paid, or the rest returned to the room.",
+    [.noOpenShares false], [.noOpenShares true]⟩,
+  ⟨"The turn now and the turns for shares, added up, must be below 2 to the power of 64.",
+    [.sharesEnd 5 18446744073709551610], [.sharesEnd 5 18446744073709551611]⟩]
 
 /-- The sentences of the swap laws. -/
 def swapRows : List (Row SwapCheck) := [
@@ -429,6 +529,11 @@ theorem rooms_covered (c : RoomCheck) :
     c.ctorIdx ∈ roomRows.flatMap (·.refused.map RoomCheck.ctorIdx) := by
   cases c <;> (simp only [RoomCheck.ctorIdx]; decide)
 
+/-- Every kind of agent check has a row with values that do not pass. -/
+theorem agents_covered (c : AgentCheck) :
+    c.ctorIdx ∈ agentRows.flatMap (·.refused.map AgentCheck.ctorIdx) := by
+  cases c <;> (simp only [AgentCheck.ctorIdx]; decide)
+
 /-- Every kind of swap check has a row with values that do not pass. -/
 theorem swaps_covered (c : SwapCheck) :
     c.ctorIdx ∈ swapRows.flatMap (·.refused.map SwapCheck.ctorIdx) := by
@@ -450,10 +555,12 @@ def Row.near {α : Type} (near : α → Option α) (answer : α → Answer) (r :
   r.refused.all (fun c => (near c).isNone) || r.refused.any fun c => (answer c).change ≠ []
 
 #guard roomRows.all (·.ok RoomCheck.holds RoomCheck.said)
+#guard agentRows.all (·.ok AgentCheck.holds AgentCheck.said)
 #guard swapRows.all (·.ok SwapCheck.holds SwapCheck.said)
 #guard dealRows.all (·.ok DealCheck.holds DealCheck.said)
 #guard actionRows.all (·.ok ActionCheck.holds ActionCheck.said)
 #guard roomRows.all (·.near RoomCheck.near RoomCheck.answer)
+#guard agentRows.all (·.near AgentCheck.near AgentCheck.answer)
 #guard swapRows.all (·.near SwapCheck.near SwapCheck.answer)
 #guard dealRows.all (·.near DealCheck.near DealCheck.answer)
 #guard actionRows.all (·.near ActionCheck.near ActionCheck.answer)

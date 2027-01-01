@@ -152,17 +152,21 @@ def runtimeFold (cfg : RuntimeConfig) : ReplayPoint → List (Nat × LedgerActio
       | .error _ => runtimeFold cfg p rest
     else runtimeFold cfg p rest
 
-/-- The actions `runtimeFold` accepts, in order: exactly what the runtime
-    appends to its log. -/
-def runtimeFoldLogged (cfg : RuntimeConfig) :
-    ReplayPoint → List (Nat × LedgerAction) → List LedgerAction
+/-- The actions `runtimeFold` accepts, in order, each with its position. -/
+def runtimeFoldPlaced (cfg : RuntimeConfig) :
+    ReplayPoint → List (Nat × LedgerAction) → List (Nat × LedgerAction)
   | _, [] => []
   | p, (pos, st) :: rest =>
     if p.idx ≤ pos then
       match runtimeStep cfg p.state pos st with
-      | .ok es'  => st :: runtimeFoldLogged cfg ⟨pos + 1, es'⟩ rest
-      | .error _ => runtimeFoldLogged cfg p rest
-    else runtimeFoldLogged cfg p rest
+      | .ok es'  => (pos, st) :: runtimeFoldPlaced cfg ⟨pos + 1, es'⟩ rest
+      | .error _ => runtimeFoldPlaced cfg p rest
+    else runtimeFoldPlaced cfg p rest
+
+/-- The actions alone: exactly what the runtime appends to its log. -/
+def runtimeFoldLogged (cfg : RuntimeConfig) (p : ReplayPoint) (l : List (Nat × LedgerAction)) :
+    List LedgerAction :=
+  (runtimeFoldPlaced cfg p l).map Prod.snd
 
 /-- **Induction along a fold.**  What holds at the end of every list, and
     carries over an accepted action and over a skipped one, holds of every
@@ -179,7 +183,7 @@ theorem runtimeFold_induction {cfg : RuntimeConfig}
   | nil => exact nil p
   | cons e rest ih =>
     obtain ⟨pos, st⟩ := e
-    simp only [runtimeFold, runtimeFoldLogged]
+    simp only [runtimeFold, runtimeFoldLogged, runtimeFoldPlaced]
     split
     · next h_pos =>
       split
@@ -195,6 +199,64 @@ theorem runtimeFold_induction {cfg : RuntimeConfig}
     (fun _ => Nat.le_refl _)
     (fun p pos _ _ q logged h_pos _ (ih : pos + 1 + logged.length ≤ q.idx) =>
       show p.idx + (logged.length + 1) ≤ q.idx by omega) p l
+
+/-- **Induction forwards.**  What holds at the start, and is carried over each
+    accepted action by what was accepted before it, holds of every run. -/
+theorem runtimeFold_forward {cfg : RuntimeConfig}
+    {motive : ReplayPoint → List (Nat × LedgerAction) → Prop}
+    (step : ∀ q done pos st es', q.idx ≤ pos → runtimeStep cfg q.state pos st = .ok es' →
+      motive q done → motive ⟨pos + 1, es'⟩ (done ++ [(pos, st)]))
+    (p : ReplayPoint) (l : List (Nat × LedgerAction)) (start : motive p []) :
+    motive (runtimeFold cfg p l) (runtimeFoldPlaced cfg p l) := by
+  suffices h : ∀ done, motive p done →
+      motive (runtimeFold cfg p l) (done ++ runtimeFoldPlaced cfg p l) from h [] start
+  clear start
+  induction l generalizing p with
+  | nil => intro done h; simpa [runtimeFold, runtimeFoldPlaced] using h
+  | cons e rest ih =>
+    obtain ⟨pos, st⟩ := e
+    intro done h
+    by_cases h_pos : p.idx ≤ pos
+    · simp only [runtimeFold, runtimeFoldPlaced, ite_eq_left h_pos]
+      cases hok : runtimeStep cfg p.state pos st with
+      | ok es' => simpa using ih _ _ (step p done pos st es' h_pos hok h)
+      | error _ => exact ih p done h
+    · simp only [runtimeFold, runtimeFoldPlaced, ite_eq_right h_pos]
+      exact ih p done h
+
+/-- **Since a vote.**  `P` is what holds of the point reached, of a vote at a
+    position, and of what was accepted after it while no other such vote was.
+    `I` is what holds of every point. -/
+theorem runtimeFold_since {cfg : RuntimeConfig} {β : Type} {vote : LedgerAction → Option β}
+    {I : ReplayPoint → Prop} {P : ReplayPoint → Nat → β → List (Nat × LedgerAction) → Prop}
+    (keep : ∀ q pos st es', q.idx ≤ pos → runtimeStep cfg q.state pos st = .ok es' → I q →
+      I ⟨pos + 1, es'⟩)
+    (voted : ∀ q pos st es' b, q.idx ≤ pos → runtimeStep cfg q.state pos st = .ok es' →
+      vote st = some b → I q → P ⟨pos + 1, es'⟩ pos b [])
+    (other : ∀ q v b after pos st es', q.idx ≤ pos → runtimeStep cfg q.state pos st = .ok es' →
+      vote st = none → I q → P q v b after → P ⟨pos + 1, es'⟩ v b (after ++ [(pos, st)]))
+    (p : ReplayPoint) (l : List (Nat × LedgerAction)) (start : I p)
+    {before after : List (Nat × LedgerAction)} {v : Nat} {st : LedgerAction} {b : β}
+    (h_run : runtimeFoldPlaced cfg p l = before ++ (v, st) :: after) (h_vote : vote st = some b)
+    (h_last : ∀ e ∈ after, vote e.2 = none) :
+    I (runtimeFold cfg p l) ∧ P (runtimeFold cfg p l) v b after := by
+  have h := runtimeFold_forward (cfg := cfg)
+    (motive := fun q done => I q ∧ ∀ before after v st b, done = before ++ (v, st) :: after →
+      vote st = some b → (∀ e ∈ after, vote e.2 = none) → P q v b after)
+    (fun q done pos st' es' h_pos hok ⟨hI, hP⟩ => by
+      refine ⟨keep q pos st' es' h_pos hok hI, fun before after v st b h_run h_vote h_last => ?_⟩
+      rcases List.eq_nil_or_concat after with rfl | ⟨after', e, rfl⟩
+      · obtain ⟨rfl, h⟩ := List.append_inj' h_run rfl
+        cases h
+        exact voted q pos st' es' b h_pos hok h_vote hI
+      · rw [List.concat_eq_append] at h_run h_last ⊢
+        rw [← List.cons_append, ← List.append_assoc] at h_run
+        obtain ⟨rfl, h⟩ := List.append_inj' h_run rfl
+        cases h
+        exact other q v b after' pos st' es' h_pos hok (h_last (pos, st') (by simp)) hI
+          (hP _ _ _ _ _ rfl h_vote fun e he => h_last e (by simp [he])))
+    p l ⟨start, fun _ _ _ _ _ h => by simp at h⟩
+  exact ⟨h.1, h.2 _ _ _ _ _ h_run h_vote h_last⟩
 
 /-- A run ends no later than after the last position in its list. -/
 @[api] theorem runtimeFold_idx_le (cfg : RuntimeConfig) (p : ReplayPoint)
@@ -237,7 +299,7 @@ theorem runtimeFoldLogged_mem {cfg : RuntimeConfig} {p : ReplayPoint}
     have later {p : ReplayPoint} (h : st ∈ runtimeFoldLogged cfg p rest) :
         ∃ e' ∈ e :: rest, e'.2 = st :=
       (ih h).imp fun _ h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩
-    simp only [runtimeFoldLogged] at h
+    simp only [runtimeFoldLogged, runtimeFoldPlaced] at h
     split at h
     · split at h
       · rcases List.mem_cons.mp h with rfl | h

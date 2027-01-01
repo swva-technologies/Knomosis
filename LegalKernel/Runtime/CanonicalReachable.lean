@@ -87,7 +87,8 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
       = some es'.governance ∧
     nextSwaps (Governance.turnOf idx) st.action st.signer es.base es.swaps
       = some es'.swaps ∧
-    nextDeals (Governance.turnOf idx) st.action st.signer es.deals = some es'.deals := by
+    nextDeals (Governance.turnOf idx) st.action st.signer es.deals = some es'.deals ∧
+    nextLaws (Governance.turnOf idx) st.action st.signer es.base es.records = some es'.laws := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
   obtain ⟨_, _, _, h_rules, _, _, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
@@ -273,7 +274,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     ExtendedState.CanonicalBounds es' := by
   have hroom' := headRoom_step cfg p pos es' st k hpos hroom hok
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
-  obtain ⟨_, _, _, hr, hl, hbr, hgov, hsw, hdl⟩ := runtimeStep_fields cfg _ es' _ st hok
+  obtain ⟨_, _, _, hr, hl, hbr, hgov, hsw, hdl, hlw⟩ := runtimeStep_fields cfg _ es' _ st hok
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨pos + 1, es'⟩
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
@@ -330,7 +331,10 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
     records_fit := by
       rw [show es'.records = p.state.records.after (Governance.turnOf pos) st.action st.signer p.state.base by
-        simp [ExtendedState.records, Records.after, hgov, hsw, hdl]]
+        have h_law : nextLaws (Governance.turnOf pos) st.action st.signer p.state.base p.state.records
+          = some es'.laws := hlw
+        simp only [Records.after, h_law]
+        simp [ExtendedState.records, hgov, hsw, hdl]]
       exact Records.fit_after hb hc.records_fit }
 
 /-- **Every field of a reached state fits its head.**

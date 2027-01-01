@@ -87,6 +87,7 @@ import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
 import LegalKernel.Test.Runtime.GovernanceReachable
+import LegalKernel.Test.Runtime.AgentReachable
 import LegalKernel.Test.Runtime.DealReachable
 import LegalKernel.Test.Runtime.SwapReachable
 import LegalKernel.Test.Runtime.Exit
@@ -143,6 +144,7 @@ import LegalKernel.Test.Bridge.CrossCheck.Goldens
 import LegalKernel.Test.FaultProof.Cell
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Governance.State
+import LegalKernel.Test.Agents.Laws
 import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Checks.Sentences
 import LegalKernel.Test.Swaps.Rounds
@@ -290,6 +292,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-governance-reachable" Runtime.GovernanceReachable.tests)
   failed := failed + (← runAll "runtime-swap-reachable" Runtime.SwapReachable.tests)
   failed := failed + (← runAll "runtime-deal-reachable" Runtime.DealReachable.tests)
+  failed := failed + (← runAll "runtime-agent-reachable" Runtime.AgentReachable.tests)
   failed := failed + (← runAll "runtime-exit" Runtime.Exit.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
@@ -339,6 +342,7 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.Governance.Laws.tests)
   failed := failed + (← runAll "governance-state"
                                     LegalKernel.Test.Governance.State.tests)
+  failed := failed + (← runAll "agents-laws" LegalKernel.Test.Agents.Laws.tests)
   failed := failed + (← runAll "deals-laws" LegalKernel.Test.Deals.Laws.tests)
   failed := failed + (← runAll "swaps-rounds"
                                     LegalKernel.Test.Swaps.Rounds.tests)

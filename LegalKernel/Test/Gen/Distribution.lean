@@ -49,14 +49,16 @@ def fingerprint (c : GenCase) : String :=
   s!"{reprStr c.es}|{reprStr c.st.action}|{c.st.signer}|{reprStr c.st.origin}|{c.idx}"
 
 /-- The kinds whose transition has a real precondition: every kind
-    whose `toTransition` is a law other than `freezeResource`. -/
-def kindsWithPrecondition : List Nat := [0, 1, 2, 5, 6, 7, 13, 14, 19, 20, 31, 32, 33, 34, 37, 39, 40, 41, 42]
+    whose `toTransition` moves a balance. -/
+def kindsWithPrecondition : List Nat :=
+  [0, 13, 14, 19, 20, 31, 32, 33, 34, 37, 39, 40, 41, 42, 43, 44, 46, 47]
 
 /-- The kinds that can name one cell twice: a self-transfer, a deposit
     whose recipient is the pool, a budget purchase for oneself, a payout
     back into its treasury, a swap by the reserve or paid to it, a deal action
-    that the court signs, a deal whose payee appealed. -/
-def kindsWithDuplicates : List Nat := [0, 19, 20, 31, 32, 33, 34, 37, 39, 40, 41, 42]
+    that the court signs, a deal whose payee appealed, an agent that pays its
+    own room. -/
+def kindsWithDuplicates : List Nat := [0, 19, 20, 31, 32, 33, 34, 37, 39, 40, 41, 42, 43]
 
 /-- The kinds the width gate can refuse: a key change, a
     withdrawal, a declared policy, and the two that grant budget. -/

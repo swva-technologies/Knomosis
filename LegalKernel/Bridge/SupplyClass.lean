@@ -48,7 +48,7 @@ inductive SupplyClass where
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   | .transfer _ _ _ _ | .replaceKey _ _
   | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ | .sellBudget _
-  | .room _ | .swap _ | .deal _ => .neutral
+  | .room _ | .swap _ | .deal _ | .agent _ => .neutral
   | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ _ => .bridgeBacked
 
 /-- A conservative law leaves total supply unchanged whether or not its
@@ -87,7 +87,7 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     cases a.payment? signer with
     | none => exact totalSupply_step_impl_of_conservative Laws.noop s r
     | some p => exact totalSupply_step_impl_of_conservative (Laws.payOut p.1 p.2.1 p.2.2) s r
-  case room a =>
+  case room a | agent a =>
     simp only [Action.toTransition]
     cases a.payment? with
     | none => exact totalSupply_step_impl_of_conservative Laws.noop s r

@@ -152,7 +152,7 @@ theorem firstBallot_accepted : ∃ es', runtimeStep dealCfg juryGenesis (6840 * 
     apply_bridge_admissible_with_budget_eq_some_iff.2 ⟨by decide +kernel, by decide +kernel,
       by decide +kernel, by
         unfold Records.accepts
-        exact (congrArg (Bool.and _) (congrArg Option.isSome h_deals)), _, rfl, rfl⟩⟩⟩
+        exact congrArg (· && _) (congrArg (Bool.and _) (congrArg Option.isSome h_deals)), _, rfl, rfl⟩⟩⟩
 
 /-- Account 9 leaves its place in turn 1. -/
 def leavingLog : List (Nat × LedgerAction) :=

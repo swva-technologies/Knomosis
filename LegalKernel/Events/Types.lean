@@ -45,6 +45,7 @@ import LegalKernel.Bridge.State
 import LegalKernel.Governance.Action
 import LegalKernel.Swaps.Action
 import LegalKernel.Deals.Action
+import LegalKernel.Agents.Action
 
 namespace LegalKernel
 namespace Events
@@ -165,6 +166,9 @@ inductive Event
   /-- `signer` did this to a jury pool or a deal.  Frozen indices 35 to
       42. -/
   | deal                   (signer : ActorId) (action : Deals.DealAction)
+  /-- `signer` did this under a room's votes: a payment, a trade or a pause
+      of its agent, or a payment to its members.  Frozen indices 43 to 47. -/
+  | agent                  (signer : ActorId) (action : Agents.AgentAction)
   deriving Repr, DecidableEq
 
 /-! ## §8.9.1.bis Event constructor-index projection (AR.6)
@@ -210,6 +214,7 @@ above):
   33, 34 — `swap`: ordered, settled
   35 to 42 — `deal`: pool opened, place set, deal opened, accepted, offer
     filed, ballot cast, appealed, closed
+  43 to 47 — `agent`: spent, traded, paused, share paid, shares returned
 
 The regression-tier pins live in `LegalKernel/Test/Events/Types.lean`. -/
 
@@ -235,6 +240,7 @@ def Event.tag : Event → Nat
   | .budgetSold           _ _ _      => 32
   | .swap                 _ a        => a.tag
   | .deal                 _ a        => a.tag
+  | .agent                _ a        => a.tag
 
 /-! ## Convenience predicates -/
 
@@ -269,7 +275,7 @@ def Event.actor : Event → Option ActorId
   | .budgetConsumed a _                             => some a
   -- Workstream SB: the reserve actor credited by the seed leg.
   | .reserveSeeded _ _ ra _                         => some ra
-  | .room signer _ | .swap signer _ | .deal signer _ => some signer
+  | .room signer _ | .swap signer _ | .deal signer _ | .agent signer _ => some signer
   | .posterPaid a _ | .budgetSold a _ _             => some a
 
 /-- The resource that this event affects, if any. -/
@@ -282,6 +288,7 @@ def Event.resource : Event → Option ResourceId
   | .budgetSold _ _ _              => some 0
   | .swap signer a                 => some (a.payment signer).1
   | .deal signer a                 => (a.payment? signer).map (·.1)
+  | .agent _ a                     => a.payment?.map (·.1)
   | .reserveSeeded r _ _ _         => some r
   | _                              => none
 

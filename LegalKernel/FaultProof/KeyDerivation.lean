@@ -187,8 +187,8 @@ theorem CellTag.flatKey_injective (t₁ t₂ : CellTag)
   have hk : t₁.kindIndex = t₂.kindIndex := congrArg Prod.fst h
   have hp : t₁.keyParts = t₂.keyParts := congrArg Prod.snd h
   cases t₁ <;> cases t₂ <;> first
-    | exact congrArg _ (RecordKey.ext hk hp)
-    | (rename RecordKey => k; have := k.kind_range; simp only [CellTag.kindIndex] at hk; omega)
+    | exact congrArg _ (Authority.RecordKey.ext hk hp)
+    | (rename Authority.RecordKey => k; have := k.kind_range; simp only [CellTag.kindIndex] at hk; omega)
     | simp_all [CellTag.kindIndex, CellTag.keyParts, Prod.ext_iff, UInt64.toNat_inj]
 
 /-- Pre-image injectivity for bounded tags: the hypothesis

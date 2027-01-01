@@ -73,14 +73,14 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
       refine List.mem_append_left _ (List.mem_append_left _ ?_)
       rw [h_pay]; exact List.mem_map_of_mem hx
     · exact Iff.rfl
-  | room a =>
+  | room a | agent a =>
     simp only [Action.toTransition]
     cases h_pay : a.payment? with
     | none => exact Iff.rfl
     | some p =>
-      have h_cells := payment_cells h_pay signer
+      have h_cells := by first | exact payment_cells h_pay signer | exact agent_payment_cells h_pay signer
       simp only [Laws.transfer, Laws.AmountBounded, getBalance_setBalance,
-        h _ _ (List.mem_append_left _ h_cells.1), h _ _ (List.mem_append_left _ h_cells.2)]
+        h _ _ h_cells.1, h _ _ h_cells.2]
   | _ =>
     simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq,
       CellTag.balance.injEq, or_imp, forall_and, and_imp, forall_eq_apply_imp_iff,
