@@ -7,14 +7,14 @@
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
-import Knomosis.StepLaws.Stored
+import LegalKernel.FaultProof.Terminate
 
 /-!
-Knomosis.StepLaws.Opened: when the opened cells of a step make a state, and
+Knomosis.Opened: when the opened cells of a step make a state, and
 what that state holds (MV.1e).
 -/
 
-namespace Knomosis.StepLaws
+namespace Knomosis.Opened
 
 open LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance LegalKernel.Swaps
 open LegalKernel.Deals (JuryPool Place JuryRound Deal DealTerms Side)
@@ -239,4 +239,4 @@ theorem opened_of {read : CellValueReader} {ts : List CellTag} (h : ∀ t ∈ ts
     exact writes_self hr hw (hcw hr) cells .empty h3 (.inl ht)
   · simp [hr]
 
-end Knomosis.StepLaws
+end Knomosis.Opened

@@ -8,7 +8,7 @@
 -/
 
 import Knomosis.StepLaws.Room
-import Knomosis.StepLaws.Opened
+import Knomosis.Opened
 import Knomosis.StepLaws.Stored
 import Knomosis.StepLaws.State
 import Knomosis.StepVMRoot.Whole
