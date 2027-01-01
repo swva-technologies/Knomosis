@@ -170,10 +170,10 @@ def fixtureName : String := "signing_input.json"
 
 /-! ## Test cases -/
 
-/-- The suite: the generated rows decode, every kind has a row, and the
+/-- The suite: the generated rows that are in bounds decode, every kind has a row, and the
     fixture is written. -/
 def tests : List TestCase :=
-  [ { name := "MX.4: every generated signed action is canonical and decodes back"
+  [ { name := "MX.4: a generated signed action decodes back exactly when it is in bounds"
     , body := do
         for (st, _) in generated do
           let bytes := Encodable.encode (T := SignedAction) st
@@ -181,7 +181,11 @@ def tests : List TestCase :=
           | .ok (back, []) =>
             if Encodable.encode (T := SignedAction) back ≠ bytes then
               throw <| IO.userError "a generated signed action does not round-trip"
-          | _ => throw <| IO.userError "a generated signed action does not decode"
+            if ¬ SignedAction.fieldsBounded st then
+              throw <| IO.userError "a signed action out of bounds decodes"
+          | _ =>
+            if SignedAction.fieldsBounded st then
+              throw <| IO.userError "a generated signed action does not decode"
     }
   , { name := "FA.1: every live kind appears, and no retired one"
     , body := do
