@@ -117,7 +117,7 @@ def refuses (es : ExtendedState) (st : LedgerAction) : Bool :=
 def stolenKey : TestCase := {
   name := "an owner replaces a stolen key through the inbox, whatever the thief did"
   body := do
-    let signed (nonce : Nat) : LedgerAction := ⟨.freezeResource 0, 7, .signed nonce default { charge := 1 }⟩
+    let signed (nonce : Nat) : LedgerAction := ⟨.revokeLocalPolicy, 7, .signed nonce default { charge := 1 }⟩
     -- The thief signs until the budget of ten is spent.
     let es ← (List.range 10).foldlM (fun es nonce => step es (signed nonce)) nonceWitnessGenesis
     assertEq 0 (es.budgets.balance 7) "the budget is spent"
@@ -128,7 +128,7 @@ def stolenKey : TestCase := {
     let funded := { disabled with budgets := disabled.budgets.credit 7 5 }
     assertThat (refuses funded (signed 10)) "the disabled key signs nothing"
     -- The owner still acts through the inbox, and can set a new key.
-    let es ← step funded ⟨.freezeResource 1, 7, .queued⟩
+    let es ← step funded ⟨.revokeLocalPolicy, 7, .queued⟩
     let es ← step es ⟨.replaceKey 7 ⟨Array.replicate 33 3⟩, 7, .queued⟩
     let es ← step es (signed 10)
     assertEq 4 (es.budgets.balance 7) "only the signed action cost anything"
@@ -140,7 +140,7 @@ def queuedPolicy : TestCase := {
   body := do
     let es ← step nonceWitnessGenesis
       ⟨.declareLocalPolicy { clauses := [.denyTags [3]] }, 7, .queued⟩
-    assertThat (refuses es ⟨.freezeResource 0, 7, .queued⟩) "the policy denies it"
+    assertThat (refuses es ⟨.revokeLocalPolicy, 7, .queued⟩) "the policy denies it"
     assertThat (refuses es ⟨.replaceKey 7 ⟨#[1, 2]⟩, 7, .queued⟩) "a key of two bytes"
     assertThat (! refuses es ⟨.revokeLocalPolicy, 7, .queued⟩) "the owner can take the policy back"
 }

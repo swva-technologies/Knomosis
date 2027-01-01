@@ -83,7 +83,7 @@ def tests : List TestCase :=
     , body := do
         for other in
           [ signingInput (.transfer 1 10 20 31) 10 0 {} ⟨#[1]⟩
-          , signingInput (.reward 1 20 30) 10 0 {} ⟨#[1]⟩
+          , signingInput (.deposit 1 20 30 0) 10 0 {} ⟨#[1]⟩
           , signingInput (.transfer 1 10 20 30) 11 0 {} ⟨#[1]⟩
           , signingInput (.transfer 1 10 20 30) 10 1 {} ⟨#[1]⟩
           , signingInput (.transfer 1 10 20 30) 10 0 { maxCharge := 5 } ⟨#[1]⟩

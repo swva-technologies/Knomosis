@@ -480,8 +480,8 @@ def answersWatchers : TestCase := {
   name := "a watcher gets a turn's roots and what refutes a segment"
   body := withLog fun log => do
     let pay (k : Nat) := posted (.transfer 1 10 20 1) 10 k
-    -- One is signed for another nonce, and the bulk kind is never asked for.
-    let slots := pay 0 ++ pay 5 ++ posted (.distributeOthers 1 10 3) 10 1 ++
+    -- One is signed for another nonce, and one sets a key of one byte, which is never asked for.
+    let slots := pay 0 ++ pay 5 ++ posted (.replaceKey 10 ⟨#[1]⟩) 10 1 ++
       (List.range' 1 7).flatMap pay
     let parts := [(0, .inr (20, .transfer 1 20 10 2)), (8, .inl slots)]
     let list : List (Nat × ListEntry) := (0, .queued 20 (.transfer 1 20 10 2)) ::
@@ -618,9 +618,9 @@ def tellsWhatWouldRun : TestCase := {
     says 1 "\"name\":\"enoughMoney\""
     says 1 "\"change\":[{\"label\":\"what it has\",\"value\":\"1000000000000000000000000000000\"}]"
     says 3 "\"runs\":false"
-    -- Of a retired kind it says only that, whatever its law would read.
-    let bulk := { first with action := .distributeOthers 1 10 5 }
-    let (_, _, replies) ← talk { sv with rs := { sv.rs with policy := Bridge.binaryTable.toPolicy } } [ask bulk]
+    -- Of an action the policy refuses it says only that, whatever its law would read.
+    let foreign := { first with action := .transfer 1 20 10 5 }
+    let (_, _, replies) ← talk { sv with rs := { sv.rs with policy := Bridge.binaryTable.toPolicy } } [ask foreign]
     let some (_, text) := replies[0]? | throw <| IO.userError "no reply"
     assertThat ((text.splitOn "\"name\":").length = 2) s!"one condition: {text}"
     assertThat ((text.splitOn "\"name\":\"takesIt\"").length = 2) s!"that one: {text}"

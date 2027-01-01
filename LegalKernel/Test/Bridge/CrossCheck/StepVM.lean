@@ -128,7 +128,6 @@ def uniformWriteGoldens : List Test.Bridge.CrossCheck.Json :=
   let h256 := fun (v : Nat) => hx (uint256BE v)
   let probes : List (String × Action) :=
     [ ("transfer",          .transfer 1 signer 8 5)
-    , ("mint",              .mint 1 8 5)
     , ("withdraw",          .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero 2)
     , ("depositWithFee",    .depositWithFee 8 5 (3 * weiPerBudgetUnit) 3 weiPerBudgetUnit)
       -- A pool leg under one unit credits nothing.
@@ -350,11 +349,7 @@ def multiProofGoldens : List Test.Bridge.CrossCheck.Json :=
       -- which is where the calldata saving concentrates and where a
       -- dedup bug would live.
     , ("selfTransfer", .transfer 1 signer signer 30)
-    , ("mint",       .mint 1 8 5)
-    , ("burn",       .burn 1 8 5)
-    , ("burnNoop",   .burn 1 8 999999)
-    , ("reward",     .reward 1 8 5)
-    , ("freezeResource", .freezeResource 1)
+    , ("withdrawUnpaid", .withdraw 1 signer 999999 LegalKernel.Bridge.EthAddress.zero 2)
     , ("withdraw",   .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero 2)
     , ("deposit",    .deposit 1 8 5 3)
     , ("depositWithFee", .depositWithFee 8 5 2 4 1)
@@ -451,14 +446,7 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
   let rule : Governance.VoteRule :=
     { quorumBps := 5000, thresholdBps := 5000, minApprovals := 1, window := 3, delay := 1, grace := 2 }
   let probes : List Action :=
-    [ .transfer 1 signer 8 30, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
-    , .replaceKey 8 (ByteArray.mk #[1, 2, 3]), .reward 1 8 5
-      -- The two bulk variants.  Present so the corpus covers every
-      -- live kind and the EXCLUSION is data rather than a
-      -- hand-written constant on the L1 side: their write set is the
-      -- actor set at a resource, which a verifier holding only the
-      -- pre-root cannot enumerate.
-    , .distributeOthers 1 8 5, .proportionalDilute 1 8 5
+    [ .transfer 1 signer 8 30, .replaceKey 8 (ByteArray.mk #[1, 2, 3])
     , .deposit 1 8 5 3
     , .withdraw 1 signer 5 LegalKernel.Bridge.EthAddress.zero 2
     , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
@@ -488,11 +476,6 @@ def writeSetGoldens : List Test.Bridge.CrossCheck.Json :=
            -- cell by; inert for every other variant, and emitted for
            -- all of them so the mirror takes the same input shape.
          , ("nextWdIdPre", .num es.bridge.nextWdId)
-           -- Whether the fault proof can adjudicate this kind at all.
-           -- False on exactly the bulk pair, and emitted per probe so
-           -- the L1's own predicate is pinned against
-           -- `FaultProofAdjudicable` rather than restated.
-         , ("adjudicable", .bool (FaultProofAdjudicable action))
          , ("cellCount", .num cells.length)
          , ("cells", .arr (cells.map (fun t =>
              let (k, a, b) : Nat × Nat × Nat := t.flatKey

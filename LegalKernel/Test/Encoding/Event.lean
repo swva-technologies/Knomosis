@@ -57,7 +57,6 @@ def sampleEvents : List Event :=
   , .identityRegistered 1 (ByteArray.mk #[0xab, 0xcd, 0xef])
   , .identityRevoked 12
   , .timeRecorded 1700000000
-  , .rewardIssued 2 5 1000000
   , .withdrawalRequested 4 7 50000 sampleAddr 42
   , .depositCredited 4 7 100000 42
   , .localPolicyDeclared 9 { clauses := [] }
@@ -90,7 +89,6 @@ def requiredTag : Event → Nat
   | .identityRegistered         .. =>  2
   | .identityRevoked            .. =>  3
   | .timeRecorded               .. =>  4
-  | .rewardIssued               .. =>  8
   | .withdrawalRequested        .. =>  9
   | .depositCredited            .. => 10
   | .localPolicyDeclared        .. => 11

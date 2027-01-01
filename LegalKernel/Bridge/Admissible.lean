@@ -21,8 +21,7 @@ right is not in the ledger's state:
   1. it comes from L1's record of deposits, and nothing else does;
   2. the ledger has not credited it before.
 
-A third rule keeps the two bulk actions out of a deployment that settles
-by one-step proofs.  `apply_bridge_admissible_with` takes the stronger
+`apply_bridge_admissible_with` takes the stronger
 witness and also updates the `ExtendedState.bridge` field, via
 `applyActionToBridgeState`.
 
@@ -122,11 +121,11 @@ def applyActionToBridgeState (bs : BridgeState) (action : Action)
 
 /-! ## BridgeAdmissibleWith
 
-The §7.0 strengthened admissibility predicate: `AdmissibleWith` and three
-rules of its own.  Of an action that is no deposit the first two ask only
+The §7.0 strengthened admissibility predicate: `AdmissibleWith` and two
+rules of its own.  Of an action that is no deposit the two ask only
 that it does not claim to come from L1's record of them. -/
 
-/-- The bridge-aware admissibility predicate (§7.0, plan AD.5, AD.8). -/
+/-- The bridge-aware admissibility predicate (§7.0, plan AD.8). -/
 def BridgeAdmissibleWith
     (verify : PublicKey → ByteArray → Signature → Bool)
     (P : AuthorityPolicy) (deploymentId : ByteArray)
@@ -136,12 +135,7 @@ def BridgeAdmissibleWith
   -- So no signature and no entry of the queue can credit one.
   (st.origin = .deposited ↔ st.depositId?.isSome = true) ∧
   -- (7) It is credited once.
-  (∀ id, st.depositId? = some id → es.bridge.consumed.contains id = false) ∧
-  -- (8) A deployment that settles every step by the one-step proof never
-  -- logs an action that proof cannot adjudicate: the write set of the bulk
-  -- pair grows with the state, so no bounded bundle opens it and a false
-  -- root over such a step could not be refuted (plan AD.5).
-  (P.faultProofOnly = true → st.action.tag ∉ bulkTags)
+  (∀ id, st.depositId? = some id → es.bridge.consumed.contains id = false)
 
 /-- Projection: bridge admissibility implies kernel admissibility.
     Direct consequence of `BridgeAdmissibleWith`'s definition: the
@@ -179,7 +173,7 @@ theorem BridgeAdmissibleWith.depositIdFresh
     (h : BridgeAdmissibleWith verify P d es st)
     {id : DepositId} (h_id : st.depositId? = some id) :
     es.bridge.consumed.contains id = false :=
-  h.2.2.1 id h_id
+  h.2.2 id h_id
 
 /-- The policy authorised it, or it is a deposit. -/
 theorem BridgeAdmissibleWith.authorized_or_deposit
@@ -191,18 +185,6 @@ theorem BridgeAdmissibleWith.authorized_or_deposit
   by_cases h_origin : st.origin = .deposited
   · exact .inr (h.2.1.mp h_origin)
   · exact .inl (h.1.1 h_origin)
-
-/-- **A fault-proof-only deployment admits no bulk action** (plan AD.5):
-    projection of conjunct 8.  `FaultProof.bridgeAdmissible_adjudicable`
-    restates it as `FaultProofAdjudicable`. -/
-@[api] theorem BridgeAdmissibleWith.not_bulk_of_faultProofOnly
-    {verify : PublicKey → ByteArray → Signature → Bool}
-    {P : AuthorityPolicy} {d : ByteArray}
-    {es : ExtendedState} {st : LedgerAction}
-    (h : BridgeAdmissibleWith verify P d es st)
-    (hfp : P.faultProofOnly = true) :
-    st.action.tag ∉ bulkTags :=
-  h.2.2.2 hfp
 
 /-! ## apply_bridge_admissible_with
 

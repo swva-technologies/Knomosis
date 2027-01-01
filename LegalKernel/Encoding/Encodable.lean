@@ -228,7 +228,7 @@ theorem nat_encode_injective (n₁ n₂ : Nat) (h₁ : n₁ < 256 ^ 8) (h₂ : n
 `Amount` is `Nat` (`Kernel.lean`), so it cannot carry its own
 `Encodable` instance without colliding with `instEncodableNat`.  The
 amount codec is therefore a pair of explicit functions, used at every
-*value-carrying* field site — balances, transfer/mint/burn amounts,
+*value-carrying* field site — balances, transfer amounts,
 fees, budget increments — while identifiers, nonces, constructor tags
 and length prefixes keep the 8-byte `Nat` head.
 

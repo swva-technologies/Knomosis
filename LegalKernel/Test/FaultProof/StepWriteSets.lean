@@ -15,17 +15,14 @@ The theorems quantify over states; these run the production advance on
 a populated `ExtendedState` and check the cells, which is what catches
 definitional drift.
 
-Three cases are worth naming because each pins something a reading of
+Two cases are worth naming because each pins something a reading of
 the statements would not give:
 
   * the advance really MOVES the cells it declares, so a completeness
     test is not passing because nothing happened;
   * a `withdraw` moves `bridgePending` at the pre-state's counter —
     the cell `Action.writeCells` could not name, and the reason
-    `Action.writeCellsAt` exists;
-  * the two bulk actions are excluded by hypothesis, and the test
-    exhibits WHY: a `distributeOthers` moves an actor's balance that
-    no finite write set names.
+    `Action.writeCellsAt` exists.
 -/
 
 import LegalKernel.FaultProof.StepWriteSets
@@ -59,7 +56,7 @@ def sign (a : Authority.Action)
     (terms : Terms := { charge := 3, poster := 6, pay := 2 }) : LedgerAction :=
   ⟨a, 7, .signed 3 .empty terms⟩
 
-/-- Cells outside every non-bulk action's write set, spanning each
+/-- Cells outside every action's write set, spanning each
     kind — so a footprint that leaked would show up here.
 
     The keys are chosen disjoint from every representative action's
@@ -93,17 +90,13 @@ def checkComplete (a : Authority.Action) : IO Unit := do
 
 /-- Tests. -/
 def tests : List TestCase :=
-  [ { name := "WriteSetComplete holds on every non-bulk action"
+  [ { name := "WriteSetComplete holds on every action"
     , body := do
         -- One representative per constructor the theorem covers.  A
         -- footprint that escaped its declaration shows up as a moved
         -- probe cell.
         for a in [ Authority.Action.transfer 1 7 8 30
-                 , .mint 1 8 5
-                 , .burn 1 8 5
-                 , .freezeResource 1
                  , .replaceKey 8 (ByteArray.mk (Array.replicate 33 9))
-                 , .reward 1 8 5
                  , .deposit 1 8 5 3
                  , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
                  , .declareLocalPolicy Authority.LocalPolicy.empty
@@ -141,103 +134,14 @@ def tests : List TestCase :=
                   != (getCellValue base .bridgeNextWdId).toList)
           "and the counter moved too"
     }
-  , { name := "a bulk action's write set covers every cell it moves"
-    , body := do
-        -- The inversion that S3 landed.  This test previously asserted
-        -- the OPPOSITE — that `distributeOthers` moves balance cells
-        -- its write set omits — because the write set was the static
-        -- `Action.writeCells`, which cannot name a recipient.  It is
-        -- now `writeCellsAt`, which takes the state and enumerates
-        -- `Laws.bulkRecipients`, so nothing escapes.
-        --
-        -- Value-level rather than a restatement of
-        -- `writeSetComplete_stepFunction`: the theorem
-        -- quantifies over all cells, and a probe over concrete
-        -- recipients catches an enumeration that drifted from the
-        -- fold's own order or filter.
-        for bulk in [Authority.Action.distributeOthers 1 7 30,
-                     .proportionalDilute 1 7 30] do
-          let post := stepFunction base (sign bulk) 0
-          let declared := (sign bulk).writeCellsAt base
-          let escaped := [CellTag.balance 1 7, .balance 1 8, .balance 1 9,
-                          .balance 1 20, .balance 2 8].filter (fun t =>
-            !declared.contains t &&
-              (getCellValue post t).toList != (getCellValue base t).toList)
-          assertThat escaped.isEmpty
-            s!"{repr bulk} moved a balance cell outside its write set: {repr escaped}"
-    }
-  , { name := "a bulk write set names exactly the credited actors"
-    , body := do
-        -- ...and it must not over-declare either: a write set naming a
-        -- cell the advance leaves alone still folds correctly (the
-        -- write is a no-op), but it costs the L1 an opening per phantom
-        -- cell, and a cap is what stands between that and a step no
-        -- honest sequencer can afford to defend.
-        let bulk : Authority.Action := .distributeOthers 1 7 30
-        let declared := (sign bulk).writeCellsAt base
-        let recipients := Laws.bulkRecipients base.base 1 7
-        assertEq (expected := recipients.length + 3)
-          (actual := declared.length)
-          "declared = poster + nonce + budget + one cell per recipient"
-        -- The excluded actor is not credited, so it is not written.
-        assertThat (!declared.contains (CellTag.balance 1 7))
-          "the excluded actor must not be in the write set"
-    }
   , { name := "the poster's budget is declared by every step, and is paid"
     , body := do
-        for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5, .topUpActionBudget 7 2,
+        for a in [Authority.Action.transfer 1 7 8 30, .topUpActionBudget 7 2,
                   .sellBudget 4, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2] do
           assertThat (((sign a).writeCellsAt base).contains (.budget 6))
             s!"{repr a} must declare the poster's budget cell"
           assertEq (expected := 2) (actual := (stepFunction base (sign a) 0).budgets.balance 6)
             s!"{repr a} must pay the poster"
-    }
-  , { name := "OBLIGATION: a bulk write set is not verifiable from the root"
-    , body := do
-        -- **The write set is complete; a VERIFIER cannot check that.**
-        --
-        -- `writeSetComplete_stepFunction` says the advance
-        -- moves no cell `writeCellsAt` omits.  That is a statement
-        -- about the HONEST bundle.  An L1 holding only the pre-root
-        -- and a submitted bundle checks the openings it is given — and
-        -- a bundle that DROPS a recipient opens a perfectly valid set,
-        -- because the dropped cell is simply not mentioned and
-        -- `smtCellKey` hashes the cell identity, so no subtree
-        -- argument enumerates a resource's actors.
-        --
-        -- Stated on the MERGED walk, which is the live machinery: the
-        -- obligation is about the SMT's inability to enumerate, not
-        -- about any particular fold.
-        --
-        -- Resolved by EXCLUSION rather than by proof:
-        -- `FaultProofAdjudicable` is false on exactly the two bulk
-        -- variants, so a deployment leaning on the fault proof must
-        -- not authorise them.  See
-        -- `docs/dev_history/state_root_merkleisation_plan.md` §4 step 3.
-        let bulk : Authority.Action := .distributeOthers 1 7 30
-        let post := stepFunction base (sign bulk) 0
-        let ts := (sign bulk).writeCellsAt base
-        -- Drop the LAST declared cell.  Every remaining opening is
-        -- untouched, so the short bundle's own wire is consistent.
-        let short := ts.take (ts.length - 1)
-        assertThat (short.length + 1 == ts.length) "the probe dropped exactly one cell"
-        let walkOf : List CellTag → Option StateCommit := fun cells =>
-          (proveStateCells hashBytes base cells).root hashBytes false
-            (openedOf hashBytes post cells)
-        match walkOf ts, walkOf short with
-        | some honestRoot, some shortRoot =>
-          assertThat (shortRoot.toList != honestRoot.toList)
-            "an incomplete bulk bundle must reach a DIFFERENT root"
-          -- ...and that is the whole problem: the walk ACCEPTED it.
-          -- A verifier with only the pre-root has seen nothing wrong.
-          assertThat true "the short bundle walked successfully"
-        | _, none =>
-          throw <| IO.userError
-            "the walk rejected the short bundle — if this ever becomes \
-             true the obligation is discharged and this test should be \
-             rewritten as the positive property"
-        | none, _ =>
-          throw <| IO.userError "the honest bundle failed to walk"
     }
   , { name := "OBLIGATION: a no-op step must fold to the pre-root, not revert"
     , body := do
@@ -288,10 +192,8 @@ def tests : List TestCase :=
         -- encoding or to `expectsNonce` would keep the theorem true
         -- and move the bytes.
         for action in [ Authority.Action.transfer 1 7 8 30
-                      , .mint 1 8 5
-                      , .freezeResource 1
-                      , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
-                      , .distributeOthers 1 7 30 ] do
+                      , .revokeLocalPolicy
+                      , .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2 ] do
           let st := sign action
           let post := stepFunction base st 0
           match deriveCounterCellValue (getCellValue base (CellTag.nonce st.signer)) with
@@ -332,7 +234,6 @@ def tests : List TestCase :=
         -- makes a different actor.
         let cases : List (Authority.Action × ActorId) :=
           [ (.transfer 1 7 8 30, 7)
-          , (.mint 1 8 5, 7)
           , (.topUpActionBudget 7 2, 7)
           , (.topUpActionBudget 8 2, 8)
           , (.topUpActionBudget 8 2, 7)
@@ -403,13 +304,11 @@ def tests : List TestCase :=
         -- ...and the no-op, where the precondition fails and the L1
         -- currently reverts instead of returning the pre-values.
         check (.transfer 1 7 8 999999) (deriveTransferBalances read 1 7 8 999999)
-        check (.mint 1 8 5) (deriveCreditBalance read 1 8 5)
-        check (.reward 1 8 5) (deriveCreditBalance read 1 8 5)
-        check (.burn 1 8 5) (deriveBurnBalance read 1 8 5)
-        check (.burn 1 8 999999) (deriveBurnBalance read 1 8 999999)
         check (.deposit 1 8 5 3) (deriveDepositBalance read 1 8 5)
         check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
           (deriveWithdrawBalance read 1 7 5)
+        check (.withdraw 1 7 999999 LegalKernel.Bridge.EthAddress.zero 2)
+          (deriveWithdrawBalance read 1 7 999999)
         check (.depositWithFee 8 5 1 3 1)
           (deriveDepositWithFeeBalances read 0 8 Bridge.gasPoolActor 5 1 1 Bridge.ammReserveActor)
         check (.topUpActionBudget 8 2)
@@ -484,31 +383,17 @@ def tests : List TestCase :=
             CellTag.bridgeNextWdId derived
         | none => throw <| IO.userError "the counter derivation refused an honest cell"
     }
-  , { name := "the adjudicable predicate is exactly the bulk exclusion"
+  , { name := "an action's static write set is the whole one, but for a withdrawal"
     , body := do
-        -- The deployment decision, made checkable.  A gate never
-        -- observed to fire is indistinguishable from an absent gate,
-        -- so both directions are exercised on real actions.
-        for a in [Authority.Action.transfer 1 7 8 30, .mint 1 8 5,
-                  .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2,
-                  .deposit 1 8 5 3] do
-          assertThat (FaultProofAdjudicable a)
-            s!"{repr a} must be adjudicable"
-        for a in [Authority.Action.distributeOthers 1 7 30,
-                  .proportionalDilute 1 7 30] do
-          assertThat (!FaultProofAdjudicable a)
-            s!"{repr a} must NOT be adjudicable — its write set is not \
-               re-derivable from the pre-root"
-        -- And the write set of an adjudicable, non-withdraw action IS
-        -- the static one, which is what lets a verifier check a
-        -- bundle's shape before hashing anything.
+        -- This is what lets a verifier check a bundle's shape before
+        -- hashing anything.
         let a : Authority.Action := .transfer 1 7 8 30
         assertEq
           (expected := (CellTag.budget 6 :: Authority.Action.writeCells a 7).map
             (fun t => repr t |>.pretty))
           (actual := ((sign a).writeCellsAt base).map
             (fun t => repr t |>.pretty))
-          "an adjudicable non-withdraw write set is static"
+          "a transfer's write set is static"
     }
   , { name := "API stability: the verifier-side derivation"
     , body := do
@@ -537,10 +422,8 @@ def tests : List TestCase :=
     }
   , { name := "API stability: WriteSetComplete signatures"
     , body := do
-        -- No bulk exclusions: the write set is state-keyed, so all
-        -- variants are covered.  A regression that
-        -- reintroduced the hypotheses would fail HERE rather than
-        -- quietly narrowing what L1 can adjudicate.
+        -- The write set is state-keyed, so every variant is covered
+        -- without a hypothesis.
         let _complete : ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
             WriteSetComplete es (stepFunction es st idx) st :=
           writeSetComplete_stepFunction

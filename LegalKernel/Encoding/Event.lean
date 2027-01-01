@@ -95,11 +95,6 @@ def Event.encode : Event → Stream
   | .timeRecorded t =>
       Encodable.encode (T := Nat) 4 ++
       Encodable.encode (T := Nat) t
-  | .rewardIssued resource recipient amount =>
-      Encodable.encode (T := Nat) 8 ++
-      Encodable.encode (T := Nat) resource.toNat ++
-      Encodable.encode (T := Nat) recipient.toNat ++
-      encodeAmount amount
   | .withdrawalRequested resource sender amount recipientL1 withdrawalId =>
       Encodable.encode (T := Nat) 9 ++
       Encodable.encode (T := Nat) resource.toNat ++
@@ -228,16 +223,6 @@ def Event.decode (s : Stream) : Except DecodeError (Event × Stream) :=
   | .ok (4, s₁) =>
     match Action.readNatField s₁ with
     | .ok (t, s₂) => .ok (.timeRecorded t, s₂)
-    | .error e => .error e
-  | .ok (8, s₁) =>
-    match Action.readUInt64Field s₁ with
-    | .ok (resource, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (recipient, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) => .ok (.rewardIssued resource recipient amount, s₄)
-        | .error e => .error e
-      | .error e => .error e
     | .error e => .error e
   | .ok (9, s₁) =>
     match Action.readUInt64Field s₁ with
@@ -396,7 +381,6 @@ theorem Event.tag_matches_encode_tag (e : Event) :
   | identityRegistered _ _              => exact ⟨_, rfl⟩
   | identityRevoked _                   => exact ⟨_, rfl⟩
   | timeRecorded _                      => exact ⟨_, rfl⟩
-  | rewardIssued _ _ _                  => exact ⟨_, rfl⟩
   | withdrawalRequested _ _ _ _ _       => exact ⟨_, rfl⟩
   | depositCredited _ _ _ _             => exact ⟨_, rfl⟩
   | localPolicyDeclared _ _             => exact ⟨_, rfl⟩

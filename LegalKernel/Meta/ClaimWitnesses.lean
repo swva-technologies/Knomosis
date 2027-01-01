@@ -87,12 +87,12 @@ theorem true_claim_settles_witness : witness_type% ClaimChain.true_claim_settles
 Its first turn holds the transfer and nothing comes after. -/
 
 /-- The state the transfer leaves. -/
-def afterTransfer : ExtendedState := runList provableConfig [] oneHolder transferSegment
+def afterTransfer : ExtendedState := runList openConfig [] oneHolder transferSegment
 
 /-- What L1 and the ledger have. -/
 def transferSetting : ClaimChain.Setting where
-  cfg := provableConfig
-  table := provableTable
+  cfg := openConfig
+  table := unrestrictedTable
   record := []
   genesis := oneHolder
   entries s := if s = ⟨0, 0, 0⟩ then transferSegment else []
@@ -104,7 +104,7 @@ def transferChain : ClaimChain ByteArray :=
 
 /-- Somebody shows the honest bundles. -/
 def transferShown (s : ClaimChain.SegmentId) : List (List MultiBundle) :=
-  [segmentBundles checksumHash provableConfig [] (transferSetting.stateBefore transferChain s)
+  [segmentBundles checksumHash openConfig [] (transferSetting.stateBefore transferChain s)
     (transferSetting.entries s)]
 
 /-- The only states of the chain are the one before the transfer and the
@@ -118,7 +118,7 @@ theorem transferSetting_states (s : ClaimChain.SegmentId) :
     refine ClaimChain.before_map states rfl rfl (fun s => ?_) s
     by_cases h_s : s = ⟨0, 0, 0⟩
     · subst h_s; rfl
-    · show runList provableConfig [] _ (if s = ⟨0, 0, 0⟩ then transferSegment else []) =
+    · show runList openConfig [] _ (if s = ⟨0, 0, 0⟩ then transferSegment else []) =
         states (if s = ⟨0, 0, 0⟩ then _ else _)
       rw [ite_eq_right h_s, ite_eq_right h_s]; rfl
   rw [h]
@@ -135,7 +135,7 @@ theorem transferSetting_ready (s : ClaimChain.SegmentId) :
     rcases transferSetting_states s with h | h <;> rw [h]
     · exact ⟨transferSegment_ready.cells, transferSegment_ready.bounds, nofun, fun a =>
           Nat.lt_of_le_of_lt (Nat.le_add_right _ _) (transferSegment_ready.nonces a)⟩
-    · exact SegmentReady.run provableConfig [] transferSegment [] oneHolder
+    · exact SegmentReady.run openConfig [] transferSegment [] oneHolder
         (by rw [List.append_nil]; exact transferSegment_ready)
 
 /-- The chain with the honest bundles is one L1 can judge. -/
@@ -143,7 +143,6 @@ theorem transferSetting_sound :
     transferSetting.Sound transferChain checksumHash transferShown where
   hash := checksumHash_size
   policy := rfl
-  provable := rfl
   genesis := rfl
   ready s _ := transferSetting_ready s
   fits s _ e h_e := by

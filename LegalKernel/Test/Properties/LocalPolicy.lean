@@ -161,9 +161,8 @@ def localpolicyMetaActionAdmissibleProperty : TestCase := {
     level form of LP.7's `localPolicyPermits_no_policy` theorem.
 
     LP.12 audit-2: strengthened to vary the action variant
-    (transfer / mint / burn / freezeResource / reward / etc.) by
-    using the random `tag` to select among multiple non-meta
-    action types.  Previously this only tested `freezeResource`. -/
+    by using the random `variant` to select among several
+    action kinds. -/
 def localpolicyEmptyNoNarrowingProperty : TestCase := {
   name := "property: empty-policy actors see no narrowing (100 samples)"
   body := do
@@ -181,12 +180,12 @@ def localpolicyEmptyNoNarrowingProperty : TestCase := {
       let action : Action :=
         match variant with
         | 0 => .transfer 1 1 2 50
-        | 1 => .mint 1 1 50
-        | 2 => .burn 1 1 10
-        | 3 => .freezeResource 1
-        | 4 => .reward 1 1 50
-        | 5 => .distributeOthers 1 1 50
-        | _ => .proportionalDilute 1 1 100
+        | 1 => .withdraw 1 1 10 Bridge.EthAddress.zero 0
+        | 2 => .replaceKey 1 ByteArray.empty
+        | 3 => .deposit 1 1 50 0
+        | 4 => .topUpActionBudget 1 50
+        | 5 => .sellBudget 50
+        | _ => .revokeLocalPolicy
       decide (localPolicyPermits es 1 action)
 }
 

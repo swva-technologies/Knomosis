@@ -66,13 +66,9 @@ def probes : List (String × Authority.Action) :=
     -- Two writes at the SAME cell: the second opening is against the
     -- root the first produced, and both must land the same value.
   , ("selfTransfer",        .transfer 1 7 7 30)
-  , ("mint",                .mint 1 8 5)
-  , ("burn",                .burn 1 8 5)
     -- The precondition FAILS, so `step_impl` is the identity on the
     -- balances and the fold still has to reach the published root.
-  , ("burnNoop",            .burn 1 8 999999)
-  , ("reward",              .reward 1 8 5)
-  , ("freezeResource",      .freezeResource 1)
+  , ("withdrawUnpaid",      .withdraw 1 7 999999 LegalKernel.Bridge.EthAddress.zero 2)
   , ("withdraw",            .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
   , ("deposit",             .deposit 1 8 5 3)
   , ("depositWithFee",      .depositWithFee 8 5 2 4 1)
@@ -123,18 +119,6 @@ def coreTests : List TestCase :=
           let got := runProbe a
           if got = some (commitExtendedState base) then
             throw <| IO.userError s!"{name}: the fold left the root alone"
-    }
-  , { name := "the two bulk variants are refused"
-    , body := do
-        -- Not an adjudication outcome: their write set is the actor set
-        -- at a resource, which an L1 holding only the pre-root cannot
-        -- enumerate.  A multiproof does not make it enumerable, so the
-        -- exclusion is unchanged.
-        for a in [Authority.Action.distributeOthers 1 7 30,
-                  Authority.Action.proportionalDilute 1 7 30] do
-          assertEq (expected := true)
-            (actual := (stepMultiPostRoot base (sign a) 0).isNone)
-            "a bulk variant must be refused"
     }
   , { name := "the verifier's cell list is the complete one"
     , body := do
@@ -248,7 +232,6 @@ def coreTests : List TestCase :=
           @verifierPostRootMulti_sound
         let _complete : ∀ {H : ByteArray → ByteArray}, Hash32 H →
             ∀ (es : ExtendedState) (st : LedgerAction) (idx : Nat),
-            FaultProofAdjudicable st.action = true →
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             Encoding.Action.fieldsBounded st.action →
             CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) H →
@@ -263,8 +246,7 @@ def coreTests : List TestCase :=
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
             (verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b
                 = none ↔
-              FaultProofAdjudicable st.action = false ∨
-                bundleShapeOk H (commitExtendedStateWith H es) st b = false) :=
+              bundleShapeOk H (commitExtendedStateWith H es) st b = false) :=
           @verifierPostRootMulti_eq_none_iff
         pure ()
     }
@@ -371,7 +353,7 @@ def multiTests : List TestCase :=
     }
   , { name := "the frontier includes the poster's budget cell"
     , body := do
-        let f := multiFrontierOf hashBytes (sign (.freezeResource 1)) 0
+        let f := multiFrontierOf hashBytes (sign (.revokeLocalPolicy)) 0
         assertEq (expected := true)
           (actual := f.any (fun t => smtCellKey hashBytes t == smtCellKey hashBytes (.budget 8)))
           "the poster's budget cell is in the frontier"
@@ -393,18 +375,6 @@ def multiTests : List TestCase :=
         assertEq (expected := (none : Option (List UInt8)))
           (actual := (bundleValueAt b (.nonce 8)).map ByteArray.toList)
           "an unopened cell reads nothing, rather than a default"
-    }
-  , { name := "a non-adjudicable action is refused before any work"
-    , body := do
-        let b : MultiBundle := { cells := [], proof := zeroGapWire }
-        assertEq (expected := true)
-          (actual := (verifierPostRootMulti (ByteArray.mk #[]) 
-                        (sign (.distributeOthers 1 7 30)) 0 b).isNone)
-          "distributeOthers is refused"
-        assertEq (expected := true)
-          (actual := (verifierPostRootMulti (ByteArray.mk #[])
-                        (sign (.proportionalDilute 1 7 30)) 0 b).isNone)
-          "proportionalDilute is refused"
     }
   , { name := "a bundle whose cells are not the step's is refused"
     , body := do

@@ -463,8 +463,7 @@ that `apply_admissible` invokes after the kernel-level state advance. -/
 def applyActionToRegistry (kr : KeyRegistry) : Action → KeyRegistry
   | .replaceKey actor newKey       => kr.insert actor newKey
   -- Every other constructor, by name: a new `Action` must decide.
-  | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
-  | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
+  | .transfer .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
   | .room .. | .deal .. | .declareLocalPolicy .. | .revokeLocalPolicy => kr
 
@@ -500,8 +499,7 @@ def applyActionToLocalPolicies
   | .declareLocalPolicy policy => lp.declare signer policy
   | .revokeLocalPolicy         => lp.revoke signer
   -- Every other constructor, by name: a new `Action` must decide.
-  | .transfer .. | .mint .. | .burn .. | .freezeResource .. | .reward ..
-  | .distributeOthers .. | .proportionalDilute .. | .deposit .. | .withdraw ..
+  | .transfer .. | .deposit .. | .withdraw ..
   | .depositWithFee .. | .topUpActionBudget .. | .sellBudget .. | .swap ..
   | .room .. | .deal .. | .replaceKey .. => lp
 
@@ -696,13 +694,7 @@ theorem non_replaceKey_preserves_registry
   -- the result is `es.registry`.
   cases hact : st.action with
   | transfer _ _ _ _              => rfl
-  | mint _ _ _                    => rfl
-  | burn _ _ _                    => rfl
-  | freezeResource _              => rfl
   | replaceKey actor newKey       => exact absurd hact (hneReplace actor newKey)
-  | reward _ _ _                  => rfl
-  | distributeOthers _ _ _        => rfl
-  | proportionalDilute _ _ _      => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy _          => rfl
@@ -852,13 +844,7 @@ theorem non_meta_preserves_localPolicies
   -- to `_ => lp`, leaving the localPolicies field unchanged.
   cases hact : st.action with
   | transfer _ _ _ _              => rfl
-  | mint _ _ _                    => rfl
-  | burn _ _ _                    => rfl
-  | freezeResource _              => rfl
   | replaceKey _ _                => rfl
-  | reward _ _ _                  => rfl
-  | distributeOthers _ _ _        => rfl
-  | proportionalDilute _ _ _      => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy p          => exact absurd hact (hneDeclare p)
@@ -886,13 +872,7 @@ theorem localPolicies_other_actor_untouched
   -- is unchanged.
   cases hact : st.action with
   | transfer _ _ _ _              => rfl
-  | mint _ _ _                    => rfl
-  | burn _ _ _                    => rfl
-  | freezeResource _              => rfl
   | replaceKey _ _                => rfl
-  | reward _ _ _                  => rfl
-  | distributeOthers _ _ _        => rfl
-  | proportionalDilute _ _ _      => rfl
   | deposit _ _ _ _               => rfl
   | withdraw _ _ _ _ _            => rfl
   | declareLocalPolicy policy     =>

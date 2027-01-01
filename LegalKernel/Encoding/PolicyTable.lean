@@ -26,7 +26,7 @@ decoder (`solidity/src/lib/PolicyTableDecode.sol`) mirror it, and the
 value is unique):
 
 ```
-PolicyTable := array(rows) ++ rule default ++ bool faultProofOnly
+PolicyTable := array(rows) ++ rule default
 PolicyRow   := uint signer ++ rule
 rule        := array(grants) ++ bool otherKinds
 grant       := uint kind ++ option(array(uint resource)) ++ bool selfBound
@@ -178,8 +178,7 @@ instance instEncodablePolicyRow : Encodable PolicyRow where
 /-- Encode a table. -/
 def PolicyTable.encode (t : PolicyTable) : Stream :=
   Encodable.encode (T := List PolicyRow) t.rows ++
-  Encodable.encode (T := PolicyRule) t.default ++
-  Encodable.encode (T := Bool) t.faultProofOnly
+  Encodable.encode (T := PolicyRule) t.default
 
 /-- Whether a table is canonical: within `MAX_POLICY_TABLE_BYTES`, every
     rule canonical, and rows strictly ascending by signer. -/
@@ -204,11 +203,8 @@ def PolicyTable.decode (s : Stream) : Except DecodeError (PolicyTable × Stream)
   match Encodable.decode (T := PolicyRule) s₁ with
   | .error e => .error e
   | .ok (default, s₂) =>
-  match Encodable.decode (T := Bool) s₂ with
-  | .error e => .error e
-  | .ok (faultProofOnly, s₃) =>
-    let t : PolicyTable := { rows, default, faultProofOnly }
-    if PolicyTable.isCanonical t then .ok (t, s₃)
+    let t : PolicyTable := { rows, default }
+    if PolicyTable.isCanonical t then .ok (t, s₂)
     else .error (.invalidLength "policy table is not canonical")
 
 instance instEncodablePolicyTable : Encodable PolicyTable where
@@ -349,7 +345,7 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
   have h' := h
   simp only [PolicyTable.isCanonical, Bool.and_eq_true, decide_eq_true_eq] at h'
   obtain ⟨⟨⟨hlen, hrows⟩, hdef⟩, _⟩ := h'
-  obtain ⟨rows, default, faultProofOnly⟩ := t
+  obtain ⟨rows, default⟩ := t
   simp only [PolicyTable.encode, List.length_append, MAX_POLICY_TABLE_BYTES] at hlen
   have hrl := length_le_length_encode rows (fun row _ => by
     show 0 < (PolicyRow.encode row).length
@@ -364,11 +360,9 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
   simp only [List.append_assoc]
   rw [list_roundtrip_bounded rows hrt _ (by omega)]; simp only []
   rw [show Encodable.decode (T := PolicyRule)
-      (Encodable.encode (T := PolicyRule) default ++ (Encodable.encode (T := Bool) faultProofOnly ++ rest))
-      = .ok (default, Encodable.encode (T := Bool) faultProofOnly ++ rest)
+      (Encodable.encode (T := PolicyRule) default ++ rest) = .ok (default, rest)
       from PolicyRule.decode_encode default _ hdef
         (show (Encodable.encode (T := PolicyRule) default).length < _ by omega)]; simp only []
-  rw [bool_roundtrip]; dsimp only
   rw [ite_eq_left h]
 
 /-- **The encoding is injective on canonical tables**, so the hash of
@@ -391,14 +385,12 @@ theorem PolicyRow.decode_encode (row : PolicyRow) (rest : Stream)
   · cases h
   · split at h
     · cases h
-    · split at h
+    · dsimp only at h
+      split at h
+      · injection h with hp
+        rw [← (Prod.mk.inj hp).1]
+        assumption
       · cases h
-      · dsimp only at h
-        split at h
-        · injection h with hp
-          rw [← (Prod.mk.inj hp).1]
-          assumption
-        · cases h
 
 /-! ## Hash -/
 

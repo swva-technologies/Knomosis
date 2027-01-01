@@ -67,33 +67,6 @@ theorem getBalance_credit_nondecreasing
       · exact Or.inr (fun h2 => hcell ⟨h1, h2⟩)
       · exact Or.inl h1
 
-/-- A left fold of per-actor self-credits (`setBalance s' r kv.1
-    (newVal s' kv)` with `newVal ≥` the prior balance) does not decrease
-    any `(rRead, a)` cell.  This is the per-actor monotonicity the
-    `distributeOthers` / `proportionalDilute` fold-of-credits laws need
-    (their `IsMonotonic` instances are `TotalSupply`-level, not
-    per-actor). -/
-theorem getBalance_foldl_credit_nondecreasing
-    (r rRead : ResourceId) (a : ActorId)
-    (newVal : State → ActorId × Amount → Amount)
-    (hcredit : ∀ (s' : State) (kv : ActorId × Amount),
-      getBalance s' r kv.1 ≤ newVal s' kv)
-    (xs : List (ActorId × Amount)) (s : State) :
-    getBalance s rRead a ≤
-      getBalance (xs.foldl (fun s' kv => setBalance s' r kv.1 (newVal s' kv)) s) rRead a := by
-  induction xs generalizing s with
-  | nil => exact Nat.le_refl _
-  | cons x xs ih =>
-      refine Nat.le_trans ?_ (ih (setBalance s r x.1 (newVal s x)))
-      by_cases hcell : rRead = r ∧ a = x.1
-      · obtain ⟨h1, h2⟩ := hcell; subst h1; subst h2
-        rw [getBalance_setBalance_same]; exact hcredit s x
-      · rw [getBalance_setBalance_other s r rRead x.1 a (newVal s x) ?_]
-        · exact Nat.le_refl _
-        · by_cases h1 : rRead = r
-          · exact Or.inr (fun h2 => hcell ⟨h1, h2.symm⟩)
-          · exact Or.inl (fun h2 => h1 h2.symm)
-
 /-! ## A step lowers only what its action debits
 
 `Action.debits` names the balances an action takes money from.  Every
@@ -133,18 +106,14 @@ theorem balance_nondecreasing_of_not_debited (s : State) (action : Action) (sign
   | sellBudget units =>
       exact debit_credit_nondecreasing s
         (ne_of_not_mem_debits h (List.mem_singleton_self _)) signer _ _
-  | mint r to amount | reward r to amount | deposit r to amount _ =>
+  | deposit r to amount _ =>
       exact getBalance_credit_nondecreasing s r r₀ to a₀ amount
   | depositWithFee recipient userAmount poolAmount depositId seedAmount =>
       exact Nat.le_trans (getBalance_credit_nondecreasing s 0 r₀ recipient a₀ userAmount)
         (Nat.le_trans
           (getBalance_credit_nondecreasing _ 0 r₀ gasPoolActor a₀ (poolAmount - seedAmount))
           (getBalance_credit_nondecreasing _ 0 r₀ ammReserveActor a₀ seedAmount))
-  | distributeOthers r excluded amount =>
-      exact getBalance_foldl_credit_nondecreasing r r₀ a₀ _ (fun _ _ => Nat.le_add_right _ _) _ s
-  | proportionalDilute r excluded totalReward =>
-      exact getBalance_foldl_credit_nondecreasing r r₀ a₀ _ (fun _ _ => Nat.le_add_right _ _) _ s
-  | burn r a amount | withdraw r a amount _ =>
+  | withdraw r a amount _ =>
       exact Nat.le_of_eq (getBalance_setBalance_other s r r₀ a a₀ _
         (ne_of_not_mem_debits h (List.mem_singleton_self _))).symm
   | swap a =>
@@ -166,7 +135,7 @@ theorem balance_nondecreasing_of_not_debited (s : State) (action : Action) (sign
         obtain ⟨r, treasury, recipient, amount⟩ := p
         exact debit_credit_nondecreasing s
           (ne_of_not_mem_debits h (by simp [Action.debits, hp])) recipient _ amount
-  | freezeResource _ | replaceKey _ _ | declareLocalPolicy _
+  | replaceKey _ _ | declareLocalPolicy _
   | revokeLocalPolicy => exact Nat.le_refl _
 
 /-! ## The pool -/
@@ -240,7 +209,7 @@ theorem apply_bridge_admissible_with_budget_base_eq_apply
 /-- An action that sells budget pays the pool for it: the pool's ETH
     grows by at least `weiPerBudgetUnit` for each unit credited.
     Strategy: only a deposit's fee and a top-up credit any.  The first
-    mints the pool `poolAmount - seedAmount` wei and credits that
+    gives the pool `poolAmount - seedAmount` wei and credits that
     amount's whole gwei; the second transfers the exact price from a
     signer the top-up gate requires not to be the pool. -/
 theorem pool_paid_for_credit

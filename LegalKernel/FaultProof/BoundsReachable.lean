@@ -27,7 +27,7 @@ that, and it is *preserved* by every admissible step and hence by
 every reachable state.
 
 **The reachability relation.**  A whole-state bound has to survive
-`transfer`, `mint`, `ammSwap` and the rest, so it is stated over
+`transfer`, `deposit` and the rest, so it is stated over
 `AdmissibleReachable`: the production stepper and admissibility gate
 over every action.  The runtime trace projects onto it
 (`Runtime.admissibleReachable_of_runtimeReachable`).
@@ -123,7 +123,7 @@ theorem balancesBounded_setBalance {s : State} {r₀ : ResourceId} {a₀ : Actor
     exact hs r a
 
 /-- A debit preserves the bound with no side condition: `Nat`
-    subtraction only shrinks.  The reason `burn`, `withdraw` and every
+    subtraction only shrinks.  The reason `withdraw` and every
     debit leg carry no ceiling conjunct of their own. -/
 theorem balancesBounded_setBalance_sub {s : State} {r₀ : ResourceId} {a₀ : ActorId}
     {d : Nat} (hs : ∀ r a, LegalKernel.getBalance s r a < Laws.maxAmount) :
@@ -141,49 +141,6 @@ theorem balancesBounded_setBalance_self {s : State} {r₀ : ResourceId} {a₀ : 
       (setBalance s r₀ a₀ (LegalKernel.getBalance s r₀ a₀)) r a < Laws.maxAmount :=
   balancesBounded_setBalance hs (hs r₀ a₀)
 
-/-! ## The bulk fold
-
-Both bulk laws credit every recipient in one `foldl`, so the
-single-write lemma does not reach them.  The induction has to carry a
-SECOND invariant besides the bound — that each remaining recipient's
-credit is still under the ceiling — because the fold's state moves
-under it.  That invariant survives a step for exactly the reason the
-precondition can be stated against the pre-state at all: the
-recipients are pairwise distinct, so a write at one leaves the others
-where they were.
--/
-
-/-- A distinct-key crediting fold preserves the bound.
-
-    `credit` is a parameter rather than a fixed `amount` because the
-    two bulk laws pay differently — `distributeOthers` a flat amount,
-    `proportionalDilute` a share of the snapshot — and both credits
-    are functions of the recipient ENTRY, not of the running state,
-    which is what makes one lemma serve both. -/
-theorem balancesBounded_bulk_foldl (r : ResourceId)
-    (credit : ActorId × Amount → Nat) :
-    ∀ (xs : List (ActorId × Amount)) (s : State),
-      (∀ r' a', LegalKernel.getBalance s r' a' < Laws.maxAmount) →
-      xs.Pairwise (fun a b => a.1 ≠ b.1) →
-      (∀ kv ∈ xs, LegalKernel.getBalance s r kv.1 + credit kv < Laws.maxAmount) →
-      ∀ r' a', LegalKernel.getBalance
-        (xs.foldl (fun s' kv =>
-          setBalance s' r kv.1 (LegalKernel.getBalance s' r kv.1 + credit kv)) s)
-        r' a' < Laws.maxAmount := by
-  intro xs
-  induction xs with
-  | nil => intro s hs _ _; exact hs
-  | cons hd tl ih =>
-    intro s hs hpair hall
-    simp only [List.foldl]
-    refine ih _ ?_ (List.Pairwise.of_cons hpair) ?_
-    · exact balancesBounded_setBalance hs (hall hd (List.mem_cons_self ..))
-    · intro kv hkv
-      -- `kv.1 ≠ hd.1`, so the head's write is invisible at `kv`.
-      have hne : hd.1 ≠ kv.1 := (List.pairwise_cons.mp hpair).1 kv hkv
-      rw [getBalance_setBalance_other _ r r hd.1 kv.1 _ (Or.inr hne)]
-      exact hall kv (List.mem_cons_of_mem _ hkv)
-
 /-- Credits that stay under the ceiling keep every balance there. -/
 theorem balancesBounded_creditAll (r : ResourceId) (cs : Laws.Credits) (s : State)
     (hs : ∀ r' a', LegalKernel.getBalance s r' a' < Laws.maxAmount)
@@ -195,12 +152,10 @@ theorem balancesBounded_creditAll (r : ResourceId) (cs : Laws.Credits) (s : Stat
 
 /-! ## One admitted advance preserves the bound
 
-The per-action case analysis.  Eleven variants do not touch `State` at
-all (it is exactly `{ balances }`, and their `apply_impl` is `fun s =>
-s`), so they are immediate.  Of the fourteen that do, the debit-only
-ones need no hypothesis — `Nat` subtraction shrinks — and every
-crediting one reads its bound straight off the precondition conjunct
-`Laws/AmountBound.lean` put there.
+The per-action case analysis.  A variant that runs `Laws.noop` leaves
+`State` alone; a debit needs no hypothesis, because `Nat` subtraction
+shrinks; and every credit reads its bound straight off the precondition
+conjunct `Laws/AmountBound.lean` put there.
 
 That is the point of the whole exercise: the case that used to be
 unprovable is now the case that closes by projection.
@@ -219,7 +174,6 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
       ((Action.toTransition a signer).apply_impl s) r a' < Laws.maxAmount := by
   cases a with
   -- The variants whose kernel effect is the identity on `State`.
-  | freezeResource _ => exact hs
   | replaceKey _ _ => exact hs
   | declareLocalPolicy _ => exact hs
   | revokeLocalPolicy => exact hs
@@ -240,11 +194,8 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
         simp only [hp] at hpre ⊢
         exact balancesBounded_creditAll _ _ _ (balancesBounded_setBalance_sub hs) hpre.2
   -- Credits: the bound is the precondition's own conjunct.
-  | mint r to amount => exact balancesBounded_setBalance hs hpre.2
-  | reward r to amount => exact balancesBounded_setBalance hs hpre.2
   | deposit r recipient amount d => exact balancesBounded_setBalance hs hpre
   -- Debits: subtraction only shrinks, so no conjunct is needed.
-  | burn r fromActor amount => exact balancesBounded_setBalance_sub hs
   | withdraw r sender amount rcp _ => exact balancesBounded_setBalance_sub hs
   -- Debit-then-credit pairs: the debit by shrinkage, the credit by the
   -- conjunct, which is stated over the POST-DEBIT state exactly as the
@@ -264,14 +215,6 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
         (balancesBounded_setBalance (balancesBounded_setBalance hs hpre.1)
           hpre.2.1)
         hpre.2.2.2
-  -- The bulk pair: one fold, distinct recipients.
-  | distributeOthers r excluded amount =>
-      exact balancesBounded_bulk_foldl r (fun _ => amount) _ s hs
-        (Laws.bulkRecipients_keys_pairwise_ne s r excluded) hpre.2.2
-  | proportionalDilute r excluded totalReward =>
-      exact balancesBounded_bulk_foldl r
-        (fun kv => totalReward * kv.2 / sumOthers s r excluded) _ s hs
-        (Laws.bulkRecipients_keys_pairwise_ne s r excluded) hpre.2.2.2
 
 /-- ...hence so does a whole `step_impl`, the no-op branch included. -/
 theorem balancesBounded_step_impl (a : Action) (signer : ActorId) (s : State)
@@ -290,7 +233,7 @@ theorem balancesBounded_step_impl (a : Action) (signer : ActorId) (s : State)
     steps over ANY action, each advanced through the production
     `apply_bridge_admissible_with` stepper.
 
-    Every action is admitted, because `transfer` and `mint` can break
+    Every action is admitted, because `transfer` can break
     a whole-state bound as easily as a bridge action. -/
 inductive AdmissibleReachable
     (verify : PublicKey → ByteArray → Signature → Bool)

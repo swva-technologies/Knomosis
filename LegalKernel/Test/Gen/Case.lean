@@ -435,13 +435,7 @@ def genActionOfKind (es : ExtendedState) (signer : ActorId) (kind : Nat) : Gen A
       let full := actors.filter fun x => x ≠ a && bal r x > Laws.maxAmount / 2
       let b ← weighted (pure b) [(3, pure b), (1, pick b full)]
       pure (.transfer r a b (← genAmountFor (bal r a)))
-  | 1  => pure (.mint r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)))
-  | 2  => pure (.burn r a (← genAmountFor (bal r a)))
-  | 3  => pure (.freezeResource r)
   | 4  => pure (.replaceKey a (← genKey))
-  | 5  => pure (.reward r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)))
-  | 6  => pure (.distributeOthers r a (← genAmountFor 10))
-  | 7  => pure (.proportionalDilute r a (← genAmountFor 10))
   | 13 => pure (.deposit r a (← genAmountFor (Laws.maxAmount - 1 - bal r a)) (← range 0 7))
   | 14 => pure (.withdraw r a (← genAmountFor (bal r a)) (← genEthAddress) (← genAmountFor (bal r a)))
   | 15 => pure (.declareLocalPolicy (← genDeclaredPolicy))

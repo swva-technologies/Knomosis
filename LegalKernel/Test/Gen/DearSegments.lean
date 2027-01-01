@@ -67,7 +67,7 @@ where
 /-- The longest table that lets every action through: a transfer's receiver
     has to be on a list, and the list is as long as the table has room for. -/
 def policies : PolicyTable :=
-  { rows := [], faultProofOnly := true
+  { rows := []
     default := { otherKinds := true, grants := [
       { kind := 0, counterparties := some ((List.range' 200 217).map UInt64.ofNat) }] } }
 
@@ -279,7 +279,7 @@ def transfer (i : Nat) : Action := .transfer 0 (user i) (other i) (10 ^ 18)
 /-- A purchase of budget for an account that agreed to it. -/
 def topUp (i : Nat) : Action := .topUpActionBudget (other i) 5
 
-/-- Every segment and its name: one for each kind that a dispute can settle,
+/-- Every segment and its name: one for each kind,
     then mixed ones, then the shapes that hold no action. -/
 def segments : List (String × List Row) :=
   let all (row : Row) := List.replicate segmentSlots row
@@ -287,11 +287,7 @@ def segments : List (String × List Row) :=
   let sliced (slots : List Stream) := all (.bytes (slots.take 1))
   let longest := slotsOf 0 (.declareLocalPolicy (policy 1))
   [ ("transfer", signed transfer),
-    ("mint", signed fun i => .mint 2 (other i) (10 ^ 18)),
-    ("burn", signed fun i => .burn 0 (user i) (10 ^ 18)),
-    ("freezeResource", signed fun _ => .freezeResource 0),
     ("replaceKey", signed fun i => .replaceKey (user i) (ourKey 5)),
-    ("reward", signed fun i => .reward 2 (other i) (10 ^ 18)),
     ("deposit", all (.deposit segmentSlots)),
     ("withdraw", signed fun i => .withdraw 0 (user i) (10 ^ 18) (address i) (10 ^ 15)),
     ("declareLocalPolicy", signed fun i => .declareLocalPolicy (policy (i + 1))),
@@ -333,8 +329,6 @@ def segments : List (String × List Row) :=
     ("a longest action after others", [.signed order, .signed order, .signed order,
       .signed fun i => .declareLocalPolicy (policy (i + 1))]),
     ("actions cut short", sliced longest),
-    ("kinds that no dispute settles",
-      signed fun i => .distributeOthers 0 (other i) (10 ^ 18)),
     ("signatures that do not count",
       all (.bytes (slotsOf 0 (order 0) ⟨Array.replicate 65 0x11⟩))) ]
 
@@ -421,14 +415,13 @@ def kindsOf (rows : List Row) : List Nat :=
 
 /-- Tests. -/
 def tests : List TestCase :=
-  [ { name := "there is a segment for every kind that a dispute can settle"
+  [ { name := "there is a segment for every kind"
     , body := do
         let held := segments.flatMap fun (_, rows) => (kindsOf rows)
         for g in genSegments 41 120 do
           for (_, e) in g.seg do
             if let some st := e.action? g.record g.es then
-              assertThat (!FaultProofAdjudicable st.action || held.contains st.action.tag)
-                s!"kind {st.action.tag}"
+              assertThat (held.contains st.action.tag) s!"kind {st.action.tag}"
     }
   , { name := "and the ledger takes every deal action in them"
     , body := do

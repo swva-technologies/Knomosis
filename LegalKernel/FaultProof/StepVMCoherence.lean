@@ -122,13 +122,7 @@ def uint256BE (n : Nat) : ByteArray :=
     the next index, and the unlisted ones below it are permanent holes. -/
 def actionKindByte : Action → UInt8
   | .transfer _ _ _ _              => 0
-  | .mint _ _ _                    => 1
-  | .burn _ _ _                    => 2
-  | .freezeResource _              => 3
   | .replaceKey _ _                => 4
-  | .reward _ _ _                  => 5
-  | .distributeOthers _ _ _        => 6
-  | .proportionalDilute _ _ _      => 7
   | .deposit _ _ _ _               => 13
   | .withdraw _ _ _ _ _              => 14
   | .declareLocalPolicy _          => 15
@@ -142,9 +136,8 @@ def actionKindByte : Action → UInt8
 
 /-! ## `actionFieldsForL1` — canonical byte layout per variant
 
-For STRUCTURED variants (Transfer, Mint, Burn, FreezeResource,
-ReplaceKey, Reward, DistributeOthers, ProportionalDilute,
-Deposit, Withdraw): the layout is a sequence of
+For STRUCTURED variants (Transfer, ReplaceKey, Deposit, Withdraw):
+the layout is a sequence of
 fixed-width big-endian fields followed by any variable-length
 trailing payload.  Field width is set by what the field *is*:
 identifiers, log indices, deposit ids and budget-unit counts are
@@ -179,21 +172,9 @@ def actionFieldsForL1 : Action → ByteArray
   | .transfer r sender receiver amount =>
       uint64BE r.toNat ++ uint64BE sender.toNat ++
       uint64BE receiver.toNat ++ uint256BE amount
-  | .mint r to amount =>
-      uint64BE r.toNat ++ uint64BE to.toNat ++ uint256BE amount
-  | .burn r fromActor amount =>
-      uint64BE r.toNat ++ uint64BE fromActor.toNat ++ uint256BE amount
-  | .freezeResource r =>
-      uint64BE r.toNat
   | .replaceKey actor newKey =>
       -- `uint64BE actor || newKey-bytes` (variable trailer).
       uint64BE actor.toNat ++ newKey
-  | .reward r to amount =>
-      uint64BE r.toNat ++ uint64BE to.toNat ++ uint256BE amount
-  | .distributeOthers r excluded amount =>
-      uint64BE r.toNat ++ uint64BE excluded.toNat ++ uint256BE amount
-  | .proportionalDilute r excluded totalReward =>
-      uint64BE r.toNat ++ uint64BE excluded.toNat ++ uint256BE totalReward
   | .deposit r recipient amount depositId =>
       uint64BE r.toNat ++ uint64BE recipient.toNat ++
       uint256BE amount ++ uint64BE depositId
@@ -237,9 +218,6 @@ def actionFieldsForL1 : Action → ByteArray
 /-- `actionKindByte` agrees with the constructor index in
     `Encoding.Action.encode`. -/
 example : actionKindByte (.transfer 0 0 0 0) = 0 := rfl
-example : actionKindByte (.mint 0 0 0) = 1 := rfl
-example : actionKindByte (.burn 0 0 0) = 2 := rfl
-example : actionKindByte (.freezeResource 0) = 3 := rfl
 
 /-- `actionFieldsForL1` for RevokeLocalPolicy is empty (no
     fields).  Mechanical via `rfl`. -/

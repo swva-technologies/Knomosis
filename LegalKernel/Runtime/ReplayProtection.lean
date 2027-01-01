@@ -113,7 +113,7 @@ private theorem runtimeStep_consumed (cfg : RuntimeConfig) (es es' : ExtendedSta
   have hb : es'.bridge = applyActionToBridgeState es.bridge st.action idx := by
     have h0 := congrArg ExtendedState.bridge hagree
     exact h0
-  obtain ⟨_, _, h_new, _⟩ := h
+  obtain ⟨_, _, h_new⟩ := h
   rw [hb]
   obtain ⟨action, signer, origin⟩ := st
   constructor

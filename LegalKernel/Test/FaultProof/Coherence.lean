@@ -25,7 +25,7 @@ namespace LegalKernel.Test.FaultProof.Coherence
 /-- A trivial signed action (freezeResource 0 — no-op at kernel
     level).  Used for shape tests. -/
 private def trivialSignedAction : SignedAction :=
-  { action := .freezeResource 0
+  { action := .revokeLocalPolicy
   , signer := 1
   , nonce  := 0
   , sig    := ByteArray.empty, limits := {} }

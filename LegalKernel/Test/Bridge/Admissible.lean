@@ -98,12 +98,6 @@ def tests : List TestCase :=
         let bs := applyActionToBridgeState BridgeState.empty (.transfer 1 2 3 4) 0
         assertEq (expected := (0 : Nat)) (actual := bs.nextWdId) "unchanged"
     }
-  , { name := "applyActionToBridgeState: mint is identity"
-    , body := do
-        let bs := applyActionToBridgeState BridgeState.empty (.mint 1 2 3) 0
-        assertEq (expected := (0 : Nat)) (actual := bs.nextWdId) "unchanged"
-        assertEq (expected := (0 : Nat)) (actual := bs.consumed.size) "no deposits"
-    }
   , { name := "Two distinct deposits update consumed independently"
     , body := do
         let bs0 := applyActionToBridgeState BridgeState.empty (.deposit 1 10 100 1) 0

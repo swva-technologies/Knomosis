@@ -50,7 +50,7 @@ def reserveClosed : TestCase := {
   body := do
     let r := ammReserveActor
     for signer in [7, r] do
-      for action in [Action.transfer 0 r 7 1, .withdraw 0 r 1 EthAddress.zero 0, .burn 0 r 1] do
+      for action in [Action.transfer 0 r 7 1, .withdraw 0 r 1 EthAddress.zero 0] do
         let st : LedgerAction := ⟨action, signer, .signed 0 default⟩
         assertEq 0 (runtimeFoldLogged swapCfg swapStart [(0, st)]).length
           s!"kind {action.tag} signed by {signer}"

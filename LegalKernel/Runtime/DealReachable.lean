@@ -60,7 +60,7 @@ def CourtGuardedPolicy (P : AuthorityPolicy) : Prop :=
 /-- **The binary's table guards the court.** -/
 @[api] theorem binaryTable_courtGuarded : CourtGuardedPolicy binaryTable.toPolicy := by
   intro signer act hauth
-  obtain ⟨_, hne, _, hu, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
+  obtain ⟨_, hne, _, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
   refine ⟨hne, fun h_other => ?_⟩
   have h_reserve : ammReserveActor ≠ courtActor := by decide
   have h_pool : gasPoolActor ≠ courtActor := by decide
@@ -77,7 +77,7 @@ def CourtGuardedPolicy (P : AuthorityPolicy) : Prop :=
       exact a.payment?_ne h (by decide : courtActor < _)
   | swap a => cases a <;> simp_all [Action.debits, Swaps.SwapAction.payment]
   | _ =>
-    simp_all [signerBinding, Action.debits, Action.principal?, unbackedMoverTags, Action.tag]
+    simp_all [signerBinding, Action.debits, Action.principal?]
 
 /-! ## One step -/
 

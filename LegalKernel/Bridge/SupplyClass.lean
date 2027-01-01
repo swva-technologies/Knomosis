@@ -8,8 +8,7 @@
 -/
 
 import LegalKernel.Bridge.ChainAccounting
-import LegalKernel.Authority.PolicyTable
-import LegalKernel.Laws.Freeze
+import LegalKernel.Laws.NoOp
 import LegalKernel.Meta.Attributes
 
 /-!
@@ -18,22 +17,16 @@ import LegalKernel.Meta.Attributes
 Genesis Plan §7.6.4 (chain accounting); remediation plan CB.1,
 statement approved in `docs/planning/statements/sp2.md`.
 
-Each action is, for the supply of every resource, one of three things:
+Each action is, for the supply of every resource, one of two things:
 
-* **neutral**: it moves value between actors (or nothing), so total
-  supply at every resource is unchanged: `transfer`, `freezeResource`, the identity and local-policy
-  actions, and the budget top-up;
+* **neutral**: it moves value between actors, or nothing, so total supply
+  at every resource is unchanged;
 * **bridge-backed**: it moves supply against an L1 flow the bridge
-  ledger records: `deposit`, `depositWithFee`, `withdraw`;
-* **unbacked**: it creates or destroys supply with no bridge flow:
-  `mint`, `burn`, `reward`, `distributeOthers`, `proportionalDilute`.
+  ledger records: `deposit`, `depositWithFee`, `withdraw`.
 
-`supplyClass_unbacked_iff` ties the unbacked class to
-`Authority.unbackedMoverTags`, the list the policy-table check
-`BridgeBackedPolicy` reads, so the check and the accounting speak of
-one set.  `totalSupply_step_of_neutral` and
-`bridgeConserves_step_of_bridgeBacked` are the two per-step facts CB.3
-composes along the runtime trace.
+No action creates or destroys supply any other way.
+`totalSupply_step_of_neutral` and `bridgeConserves_step_of_bridgeBacked`
+are the two per-step facts CB.3 composes along the runtime trace.
 
 This module is not part of the trusted computing base.
 -/
@@ -49,28 +42,14 @@ inductive SupplyClass where
   | neutral
   /-- Moves supply against an L1 flow the bridge ledger records. -/
   | bridgeBacked
-  /-- Creates or destroys supply with no bridge flow. -/
-  | unbacked
   deriving Repr, DecidableEq
 
 /-- The supply class of each action. -/
 def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
-  | .transfer _ _ _ _ | .freezeResource _ | .replaceKey _ _
+  | .transfer _ _ _ _ | .replaceKey _ _
   | .declareLocalPolicy _ | .revokeLocalPolicy | .topUpActionBudget _ _ | .sellBudget _
   | .room _ | .swap _ | .deal _ => .neutral
   | .deposit _ _ _ _ | .depositWithFee _ _ _ _ _ | .withdraw _ _ _ _ _ => .bridgeBacked
-  | .mint _ _ _ | .burn _ _ _ | .reward _ _ _ | .distributeOthers _ _ _
-  | .proportionalDilute _ _ _ => .unbacked
-
-/-- The unbacked class is exactly the policy table's unbacked movers.
-    Strategy: case on the action; both sides compute. -/
-@[api] theorem supplyClass_unbacked_iff (a : Action) :
-    a.supplyClass = .unbacked ↔ a.tag ∈ unbackedMoverTags := by
-  cases a with
-  | room a => cases a <;> simp [Action.supplyClass, Action.tag, unbackedMoverTags, Governance.RoomAction.tag]
-  | swap a => cases a <;> simp [Action.supplyClass, Action.tag, unbackedMoverTags, Swaps.SwapAction.tag]
-  | deal a => cases a <;> simp [Action.supplyClass, Action.tag, unbackedMoverTags, Deals.DealAction.tag]
-  | _ => simp [Action.supplyClass, Action.tag, unbackedMoverTags]
 
 /-- A conservative law leaves total supply unchanged whether or not its
     precondition holds: when it fails, `step_impl` is the identity. -/
@@ -91,13 +70,11 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   cases a <;> simp only [Action.supplyClass, reduceCtorEq] at hc
   case transfer rr sender receiver amount =>
     exact totalSupply_step_impl_of_conservative (Laws.transfer rr sender receiver amount) s r
-  case freezeResource rr =>
-    exact totalSupply_step_impl_of_conservative (Laws.freezeResource rr) s r
-  case replaceKey => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
+  case replaceKey => exact totalSupply_step_impl_of_conservative Laws.noop s r
   case declareLocalPolicy =>
-    exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
+    exact totalSupply_step_impl_of_conservative Laws.noop s r
   case revokeLocalPolicy =>
-    exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
+    exact totalSupply_step_impl_of_conservative Laws.noop s r
   case topUpActionBudget recipient units =>
     exact totalSupply_step_impl_of_conservative
       (Laws.transfer 0 signer gasPoolActor (weiPerBudgetUnit * units)) s r
@@ -108,12 +85,12 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
   case deal a =>
     simp only [Action.toTransition]
     cases a.payment? signer with
-    | none => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
+    | none => exact totalSupply_step_impl_of_conservative Laws.noop s r
     | some p => exact totalSupply_step_impl_of_conservative (Laws.payOut p.1 p.2.1 p.2.2) s r
   case room a =>
     simp only [Action.toTransition]
     cases a.payment? with
-    | none => exact totalSupply_step_impl_of_conservative (Laws.freezeResource 0) s r
+    | none => exact totalSupply_step_impl_of_conservative Laws.noop s r
     | some p => exact totalSupply_step_impl_of_conservative (Laws.transfer p.1 _ _ _) s r
 
 /-- A bridge-backed action is a `BridgeAction`. -/

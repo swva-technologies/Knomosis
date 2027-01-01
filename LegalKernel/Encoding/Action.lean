@@ -30,13 +30,13 @@ The constructor-tag map (frozen):
   | Tag | Constructor          | Fields (in order)                                       |
   |-----|----------------------|---------------------------------------------------------|
   | 0   | `transfer`           | `r`, `sender`, `receiver`, `amount`                     |
-  | 1   | `mint`               | `r`, `to`, `amount`                                     |
-  | 2   | `burn`               | `r`, `fromActor`, `amount`                              |
-  | 3   | `freezeResource`     | `r`                                                     |
+  | 1   | RETIRED (`mint`) | the decoder refuses the tag; never reuse |
+  | 2   | RETIRED (`burn`) | the decoder refuses the tag; never reuse |
+  | 3   | RETIRED (`freezeResource`) | the decoder refuses the tag; never reuse |
   | 4   | `replaceKey`         | `actor`, `newKey` (CBE bstr)                            |
-  | 5   | `reward`             | `r`, `to`, `amount`                                     |
-  | 6   | `distributeOthers`   | `r`, `excluded`, `amount`                               |
-  | 7   | `proportionalDilute` | `r`, `excluded`, `totalReward`                          |
+  | 5   | RETIRED (`reward`) | the decoder refuses the tag; never reuse |
+  | 6   | RETIRED (`distributeOthers`) | the decoder refuses the tag; never reuse |
+  | 7   | RETIRED (`proportionalDilute`) | the decoder refuses the tag; never reuse |
   | 8   | RETIRED (`dispute`) | the decoder refuses the tag; never reuse |
   | 9   | RETIRED (`disputeWithdraw`) | the decoder refuses the tag; never reuse |
   | 10  | RETIRED (`verdict`) | the decoder refuses the tag; never reuse |
@@ -105,18 +105,7 @@ serialising. -/
 def Action.fieldsBounded : Action → Prop
   | .transfer r s r' a            =>
       r.toNat < 256 ^ 8 ∧ s.toNat < 256 ^ 8 ∧ r'.toNat < 256 ^ 8 ∧ a < 256 ^ 32
-  | .mint r to a                  =>
-      r.toNat < 256 ^ 8 ∧ to.toNat < 256 ^ 8 ∧ a < 256 ^ 32
-  | .burn r fr a                  =>
-      r.toNat < 256 ^ 8 ∧ fr.toNat < 256 ^ 8 ∧ a < 256 ^ 32
-  | .freezeResource r             => r.toNat < 256 ^ 8
   | .replaceKey actor newKey      => actor.toNat < 256 ^ 8 ∧ newKey.size < 256 ^ 8
-  | .reward r to a                =>
-      r.toNat < 256 ^ 8 ∧ to.toNat < 256 ^ 8 ∧ a < 256 ^ 32
-  | .distributeOthers r e a       =>
-      r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ a < 256 ^ 32
-  | .proportionalDilute r e tr    =>
-      r.toNat < 256 ^ 8 ∧ e.toNat < 256 ^ 8 ∧ tr < 256 ^ 32
   | .deposit r recipient amount d =>
       r.toNat < 256 ^ 8 ∧ recipient.toNat < 256 ^ 8 ∧
       amount < 256 ^ 32 ∧ d < 256 ^ 8
@@ -159,38 +148,10 @@ def Action.encode : Action → Stream
       Encodable.encode (T := Nat) s.toNat ++
       Encodable.encode (T := Nat) r'.toNat ++
       encodeAmount a
-  | .mint r to a                  =>
-      Encodable.encode (T := Nat) 1 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) to.toNat ++
-      encodeAmount a
-  | .burn r fr a                  =>
-      Encodable.encode (T := Nat) 2 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) fr.toNat ++
-      encodeAmount a
-  | .freezeResource r             =>
-      Encodable.encode (T := Nat) 3 ++
-      Encodable.encode (T := Nat) r.toNat
   | .replaceKey actor newKey      =>
       Encodable.encode (T := Nat) 4 ++
       Encodable.encode (T := Nat) actor.toNat ++
       Encodable.encode (T := ByteArray) newKey
-  | .reward r to a                =>
-      Encodable.encode (T := Nat) 5 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) to.toNat ++
-      encodeAmount a
-  | .distributeOthers r e a       =>
-      Encodable.encode (T := Nat) 6 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) e.toNat ++
-      encodeAmount a
-  | .proportionalDilute r e tr    =>
-      Encodable.encode (T := Nat) 7 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) e.toNat ++
-      encodeAmount tr
   | .deposit r recipient amount d =>
       Encodable.encode (T := Nat) 13 ++
       Encodable.encode (T := Nat) r.toNat ++
@@ -283,33 +244,6 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
         | .error e => .error e
       | .error e => .error e
     | .error e => .error e
-  | .ok (1, s₁) =>
-    -- mint (r, to, amount)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (to, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) => .ok (.mint r to amount, s₄)
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (2, s₁) =>
-    -- burn (r, fromActor, amount)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (fr, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) => .ok (.burn r fr amount, s₄)
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (3, s₁) =>
-    -- freezeResource (r)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) => .ok (.freezeResource r, s₂)
-    | .error e => .error e
   | .ok (4, s₁) =>
     -- replaceKey (actor, newKey)
     match Action.readUInt64Field s₁ with
@@ -318,39 +252,6 @@ def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
       | .ok (newKey, s₃) => .ok (.replaceKey actor newKey, s₃)
       | .error e => .error e
     | .error e => .error e
-  | .ok (5, s₁) =>
-    -- reward (r, to, amount)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (to, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) => .ok (.reward r to amount, s₄)
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (6, s₁) =>
-    -- distributeOthers (r, excluded, amount)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (e, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) => .ok (.distributeOthers r e amount, s₄)
-        | .error e' => .error e'
-      | .error e' => .error e'
-    | .error e' => .error e'
-  | .ok (7, s₁) =>
-    -- proportionalDilute (r, excluded, totalReward)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (e, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (tr, s₄) => .ok (.proportionalDilute r e tr, s₄)
-        | .error e' => .error e'
-      | .error e' => .error e'
-    | .error e' => .error e'
   | .ok (13, s₁) =>
     -- deposit (r, recipient, amount, depositId)
     match Action.readUInt64Field s₁ with
@@ -525,50 +426,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip r' _]
     dsimp only
     rw [readAmountField_roundtrip am rest h4]
-  | mint r to am =>
-    obtain ⟨_, _, h3⟩ := h
-    show Action.decode (Action.encode (.mint r to am) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 1 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) to.toNat ++ encodeAmount am ++ rest =
-      Encodable.encode (T := Nat) 1 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) to.toNat ++ (encodeAmount am ++ rest)))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 1 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip to _]
-    dsimp only
-    rw [readAmountField_roundtrip am rest h3]
-  | burn r fr am =>
-    obtain ⟨_, _, h3⟩ := h
-    show Action.decode (Action.encode (.burn r fr am) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 2 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) fr.toNat ++ encodeAmount am ++ rest =
-      Encodable.encode (T := Nat) 2 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) fr.toNat ++ (encodeAmount am ++ rest)))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 2 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip fr _]
-    dsimp only
-    rw [readAmountField_roundtrip am rest h3]
-  | freezeResource r =>
-    show Action.decode (Action.encode (.freezeResource r) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 3 ++ Encodable.encode (T := Nat) r.toNat ++ rest =
-      Encodable.encode (T := Nat) 3 ++ (Encodable.encode (T := Nat) r.toNat ++ rest)
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 3 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r rest]
   | replaceKey actor newKey =>
     obtain ⟨_, h2⟩ := h
     show Action.decode (Action.encode (.replaceKey actor newKey) ++ rest) = .ok (_, rest)
@@ -584,57 +441,6 @@ theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded 
     rw [readUInt64Field_roundtrip actor _]
     dsimp only
     rw [byteArray_roundtrip newKey rest h2]
-  | reward r to am =>
-    obtain ⟨_, _, h3⟩ := h
-    show Action.decode (Action.encode (.reward r to am) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 5 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) to.toNat ++ encodeAmount am ++ rest =
-      Encodable.encode (T := Nat) 5 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) to.toNat ++ (encodeAmount am ++ rest)))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 5 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip to _]
-    dsimp only
-    rw [readAmountField_roundtrip am rest h3]
-  | distributeOthers r e am =>
-    obtain ⟨_, _, h3⟩ := h
-    show Action.decode (Action.encode (.distributeOthers r e am) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 6 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) e.toNat ++ encodeAmount am ++ rest =
-      Encodable.encode (T := Nat) 6 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) e.toNat ++ (encodeAmount am ++ rest)))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 6 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip e _]
-    dsimp only
-    rw [readAmountField_roundtrip am rest h3]
-  | proportionalDilute r e tr =>
-    obtain ⟨_, _, h3⟩ := h
-    show Action.decode (Action.encode (.proportionalDilute r e tr) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 7 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) e.toNat ++ encodeAmount tr ++ rest =
-      Encodable.encode (T := Nat) 7 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) e.toNat ++ (encodeAmount tr ++ rest)))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 7 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip e _]
-    dsimp only
-    rw [readAmountField_roundtrip tr rest h3]
   | deposit r recipient amount d =>
     obtain ⟨_, _, h3, h4⟩ := h
     show Action.decode (Action.encode (.deposit r recipient amount d) ++ rest) = .ok (_, rest)
@@ -815,13 +621,7 @@ theorem Action.tag_matches_encode_tag (a : Action) :
       Encodable.encode (T := Nat) (Action.tag a) ++ tail := by
   cases a with
   | transfer r s r' am            => exact ⟨_, rfl⟩
-  | mint r to am                  => exact ⟨_, rfl⟩
-  | burn r fr am                  => exact ⟨_, rfl⟩
-  | freezeResource r              => exact ⟨_, rfl⟩
   | replaceKey actor newKey       => exact ⟨_, rfl⟩
-  | reward r to am                => exact ⟨_, rfl⟩
-  | distributeOthers r e am       => exact ⟨_, rfl⟩
-  | proportionalDilute r e tr     => exact ⟨_, rfl⟩
   | deposit r recipient amount d  => exact ⟨_, rfl⟩
   | withdraw r sender amount rcp maxFee => exact ⟨_, rfl⟩
   | declareLocalPolicy p          => exact ⟨_, rfl⟩

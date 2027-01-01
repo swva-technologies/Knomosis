@@ -49,7 +49,7 @@ inductive ActionCheck
   | paysSomething (pays : Amount)
   /-- What an account gets can be added to what it has. -/
   | roomForMoney (payee : ActorId) (has gets : Amount)
-  /-- The law of a retired kind, or of one that no user signs, takes it. -/
+  /-- The law of a kind that no user signs takes it. -/
   | lawTakesIt (yes : Bool)
   /-- The action touches no room's money. -/
   | notARoomsMoney (yes : Bool)
@@ -181,8 +181,8 @@ def moneyChecks (s : State) (signer : ActorId) : Action → List ActionCheck
       .enoughMoney r payer (getBalance s r payer) credits.total ::
         creditChecks r credits (Laws.debited r payer credits.total s)
     | none => []
-  | .replaceKey .. | .declareLocalPolicy .. | .revokeLocalPolicy | .freezeResource .. => []
-  | a => [.lawTakesIt (decide ((a.toTransition signer).pre s))]
+  | .replaceKey .. | .declareLocalPolicy .. | .revokeLocalPolicy => []
+  | a@(.deposit ..) | a@(.depositWithFee ..) => [.lawTakesIt (decide ((a.toTransition signer).pre s))]
 
 /-- What the gates in front of the budgets ask (`widthGate`, `topUpGate`). -/
 def gateChecks (es : ExtendedState) (st : LedgerAction) : List ActionCheck :=
@@ -198,8 +198,7 @@ def gateChecks (es : ExtendedState) (st : LedgerAction) : List ActionCheck :=
 
 /-- Does the deployment take such an action from the signer? -/
 def kindCheck (cfg : RuntimeConfig) (st : LedgerAction) : ActionCheck :=
-  .takesIt (decide (cfg.policy.authorized st.signer st.action) && !st.depositId?.isSome &&
-    (!cfg.policy.faultProofOnly || decide (st.action.tag ∉ bulkTags)))
+  .takesIt (decide (cfg.policy.authorized st.signer st.action) && !st.depositId?.isSome)
 
 /-- What the signer's consent asks, the signature apart. -/
 def consentChecks (cfg : RuntimeConfig) (es : ExtendedState) (now : Turn) (st : LedgerAction) :
@@ -237,8 +236,7 @@ def takenAnswers (cfg : RuntimeConfig) (es : ExtendedState) (position : Nat) (st
       consentChecks cfg es (Governance.turnOf position) st).map ActionCheck.answer
 
 /-- **Everything the ledger asks of the action**, if it stood at `position`.
-    Of a kind that it does not take it asks nothing more: the retired laws read
-    every account, and anybody can ask. -/
+    Of a kind that it does not take it asks nothing more. -/
 def actionAnswers (cfg : RuntimeConfig) (es : ExtendedState) (position : Nat) (st : LedgerAction) :
     List Answer :=
   if (kindCheck cfg st).holds then takenAnswers cfg es position st else [(kindCheck cfg st).answer]
@@ -270,17 +268,17 @@ theorem moneyChecks_iff (s : State) (signer : ActorId) (a : Action) :
     simp only [moneyChecks, Action.toTransition]
     split
     · next h => simp only [h]; exact payChecks_iff ..
-    · next h => simp [h, Laws.freezeResource]
+    · next h => simp [h, Laws.noop]
   | deal a =>
     simp only [moneyChecks, Action.toTransition]
     split
     · next h =>
       simp only [h, List.forall_mem_cons, creditChecks_iff]
       simp [ActionCheck.holds, Laws.payOut]
-    · next h => simp [h, Laws.freezeResource]
-  | replaceKey | declareLocalPolicy | revokeLocalPolicy | freezeResource =>
-    simp [moneyChecks, Action.toTransition, Laws.freezeResource]
-  | mint | burn | reward | distributeOthers | proportionalDilute | deposit | depositWithFee =>
+    · next h => simp [h, Laws.noop]
+  | replaceKey | declareLocalPolicy | revokeLocalPolicy =>
+    simp [moneyChecks, Action.toTransition, Laws.noop]
+  | deposit | depositWithFee =>
     simp [moneyChecks, ActionCheck.holds]
 
 /-- The gates' checks are the two gates and a budget that is enough. -/
@@ -343,7 +341,7 @@ theorem consentChecks_iff (cfg : RuntimeConfig) (es : ExtendedState) (now : Turn
   | signed nonce sig terms limits =>
     unfold SignatureGood BridgeAdmissibleWith AdmissibleWith Authentic limitsGate consentChecks kindCheck
     cases hk : es.registry[signer]? <;> cases hd : LedgerAction.depositId? ⟨a, signer, .signed nonce sig terms limits⟩ <;>
-      cases hf : cfg.policy.faultProofOnly <;> simp [ActionCheck.holds, *] <;> grind
+      simp [ActionCheck.holds, *] <;> grind
 
 /-- Leaving the rest out changes no answer. -/
 theorem actionAnswers_iff (cfg : RuntimeConfig) (es : ExtendedState) (position : Nat) (st : LedgerAction) :

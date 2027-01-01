@@ -37,10 +37,9 @@ def exitGenesis : ExtendedState :=
   { ExtendedState.empty with registry := KeyRegistry.empty.register 7 witnessKey }
 
 /-- It is a genesis of the binary's deployment. -/
-theorem exitGenesis_deployment : DepositsFromL1 binaryCfg binaryTable bridgedResources exitGenesis :=
-  ⟨rfl, binaryTable_bridgeBacked,
-    ⟨fun k hk => by simp [exitGenesis, ExtendedState.empty, BridgeState.empty] at hk,
-      by intro r _; rfl⟩, rfl⟩
+theorem exitGenesis_deployment : DepositsFromL1 bridgedResources exitGenesis :=
+  ⟨⟨fun k hk => by simp [exitGenesis, ExtendedState.empty, BridgeState.empty] at hk,
+    by intro r _; rfl⟩, rfl⟩
 
 /-- The two deposits that are credited in time. -/
 def exitList : List (Nat × ListEntry) := [(1, .deposit 1), (2, .deposit 0)]
@@ -162,7 +161,7 @@ theorem exit_paid_once_witness : witness_type% ExitBook.exit_paid_once :=
 /-- The same payments, out of what the three deposits brought. -/
 @[witness_for exit_covered]
 theorem exit_covered_witness : witness_type% exit_covered :=
-  ⟨checksumHash, binaryCfg, binaryTable, bridgedResources, exitGenesis, l1WitnessRecord, exitList,
+  ⟨checksumHash, binaryCfg, bridgedResources, exitGenesis, l1WitnessRecord, exitList,
    exitGenesis_deployment, l1WitnessRecord_accepted, binaryTable_poolGuarded,
    binaryTable_reserveGuarded, binaryTable_courtGuarded, by decide +kernel, rfl, rfl, by decide,
    by decide, by decide +kernel, exitBook, _, _, exitCalls, exitCalls_ofLedger, trivial⟩

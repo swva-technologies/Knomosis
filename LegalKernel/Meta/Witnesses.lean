@@ -267,32 +267,32 @@ theorem plannedBalances_alias_consistent_witness :
 theorem emptyBalancesBounded : BalancesBounded ExtendedState.empty :=
   balancesBounded_genesis _ rfl
 
-/-- A mint of 5 into genesis: the credit's own conjunct bounds it. -/
+/-- A deposit of 5 into genesis: the credit's own conjunct bounds it. -/
 @[witness_for balancesBounded_apply_impl]
 theorem balancesBounded_apply_impl_witness :
     witness_type% balancesBounded_apply_impl :=
-  ⟨.mint 0 1 5, 0, genesisState, emptyBalancesBounded, by decide, 0, 0, trivial⟩
+  ⟨.deposit 0 1 5 0, 0, genesisState, emptyBalancesBounded, by decide, 0, 0, trivial⟩
 
-/-- Genesis after a mint of 5 to actor 1 in resource 0. -/
-def mintedState : ExtendedState :=
+/-- Genesis after a deposit of 5 to actor 1 in resource 0. -/
+def creditedState : ExtendedState :=
   { ExtendedState.empty with
-    base := (Action.toTransition (.mint 0 1 5) 0).apply_impl genesisState }
+    base := (Action.toTransition (.deposit 0 1 5 0) 0).apply_impl genesisState }
 
-/-- The minted state is under the ceiling, by the headline itself. -/
-theorem mintedBalancesBounded : BalancesBounded mintedState :=
-  balancesBounded_apply_impl (.mint 0 1 5) 0 genesisState emptyBalancesBounded (by decide)
+/-- The credited state is under the ceiling, by the headline itself. -/
+theorem creditedBalancesBounded : BalancesBounded creditedState :=
+  balancesBounded_apply_impl (.deposit 0 1 5 0) 0 genesisState emptyBalancesBounded (by decide)
 
-/-- The minted state, reached from itself; it holds one balance entry. -/
+/-- The credited state, reached from itself; it holds one balance entry. -/
 @[witness_for canonicalBounds_base_amt_of_reachable]
 theorem canonicalBounds_base_amt_of_reachable_witness :
     witness_type% canonicalBounds_base_amt_of_reachable :=
-  ⟨fun _ _ _ => true, AuthorityPolicy.unrestricted, ByteArray.empty, mintedState,
-    mintedState, mintedBalancesBounded, .refl _, _, List.mem_cons_self, _, List.mem_cons_self,
+  ⟨fun _ _ _ => true, AuthorityPolicy.unrestricted, ByteArray.empty, creditedState,
+    creditedState, creditedBalancesBounded, .refl _, _, List.mem_cons_self, _, List.mem_cons_self,
     trivial⟩
 
 /-! ## CA: chain accounting over the runtime -/
 
-/-- A table that grants nothing: bridge-backed for every resource list. -/
+/-- A table that grants nothing. -/
 def denyAllTable : PolicyTable := { rows := [], default := .deny }
 
 /-- A runtime configuration under `denyAllTable`. -/
@@ -313,20 +313,20 @@ def chainWitnessLog : List (Nat × LedgerAction) :=
 /-- The empty state run through `chainWitnessLog`. -/
 @[witness_for Bridge.chain_conserves]
 theorem chain_conserves_witness : witness_type% Bridge.chain_conserves :=
-  ⟨denyAllCfg, [0], denyAllTable, rfl, by decide, ⟨0, ExtendedState.empty⟩, _,
+  ⟨denyAllCfg, [0], ⟨0, ExtendedState.empty⟩, _,
     Runtime.runtime_trace_reachable denyAllCfg ⟨0, ExtendedState.empty⟩ chainWitnessLog,
     emptyBridgeGenesisOk, trivial⟩
 
 /-- Solvency at resource `0` after `chainWitnessLog`. -/
 @[witness_for Bridge.chain_solvent]
 theorem chain_solvent_witness : witness_type% Bridge.chain_solvent :=
-  ⟨denyAllCfg, [0], denyAllTable, rfl, by decide, ExtendedState.empty, emptyBridgeGenesisOk,
+  ⟨denyAllCfg, [0], ExtendedState.empty, emptyBridgeGenesisOk,
     chainWitnessLog, 0, List.mem_cons_self, trivial⟩
 
 /-- The escrow identity at resource `0` after `chainWitnessLog`. -/
 @[witness_for Bridge.chain_accounting_equation]
 theorem chain_accounting_equation_witness : witness_type% Bridge.chain_accounting_equation :=
-  ⟨denyAllCfg, [0], denyAllTable, rfl, by decide, ExtendedState.empty, emptyBridgeGenesisOk,
+  ⟨denyAllCfg, [0], ExtendedState.empty, emptyBridgeGenesisOk,
     chainWitnessLog, 0, List.mem_cons_self, trivial⟩
 
 /-! ## Runtime traces under the binary's table
@@ -646,6 +646,9 @@ def nonceWitnessGenesis : ExtendedState :=
 One deposit of ETH, one that also buys budget, and one of BOLD, credited to
 actor `7` out of order behind an action it queued. -/
 
+/-- The resources the bridge carries: ETH (`0`) and BOLD (`1`). -/
+def bridgedResources : List ResourceId := [0, 1]
+
 /-- What the bridge recorded. -/
 def l1WitnessRecord : List Runtime.L1Deposit :=
   [⟨7, 0, 500, 0, 0⟩, ⟨7, 0, 100, 5000000000, 1000000000⟩, ⟨7, 1, 300, 0, 0⟩]
@@ -665,11 +668,10 @@ theorem l1WitnessRecord_accepted : Runtime.BridgeAccepts bridgedResources l1Witn
       · simp only [h_eth, h_bold, ite_false]; decide
 
 /-- Actor `7` has a key and a budget, and nobody has any money. -/
-theorem l1Witness_deployment : Runtime.DepositsFromL1 binaryCfg
-    binaryTable bridgedResources nonceWitnessGenesis :=
-  ⟨rfl, binaryTable_bridgeBacked,
-    ⟨fun k hk => by simp [nonceWitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
-      by intro r _; rfl⟩, rfl⟩
+theorem l1Witness_deployment : Runtime.DepositsFromL1 bridgedResources
+    nonceWitnessGenesis :=
+  ⟨⟨fun k hk => by simp [nonceWitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
+    by intro r _; rfl⟩, rfl⟩
 
 /-- The entries. -/
 def l1WitnessList : List (Nat × Runtime.ListEntry) :=
@@ -679,53 +681,53 @@ def l1WitnessList : List (Nat × Runtime.ListEntry) :=
 @[witness_for Runtime.only_recorded_deposits_credited]
 theorem only_recorded_deposits_credited_witness :
     witness_type% Runtime.only_recorded_deposits_credited :=
-  ⟨binaryCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+  ⟨binaryCfg, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
     l1WitnessRecord_accepted, 1, ⟨0, 5000000100⟩, rfl, trivial⟩
 
 /-- The deposit that buys budget, first of the three. -/
 @[witness_for Runtime.deposit_always_applies]
 theorem deposit_always_applies_witness : witness_type% Runtime.deposit_always_applies :=
-  ⟨binaryCfg, _, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
+  ⟨binaryCfg, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
     l1WitnessRecord_accepted, by decide,
     l1WitnessList.take 1, l1WitnessList.drop 2, 1, 1, ⟨7, 0, 100, 5000000000, 1000000000⟩,
     rfl, rfl, by decide +kernel, trivial⟩
 
-/-- Actor `7` freezing resource `0` at nonce `n`. -/
-def freezeAt (n : Nat) : LedgerAction :=
-  { action := .freezeResource 0, signer := 7, origin := .signed n default }
+/-- Actor `7` revoking its policy at nonce `n`. -/
+def revokeAt (n : Nat) : LedgerAction :=
+  { action := .revokeLocalPolicy, signer := 7, origin := .signed n default }
 
 /-- The first step is admissible. -/
 theorem nonceWitness_adm0 :
     BridgeAdmissibleWith acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-      nonceWitnessGenesis (freezeAt 0) := by decide
+      nonceWitnessGenesis (revokeAt 0) := by decide
 
 /-- The state after the first step. -/
 abbrev nonceWitness1 : ExtendedState :=
   apply_bridge_admissible_with acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-    nonceWitnessGenesis (freezeAt 0) 0 nonceWitness_adm0
+    nonceWitnessGenesis (revokeAt 0) 0 nonceWitness_adm0
 
 /-- The second step is admissible. -/
 theorem nonceWitness_adm1 :
     BridgeAdmissibleWith acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-      nonceWitness1 (freezeAt 1) := by decide
+      nonceWitness1 (revokeAt 1) := by decide
 
 /-- The state after the second step. -/
 abbrev nonceWitness2 : ExtendedState :=
   apply_bridge_admissible_with acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-    nonceWitness1 (freezeAt 1) 1 nonceWitness_adm1
+    nonceWitness1 (revokeAt 1) 1 nonceWitness_adm1
 
 /-- The third step is admissible. -/
 theorem nonceWitness_adm2 :
     BridgeAdmissibleWith acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-      nonceWitness2 (freezeAt 2) := by decide
+      nonceWitness2 (revokeAt 2) := by decide
 
 /-- A three-step admissible trace of actor `7`, nonces 0 to 2. -/
 @[witness_for expectsNonce_le_of_reachableIn]
 theorem expectsNonce_le_of_reachableIn_witness :
     witness_type% expectsNonce_le_of_reachableIn :=
   ⟨acceptAll, AuthorityPolicy.unrestricted, ByteArray.empty, 3, nonceWitnessGenesis, _,
-    .step (freezeAt 0) 0 nonceWitness_adm0 (.step (freezeAt 1) 1 nonceWitness_adm1
-      (.step (freezeAt 2) 2 nonceWitness_adm2 (.refl _))), 7, trivial⟩
+    .step (revokeAt 0) 0 nonceWitness_adm0 (.step (revokeAt 1) 1 nonceWitness_adm1
+      (.step (revokeAt 2) 2 nonceWitness_adm2 (.refl _))), 7, trivial⟩
 
 
 /-! ## KR.6: the kernel's theorems over `ExtendedState` -/
@@ -752,9 +754,9 @@ theorem ext_impl_refines_spec_witness :
 def acceptAllCfg : Runtime.RuntimeConfig :=
   { verify := acceptAll, policy := AuthorityPolicy.unrestricted, deploymentId := ByteArray.empty }
 
-/-- Actor `7`'s first freeze passes the runtime's precondition. -/
-theorem firstFreezeAdmitted :
-    (Runtime.runtimeTransition acceptAllCfg 0 (freezeAt 0)).pre nonceWitnessGenesis :=
+/-- Actor `7`'s first action passes the runtime's precondition. -/
+theorem firstRevokeAdmitted :
+    (Runtime.runtimeTransition acceptAllCfg 0 (revokeAt 0)).pre nonceWitnessGenesis :=
   ⟨nonceWitness_adm0, by decide⟩
 
 /-- The runtime's own transitions preserve the amount bound from a
@@ -766,18 +768,18 @@ theorem ext_invariant_preservation_witness :
     nonceWitnessGenesis, balancesBounded_genesis _ rfl,
     fun es t ⟨idx, st, ht⟩ hb hpre => by
       subst ht; exact Runtime.balancesBounded_runtimeTransition _ _ _ _ hb hpre,
-    _, .step _ _ ⟨0, freezeAt 0, rfl⟩ .refl firstFreezeAdmitted, trivial⟩
+    _, .step _ _ ⟨0, revokeAt 0, rfl⟩ .refl firstRevokeAdmitted, trivial⟩
 
-/-- The budget leg accepts actor `7`'s first freeze. -/
-theorem firstFreezeBudgeted :
+/-- The budget leg accepts actor `7`'s first action. -/
+theorem firstRevokeBudgeted :
     (apply_bridge_admissible_with_budget acceptAll AuthorityPolicy.unrestricted ByteArray.empty
-      nonceWitnessGenesis (freezeAt 0) 0 nonceWitness_adm0).isSome = true := by decide
+      nonceWitnessGenesis (revokeAt 0) 0 nonceWitness_adm0).isSome = true := by decide
 
-/-- Actor `7`'s first freeze is accepted by the runtime. -/
+/-- Actor `7`'s first action is accepted by the runtime. -/
 @[witness_for Runtime.runtimeStep_ext]
 theorem runtimeStep_ext_witness : witness_type% Runtime.runtimeStep_ext :=
-  ⟨acceptAllCfg, nonceWitnessGenesis, _, 0, freezeAt 0,
+  ⟨acceptAllCfg, nonceWitnessGenesis, _, 0, revokeAt 0,
     (Runtime.runtimeStep_ok_iff _ _ _ _ _).2 ⟨nonceWitness_adm0,
-      (Option.some_get firstFreezeBudgeted).symm⟩, trivial⟩
+      (Option.some_get firstRevokeBudgeted).symm⟩, trivial⟩
 
 end LegalKernel.Meta.Witnesses

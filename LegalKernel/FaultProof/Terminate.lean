@@ -79,23 +79,16 @@ def verifierWriteCells (st : LedgerAction) (nextWdIdPre : Nat) : List CellTag :=
      | .withdraw _ _ _ _ _ => [.bridgePending nextWdIdPre]
      | _                 => [])
 
-/-- **The verifier's cell list is the complete one.**  For every
-    adjudicable action, the cells derived from
-    the proven counter are exactly `LedgerAction.writeCellsAt` — so the check against the submitted
-    bundle is a check against completeness, not against a weaker
-    static declaration.
-
-    False for the two bulk variants, whose set is the actor set at a
-    resource; that is what `FaultProofAdjudicable` excludes. -/
+/-- **The verifier's cell list is the complete one.**  The
+    cells derived from the proven counter are exactly
+    `LedgerAction.writeCellsAt`, so the check against the submitted bundle
+    is a check against completeness, not against a weaker static
+    declaration. -/
 theorem verifierWriteCells_eq_writeCellsAt
-    (es : ExtendedState) (st : LedgerAction)
-    (h : FaultProofAdjudicable st.action = true) :
+    (es : ExtendedState) (st : LedgerAction) :
     verifierWriteCells st es.bridge.nextWdId = st.writeCellsAt es := by
   unfold verifierWriteCells LedgerAction.writeCellsAt Action.stateWriteCells
-  cases h_act : st.action with
-  | distributeOthers r e amt => exact absurd h (by simp [h_act, FaultProofAdjudicable])
-  | proportionalDilute r e amt => exact absurd h (by simp [h_act, FaultProofAdjudicable])
-  | _ => rfl
+  cases st.action <;> rfl
 
 /-- The cells a step opens: those it writes, and those that decide
     whether it is admissible (`Action.readCells`). -/
@@ -128,9 +121,6 @@ def plannedBalances (read : BalanceReader)
   match a with
   | .transfer r sender receiver amount =>
       deriveTransferBalances read r sender receiver amount
-  | .mint r to amount   => deriveCreditBalance read r to amount
-  | .reward r to amount => deriveCreditBalance read r to amount
-  | .burn r from_ amount => deriveBurnBalance read r from_ amount
   | .deposit r recipient amount _ =>
       deriveDepositBalance read r recipient amount
   | .withdraw r sender amount _ _ =>
@@ -256,10 +246,6 @@ theorem plannedBalances_alias_consistent (read : BalanceReader) (a : Action)
   cases a with
   | transfer r sender receiver amount =>
       exact deriveTransferBalances_alias_consistent read r sender receiver amount plan h
-  | mint r to amount => exact deriveCreditBalance_alias_consistent read r to amount plan h
-  | reward r to amount => exact deriveCreditBalance_alias_consistent read r to amount plan h
-  | burn r from_ amount =>
-      exact deriveBurnBalance_alias_consistent read r from_ amount plan h
   | deposit r recipient amount _ =>
       exact deriveDepositBalance_alias_consistent read r recipient amount plan h
   | withdraw r sender amount _ =>
@@ -369,7 +355,7 @@ def postCellValue (read : CellValueReader) (st : LedgerAction) (position : Nat)
 /-- **The multiproof post-state root under a hash `H`**; see `verifierPostRootMulti`. -/
 def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateCommit) (st : LedgerAction)
     (position : Nat) (b : MultiBundle) : Option StateCommit :=
-  if FaultProofAdjudicable st.action && bundleShapeOk H preRoot st b then do
+  if bundleShapeOk H preRoot st b then do
     if !bundleWidthGate st b then return preRoot
     let plan ← plannedBalances (bundleBalanceReader b) st.action st.signer
     -- The values the verifier derives for the same cells.
@@ -392,8 +378,7 @@ def verifierPostRootMultiWith (H : ByteArray → ByteArray) (preRoot : StateComm
     and ONE bundle computes.
 
     `none` on any refusal, and each refusal is a submission failure
-    rather than a state-transition outcome: a non-adjudicable action, a
-    bundle whose cells are not the ones the step opens (a duplicate, a
+    rather than a state-transition outcome: a bundle whose cells are not the ones the step opens (a duplicate, a
     missing cell, an extra cell — order is free), a missing or
     malformed pre-value, a wire of the wrong shape, a wire that does
     not reproduce the submitted pre-root, or a wire the walk cannot
@@ -576,15 +561,6 @@ theorem plannedBalances_of_reads (es : ExtendedState) (st : LedgerAction) (b : M
       exact deriveTransferBalances_congr _ _ r sender receiver amount
         (key r sender (by rw [h_act]; simp [Action.writeCells]))
         (key r receiver (by rw [h_act]; simp [Action.writeCells]))
-  | mint r to amount =>
-      exact deriveCreditBalance_congr _ _ r to amount
-        (key r to (by rw [h_act]; simp [Action.writeCells]))
-  | reward r to amount =>
-      exact deriveCreditBalance_congr _ _ r to amount
-        (key r to (by rw [h_act]; simp [Action.writeCells]))
-  | burn r from_ amount =>
-      exact deriveBurnBalance_congr _ _ r from_ amount
-        (key r from_ (by rw [h_act]; simp [Action.writeCells]))
   | deposit r recipient amount d =>
       exact deriveDepositBalance_congr _ _ r recipient amount
         (key r recipient (by rw [h_act]; simp [Action.writeCells]))
@@ -717,33 +693,6 @@ theorem plannedBalanceAt_correct (es : ExtendedState) (st : LedgerAction) (idx :
       · exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
       · exact plannedBalanceAt?_of_mem _ _ _ _
           (List.mem_cons_of_mem _ List.mem_cons_self) h_cons
-  | mint r' to amount =>
-      rw [h_act] at h_plan h_mem
-      dsimp only [plannedBalances] at h_plan
-      rw [deriveCreditBalance_correct_mint es st idx r' to amount h_act] at h_plan
-      simp only [Option.some.injEq] at h_plan; subst h_plan
-      simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false,
-        CellTag.balance.injEq, reduceCtorEq] at h_mem
-      obtain ⟨rfl, rfl⟩ := h_mem
-      exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
-  | reward r' to amount =>
-      rw [h_act] at h_plan h_mem
-      dsimp only [plannedBalances] at h_plan
-      rw [deriveCreditBalance_correct_reward es st idx r' to amount h_act] at h_plan
-      simp only [Option.some.injEq] at h_plan; subst h_plan
-      simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false,
-        CellTag.balance.injEq, reduceCtorEq] at h_mem
-      obtain ⟨rfl, rfl⟩ := h_mem
-      exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
-  | burn r' from_ amount =>
-      rw [h_act] at h_plan h_mem
-      dsimp only [plannedBalances] at h_plan
-      rw [deriveBurnBalance_correct es st idx r' from_ amount h_act] at h_plan
-      simp only [Option.some.injEq] at h_plan; subst h_plan
-      simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false,
-        CellTag.balance.injEq, reduceCtorEq] at h_mem
-      obtain ⟨rfl, rfl⟩ := h_mem
-      exact plannedBalanceAt?_of_mem _ _ _ _ List.mem_cons_self h_cons
   | deposit r' recipient amount d =>
       rw [h_act] at h_plan h_mem
       dsimp only [plannedBalances] at h_plan
@@ -1052,7 +1001,7 @@ theorem derivedCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx 
 /-- **Every opened cell's post-value is the post-state's**: derived where
     the step writes the cell, and unmoved where it only reads it. -/
 private theorem postCellValue_of_reads (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (b : MultiBundle) (h_adj : FaultProofAdjudicable st.action = true)
+    (b : MultiBundle)
     (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
     (h_width : widthGate st es = true) (t : CellTag)
@@ -1068,7 +1017,7 @@ private theorem postCellValue_of_reads (es : ExtendedState) (st : LedgerAction) 
     exact derivedCellValue_of_reads es st idx b h_read h_bounds h_inj t h_mem h_w plan h_plan
   · next h_w =>
     rw [h_read t h_mem, writeSetComplete_stepFunction es st idx t fun h => h_w
-      (by rw [verifierWriteCells_eq_writeCellsAt es st h_adj]; exact h)]
+      (by rw [verifierWriteCells_eq_writeCellsAt es st]; exact h)]
 
 /-! ## The honest bundle lands on the published root -/
 
@@ -1107,7 +1056,7 @@ theorem plannedBalances_stateBalanceReader_isSome (es : ExtendedState)
     all_goals exact ⟨_, rfl⟩
   all_goals
     simp [plannedBalances, stateBalanceReader, deriveTransferBalances,
-      deriveCreditBalance, deriveBurnBalance, deriveDepositBalance,
+      deriveDepositBalance,
       deriveWithdrawBalance] <;>
     (repeat' split) <;> simp_all
 
@@ -1366,7 +1315,6 @@ private theorem bundleWidthGate_of_reads (es : ExtendedState) (st : LedgerAction
     post-state's own values.**  No derivation refuses. -/
 private theorem verifierPostRootMultiWith_of_reads (es : ExtendedState) (st : LedgerAction)
     (idx : Nat) (b : MultiBundle) (root : StateCommit)
-    (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H root st b = true)
     (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
@@ -1387,18 +1335,17 @@ private theorem verifierPostRootMultiWith_of_reads (es : ExtendedState) (st : Le
       = multiFrontierOf H st es.bridge.nextWdId :=
     congrArg (frontierOf H) h_cells
   unfold verifierPostRootMultiWith
-  simp only [h_ts, h_id, h_adj, h_ok, Bool.and_self, ite_true,
+  simp only [h_ts, h_id, h_ok, ite_true,
     bundleWidthGate_of_reads es st b h_read h_bounds h_inj, h_width, Bool.not_true,
     Bool.false_eq_true, ite_false, plannedBalances_of_reads es st b h_read h_bounds h_inj, h_plan,
     mapM_eq_openedOf _ (stepFunction es st idx) _ (fun t ht =>
-      postCellValue_of_reads es st idx b h_adj h_read h_bounds h_inj h_width t ht plan h_plan),
+      postCellValue_of_reads es st idx b h_read h_bounds h_inj h_width t ht plan h_plan),
     Option.bind_eq_bind, Option.bind_some]
 
 /-- **On a bundle that reads the state, a crossing action leaves the
     root alone**, and the step leaves the state alone. -/
 private theorem verifierPostRootMultiWith_of_crossing (es : ExtendedState) (st : LedgerAction)
     (idx : Nat) (b : MultiBundle)
-    (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b = true)
     (h_read : BundleReads H es st b) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
@@ -1407,31 +1354,29 @@ private theorem verifierPostRootMultiWith_of_crossing (es : ExtendedState) (st :
       = some (commitExtendedStateWith H (stepFunction es st idx)) := by
   unfold verifierPostRootMultiWith
   rw [stepFunction_of_crossing h_width]
-  simp only [h_adj, h_ok, Bool.and_self, ite_true,
+  simp only [h_ok, ite_true,
     bundleWidthGate_of_reads es st b h_read h_bounds h_inj, h_width, Bool.not_false,
     Option.bind_eq_bind]
   rfl
 
 /-- The step moves no cell off its frontier. -/
 theorem stepFunction_off_frontier (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (h_adj : FaultProofAdjudicable st.action = true)
     (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
     (t : CellTag) (ht : t ∉ multiFrontierOf H st es.bridge.nextWdId) :
     getCellValue (stepFunction es st idx) t = getCellValue es t :=
   writeSetComplete_stepFunction es st idx t fun h_w => ht (mem_frontierOf_of_mem _ h_inj t
     (List.mem_append_left _
-      (by rw [verifierWriteCells_eq_writeCellsAt es st h_adj]; exact h_w)))
+      (by rw [verifierWriteCells_eq_writeCellsAt es st]; exact h_w)))
 
 /-- A cell the step's post-state holds is one it wrote or one the
     pre-state held. -/
 theorem mem_stepCells_of_live (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (h_adj : FaultProofAdjudicable st.action = true)
     (h_inj : KeyInjectiveOn H (verifierCells st es.bridge.nextWdId))
     (u : CellTag) (h : getCellValue (stepFunction es st idx) u ≠ canonicalAbsentValue u) :
     u ∈ stepCells es st es.bridge.nextWdId := by
   by_cases hu : u ∈ multiFrontierOf H st es.bridge.nextWdId
   · exact List.mem_append_left _ (mem_frontierOf _ u hu)
-  · rw [stepFunction_off_frontier es st idx h_adj h_inj u hu] at h
+  · rw [stepFunction_off_frontier es st idx h_inj u hu] at h
     exact List.mem_append_right _ (mem_stateCellTags_of_live es u h)
 
 /-- **What an opening bundle earns is the true post-root.**  Soundness and
@@ -1440,7 +1385,6 @@ private theorem verifierPostRootMultiWith_of_shapeOk (hH : Hash32 H) (es : Exten
     (st : LedgerAction) (idx : Nat) (b : MultiBundle) (h_wf : StateCellsWellFormed es)
     (h_bounds : ExtendedState.CanonicalBounds es) (h_action : Action.fieldsBounded st.action)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
-    (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b = true) :
     verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b
       = some (commitExtendedStateWith H (stepFunction es st idx)) := by
@@ -1459,13 +1403,13 @@ private theorem verifierPostRootMultiWith_of_shapeOk (hH : Hash32 H) (es : Exten
   unfold stepCells at h_inj
   rw [h_src] at h_inj
   have h_writes := h_inj.mono fun _ => List.mem_append_left (stateCellTags es)
-  have h_live := mem_stepCells_of_live es st idx h_adj h_writes
+  have h_live := mem_stepCells_of_live es st idx h_writes
   cases h_width : widthGate st es with
   | false =>
-    exact verifierPostRootMultiWith_of_crossing es st idx b h_adj h_ok h_read h_bounds h_writes
+    exact verifierPostRootMultiWith_of_crossing es st idx b h_ok h_read h_bounds h_writes
       h_width
   | true =>
-  rw [verifierPostRootMultiWith_of_reads es st idx b _ h_adj h_ok h_read h_bounds h_writes
+  rw [verifierPostRootMultiWith_of_reads es st idx b _ h_ok h_read h_bounds h_writes
     h_width]
   exact SmtMultiProof.root_of_agree hH h_root
     (fun h => frontierOf_cons_ne_nil _ _ (List.map_eq_nil_iff.mp h))
@@ -1477,7 +1421,7 @@ private theorem verifierPostRootMultiWith_of_shapeOk (hH : Hash32 H) (es : Exten
     ((openedOf_keys_eq _ _).trans (openedOf_keys_eq _ _).symm)
     (opens_openedOf _ _ fun t ht u h_u h_key => h_inj u (h_live u h_u) t
       (List.mem_append_left _ (mem_frontierOf _ t ht)) h_key)
-    (agreeOffOpened_openedOf es _ _ (stepFunction_off_frontier es st idx h_adj h_writes)) h_walk
+    (agreeOffOpened_openedOf es _ _ (stepFunction_off_frontier es st idx h_writes)) h_walk
 
 /-- **Verifier soundness.**  Whatever bundle a responder submits, if the
     verifier accepts it against the true pre-root, the root it returns is
@@ -1495,8 +1439,7 @@ theorem verifierPostRootMulti_sound (hH : Hash32 H) (es : ExtendedState) (st : L
     (h : verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b
       = some r) :
     r = commitExtendedStateWith H (stepFunction es st idx) := by
-  by_cases h_ok : (FaultProofAdjudicable st.action &&
-      bundleShapeOk H (commitExtendedStateWith H es) st b) = true
+  by_cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b = true
   · by_cases h_action : Action.fieldsBounded st.action
     case neg =>
       rw [stepFunction_of_crossing (by simp [widthGate, widthGateAt, h_action])]
@@ -1505,17 +1448,14 @@ theorem verifierPostRootMulti_sound (hH : Hash32 H) (es : ExtendedState) (st : L
       simp only [bundleWidthGate, widthGateAt, h_action, decide_false, Bool.false_and,
         Bool.not_false, ite_true] at h
       exact (Option.some.inj h).symm
-    obtain ⟨h_adj, h_shape⟩ := Bool.and_eq_true_iff.mp h_ok
-    rw [verifierPostRootMultiWith_of_shapeOk hH es st idx b h_wf h_bounds h_action h_cf h_adj
-      h_shape] at h
+    rw [verifierPostRootMultiWith_of_shapeOk hH es st idx b h_wf h_bounds h_action h_cf h_ok] at h
     exact (Option.some.inj h).symm
   · unfold verifierPostRootMultiWith at h
     rw [ite_eq_right h_ok] at h
     cases h
 
-/-- **The verifier refuses exactly what it should**: an action the fault
-    proof does not adjudicate, or a bundle that does not open the step's
-    cells against the pre-root.  No value a well-shaped bundle carries
+/-- **The verifier refuses exactly what it should**: a bundle that does
+    not open the step's cells against the pre-root.  No value a well-shaped bundle carries
     can make a derivation or the second walk refuse. -/
 @[headline "M" "Refusal means a bad bundle"]
 theorem verifierPostRootMulti_eq_none_iff (hH : Hash32 H) (es : ExtendedState)
@@ -1523,29 +1463,27 @@ theorem verifierPostRootMulti_eq_none_iff (hH : Hash32 H) (es : ExtendedState)
     (h_bounds : ExtendedState.CanonicalBounds es) (h_action : Action.fieldsBounded st.action)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H)) :
     verifierPostRootMultiWith H (commitExtendedStateWith H es) st idx b = none ↔
-      FaultProofAdjudicable st.action = false ∨
-        bundleShapeOk H (commitExtendedStateWith H es) st b = false := by
+      bundleShapeOk H (commitExtendedStateWith H es) st b = false := by
   constructor
   · intro h
     refine Classical.byContradiction fun h_c => ?_
-    simp only [not_or, Bool.not_eq_false] at h_c
-    rw [verifierPostRootMultiWith_of_shapeOk hH es st idx b h_wf h_bounds h_action h_cf h_c.1
-      h_c.2] at h
+    rw [verifierPostRootMultiWith_of_shapeOk hH es st idx b h_wf h_bounds h_action h_cf
+      (Bool.eq_true_of_ne_false h_c)] at h
     cases h
   · intro h
     unfold verifierPostRootMultiWith
-    rcases h with h | h <;> simp [h]
+    simp [h]
 
 /-! ## The honest bundle is accepted -/
 
-/-- **Verifier completeness.**  The honest bundle for an adjudicable step
+/-- **Verifier completeness.**  The honest bundle for a step
     is accepted, at the root the sequencer published.
 
     Only the cell keys need to be collision-free: the honest walk lands
     where it should under any 32-byte hash. -/
 @[headline "M" "Verifier completeness"]
 theorem verifierPostRootMulti_complete (hH : Hash32 H) (es : ExtendedState) (st : LedgerAction)
-    (idx : Nat) (h_adj : FaultProofAdjudicable st.action = true)
+    (idx : Nat)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_action : Action.fieldsBounded st.action)
     (h_cf : CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) H) :
@@ -1562,7 +1500,7 @@ theorem verifierPostRootMulti_complete (hH : Hash32 H) (es : ExtendedState) (st 
     frontierOf_cons_ne_nil _ _
   have h_nodup := frontierOf_keys_nodup hH
     (verifierCells st es.bridge.nextWdId)
-  have h_live := mem_stepCells_of_live es st idx h_adj h_writes
+  have h_live := mem_stepCells_of_live es st idx h_writes
   have h_de := stateCellEntries_distinct hH h_inj
   have h_ok : bundleShapeOk H (commitExtendedStateWith H es) st
       (stepMultiBundleWith H es st) = true := by
@@ -1580,13 +1518,13 @@ theorem verifierPostRootMulti_complete (hH : Hash32 H) (es : ExtendedState) (st 
         t (List.mem_append_left _ (mem_frontierOf _ t ht)) h_key) h_nodup
   cases h_width : widthGate st es with
   | false =>
-    exact verifierPostRootMultiWith_of_crossing es st idx _ h_adj h_ok h_read h_bounds h_writes
+    exact verifierPostRootMultiWith_of_crossing es st idx _ h_ok h_read h_bounds h_writes
       h_width
   | true =>
-  rw [verifierPostRootMultiWith_of_reads es st idx _ _ h_adj h_ok h_read h_bounds h_writes
+  rw [verifierPostRootMultiWith_of_reads es st idx _ _ h_ok h_read h_bounds h_writes
     h_width]
   exact multiFold_eq_commit_post hH es _ _ h_ne
-    (stepFunction_off_frontier es st idx h_adj h_writes) h_de
+    (stepFunction_off_frontier es st idx h_writes) h_de
     (stateCellEntries_bitsDistinct_of_live hH _ fun t u h_t h_u =>
       h_inj t (h_live t h_t) u (h_live u h_u))
     (fun t ht u h_u h_key => h_inj u (h_live u h_u) t

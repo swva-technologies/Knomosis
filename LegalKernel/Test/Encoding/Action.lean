@@ -41,36 +41,6 @@ def transferRT : TestCase := {
     | .error _ => throw <| IO.userError "decode failed"
 }
 
-/-- Round-trip of `Action.mint 1 2 100`. -/
-def mintRT : TestCase := {
-  name := "Action.mint roundtrip"
-  body := do
-    let a : Action := .mint 1 2 100
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', _) => assertEq a a' "decoded action"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- Round-trip of `Action.burn 1 2 50`. -/
-def burnRT : TestCase := {
-  name := "Action.burn roundtrip"
-  body := do
-    let a : Action := .burn 1 2 50
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', _) => assertEq a a' "decoded action"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- Round-trip of `Action.freezeResource 7`. -/
-def freezeRT : TestCase := {
-  name := "Action.freezeResource roundtrip"
-  body := do
-    let a : Action := .freezeResource 7
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', _) => assertEq a a' "decoded action"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
 /-- Round-trip of `Action.replaceKey 5 <bytes>`. -/
 def replaceKeyRT : TestCase := {
   name := "Action.replaceKey roundtrip"
@@ -85,50 +55,6 @@ def replaceKeyRT : TestCase := {
         assertEq key.size newKey.size "decoded key size"
       | _ => throw <| IO.userError "wrong constructor"
     | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- Round-trip of `Action.reward 1 2 100`. -/
-def rewardRT : TestCase := {
-  name := "Action.reward roundtrip"
-  body := do
-    let a : Action := .reward 1 2 100
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', _) => assertEq a a' "decoded action"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- Round-trip of `Action.distributeOthers 1 2 50`. -/
-def distributeOthersRT : TestCase := {
-  name := "Action.distributeOthers roundtrip"
-  body := do
-    let a : Action := .distributeOthers 1 2 50
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', _) => assertEq a a' "decoded action"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- Round-trip of `Action.proportionalDilute 1 2 100`. -/
-def proportionalDiluteRT : TestCase := {
-  name := "Action.proportionalDilute roundtrip"
-  body := do
-    let a : Action := .proportionalDilute 1 2 100
-    match Encodable.decode (T := Action) (Encodable.encode a) with
-    | .ok (a', _) => assertEq a a' "decoded action"
-    | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- Different actions encode to different bytes. -/
-def transferVsMintBytes : TestCase := {
-  name := "transfer vs mint produce different bytes"
-  body := do
-    let bytes_t := Encodable.encode (T := Action) (.transfer 1 2 3 4)
-    let bytes_m := Encodable.encode (T := Action) (.mint 1 2 4)
-    -- Constructor tags differ (0 vs 1), so the first byte's value
-    -- differs (cborHeadEncode encodes the tag as the second byte
-    -- of the head, since the first byte is the type tag).
-    if bytes_t == bytes_m then
-      throw <| IO.userError "encodings collided"
-    else pure ()
 }
 
 /-- Spot-check: encoded byte length for transfer.  Four 9-byte uint
@@ -204,30 +130,6 @@ def withdrawRT : TestCase := {
         assertEq (123 : Nat) rcp'.val "decoded recipient L1"
       | _ => throw <| IO.userError "wrong constructor"
     | .error _ => throw <| IO.userError "decode failed"
-}
-
-/-- `Action.deposit` and `Action.mint` (same shape r/to/amount) produce
-    different encoded bytes thanks to distinct constructor tags. -/
-def depositVsMintBytes : TestCase := {
-  name := "deposit vs mint produce different bytes"
-  body := do
-    let bytes_dep := Encodable.encode (T := Action) (.deposit 1 10 100 0)
-    let bytes_mint := Encodable.encode (T := Action) (.mint 1 10 100)
-    if bytes_dep == bytes_mint then
-      throw <| IO.userError "deposit / mint encodings collided"
-    else pure ()
-}
-
-/-- `Action.withdraw` and `Action.burn` produce different encoded bytes. -/
-def withdrawVsBurnBytes : TestCase := {
-  name := "withdraw vs burn produce different bytes"
-  body := do
-    let bytes_wd := Encodable.encode (T := Action)
-      (.withdraw 1 10 50 LegalKernel.Bridge.EthAddress.zero 2)
-    let bytes_burn := Encodable.encode (T := Action) (.burn 1 10 50)
-    if bytes_wd == bytes_burn then
-      throw <| IO.userError "withdraw / burn encodings collided"
-    else pure ()
 }
 
 /-! ### Audit-2 security regressions
@@ -505,13 +407,7 @@ def sampleAddr : Bridge.EthAddress :=
 /-- At least one action per frozen kind, in tag order. -/
 def sampleActions : List Action :=
   [ .transfer 1 2 3 100
-  , .mint 1 2 100
-  , .burn 1 2 50
-  , .freezeResource 7
   , .replaceKey 5 (ByteArray.mk #[0xab, 0xcd])
-  , .reward 1 2 100
-  , .distributeOthers 1 2 50
-  , .proportionalDilute 1 2 100
   , .deposit 1 2 100 42
   , .withdraw 1 2 100 sampleAddr 2
   , .declareLocalPolicy { clauses := [] }
@@ -528,13 +424,7 @@ def sampleActions : List Action :=
     `Action` — see the section note above. -/
 def requiredActionTag : Action → Nat
   | .transfer             .. =>  0
-  | .mint                 .. =>  1
-  | .burn                 .. =>  2
-  | .freezeResource       .. =>  3
   | .replaceKey           .. =>  4
-  | .reward               .. =>  5
-  | .distributeOthers     .. =>  6
-  | .proportionalDilute   .. =>  7
   | .deposit              .. => 13
   | .withdraw             .. => 14
   | .declareLocalPolicy   .. => 15
@@ -604,10 +494,9 @@ def retiredTagsRefused : TestCase := {
     per-constructor completeness oracle. -/
 def tests : List TestCase :=
   [actionSweepCoversAllTags, actionSweepRoundtrips, retiredTagsRefused,
-   transferRT, mintRT, burnRT, freezeRT, replaceKeyRT, rewardRT,
-   distributeOthersRT, proportionalDiluteRT, transferVsMintBytes,
+   transferRT, replaceKeyRT,
    transferByteLength, actionRoundtripAPI, actionInjectiveAPI,
-   depositRT, withdrawRT, depositVsMintBytes, withdrawVsBurnBytes,
+   depositRT, withdrawRT,
    withdrawHighBitDistinguishability, withdrawHighBitRoundtrip,
    -- LP.4:
    declareLocalPolicyEmptyRT, declareLocalPolicyMultiRT,

@@ -115,23 +115,16 @@ admission layer (`Authority/SignedAction.lean`). -/
 inductive LocalPolicyClause
   /-- Deny actions whose Action-constructor tag appears in `tags`.
       Tag indices are the same frozen indices used by
-      `Action.encode` (transfer = 0, mint = 1, ...).  An empty
+      `Action.encode` (transfer = 0, replaceKey = 4, ...).  An empty
       `tags` list is a no-op (permits everything). -/
   | denyTags          (tags : List Nat)
   /-- For balance-mutating actions on `resource` whose recipient/
       target field is `recipient`, require `recipient ∈ allowed`.
-      Applies to `transfer.receiver`, `mint.to`, `reward.to`, and
-      `deposit.recipient`.  Other action variants are unaffected. -/
+      Applies to `transfer.receiver` and `deposit.recipient`.  Other action variants are unaffected. -/
   | requireRecipientIn (resource : ResourceId) (allowed : List ActorId)
   /-- For actions on `resource` whose `amount` field exists,
-      require `amount ≤ max`.  Applies to `transfer`, `mint`,
-      `burn`, `reward`, `distributeOthers`, `deposit`, `withdraw`.
-      Other action variants are unaffected.  `proportionalDilute`
-      is treated specially: its `totalReward` is a *pool* not an
-      individual amount, so capping it would require a separate
-      pool-cap clause variant, which LP v1 does not provide (see the
-      LP forward-roadmap questions, `docs/planning/open_questions.md`
-      §4). -/
+      require `amount ≤ max`.  Applies to `transfer`,
+      `deposit` and `withdraw`.  Other action variants are unaffected. -/
   | capAmount         (resource : ResourceId) (max : Amount)
   /-- GP.3.4: authorise the actors in `delegates` to credit this
       actor's action-budget via `Action.topUpActionBudget`.  A

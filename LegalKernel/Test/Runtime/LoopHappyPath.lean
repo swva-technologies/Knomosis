@@ -99,32 +99,6 @@ def transferHappyPath : TestCase := {
       throw <| IO.userError "AdmissibleWith mockVerify rejected a should-be-admissible transfer"
 }
 
-/-- Mint succeeds via the parameterized happy path.  Actor 10
-    mints 50 at resource 1.  Post-state balance is 150. -/
-def mintHappyPath : TestCase := {
-  name := "mint admissible via mockVerify, post-state correct"
-  body := do
-    let st := mkSignedAction (.mint 1 10 50) 10 es0
-    if h : AdmissibleWith mockVerify policy testDeploymentId es0 st then
-      let es1 := apply_admissible_with mockVerify policy testDeploymentId es0 st h
-      assertEq (expected := 150) (actual := getBalance es1.base 1 10) "minted balance"
-    else
-      throw <| IO.userError "AdmissibleWith mockVerify rejected a should-be-admissible mint"
-}
-
-/-- Reward succeeds via the parameterized happy path.  Actor 20
-    receives 25 at resource 1.  Post-state balance is 75. -/
-def rewardHappyPath : TestCase := {
-  name := "reward admissible via mockVerify, post-state correct"
-  body := do
-    let st := mkSignedAction (.reward 1 20 25) 10 es0
-    if h : AdmissibleWith mockVerify policy testDeploymentId es0 st then
-      let es1 := apply_admissible_with mockVerify policy testDeploymentId es0 st h
-      assertEq (expected := 75) (actual := getBalance es1.base 1 20) "rewarded balance"
-    else
-      throw <| IO.userError "AdmissibleWith mockVerify rejected a should-be-admissible reward"
-}
-
 /-- Cross-actor isolation: a transfer by actor 10 advances actor
     10's nonce but leaves actor 20's nonce unchanged. -/
 def crossActorNonceIsolation : TestCase := {
@@ -139,7 +113,7 @@ def crossActorNonceIsolation : TestCase := {
       throw <| IO.userError "happy-path admissibility unexpectedly failed"
 }
 
-/-- Multi-step chain: actor 10 transfers, then actor 10 mints.
+/-- Multi-step chain: actor 10 transfers, then transfers again.
     The second action uses the post-first-action state, including
     the advanced nonce. -/
 def twoStepChain : TestCase := {
@@ -149,10 +123,10 @@ def twoStepChain : TestCase := {
     if h1 : AdmissibleWith mockVerify policy testDeploymentId es0 st1 then
       let es1 := apply_admissible_with mockVerify policy testDeploymentId es0 st1 h1
       assertEq (expected := 70) (actual := getBalance es1.base 1 10) "step 1: sender bal"
-      let st2 := mkSignedAction (.mint 1 10 50) 10 es1
+      let st2 := mkSignedAction (.transfer 1 10 20 50) 10 es1
       if h2 : AdmissibleWith mockVerify policy testDeploymentId es1 st2 then
         let es2 := apply_admissible_with mockVerify policy testDeploymentId es1 st2 h2
-        assertEq (expected := 120) (actual := getBalance es2.base 1 10) "step 2: post-mint bal"
+        assertEq (expected := 20) (actual := getBalance es2.base 1 10) "step 2: sender bal"
         assertEq (expected := 2) (actual := expectsNonce es2 10) "actor 10 nonce after 2 steps"
       else
         throw <| IO.userError "step 2 admissibility unexpectedly failed"
@@ -408,8 +382,8 @@ def processSignedActionWithAPI : TestCase := {
 /-- All tests in the LoopHappyPath suite. -/
 def tests : List TestCase :=
   [ transferHappyPath
-  , mintHappyPath
-  , rewardHappyPath
+  
+  
   , crossActorNonceIsolation
   , twoStepChain
   , replayProtection

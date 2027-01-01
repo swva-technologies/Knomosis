@@ -401,10 +401,10 @@ private theorem claims_covered {record : List L1Deposit}
     The ledger ran any list of entries whose posters were paid no more than
     was charged, which `poster_pay_le_charges` says of every turn. -/
 @[headline "BF" "The bridge holds enough for everything the exit pays"]
-theorem exit_covered {H : ByteArray → ByteArray} {cfg : RuntimeConfig} {T : PolicyTable}
+theorem exit_covered {H : ByteArray → ByteArray} {cfg : RuntimeConfig}
     {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
     {list : List (Nat × ListEntry)}
-    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_deployment : DepositsFromL1 bridged genesis)
     (h_record : BridgeAccepts bridged record)
     (h_pool : PoolGuardedPolicy cfg.policy) (h_reserve : ReserveGuardedPolicy cfg.policy)
     (h_court : CourtGuardedPolicy cfg.policy)

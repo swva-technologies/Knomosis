@@ -93,13 +93,7 @@ def wirePolicy : Gen LocalPolicy := do
 def wireAction (kind : Nat) : Gen Action := do
   match kind with
   | 0  => pure (.transfer (← wireId) (← wireId) (← wireId) (← wireAmount))
-  | 1  => pure (.mint (← wireId) (← wireId) (← wireAmount))
-  | 2  => pure (.burn (← wireId) (← wireId) (← wireAmount))
-  | 3  => pure (.freezeResource (← wireId))
   | 4  => pure (.replaceKey (← wireId) (← wireBytes (← pick 33 [0, 1, 33, 64])))
-  | 5  => pure (.reward (← wireId) (← wireId) (← wireAmount))
-  | 6  => pure (.distributeOthers (← wireId) (← wireId) (← wireAmount))
-  | 7  => pure (.proportionalDilute (← wireId) (← wireId) (← wireAmount))
   | 13 => pure (.deposit (← wireId) (← wireId) (← wireAmount) (← wireNat 8))
   | 14 => pure (.withdraw (← wireId) (← wireId) (← wireAmount) (← wireAddress) (← wireAmount))
   | 15 => pure (.declareLocalPolicy (← wirePolicy))

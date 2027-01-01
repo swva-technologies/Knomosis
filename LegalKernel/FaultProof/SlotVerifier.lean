@@ -30,7 +30,6 @@ This module is **not** part of the trusted computing base.
 -/
 
 import LegalKernel.Encoding.PostedAction
-import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.VerifierAdmission
 import LegalKernel.Runtime.Step
 
@@ -100,8 +99,7 @@ theorem slotStep_of_none {cfg : RuntimeConfig} {es : ExtendedState} {idx : Nat}
 def actionPostRoot (H : ByteArray → ByteArray) (verify : PublicKey → ByteArray → Signature → Bool)
     (T : PolicyTable) (d : ByteArray) (preRoot : StateCommit) (idx : Nat) (st : LedgerAction)
     (b : MultiBundle) : Option StateCommit :=
-  if FaultProofAdjudicable st.action = false then some preRoot
-  else if bundleShapeOk H preRoot st b = false then none
+  if bundleShapeOk H preRoot st b = false then none
   else if verifierAdmissible verify T d (bundleValueAt b) st idx then
     verifierPostRootMultiWith H preRoot st idx b
   else some preRoot
@@ -150,21 +148,10 @@ def slotKeyPreimages (es : ExtendedState) (rates : SlotRates) (slots : List Stre
   | none   => []
   | some p => actionKeyPreimages es (p.toLedger es rates)
 
-/-- Where the verifier answers without the cells, the ledger does nothing:
-    a deployment whose log is provable refuses the action. -/
-private theorem runOrSkip_of_not_adjudicable {cfg : RuntimeConfig} {T : PolicyTable}
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
-    {es : ExtendedState} {idx : Nat} {st : LedgerAction}
-    (h_adj : FaultProofAdjudicable st.action = false) : runOrSkip cfg es idx st = es :=
-  runOrSkip_of_refused fun h => by
-    have : FaultProofAdjudicable st.action = true :=
-      bridgeAdmissible_adjudicable h.1 (by rw [h_policy]; exact h_only)
-    rw [h_adj] at this; cases this
-
 /-- **A root returned for an action is the root of what the ledger does
     with it**, whoever built the bundle. -/
 @[api] theorem actionPostRoot_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (es : ExtendedState) (idx : Nat) (st : LedgerAction) (b : MultiBundle) (r : StateCommit)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
@@ -172,39 +159,33 @@ private theorem runOrSkip_of_not_adjudicable {cfg : RuntimeConfig} {T : PolicyTa
       = some r) :
     r = commitExtendedStateWith H (runOrSkip cfg es idx st) := by
   unfold actionPostRoot at h
-  cases h_adj : FaultProofAdjudicable st.action with
-  | false =>
-    rw [ite_eq_left h_adj] at h
-    rw [runOrSkip_of_not_adjudicable h_policy h_only h_adj, Option.some.inj h]
+  cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b with
+  | false => rw [ite_eq_left h_ok] at h; cases h
   | true =>
-    rw [ite_eq_right (by simp [h_adj])] at h
-    cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b with
-    | false => rw [ite_eq_left h_ok] at h; cases h
-    | true =>
-      have h_iff := verifierAdmissible_iff hH cfg.verify T cfg.deploymentId es st idx b h_wf
-        h_bounds h_cf h_adj h_ok
-      rw [← h_policy] at h_iff
-      rw [ite_eq_right (by simp [h_ok])] at h
-      split at h
-      · next h_v =>
-        have h_run := h_iff.mp h_v
-        rw [runOrSkip_of_admitted h_run.1 h_run.2]
-        exact verifierPostRootMulti_sound hH es st idx b r h_wf h_bounds h_cf h
-      · next h_v =>
-        rw [runOrSkip_of_refused (mt h_iff.mpr h_v), Option.some.inj h]
+    have h_iff := verifierAdmissible_iff hH cfg.verify T cfg.deploymentId es st idx b h_wf
+      h_bounds h_cf h_ok
+    rw [← h_policy] at h_iff
+    rw [ite_eq_right (by simp [h_ok])] at h
+    split at h
+    · next h_v =>
+      have h_run := h_iff.mp h_v
+      rw [runOrSkip_of_admitted h_run.1 h_run.2]
+      exact verifierPostRootMulti_sound hH es st idx b r h_wf h_bounds h_cf h
+    · next h_v =>
+      rw [runOrSkip_of_refused (mt h_iff.mpr h_v), Option.some.inj h]
 
 /-- An honest bundle has the right cells. -/
 private theorem bundleShapeOk_stepMultiBundle (hH : Hash32 H) {es : ExtendedState}
-    {st : LedgerAction} (h_adj : FaultProofAdjudicable st.action = true)
+    {st : LedgerAction}
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_action : Action.fieldsBounded st.action)
     (h_cf : CollisionFreeOn (actionKeyPreimages es st) H) :
     bundleShapeOk H (commitExtendedStateWith H es) st
       (stepMultiBundleWith H es st) = true := by
-  have h_post := verifierPostRootMulti_complete hH es st 0 h_adj h_wf h_bounds h_action h_cf
+  have h_post := verifierPostRootMulti_complete hH es st 0 h_wf h_bounds h_action h_cf
   unfold verifierPostRootMultiWith at h_post
   split at h_post
-  · next h => exact (Bool.and_eq_true_iff.mp h).2
+  · next h => exact h
   · cases h_post
 
 /-- The admission cells of an action, on a bundle that reads the state. -/
@@ -216,7 +197,7 @@ private theorem admissionCells_of_reads {es : ExtendedState} {st : LedgerAction}
 
 /-- **The honest bundle always gets the root of what the ledger does.** -/
 @[api] theorem actionPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (es : ExtendedState) (idx : Nat) (st : LedgerAction)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_action : Action.fieldsBounded st.action)
@@ -225,21 +206,18 @@ private theorem admissionCells_of_reads {es : ExtendedState} {st : LedgerAction}
         (stepMultiBundleWith H es st)
       = some (commitExtendedStateWith H (runOrSkip cfg es idx st)) := by
   unfold actionPostRoot
-  cases h_adj : FaultProofAdjudicable st.action with
-  | false => rw [ite_eq_left rfl, runOrSkip_of_not_adjudicable h_policy h_only h_adj]
-  | true =>
-    have h_inj := (stepCells_keyInjective es st _ h_wf h_action h_bounds.bs_nxt h_cf).mono
-      fun _ => List.mem_append_left _
-    have h_adm := verifierAdmissible_of_reads cfg.verify T cfg.deploymentId es st idx _ h_adj
-      h_bounds (admissionCells_of_reads h_inj (bundleReads_stepMultiBundle es st))
-    rw [← h_policy] at h_adm
-    rw [ite_eq_right (by simp), ite_eq_right (by
-      simp [bundleShapeOk_stepMultiBundle hH h_adj h_wf h_bounds h_action h_cf]), h_adm]
-    by_cases h_run : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st ∧
-        stepGatesAdmit es st idx = true
-    · rw [ite_eq_left (decide_eq_true h_run), runOrSkip_of_admitted h_run.1 h_run.2]
-      exact verifierPostRootMulti_complete hH es st idx h_adj h_wf h_bounds h_action h_cf
-    · rw [ite_eq_right (by simpa using h_run), runOrSkip_of_refused h_run]
+  have h_inj := (stepCells_keyInjective es st _ h_wf h_action h_bounds.bs_nxt h_cf).mono
+    fun _ => List.mem_append_left _
+  have h_adm := verifierAdmissible_of_reads cfg.verify T cfg.deploymentId es st idx _
+    h_bounds (admissionCells_of_reads h_inj (bundleReads_stepMultiBundle es st))
+  rw [← h_policy] at h_adm
+  rw [ite_eq_right (by
+    simp [bundleShapeOk_stepMultiBundle hH h_wf h_bounds h_action h_cf]), h_adm]
+  by_cases h_run : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st ∧
+      stepGatesAdmit es st idx = true
+  · rw [ite_eq_left (decide_eq_true h_run), runOrSkip_of_admitted h_run.1 h_run.2]
+    exact verifierPostRootMulti_complete hH es st idx h_wf h_bounds h_action h_cf
+  · rw [ite_eq_right (by simpa using h_run), runOrSkip_of_refused h_run]
 
 /-- On a bundle that reads the state, the verifier judges the very action
     the ledger runs: the bundle opens the nonce the ledger expects. -/
@@ -269,7 +247,7 @@ private theorem slotPostRoot_of_reads {verify : PublicKey → ByteArray → Sign
     holds no action or the runtime refuses it. -/
 @[headline "AD" "The verifier decides what the runtime does with a slot"]
 theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (es : ExtendedState) (idx : Nat) (rates : SlotRates) (slots : List Stream) (b : MultiBundle) (r : StateCommit)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (slotPreimages H es rates slots b) (cutHash H))
@@ -283,7 +261,7 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
   | some p =>
     simp only [slotPreimages, h_slot] at h_cf
     simp only [slotStep, h_slot]
-    refine actionPostRoot_sound hH cfg T h_policy h_only es idx (p.toLedger es rates) b r h_wf
+    refine actionPostRoot_sound hH cfg T h_policy es idx (p.toLedger es rates) b r h_wf
       h_bounds h_cf ?_
     cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) (p.toLedger es rates) b with
     | true =>
@@ -296,18 +274,9 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
       rw [h_src] at h_inj
       rw [← slotPostRoot_of_reads h_slot h_bounds h_inj h_read, h]
     | false =>
-      -- No cell was opened, and neither side looks at the nonce.
-      have h_same (n : Nat) : actionPostRoot H cfg.verify T cfg.deploymentId
-          (commitExtendedStateWith H es) idx 
-            (SignedAction.toLedger ⟨p.action, p.signer, n, p.sig, p.limits⟩ (rates.terms p.slots)) b =
-          if FaultProofAdjudicable p.action = false then some (commitExtendedStateWith H es)
-          else none := by
-        unfold actionPostRoot
-        by_cases h_a : FaultProofAdjudicable p.action = false
-        · exact (ite_eq_left h_a).trans (ite_eq_left h_a).symm
-        · exact (ite_eq_right h_a).trans ((ite_eq_left h_ok).trans (ite_eq_right h_a).symm)
+      -- No cell was opened, and the shape does not depend on the nonce.
       simp only [slotPostRoot, h_slot] at h
-      exact (h_same _).trans ((h_same _).symm.trans h)
+      exact absurd (h.symm.trans (ite_eq_left h_ok)) nofun
 
 /-- **Every slot has a verdict.**  Whatever bytes the slot holds, the
     honest bundle gets the root of what the ledger does with it.  So no
@@ -315,7 +284,7 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
     for. -/
 @[headline "AD" "Every slot has a verdict"]
 theorem slot_step_total (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (es : ExtendedState) (idx : Nat) (rates : SlotRates) (slots : List Stream)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (slotKeyPreimages es rates slots) H) :
@@ -331,7 +300,7 @@ theorem slot_step_total (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
       h_bounds.bs_nxt h_cf).mono fun _ => List.mem_append_left _
     simp only [slotBundle, slotStep, h_slot]
     rw [slotPostRoot_of_reads h_slot h_bounds h_inj (bundleReads_stepMultiBundle es _)]
-    exact actionPostRoot_complete hH cfg T h_policy h_only es idx (p.toLedger es rates) h_wf
+    exact actionPostRoot_complete hH cfg T h_policy es idx (p.toLedger es rates) h_wf
       h_bounds h_action h_cf
 
 end FaultProof

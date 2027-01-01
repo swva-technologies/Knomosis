@@ -21,12 +21,10 @@ the only function from an action to a law, so the precondition
 admission checks is the precondition of the law that runs.  It takes
 the signer because `topUpActionBudget` moves the signer's ETH.
 
-`toTransition` is not injective, by design: `Laws.freezeResource`
-ignores its resource, and every authority-level action (`replaceKey`,
-identity and local-policy actions) runs the
-kernel no-op.  Distinct actions are told apart where it matters, by
-the injective canonical encoding the signature covers
-(`Encoding.action_encode_injective`).
+`toTransition` is not injective, by design: every action whose effect
+lies outside the kernel's state runs `Laws.noop`.  Distinct actions are
+told apart where it matters, by the injective canonical encoding the
+signature covers (`Encoding.action_encode_injective`).
 
 The `Action` type is the boundary between the kernel's *operational*
 representation (functions in `Transition`, which cannot be
@@ -42,33 +40,19 @@ deployment-facing infrastructure: a bug here can produce a wrong
 invariant (the kernel's proofs all bottom out at `Transition` and
 its `decPre` field, regardless of how the `Transition` was built).
 
-Coverage map:
-
-  * WU 3.1 — `Action` inductive enumerating the deployed laws;
-              `Action.toTransition` mapping each constructor and signer
-              to its kernel `Transition`.
-
-The `Action` constructors mirror the four Phase-2 laws verbatim, plus
-a Phase-3 `replaceKey` constructor for WU 3.10 (registered under the
-`replaceKey` action, applied via the authority layer).  Adding a new
-law to a deployment requires:
+Adding a law to a deployment requires:
 
   1. A new `Action` constructor here (with fields matching the law's
      scalar parameters).
   2. A new branch in `Action.toTransition`.
   3. A new `IsConservative` instance (or an explicit non-conservation
-     witness, like `mint_not_conservative`).
+     witness, like `withdraw_not_monotonic`).
 -/
 
 import LegalKernel.Kernel
 import LegalKernel.Conservation
 import LegalKernel.Laws.Transfer
-import LegalKernel.Laws.Mint
-import LegalKernel.Laws.Burn
-import LegalKernel.Laws.Freeze
-import LegalKernel.Laws.Reward
-import LegalKernel.Laws.DistributeOthers
-import LegalKernel.Laws.ProportionalDilute
+import LegalKernel.Laws.NoOp
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
@@ -91,34 +75,12 @@ namespace Authority
 /-- The set of actions a deployment recognises.  One constructor per
     law, each carrying only first-order data (scalars and IDs).
 
-    Phase 3 ships five constructors mirroring the four Phase-2 laws
-    (`transfer`, `mint`, `burn`, `freezeResource`) plus the Phase-3
-    `replaceKey` action (WU 3.10) that re-points an `ActorId` to a new
-    `PublicKey`.  The Phase-4-prelude positive-incentive WU adds three
-    more (`reward`, `distributeOthers`, `proportionalDilute`).  Adding
-    a constructor here is a deployment-level decision: the kernel
+    Adding a constructor here is a deployment-level decision: the kernel
     never refers to `Action`; only the authority module does.
 
-    **Constructor-ordering policy (append-only).**  Constructors are
-    listed in the historical order in which they were introduced:
-
-    * Phase 0 / Phase 2 (balance-mutating, kernel `State.balances`):
-      `transfer`, `mint`, `burn`, `freezeResource`.
-    * Phase 3 (registry-mutating, authority-level `KeyRegistry`,
-      applied via `applyActionToRegistry` in `apply_admissible`):
-      `replaceKey`.
-    * Phase-4 prelude (positive-incentive balance-mutating, all
-      classified `IsMonotonic`): `reward`, `distributeOthers`,
-      `proportionalDilute`.
-
-    **Indices are stable: every new constructor is appended at the
-    end.**  This is the contract that Phase 4's CBOR encoder will
-    rely on (constructors are encoded by their inductive index).
-    Re-grouping constructors by what they touch — even when it would
-    yield a tidier listing — is forbidden once a constructor has
-    landed, because re-grouping would silently reassign indices and
-    break any deployed serialised data.  Future additions must
-    likewise append at the end.
+    **Indices are stable and append-only.**  Every encoding writes an
+    action's index, so a new constructor takes a new index at the end and
+    a retired index is never used again.
 
     `DecidableEq` is needed so that `Action` can be hashed, signed, and
     compared at the runtime layer (Phase 5).  `Repr` is needed for the
@@ -126,31 +88,10 @@ namespace Authority
 inductive Action
   /-- Move `amount` units of `r` from `sender` to `receiver`. -/
   | transfer (r : ResourceId) (sender receiver : ActorId) (amount : Amount)
-  /-- Mint `amount` units of `r` into `to`'s balance. -/
-  | mint (r : ResourceId) (to : ActorId) (amount : Amount)
-  /-- Burn `amount` units of `r` from `fromActor`'s balance. -/
-  | burn (r : ResourceId) (fromActor : ActorId) (amount : Amount)
-  /-- Mark `r` as frozen (no-op at the kernel level; deployment commitment). -/
-  | freezeResource (r : ResourceId)
   /-- Re-point `actor`'s identity to `newKey`, signed by the *old* key.
       Kernel-level effect is identity on `State`; the authority-level
       effect (registry update) happens in `apply_admissible`. -/
   | replaceKey (actor : ActorId) (newKey : PublicKey)
-  /-- Reward `to` with `amount` units of `r` (positive-incentive
-      analogue of `mint`; classified as `IsMonotonic`).  Distinct from
-      `mint` at the Action layer so that authority policies can grant
-      "may reward" permission independently from "may mint". -/
-  | reward (r : ResourceId) (to : ActorId) (amount : Amount)
-  /-- Distribute `amount` to every actor in `r`'s `BalanceMap` except
-      `excluded`.  Empty/excluded-only resources are no-ops.
-      Substitute for "fining `excluded` by the equivalent of `amount *
-      k`" without removing tokens from `excluded`. -/
-  | distributeOthers (r : ResourceId) (excluded : ActorId) (amount : Amount)
-  /-- Proportionally dilute `excluded` by minting `totalReward * v_k /
-      sumOthers` (Nat floor; dust discarded) to each non-excluded
-      actor `k`.  The strongest analogue of "burning `excluded`'s
-      balance share" available without removing tokens. -/
-  | proportionalDilute (r : ResourceId) (excluded : ActorId) (totalReward : Amount)
   /-- Bridge deposit (Workstream C.4 / §7.4) at frozen index 13.
       Credits `amount` units of resource `r` to `recipient` on L2,
       marking the L1 `depositId` as consumed.
@@ -181,7 +122,7 @@ inductive Action
       `ActorId` to `policy`.  Idempotent on equal `policy`;
       replaces on differing `policy`.
 
-      Kernel-level effect: `Laws.freezeResource 0` (no `base`-state
+      Kernel-level effect: `Laws.noop` (no `base`-state
       effect).  Authority-level effect: `localPolicies` insertion
       via `applyActionToLocalPolicies` inside `apply_admissible`
       (LP.5).
@@ -197,7 +138,7 @@ inductive Action
       at frozen index 16.  Mutates the `ExtendedState.localPolicies`
       table to erase the signer's `ActorId` entry.  Idempotent:
       revoking a non-existent entry is a no-op.  Compiles to
-      `Laws.freezeResource 0` at the kernel level.
+      `Laws.noop` at the kernel level.
 
       No fields: which actor is being revoked is the signer.  The
       meta-action exemption in admissibility (LP.7) ensures an
@@ -222,9 +163,6 @@ inductive Action
       the signer must have allowed the signer by an `allowTopUpFrom`
       clause. -/
   | topUpActionBudget (recipient : ActorId) (units : Nat)
-  -- Indices 21 (a second top-up kind) and 22 (budget refunds) are
-  -- retired; the decoder refuses both and nothing may reuse them.
-  -- Index 23 (`ammSwap`) and index 25 (`reserveSwap`) are retired too.
   /-- An action on a governed room (Genesis Plan §8.11), frozen indices
       26 to 31 (`Governance.RoomAction.tag`).  Its effect on the rooms is
       `Governance.RoomAction.apply`, run by the admission layer. -/
@@ -241,7 +179,8 @@ inductive Action
       35 to 42 (`Deals.DealAction.tag`).  Its effect on the deals is
       `Deals.DealAction.apply`, run by the admission layer. -/
   | deal (a : Deals.DealAction)
-  -- Indices 8 to 12, 17, 18 and 21 to 25 are retired and never reused.
+  -- Indices 1 to 3, 5 to 12, 17, 18 and 21 to 25 are retired: every decoder
+  -- refuses them and none is ever used again.
   deriving Repr, DecidableEq
 
 /-! ## The transition function (§4.13 / WU 3.1, KR.2) -/
@@ -249,13 +188,12 @@ inductive Action
 /-- The kernel `Transition` an action runs when signed by `signer`.
     Cases:
 
-    * `transfer`, `mint`, `burn`, `reward`, `distributeOthers`,
-      `proportionalDilute`, `deposit`, `withdraw`, `depositWithFee` → the law of that name;
+    * `transfer`, `deposit`, `withdraw`, `depositWithFee` → the law of that
+      name;
     * `topUpActionBudget` → a `Laws.transfer` of ETH from `signer` to
       the gas pool, and `sellBudget` → one back;
-    * `freezeResource r` → `Laws.freezeResource r`;
     * the authority-level actions (`replaceKey`, the local-policy actions, the room actions) → the kernel no-op
-      `Laws.freezeResource 0`; their effect is applied outside the kernel
+      `Laws.noop`; their effect is applied outside the kernel
       step by the admission layer;
     * a room action that pays → `Laws.transfer` out of the treasury;
     * a swap action → `Laws.transfer` into the reserve or out of it;
@@ -264,13 +202,7 @@ inductive Action
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
   | .transfer r s r' a            => Laws.transfer r s r' a
-  | .mint r to a                  => Laws.mint r to a
-  | .burn r fr a                  => Laws.burn r fr a
-  | .freezeResource r             => Laws.freezeResource r
-  | .replaceKey _ _               => Laws.freezeResource 0
-  | .reward r to a                => Laws.reward r to a
-  | .distributeOthers r e a       => Laws.distributeOthers r e a
-  | .proportionalDilute r e tr    => Laws.proportionalDilute r e tr
+  | .replaceKey _ _               => Laws.noop
   -- Workstream C: bridge actions.  Compile to the corresponding
   -- balance-mutating laws.  The bridge-level effects (`consumed`
   -- map insertion, `pending` map insertion + `nextWdId` bump) are
@@ -279,11 +211,11 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .deposit r recipient amount d   => Laws.deposit  r recipient amount d
   | .withdraw r sender amount rcp _ => Laws.withdraw r sender amount rcp
   -- Workstream LP: actor-scoped local-policy actions.  Both compile
-  -- to the kernel-level no-op (`Laws.freezeResource 0`).  The
+  -- to the kernel-level no-op (`Laws.noop`).  The
   -- authority-level effect (`localPolicies` mutation) lives in
   -- `applyActionToLocalPolicies` inside `apply_admissible` (LP.5).
-  | .declareLocalPolicy _           => Laws.freezeResource 0
-  | .revokeLocalPolicy              => Laws.freezeResource 0
+  | .declareLocalPolicy _           => Laws.noop
+  | .revokeLocalPolicy              => Laws.noop
   -- The budget an ETH deposit or a top-up buys is credited by the
   -- admission layer (`BudgetState.advance`).
   | .depositWithFee recipient userAmount poolAmount _ seedAmount =>
@@ -296,7 +228,7 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .room a =>
     match a.payment? with
     | some (r, treasury, recipient, amount) => Laws.transfer r treasury recipient amount
-    | none => Laws.freezeResource 0
+    | none => Laws.noop
   | .sellBudget units =>
       Laws.transfer 0 Bridge.gasPoolActor signer (weiPerBudgetUnit * units)
   | .swap a =>
@@ -305,7 +237,7 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .deal a =>
     match a.payment? signer with
     | some (r, payer, credits) => Laws.payOut r payer credits
-    | none => Laws.freezeResource 0
+    | none => Laws.noop
 
 end Authority
 end LegalKernel
