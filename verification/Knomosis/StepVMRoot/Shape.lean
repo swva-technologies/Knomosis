@@ -320,8 +320,10 @@ theorem require_loop {a1 a2 a3 a4 b act z w : U256} {n : Nat} (h : ListAt m f q 
     rw [List.take_length] at hsofar
     have := hQ _ (g.extend (a := q) (n := 32)) ⟨hcount, hsofar⟩
     rw [AtPlan] at this
+    have eo : a2 + Nat.toU256 4 = Nat.toU256 4 + a2 := U256.add_comm
+    have ea : act + Nat.toU256 4 = Nat.toU256 4 + act := U256.add_comm
     steps [code 142, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ↓reduceIte, hn, ends_sload hkept,
-      ends_sload hkept']
+      ends_sload hkept', eo, ea, hn]
     exact this
   | succ k ih =>
     intro i m' hi g hsofar
