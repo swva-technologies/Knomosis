@@ -29,11 +29,13 @@ local macro "sort_cells" h:ident : tactic => `(tactic| (
   rw [write_cells] at $h:ident
   unfold tailCells at $h:ident
   cases e : st.action with
-  | room a => rw [e] at $h:ident; rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
+  | room a => rw [e] at $h:ident; rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _ | _ | _ | _⟩ <;>
       simp [Action.writeCells, RoomAction.writeCells] at $h:ident <;> try exact $h
   | deal a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
       Deals.DealAction.payment?, DealAction.writes] at $h:ident <;> try exact $h
   | swap a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, SwapAction.writeCells] at $h:ident <;> try exact $h
+  | agent a => rw [e] at $h:ident; cases a <;> simp [Action.writeCells, AgentAction.writeCells, paymentCells, Agents.AgentAction.payment?,
+      SwapAction.writeCells, Action.lawWrites] at $h:ident <;> try exact $h
   | _ => rw [e] at $h:ident; simp [Action.writeCells] at $h:ident <;> try simp_all))
 
 /-- A nonce. -/
@@ -49,9 +51,9 @@ theorem writes_policy {x : ActorId} (h : .localPolicy x ∈ verifierWriteCells s
     (∃ p, st.action = .declareLocalPolicy p) ∨ st.action = .revokeLocalPolicy := by
   sort_cells h
 
-/-- A deposit's record. -/
-theorem writes_consumed {dep : Nat} (h : .bridgeConsumed dep ∈ verifierWriteCells st id) :
-    (∃ r x v, st.action = .deposit r x v dep) ∨ ∃ x u p q, st.action = .depositWithFee x u p dep q := by
+/-- The counter of deposits. -/
+theorem writes_deposits (h : .bridgeNextDeposit ∈ verifierWriteCells st id) :
+    (∃ r x v dep, st.action = .deposit r x v dep) ∨ ∃ x u p dep q, st.action = .depositWithFee x u p dep q := by
   sort_cells h
 
 /-- A withdrawal's record. -/
@@ -69,11 +71,13 @@ theorem no_late_balance {a : Action} {signer : ActorId} {r : ResourceId} {u : Ac
   intro h
   unfold tailCells at h
   cases a with
-  | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;>
+  | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _ | _ | _ | _⟩ <;>
       simp [Action.writeCells, RoomAction.writeCells] at h
   | deal a => cases a <;> simp [Action.writeCells, DealAction.writeCells, paymentCells,
       Deals.DealAction.payment?, DealAction.writes] at h
   | swap a => cases a <;> simp [Action.writeCells, SwapAction.writeCells] at h
+  | agent a => cases a <;> simp [Action.writeCells, AgentAction.writeCells, paymentCells, Agents.AgentAction.payment?,
+      SwapAction.writeCells, Action.lawWrites] at h
   | _ => simp [Action.writeCells] at h
 
 /-- A balance is among the first four of the rest. -/
@@ -99,11 +103,16 @@ theorem early_balance {j : Nat} {r : ResourceId} {u : ActorId} (hj : j < 4)
     cases e : st.action with
     | room a =>
       rw [e] at h hl
-      rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> rcases hj' with rfl | rfl | rfl | rfl <;>
+      rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _ | _ | _ | _⟩ <;> rcases hj' with rfl | rfl | rfl | rfl <;>
         simp [Action.writeCells, RoomAction.writeCells, Action.readCells, RoomAction.readCells] at h hl
     | swap a =>
       rw [e] at h hl
       cases a <;> simp [Action.writeCells, SwapAction.writeCells] at hl <;> omega
+    | agent a =>
+      rw [e] at h hl
+      cases a <;> rcases hj' with rfl | rfl | rfl | rfl <;>
+        simp [Action.writeCells, AgentAction.writeCells, paymentCells, Agents.AgentAction.payment?,
+      SwapAction.writeCells, Action.lawWrites, Action.readCells, AgentAction.readCells] at h hl
     | deal a =>
       rw [e] at h hl
       cases a <;> rcases hj' with rfl | rfl | rfl | rfl <;>

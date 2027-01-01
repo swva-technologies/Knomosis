@@ -42,10 +42,14 @@ theorem recipient_at {r : ResourceId} {x : ActorId} {v fee : Nat} {rcp : Bridge.
   unfold Has at h
   rwa [e] at h
 
+/-- There are no more kinds. -/
+theorem kind_lt (t : CellTag) : t.kindIndex < 31 := by
+  cases t <;> simp [CellTag.kindIndex, LegalKernel.Authority.RecordKey.kind, LegalKernel.Authority.LawKey.kind]
+
 /-- **A balance's.** -/
-theorem value_balance {id f0 f p qc r fits applies acc units sg sum po py l len : Nat} {pos no oo : U256} {plan : List ((ResourceId × ActorId) × Nat)}
+theorem value_balance {id f0 f p qc r fits applies acc units sg sum po py l : Nat} {pos : U256} {plan : List ((ResourceId × ActorId) × Nat)}
     {bal : Nat → Nat} {rs : Nat → List UInt8} {ps : Nat} (O : Opening ctx o n tag read)
-    (P : Planned m0 m f0 p f r bal fits applies acc units sg sum po py rs len no oo)
+    (P : Planned m0 m f0 p f r bal fits applies acc units sg sum po py rs)
     (hc : ListAt m f qc ((verifierCells st id).map rawOf)) (hcells : ((verifierCells st id).map rawOf).length < 2 ^ 20)
     (hbounded : ∀ t ∈ verifierCells st id, t.KeyBounded) (hf : f + 2 ^ 34 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n)
     (hfi : ¬ Fine ctx o i → ∀ z, Q (.reverted z)) (hbal : ∀ j < 4, bal j < 2 ^ 256)
@@ -85,13 +89,13 @@ def NonceFits (read : CellValueReader) (st : LedgerAction) (t : CellTag) : Prop 
   t = .nonce st.signer → Signed st → ∀ c, (read t).bind decodeNatCellValue = some c → c + 1 < 2 ^ 64
 
 /-- **The value of a written cell.** -/
-theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {plan : List ((ResourceId × ActorId) × Nat)} {bal : Nat → Nat}
+theorem value_of {id pos f0 f p qc r fits applies : Nat} {plan : List ((ResourceId × ActorId) × Nat)} {bal : Nat → Nat}
     {rs : Nat → List UInt8} (O : Opening ctx o n tag read)
     (hA : ActionIn ctx a (kindOf st.action) d (fieldsOf st.action) st.signer.toNat st.terms.charge st.terms.poster.toNat st.terms.pay)
     (hs1 : Signed st → wordOf ctx (a + Nat.toU256 96).toNat = yes False)
     (hs2 : ¬ Signed st → wordOf ctx (a + Nat.toU256 96).toNat = yes True)
     (P : Planned m0 m f0 p f r bal fits applies (buyerOf st.action).toNat (budgetCreditTotal st.action)
-      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs len no oo)
+      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs)
     (hc : ListAt m f qc ((verifierCells st id).map rawOf)) (hf : f + 2 ^ 35 < 2 ^ 64)
     (hn : n < 2 ^ 20) (hi : i < n) (hcd : ctx.calldata.length < 2 ^ 32)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
@@ -99,9 +103,10 @@ theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {pla
     (hunits : budgetCreditTotal st.action < 2 ^ 64) (hbal : ∀ j < 4, bal j < 2 ^ 256)
     (hroom : ∀ u t, (read (.budget u)).bind decodeNatCellValue = some t →
       t + budgetCreditTo st.action u + st.terms.payTo u < 2 ^ 64)
+    (hdep : (∃ r x v dep, st.action = .deposit r x v dep) ∨ (∃ x u p dep q, st.action = .depositWithFee x u p dep q) →
+      ∃ c, (read .bridgeNextDeposit).bind decodeNatCellValue = some c ∧ c + 1 < 2 ^ 64)
     (hid : (∃ r x v rcp fee, st.action = .withdraw r x v rcp fee) →
       (read .bridgeNextWdId).bind decodeNatCellValue = some id ∧ id + 1 < 2 ^ 64)
-    (hsums : ∀ x u p dep q, st.action = .depositWithFee x u p dep q → u + p < 2 ^ 256)
     (hpos : pos < 2 ^ 64)
     (hlast : NonceFits read st (tag i))
     (hplan : ∀ j < 4, ∀ r u, (tailCells st.action st.signer id)[j]? = some (.balance r u) →
@@ -122,11 +127,12 @@ theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {pla
   have ey : keyBAt ctx o i = (rawOf (tag i)).2.2 := congrArg (fun c : Raw => c.2.2) hraw
   by_cases h15 : 15 ≤ (tag i).kindIndex
   · rw [ek]
-    exact derive_record h15 (by cases tag i <;> simp [CellTag.kindIndex, LegalKernel.Authority.RecordKey.kind, LegalKernel.Authority.LawKey.kind]) P (hsome _ (hrec h15))
+    exact derive_record h15 (kind_lt _) P (hsome _ (hrec h15))
   generalize htag : tag i = t at *
   rw [ek]
   cases t with
-  | room | role | proposal | vote | swapPool | swapRound | swapOrder | juryPool | juryPlace | dealCount | deal | ballot =>
+  | room | role | proposal | vote | swapPool | swapRound | swapOrder | juryPool | juryPlace | dealCount | deal | ballot
+  | agent | allowance | shares | lastShare =>
     exact absurd h15 (by simp [CellTag.kindIndex, LegalKernel.Authority.RecordKey.kind, LegalKernel.Authority.LawKey.kind])
   | balance r u =>
     exact value_balance O P hc hcells hbounded (by omega) hn hi hfi hbal hplan htag ht hsome
@@ -137,7 +143,7 @@ theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {pla
     by_cases hs : Signed st
     · have hd' : deriveNonceCellValue st ⟨(valueAt ctx o i).toArray⟩ = deriveCounterCellValue ⟨(valueAt ctx o i).toArray⟩ := by
         unfold deriveNonceCellValue; unfold Signed at hs; split <;> simp_all
-      refine derive_counter (.inr ⟨rfl, hs1 hs⟩) hf' (by omega) (by omega) hi hfi hcd (fun h => ?_) fun c h1 h2 => ?_
+      refine derive_counter (.inr (.inr ⟨rfl, hs1 hs⟩)) hf' (by omega) (by omega) hi hfi hcd (fun h => ?_) fun c h1 h2 => ?_
       · cases e : decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ with
         | none => exact hnone (by rw [hd, hd', deriveCounterCellValue, e]; rfl)
         | some c => exact absurd e (h c (hlast rfl hs c (by rw [hval]; exact e)))
@@ -205,20 +211,12 @@ theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {pla
       rw [ha]; exact this
     · have := hsome deriveRevokedPolicyCellValue (by rw [derivedCellValue, ha])
       rw [ha]; exact this
-  | bridgeConsumed dep =>
-    rcases writes_consumed ht with ⟨r, x, v, ha⟩ | ⟨x, u, p', q', ha⟩
-    · rw [ha] at hw
-      refine derive_consumed (r := r.toNat) (x := v) hA hf' (by omega) r.toNat_lt hw.2.2.1 (fun _ => ?_) (fun h => absurd ?_ h) ?_
-      · rw [ha]; exact ⟨by has, by has⟩
-      · rw [ha]; rfl
-      · exact hsome (deriveConsumedCellValue { resource := r, amount := v }) (by rw [derivedCellValue, ha])
-    · rw [ha] at hw
-      refine derive_consumed (r := 0) (x := u + p') hA hf' (by omega) (by omega) (hsums x u p' dep q' ha) (fun h => absurd h ?_)
-        (fun _ => ⟨u, p', ?_, ?_, rfl, rfl⟩) ?_
-      · rw [ha]; exact of_decide_eq_true rfl
-      · rw [ha]; has
-      · rw [ha]; has
-      · exact hsome (deriveConsumedCellValue { resource := 0, amount := u + p' }) (by rw [derivedCellValue, ha])
+  | bridgeNextDeposit =>
+    obtain ⟨c0, h1, h2⟩ := hdep (writes_deposits ht)
+    have hd : decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some c0 := by rw [hval] at h1; exact h1
+    refine derive_counter (.inl rfl) hf' (by omega) (by omega) hi hfi hcd (fun h => absurd hd (h c0 h2)) fun c _ h3 => ?_
+    obtain rfl := Option.some.inj (hd.symm.trans h3)
+    exact hsome _ (by rw [derivedCellValue, hval]; show deriveCounterCellValue _ = _; rw [deriveCounterCellValue, hd]; rfl)
   | bridgePending w =>
     obtain ⟨rfl, r, x, v, rcp, fee, ha⟩ := writes_pending ht
     obtain ⟨-, hid'⟩ := hid ⟨r, x, v, rcp, fee, ha⟩
@@ -238,7 +236,7 @@ theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {pla
   | bridgeNextWdId =>
     obtain ⟨h1, h2⟩ := hid (writes_counter ht)
     have hd : decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some id := by rw [hval] at h1; exact h1
-    refine derive_counter (.inl rfl) hf' (by omega) (by omega) hi hfi hcd (fun h => absurd hd (h id h2)) fun c _ h3 => ?_
+    refine derive_counter (.inr (.inl rfl)) hf' (by omega) (by omega) hi hfi hcd (fun h => absurd hd (h id h2)) fun c _ h3 => ?_
     obtain rfl := Option.some.inj (hd.symm.trans h3)
     exact hsome _ (by rw [derivedCellValue, hval]; show deriveCounterCellValue _ = _; rw [deriveCounterCellValue, hd]; rfl)
 
@@ -257,7 +255,7 @@ theorem last_nonce {pos p qc : Nat} {f : Nat} (O : Opening ctx o n tag read)
   have ek : kindAt ctx o i = (rawOf (tag i)).1 := congrArg Prod.fst (O.raw i hi)
   rw [O.value i hi] at hc
   rw [ek, ht]
-  refine derive_counter (.inr ⟨rfl, hs1 hs⟩) hf' (by omega) (by omega) hi hfi hcd (fun _ => hrev) fun c' h1 h2 => ?_
+  refine derive_counter (.inr (.inr ⟨rfl, hs1 hs⟩)) hf' (by omega) (by omega) hi hfi hcd (fun _ => hrev) fun c' h1 h2 => ?_
   have e := Option.some.inj (Eq.trans (Eq.symm hc) h2)
   omega
 

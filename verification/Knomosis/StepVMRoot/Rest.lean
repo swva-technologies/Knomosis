@@ -39,20 +39,20 @@ theorem written_iff {id : Nat} {t : CellTag} (ht : t.KeyBounded) (hb : ∀ u ∈
 
 set_option maxRecDepth 4000 in
 /-- **From the plan on.** -/
-theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre pf oo : U256} {bal : Nat → Nat} {rs : Nat → List UInt8}
+theorem verdict_enter {id position f0 p f q r fits applies : Nat} {x act pre pf off : U256} {bal : Nat → Nat} {rs : Nat → List UInt8}
     {plan : List ((ResourceId × ActorId) × Nat)}
     (hcd : ctx.calldata.length < 2 ^ 32) (hn : n < 2 ^ 20) (hf : f < 2 ^ 58)
     (hlen : wordOf ctx (Nat.toU256 4 + x).toNat = n.toU256)
     (hfit : fits < 2) (happ : applies < 2)
     (hc : ListAt m f0 q ((verifierCells st id).map rawOf)) (hbounded : ∀ t ∈ verifierCells st id, t.KeyBounded)
     (P : Planned m M f0 p f r bal fits applies (buyerOf st.action).toNat (budgetCreditTotal st.action)
-      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs len n.toU256 oo)
+      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs)
     (O : Opening ctx (x + Nat.toU256 36) n tag read)
     (hr : (¬ ∀ i < n, Fine ctx (x + Nat.toU256 36) i) → ∀ z, Q (.reverted z))
     (hval : fits ≠ 0 → ∀ i < n, tag i ∈ verifierWriteCells st id →
       (∀ (Q' : Res → Prop) (M' : Memory) (f' : Nat) (ret : U256) (s' : List U256), f' < 2 ^ 60 →
         Planned m M' f0 p f' r bal fits applies (buyerOf st.action).toNat (budgetCreditTotal st.action)
-          st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs len n.toU256 oo →
+          st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs →
         ListAt M' f' q ((verifierCells st id).map rawOf) →
         (∀ z, Q (.reverted z) → Q' (.reverted z)) →
         (∀ v, derivedCellValue read st position plan (tag i) = some v → NonceFits read st (tag i) → Gives Q' M' f' s' v.data.toList) →
@@ -60,8 +60,7 @@ theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre
           wordOf ctx 0x44 :: p.toU256 :: ret :: s', M'⟩ Q'))
     (hd : ∀ i < n, Distinct (tag i) (valueAt ctx (x + Nat.toU256 36) i) ∧
       Distinct (tag i) (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits i))
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf)
-    (hroot : wordOf ctx 4 = pre)
+    (hpf : Nat.toU256 4 + off = pf)
     (hbad : ¬ Accepts ctx pf pre ((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag
       (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits))) → ∀ out, Q (.reverted out))
     (hgood : (∀ i < n, Fine ctx (x + Nat.toU256 36) i ∧ (fits ≠ 0 → tag i ∈ verifierWriteCells st id →
@@ -70,7 +69,8 @@ theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre
       (proofAt ctx pf).root keccak false (((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag
         (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits))).map (·.2.1)) =
         some (wordBytes r) → Q (.finished (r.toBytes ++ applies.toU256.toBytes))) :
-    Ends prog ctx t_0508_c142 ⟨p.toU256 :: x :: act :: (verifierWriteCells st id).length.toU256 :: q.toU256 :: s, M⟩ Q := by
+    Ends prog ctx t_0508_c142 ⟨p.toU256 :: x :: act :: (ctx.calldata.length.toU256 - off) :: pf :: off ::
+      (verifierWriteCells st id).length.toU256 :: pre :: q.toU256 :: q.toU256 :: s, M⟩ Q := by
   have hfree := hc.free
   have c0 := hfree.low
   have c1 := P.high
@@ -108,7 +108,7 @@ theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre
     (new := newOf ctx (x + Nat.toU256 36) tag read st id position plan fits)
     hcd hn (by omega) hlen (hc.spilled P.spilled) hw (by omega) (by omega) hr
     (fun i hi => named_of_is (O.bounded i hi) (is_iff.2 (O.raw i hi))) (fun i hi h4 h5 Q' M' f' ret s' g hf' hrev hg => ?_)
-    (fun i hi h4 => ?_) hd hpf hroot hbad hgood n 0 (f + 32 + 128 * n) M1 [] (by omega) (fun j hj => absurd hj (by omega)) (by omega)
+    (fun i hi h4 => ?_) hd hpf hbad hgood n 0 (f + 32 + 128 * n) M1 [] (by omega) (fun j hj => absurd hj (by omega)) (by omega)
     ⟨g1, by omega, h2, rfl, fun j hj => absurd hj (by simp), fun t ht => absurd ht (by simp), rfl⟩
   · rw [hm, hz] at h4
     rw [hmem hi] at h5
