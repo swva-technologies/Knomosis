@@ -42,7 +42,7 @@ abstract contract SlotSigner is Test {
         returns (bytes32)
     {
         return SignInput.signingDigest(
-            a.kind, a.fields, a.signer, nonce, a.approval.limits, abi.encodePacked(id)
+            a.kind, a.fields, a.signer, nonce, a.approval.limits, id
         );
     }
 

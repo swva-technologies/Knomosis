@@ -188,10 +188,4 @@ def wireWindow (kind : Nat) : Gen (List Encoding.Stream) := do
   | 2 => pure (els.set (4 * (← below (els.length / 4))) (0 :: (← wireByte) :: element.drop 2))
   | _ => pure els
 
-/-- A deployment identifier: usually the 32 bytes a deployment has. -/
-def wireDeploymentId : Gen ByteArray := do
-  wireBytes (← weighted (pure 32) [(4, pure 32), (1, pure 0), (1, range 1 80)])
-
-/-! ## L1 events -/
-
 end LegalKernel.Test.Gen

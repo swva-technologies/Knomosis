@@ -45,7 +45,6 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 contract DeploySepolia is Script {
     /// @notice What a deployment is made from, read by `_readConfig`.
     struct DeployConfig {
-        bytes32 versionTag;
         KnomosisBridge.Limit ethLimit;
         uint16 minFeeBps;
         uint16 maxFeeBps;
@@ -96,7 +95,6 @@ contract DeploySepolia is Script {
     ///         starts from and what it admits (`knomosis genesis-root`,
     ///         `knomosis policy-table`).
     function _readConfig() internal view returns (DeployConfig memory cfg) {
-        cfg.versionTag = vm.envOr("KNOMOSIS_VERSION_TAG", keccak256("knomosis-sepolia-v1"));
         // docs/deployment_parameters.md §4 derives these: a start, and a tenth
         // of it more with each day of 7,200 blocks.
         cfg.ethLimit = _limit("KNOMOSIS_ETH_LIMIT", 100 ether);
@@ -164,7 +162,6 @@ contract DeploySepolia is Script {
 
         d.bridge = new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: cfg.versionTag,
                 ethLimit: cfg.ethLimit,
                 inbox: inboxAt,
                 minFeeBps: cfg.minFeeBps,
@@ -223,7 +220,6 @@ contract DeploySepolia is Script {
         vm.serializeString(root, "network", cfg.network);
         vm.serializeUint(root, "chainId", block.chainid);
         vm.serializeBytes32(root, "deploymentId", d.bridge.deploymentId());
-        vm.serializeBytes32(root, "knomosisVersionTag", cfg.versionTag);
         vm.serializeUint(root, "deployedAtBlock", block.number);
         vm.serializeAddress(root, "boldToken", cfg.boldToken);
         vm.serializeBytes(root, "policyTable", cfg.policyTable);

@@ -39,22 +39,6 @@ library SignInput {
     /// @dev A layout entry for the rest of the fields, as one byte string.
     uint8 private constant REST = 0;
 
-    bytes32 private constant DOMAIN_TYPE_HASH =
-        keccak256("EIP712Domain(string name,string version,bytes32 salt)");
-    bytes32 private constant NAME_HASH = keccak256("Knomosis");
-    bytes32 private constant VERSION_HASH = keccak256("1");
-
-    /// @notice The EIP-712 domain separator of a deployment.  Its salt is
-    ///         the hash of the deployment id, which itself commits to the
-    ///         chain and the bridge.
-    /// @param  deploymentId the deployment's id.
-    /// @return the separator.
-    function domainSeparator(bytes memory deploymentId) internal pure returns (bytes32) {
-        return keccak256(
-            abi.encode(DOMAIN_TYPE_HASH, NAME_HASH, VERSION_HASH, keccak256(deploymentId))
-        );
-    }
-
     /// @dev A kind's EIP-712 type hash, and the byte width of each packed
     ///      field in order (`REST` for a trailing byte string).
     function _layout(uint8 kind) private pure returns (bytes32, bytes memory) {
@@ -345,7 +329,7 @@ library SignInput {
         uint64 signer,
         uint64 nonce,
         Limits memory limits,
-        bytes memory deploymentId
+        bytes32 deploymentId
     ) internal pure returns (bytes32) {
         bytes32 typeHash;
         bytes32[] memory words;
@@ -363,7 +347,6 @@ library SignInput {
             // Only words, so a string has one reading.
             // forge-lint: disable-next-line(encode-packed-collision)
             abi.encodePacked(typeHash, words, uint256(signer), uint256(nonce), abi.encode(limits)));
-        return keccak256(
-            abi.encodePacked(hex"1901", domainSeparator(deploymentId), structHash));
+        return keccak256(abi.encodePacked(hex"1901", deploymentId, structHash));
     }
 }

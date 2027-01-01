@@ -124,7 +124,6 @@ import LegalKernel.Test.Bridge.Accounting
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify
 import LegalKernel.Test.Bridge.CrossCheck.Keccak256
-import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
@@ -197,8 +196,6 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-framework" Bridge.CrossCheck.tests)
   failed := failed + (← runAll "crosscheck-ecdsa-verify" Bridge.CrossCheck.EcdsaVerify.tests)
   failed := failed + (← runAll "crosscheck-keccak256" Bridge.CrossCheck.Keccak256.tests)
-  failed := failed + (← runAll "crosscheck-deposit-receipt"
-    Bridge.CrossCheck.DepositReceiptHash.tests)
   failed := failed + (← runAll "crosscheck-deposit-fee-split"
     Bridge.CrossCheck.DepositFeeSplit.tests)
   failed := failed + (← runAll "crosscheck-inbox-log" Bridge.CrossCheck.InboxLog.tests)

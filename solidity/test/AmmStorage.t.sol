@@ -6,7 +6,7 @@ import {Test} from "forge-std/Test.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
-import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
+import {expectDeposit} from "test/utils/ExpectDeposit.sol";
 import {boldArgs, bridgeArgs} from "./utils/BridgeArgs.sol";
 
 /// @title AmmStorageTest
@@ -20,8 +20,7 @@ import {boldArgs, bridgeArgs} from "./utils/BridgeArgs.sol";
 ///         Under the one-AMM L2-primary topology the L1 reserve books
 ///         the ratio used to feed (`ammReserveEth` / `ammReserveBold`,
 ///         with the swap-side cap pair) are EXCISED: the seed leg is
-///         reported in the canonical `DepositWithFeeInitiated` event's
-///         `ammSeedAmount` field (bound in the `receiptHash`) and
+///         recorded in the inbox and
 ///         credited to the L2 reserve actor by the kernel, while the
 ///         wei stays in general escrow.  This suite pins what remains
 ///         of the STORAGE surface: the cap is pinned, the seed ratio
@@ -33,10 +32,9 @@ import {boldArgs, bridgeArgs} from "./utils/BridgeArgs.sol";
 ///         `FeeSplitMath` reference) and
 ///         `test_coreSplit_ratioInvariant_butAmmSeedScales`
 ///         (the core `(userAmount, poolAmount)` split is
-///         ratio-invariant while the `ammSeedAmount` field — and the
-///         receiptHash — scales with the ratio).  The comprehensive
+///         ratio-invariant while the seed scales with the ratio).  The comprehensive
 ///         seed-split behaviour lives in `AmmDepositSeeding.t.sol`.
-contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
+contract AmmStorageTest is Test, BoldTestSupport {
     address private alice = address(0xA1);
 
 
@@ -62,8 +60,8 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
         return new KnomosisBridge(args);
     }
 
-    /// @notice Deposit as alice and check the emitted receipt against
-    ///         the reference split and the expected `seed`.
+    /// @notice Deposit as alice and check what the inbox is told
+    ///         against the reference split and the expected `seed`.
     function _depositExpecting(
         KnomosisBridge bridge,
         uint256 value,
@@ -71,20 +69,11 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
         uint256 seed
     ) internal {
         uint256 lockedBefore = bridge.lockedOf(0);
-        uint64 nonce = bridge.depositNonce(alice);
-        vm.recordLogs();
+        (uint256 userAmount, uint256 poolAmount) = FeeSplitMath.split(value, feeBps);
+        expectDeposit(bridge, alice, 0, userAmount, poolAmount, seed);
         vm.prank(alice);
         bridge.depositETHWithFee{value: value}(value, feeBps);
-        DepositReceipt memory r = _findDepositReceipt(vm.getRecordedLogs());
-
-        (uint256 userAmount, uint256 poolAmount) = FeeSplitMath.split(value, feeBps);
-        assertEq(r.userAmount, userAmount, "userAmount");
-        assertEq(r.poolAmount, poolAmount, "poolAmount");
-        assertEq(r.ammSeedAmount, seed, "ammSeedAmount");
-        assertEq(r.nonce, nonce, "nonce");
-        assertEq(r.receiptHash, _receiptHashOf(bridge.deploymentId(), r), "receiptHash");
         assertEq(bridge.lockedOf(0), lockedBefore + value, "the FULL deposit is locked");
-        assertEq(bridge.depositNonce(alice), nonce + 1, "nonce advanced");
     }
 
     // ------------------------------------------------------------------
@@ -151,9 +140,8 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     // ------------------------------------------------------------------
 
     /// @notice With the AMM disabled, a fee-split deposit behaves exactly
-    ///         as in v1.2: the emitted split matches the `FeeSplitMath`
-    ///         reference, the full deposit is locked, the per-depositor
-    ///         nonce advances, and the emitted `ammSeedAmount` is 0.
+    ///         as in v1.2: the split matches the `FeeSplitMath` reference, the
+    ///         full deposit is locked, and the seed is 0.
     function test_deposit_doesNotSeedReserves_whenDisabled() public {
         _depositExpecting(_deploy(0), 1 ether, 1000, 0);
     }
@@ -162,8 +150,8 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         seeds NOTHING even with a positive `ammSeedRatioBps`, because
     ///         an ETH<->BOLD pool can never swap without a BOLD leg, so any
     ///         seeded ETH would be permanently unswappable.  Every ETH fee
-    ///         therefore goes to the gas pool: the emitted
-    ///         `ammSeedAmount` is 0, while the FULL deposit still credits
+    ///         therefore goes to the gas pool: the
+    ///         seed is 0, while the FULL deposit still credits
     ///         amount.  Pins the `_ammSeedSplit` `!boldEnabled` guard.
     function test_boldDisabled_seedsNothing_despitePositiveRatio() public {
         // BOLD disabled (boldTokenAddress == 0) BUT a max seed ratio: the
@@ -180,12 +168,10 @@ contract AmmStorageTest is Test, BoldTestSupport, DepositEventDecoder {
     ///         differing ONLY in `ammSeedRatioBps` compute the IDENTICAL
     ///         `(userAmount, poolAmount)` split and credit the
     ///         IDENTICAL amounts — the AMM seed is carved OUT of the pool fee,
-    ///         never added to it.  The only emitted field that changes is
-    ///         `ammSeedAmount` (0 when disabled; `floor(poolAmount * ratio /
-    ///         10000)` when enabled), which is bound in the `receiptHash`.
-    ///         This pins that the seed ratio RECLASSIFIES value rather than
-    ///         minting it, and that the canonical event carries the actual
-    ///         split (the GP.11.2 plan-literal wire format).
+    ///         never added to it.  The only amount that changes is the seed
+    ///         (0 when disabled; `floor(poolAmount * ratio / 10000)` when
+    ///         enabled).  This pins that the seed ratio RECLASSIFIES value
+    ///         rather than minting it.
     function test_coreSplit_ratioInvariant_butAmmSeedScales() public {
         // Both BOLD-enabled so the only difference is the seed RATIO (0 vs
         // 8000): the core split is ratio-invariant while the AMM seed scales.

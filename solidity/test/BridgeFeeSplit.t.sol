@@ -4,7 +4,7 @@ pragma solidity ^0.8.36;
 import {Test} from "forge-std/Test.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
-import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
+import {expectDeposit} from "test/utils/ExpectDeposit.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
 import {bridgeArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 
@@ -12,11 +12,11 @@ import {bridgeArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 /// @notice The user-chosen fee deposit, `depositETHWithFee`: the one
 ///         deposit that pays the gas pool and buys action budget.
 ///
-/// @dev    Each happy-path case decodes the emitted receipt and compares
-///         it with the `FeeSplitMath` reference, which is anchored to
+/// @dev    Each happy-path case compares what the inbox is told with the
+///         `FeeSplitMath` reference, which is anchored to
 ///         hand-computed values here and to the Lean spec by
 ///         `test/CrossCheck/DepositFeeSplit.t.sol`.
-contract BridgeFeeSplitTest is Test, DepositEventDecoder {
+contract BridgeFeeSplitTest is Test {
     address private alice = address(0xA1);
     address private bob = address(0xB0B);
 
@@ -50,41 +50,33 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         bridge.depositETHWithFee{value: amount}(amount, feeBps);
     }
 
-    /// @notice Deposit and check the emitted receipt field by field
-    ///         against the reference, then the bridge's own accounting:
-    ///         what is locked and the balance grow by the full deposit and the nonce
-    ///         advances.
-    /// @return want The reference receipt, for hand-computed comparison.
+    /// @notice How a deposit is split.
+    struct Split {
+        uint256 userAmount;
+        uint256 poolAmount;
+    }
+
+    /// @notice Deposit and check what the inbox is told against the
+    ///         reference, then the bridge's own accounting: what is locked
+    ///         and the balance grow by the full deposit.
+    /// @return want The reference split, for hand-computed comparison.
     function _depositAndCheck(
         KnomosisBridge bridge,
         address user,
         uint256 amount,
         uint16 feeBps
-    ) internal returns (DepositReceipt memory want) {
-        want.sender = user;
+    ) internal returns (Split memory want) {
         (want.userAmount, want.poolAmount) = FeeSplitMath.split(amount, feeBps);
-        want.nonce = bridge.depositNonce(user);
-        want.receiptHash = _receiptHashOf(bridge.deploymentId(), want);
         uint256 lockedBefore = bridge.lockedOf(0);
         uint256 balanceBefore = address(bridge).balance;
 
-        vm.recordLogs();
+        // No swap pool, no seed.
+        expectDeposit(bridge, user, 0, want.userAmount, want.poolAmount, 0);
         _deposit(bridge, user, amount, feeBps);
-
-        // The receipt hash binds `deploymentId`, so this also checks
-        // that the event came from `bridge`.
-        DepositReceipt memory got = _findDepositReceipt(vm.getRecordedLogs());
-        assertEq(got.sender, want.sender, "event sender");
-        assertEq(got.userAmount, want.userAmount, "event userAmount");
-        assertEq(got.poolAmount, want.poolAmount, "event poolAmount");
-        assertEq(got.ammSeedAmount, 0, "no seed without a swap pool");
-        assertEq(got.nonce, want.nonce, "event depositorNonce");
-        assertEq(got.receiptHash, want.receiptHash, "event receiptHash");
 
         assertEq(want.userAmount + want.poolAmount, amount, "split must conserve the deposit");
         assertEq(bridge.lockedOf(0), lockedBefore + amount, "the full deposit is locked");
         assertEq(address(bridge).balance, balanceBefore + amount, "bridge received the deposit");
-        assertEq(bridge.depositNonce(user), want.nonce + 1, "nonce increments");
     }
 
     // ------------------------------------------------------------------
@@ -93,131 +85,65 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
 
     function test_zeroFee_pureDeposit() public {
         KnomosisBridge bridge = _defaultBridge();
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1 ether, 0);
-        assertEq(rcpt.poolAmount, 0, "no pool credit at zero fee");
-        assertEq(rcpt.userAmount, 1 ether, "full amount to user");
+        Split memory split = _depositAndCheck(bridge, alice, 1 ether, 0);
+        assertEq(split.poolAmount, 0, "no pool credit at zero fee");
+        assertEq(split.userAmount, 1 ether, "full amount to user");
     }
 
     function test_minFee_smallestPool() public {
         // minFeeBps = 50 (0.5%); the smallest admissible pool credit.
         KnomosisBridge bridge = _deploy(50, 5000, type(uint128).max);
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1_000_000, 50);
-        assertEq(rcpt.poolAmount, 5000, "0.5% of 1e6");
-        assertEq(rcpt.userAmount, 995_000, "remainder to user");
+        Split memory split = _depositAndCheck(bridge, alice, 1_000_000, 50);
+        assertEq(split.poolAmount, 5000, "0.5% of 1e6");
+        assertEq(split.userAmount, 995_000, "remainder to user");
     }
 
     function test_maxFee_largestPool() public {
         KnomosisBridge bridge = _defaultBridge();
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 100, 5000);
-        assertEq(rcpt.poolAmount, 50, "50% of 100");
-        assertEq(rcpt.userAmount, 50, "exact half to user");
+        Split memory split = _depositAndCheck(bridge, alice, 100, 5000);
+        assertEq(split.poolAmount, 50, "50% of 100");
+        assertEq(split.userAmount, 50, "exact half to user");
     }
 
     function test_tinyAmount_roundsToUser() public {
         // 1 base unit at 1% -> poolAmount floors to 0, all of it to the user.
         KnomosisBridge bridge = _defaultBridge();
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1, 100);
-        assertEq(rcpt.poolAmount, 0, "pool rounds to zero");
-        assertEq(rcpt.userAmount, 1, "the single base unit goes to the user");
+        Split memory split = _depositAndCheck(bridge, alice, 1, 100);
+        assertEq(split.poolAmount, 0, "pool rounds to zero");
+        assertEq(split.userAmount, 1, "the single base unit goes to the user");
     }
 
     function test_residue_favoursUser() public {
         // amount = 12345, feeBps = 333 -> poolAmount = floor(12345*333/10000)
         // = floor(411.0885) = 411; the residue accrues to the user.
         KnomosisBridge bridge = _defaultBridge();
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 12_345, 333);
-        assertEq(rcpt.poolAmount, 411, "floor(12345 * 333 / 10000)");
-        assertEq(rcpt.userAmount, 11_934, "residue to user");
+        Split memory split = _depositAndCheck(bridge, alice, 12_345, 333);
+        assertEq(split.poolAmount, 411, "floor(12345 * 333 / 10000)");
+        assertEq(split.userAmount, 11_934, "residue to user");
     }
 
     function test_feeJustBelowMax() public {
         KnomosisBridge bridge = _defaultBridge();
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1_000_000, 4999);
-        assertEq(rcpt.poolAmount, 499_900, "floor(1e6 * 4999 / 10000)");
+        Split memory split = _depositAndCheck(bridge, alice, 1_000_000, 4999);
+        assertEq(split.poolAmount, 499_900, "floor(1e6 * 4999 / 10000)");
     }
 
     function test_singleAllowedFee_minEqualsMax() public {
         // minFeeBps == maxFeeBps: exactly one admissible fee value.
         KnomosisBridge bridge = _deploy(250, 250, type(uint128).max);
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1_000_000, 250);
-        assertEq(rcpt.poolAmount, 25_000, "2.5% of 1e6");
+        Split memory split = _depositAndCheck(bridge, alice, 1_000_000, 250);
+        assertEq(split.poolAmount, 25_000, "2.5% of 1e6");
     }
 
     // ------------------------------------------------------------------
-    // Nonces and what is locked
+    // What is locked
     // ------------------------------------------------------------------
-
-    function test_nonce_incrementsAcrossDeposits() public {
-        KnomosisBridge bridge = _defaultBridge();
-        assertEq(bridge.depositNonce(alice), 0);
-        _depositAndCheck(bridge, alice, 1 ether, 100);
-        assertEq(bridge.depositNonce(alice), 1);
-        _depositAndCheck(bridge, alice, 2 ether, 200);
-        assertEq(bridge.depositNonce(alice), 2);
-    }
-
-    function test_independentNonces_perDepositor() public {
-        KnomosisBridge bridge = _defaultBridge();
-        _depositAndCheck(bridge, alice, 1 ether, 100);
-        _depositAndCheck(bridge, alice, 1 ether, 100);
-        // Bob's first deposit uses nonce 0 even though Alice is at 2.
-        assertEq(bridge.depositNonce(bob), 0);
-        _depositAndCheck(bridge, bob, 1 ether, 100);
-        assertEq(bridge.depositNonce(bob), 1);
-        assertEq(bridge.depositNonce(alice), 2);
-    }
 
     function test_whatIsLocked_accumulatesAcrossDeposits() public {
         KnomosisBridge bridge = _defaultBridge();
         _depositAndCheck(bridge, alice, 3 ether, 100);
         _depositAndCheck(bridge, bob, 5 ether, 4000);
         assertEq(bridge.lockedOf(0), 8 ether, "the sum of full deposits");
-    }
-
-    // ------------------------------------------------------------------
-    // Receipt-hash binding
-    // ------------------------------------------------------------------
-
-    function test_differentFee_distinctReceiptHash() public {
-        // Two deposits with identical other fields but different
-        // chosenFeeBps must produce different receiptHashes, because
-        // the split fields (userAmount / poolAmount) feed
-        // the hash.  We capture both via recorded logs.
-        KnomosisBridge bridge = _defaultBridge();
-
-        vm.recordLogs();
-        _deposit(bridge, alice, 1_000_000, 100);
-        bytes32 hash1 = _findDepositReceipt(vm.getRecordedLogs()).receiptHash;
-
-        vm.recordLogs();
-        _deposit(bridge, alice, 1_000_000, 200);
-        bytes32 hash2 = _findDepositReceipt(vm.getRecordedLogs()).receiptHash;
-
-        assertTrue(hash1 != hash2, "different fee -> different receiptHash");
-    }
-
-    function test_replayResistance_nonceBinding() public {
-        // Two deposits with IDENTICAL (amount, fee) by the same depositor
-        // on the same bridge produce different receiptHashes, because the
-        // per-depositor nonce is bound into the hash.  Isolates
-        // nonce-replay resistance WITHIN a deployment (the prior test
-        // conflated fee + nonce changes).
-        KnomosisBridge bridge = _defaultBridge();
-
-        vm.recordLogs();
-        _deposit(bridge, alice, 1 ether, 100);
-        DepositReceipt memory r1 = _findDepositReceipt(vm.getRecordedLogs());
-
-        vm.recordLogs();
-        _deposit(bridge, alice, 1 ether, 100);
-        DepositReceipt memory r2 = _findDepositReceipt(vm.getRecordedLogs());
-
-        assertEq(r1.nonce, 0, "first deposit uses nonce 0");
-        assertEq(r2.nonce, 1, "second deposit uses nonce 1");
-        assertTrue(
-            r1.receiptHash != r2.receiptHash,
-            "identical deposits at different nonces must hash differently"
-        );
     }
 
     // ------------------------------------------------------------------
@@ -229,9 +155,9 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         // chosenFeeBps == 0 is admissible (a pure balance deposit); any
         // positive fee reverts FeeBpsAboveMax.
         KnomosisBridge bridge = _deploy(0, 0, type(uint128).max);
-        DepositReceipt memory rcpt = _depositAndCheck(bridge, alice, 1 ether, 0);
-        assertEq(rcpt.poolAmount, 0, "forced zero pool");
-        assertEq(rcpt.userAmount, 1 ether, "full amount to user");
+        Split memory split = _depositAndCheck(bridge, alice, 1 ether, 0);
+        assertEq(split.poolAmount, 0, "forced zero pool");
+        assertEq(split.userAmount, 1 ether, "full amount to user");
 
         vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.FeeBpsAboveMax.selector, uint16(1)));
         _deposit(bridge, alice, 1 ether, 1);
@@ -293,44 +219,6 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
         // A further 1-unit deposit is one too many.
         vm.expectRevert(abi.encodeWithSelector(KnomosisBridge.LimitReached.selector, 1 ether));
         _deposit(bridge, bob, 1, 0);
-    }
-
-    // ------------------------------------------------------------------
-    // GP.5.1.f — happy-path cases
-    // ------------------------------------------------------------------
-
-    function test_replayResistance_deploymentBinding() public {
-        // The SAME deposit (depositor, value, fee, and nonce -- both
-        // bridges are fresh, so nonce 0) on two DISTINCT deployments
-        // produces different receiptHashes, because `deploymentId`
-        // (keccak256 over chainid + contract address + version tag) is
-        // bound into the hash.  Isolates cross-deployment replay
-        // resistance -- the security rationale for binding deploymentId
-        // (which the unified-gas-pool plan's bare recipe omitted).
-        KnomosisBridge bridgeA = _defaultBridge();
-        KnomosisBridge bridgeB = _defaultBridge();
-        assertTrue(
-            bridgeA.deploymentId() != bridgeB.deploymentId(),
-            "two deployments have distinct deploymentIds"
-        );
-
-        vm.recordLogs();
-        vm.prank(alice);
-        bridgeA.depositETHWithFee{value: 1 ether}(1 ether, 100);
-        DepositReceipt memory rA = _findDepositReceipt(vm.getRecordedLogs());
-
-        vm.recordLogs();
-        vm.prank(alice);
-        bridgeB.depositETHWithFee{value: 1 ether}(1 ether, 100);
-        DepositReceipt memory rB = _findDepositReceipt(vm.getRecordedLogs());
-
-        // Both use nonce 0, so deploymentId is the only differing input.
-        assertEq(rA.nonce, 0, "bridgeA deposit nonce 0");
-        assertEq(rB.nonce, 0, "bridgeB deposit nonce 0");
-        assertTrue(
-            rA.receiptHash != rB.receiptHash,
-            "same deposit on different deployments must hash differently"
-        );
     }
 
     function test_gas_depositETHWithFee() public {
@@ -434,30 +322,10 @@ contract BridgeFeeSplitTest is Test, DepositEventDecoder {
     }
 
     // ------------------------------------------------------------------
-    // GP.5.1.f — cross-function integration
-    // ------------------------------------------------------------------
-
-    function test_mixedDeposit_sharesNonce() public {
-        // depositETH and depositETHWithFee share the per-depositor
-        // `depositNonce` counter, so no two deposits by the same
-        // depositor (of any kind) ever reuse a nonce — guaranteeing
-        // receiptHash uniqueness across deposit kinds.
-        KnomosisBridge bridge = _defaultBridge();
-        assertEq(bridge.depositNonce(alice), 0);
-        vm.prank(alice);
-        bridge.depositETH{value: 1 ether}(1 ether);
-        assertEq(bridge.depositNonce(alice), 1, "depositETH consumes nonce 0");
-        // `_depositAndCheck` reads nonce 1, expects the event with nonce
-        // 1, and asserts it advances to 2.
-        _depositAndCheck(bridge, alice, 2 ether, 100);
-        assertEq(bridge.depositNonce(alice), 2, "depositETHWithFee consumes nonce 1");
-    }
-
-    // ------------------------------------------------------------------
     // GP.5.1.h — fuzz: conservation + differential against reference
     // ------------------------------------------------------------------
 
-    /// @notice For any admissible `(v, feeBps)`, the live contract emits
+    /// @notice For any admissible `(v, feeBps)`, the live contract records
     ///         exactly the `FeeSplitMath` reference split, and
     ///         `userAmount + poolAmount == msg.value`.
     function testFuzz_conservation_and_reference(uint256 v, uint16 feeBps) public {

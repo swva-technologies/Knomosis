@@ -251,9 +251,8 @@ in their bridging UX; the `withdrawWithProof` exit leg is a measured
 Deltas between rows (useful when judging a future regression; all from
 the committed baseline, which is why adjacent variant rows exist):
 
-* **First-interaction premium ≈ 39k gas.**  A depositor's first deposit
-  writes a fresh `depositNonce` slot, and the inbox gives the address its
-  account number.  Quote first-time users the "first" rows.
+* **First-interaction premium ≈ 39k gas.**  At an address's first
+  deposit the inbox gives it an account number.  Quote first-time users the "first" rows.
 * **The inbox is most of a deposit.**  It records each deposit as the
   action that credits it, so that no sequencer can leave it out: about 66k
   of a repeat deposit's gas, 17k of it only until the ring of records has

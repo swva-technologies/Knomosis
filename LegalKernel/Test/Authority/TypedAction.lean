@@ -95,7 +95,7 @@ def tests : List TestCase :=
   , { name := "signingInputWith_size API"
     , body := do
         let _proof : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (a : Action) (s : ActorId)
-            (n : Nonce) (l : Limits) (d : ByteArray), (signingInputWith H a s n l d).size = 66 :=
+            (n : Nonce) (l : Limits) (d : ByteArray), (signingInputWith H a s n l d).size = 2 + d.size + 32 :=
           @signingInputWith_size
         pure ()
     }
@@ -106,7 +106,7 @@ def tests : List TestCase :=
             Action.fieldsBounded a₁ → Action.fieldsBounded a₂ →
             n₁ < 256 ^ 8 → n₂ < 256 ^ 8 →
             CollisionFreeOn
-              (signingPreimages H a₁ s₁ n₁ l₁ d₁ ++ signingPreimages H a₂ s₂ n₂ l₂ d₂) H →
+              (signingPreimages H a₁ s₁ n₁ l₁ ++ signingPreimages H a₂ s₂ n₂ l₂) H →
             signingInputWith H a₁ s₁ n₁ l₁ d₁ = signingInputWith H a₂ s₂ n₂ l₂ d₂ →
             a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ ∧ d₁ = d₂ :=
           @signingInputWith_injective

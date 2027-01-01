@@ -33,7 +33,6 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         recorder = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
         super.setUp();
         KnomosisBridge.ConstructorArgs memory a;
-        a.knomosisVersionTag = "deposits";
         a.ethLimit = fixedLimit(LIMIT);
         a.inbox = inbox;
         a.maxFeeBps = 5000;

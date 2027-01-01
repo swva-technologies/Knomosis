@@ -61,6 +61,8 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
 
     /// The deposit that no settled state credits.
     Made private late;
+    /// How many deposits the state has counted.
+    uint64 private counted;
 
     function setUp() public override {
         _etchBold();
@@ -76,9 +78,10 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         _mintApprove(vault, ben, 1000 ether);
     }
 
-    /// The ledger starts with nothing in it.
-    function _genesis() internal pure override returns (bytes32) {
-        return 0;
+    /// The ledger starts with its counter of deposits, at none.
+    function _genesis() internal override returns (bytes32) {
+        _hold(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(0));
+        return _root(state, 256);
     }
 
     // ------------------------------------------------------------ The state
@@ -190,6 +193,9 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
 
     /// Deposits, a first period that settles, and one more deposit.
     function _live() private {
+        bytes32 genesis = chain.lastStateRoot();
+        delete state;
+        counted = 2;
         vm.prank(ann);
         vault.depositETH{value: ETH_HELD + 1 ether}(ETH_HELD);
         vm.prank(ben);
@@ -204,14 +210,14 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         _hold(StepWrites.CELL_SWAP + 1, ROUND, 0, _round());
         _hold(StepWrites.CELL_SWAP + 2, uint256(ROUND) << 64, bensAccount, _balance(1 ether));
         _hold(StepWrites.CELL_DEAL + 3, uint256(bensAccount) << 64 | 1, 0, _deal());
-        _hold(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(2));
+        _hold(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(counted));
         _hold(
             StepWrites.CELL_BRIDGE_PENDING,
             0,
             0,
             StepWrites.derivePendingCellValue(ETH, abi.encodePacked(carl), 0.5 ether, 0, 7, 0)
         );
-        _claimAndSettle(0, 1, 0, L1Root.pack(_root(state, 256)));
+        _claimAndSettle(0, 1, L1Root.pack(genesis), L1Root.pack(_root(state, 256)));
         assertEq(chain.lastStateRoot(), _root(state, 256));
         late = _deposit(2);
     }
@@ -297,7 +303,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             late.first,
             late.deposit,
             ann,
-            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(2))
+            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(counted))
         );
     }
 
@@ -361,7 +367,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         late = _deposit(0);
         annsAccount = inbox.accountOf(ann);
         _close();
-        assertEq(chain.lastStateRoot(), 0);
+        assertEq(chain.lastStateRoot(), _root(state, 256));
         uint256 had = ann.balance;
         _payDeposit();
         assertEq(ann.balance - had, 1 ether);
@@ -475,7 +481,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         }
         _close();
         KnomosisBridge.Opening[] memory openings =
-            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(2));
+            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(counted));
         vm.expectRevert(KnomosisBridge.NothingOwed.selector);
         vault.exitDeposit(made.turn, made.first, made.deposit, ann, openings);
 

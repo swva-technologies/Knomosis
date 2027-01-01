@@ -57,8 +57,7 @@ library ActionSignature {
         // forge-lint: disable-next-line(unsafe-typecast)
         uint64 nonce = uint64(StepWrites.decodeCounter(nonceValue));
         bytes32 digest =
-            SignInput.signingDigest(
-                kind, fields, signer, nonce, approval.limits, abi.encodePacked(deploymentId));
+            SignInput.signingDigest(kind, fields, signer, nonce, approval.limits, deploymentId);
         address recovered = ecrecover(digest, v, bytes32(signature[0:32]), s);
         return recovered != address(0) && recovered == account;
     }

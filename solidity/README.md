@@ -182,8 +182,6 @@ Specifically:
   chain owes for a claim.
 * `SignInput`'s digest is the hash of `Authority.signingInput`, and
   Foundry's own EIP-712 agrees.
-* `KnomosisBridge`'s `receiptHash` derivation matches
-  `LegalKernel.Laws.Deposit.depositId`.
 * `KnomosisStepVMRoot.executeStepToRootMulti` matches
   `LegalKernel.FaultProof.verifierPostRootMulti` byte-for-byte.
 * `KnomosisClaimChain` accepts and refuses what
@@ -224,7 +222,7 @@ The L1 escrow for deposits and withdrawals.
 | GP.5.4 | `depositERC20(uint64, IERC20, uint256, uint256 forBudget)` payable — BOLD, with ETH along for action budget |
 | GP.5.5 | `closeBoldCircuitIfAnyLiquityBranchShutdown()` — ends deposits of BOLD for good |
 | GP.11.1 | `ammSeedRatioBps()` — the immutable deposit-seed ratio + its cap (the embedded-AMM reserve books this WU scaffolded were EXCISED under the one-AMM L2-primary topology) |
-| GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the split is carried in `DepositWithFeeInitiated.ammSeedAmount`, bound in the `receiptHash`, and credited to the L2 reserve actor by the kernel (the backing wei stays in general escrow) |
+| GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the inbox records the split and the kernel credits the seed to the L2 reserve actor (the backing wei stays in general escrow) |
 | GP.11.9 | gas-cost benchmarks — `test/BenchmarkGasV1_3.t.sol` (per-call gas + exact calldata cost) + committed `test/BenchmarkGasV1_3.gas-baseline.json` + `make snapshot-gas{,-check,-selftest}` + one-sided >5%-increase CI gate + generated runbook table |
 
 **Deposits go through the inbox.**  Each is recorded in `KnomosisInbox`
@@ -302,16 +300,9 @@ by the `view _ammSeedSplit(poolAmount)` helper: 0 when the AMM is
 disabled, when BOLD is, or when the seed floors to zero.  The gas pool
 keeps `poolAmount - ammSeedAmount`.  The seed is credited to the L2
 reserve actor by the kernel; its backing wei stays in the bridge's
-general escrow (there are no L1 reserve books).  The
-split is carried in the `DepositWithFeeInitiated` event and bound in the
-receipt, `keccak256(abi.encode(deploymentId, sender, 0, userAmount,
-poolAmount, ammSeedAmount, depositorNonce))` with the ETH resource id
-third, so a replay with a tampered split hashes differently.  An indexer
-tracking the L2 pool's reserve accumulates `ammSeedAmount` or reads the
-reserve actor's balances from the L2.  Coverage:
-`test/AmmDepositSeeding.t.sol` (the event's seed at each kind of ratio,
-the zero-fee and dust cases, the receipt's binding, the deposits that
-seed nothing, a comparative gas pin and the conservation fuzz test).
+general escrow (there are no L1 reserve books).  The inbox records the
+split.  Coverage: `test/AmmDepositSeeding.t.sol` (the seed at each kind of
+ratio, the zero-fee and dust cases, the deposits that seed nothing, a comparative gas pin and the conservation fuzz test).
 
 **GP.5.4 BOLD deposits.**  BOLD is deposited by
 `depositERC20(RESOURCE_ID_BOLD, boldToken, amount, forBudget)` like any other
