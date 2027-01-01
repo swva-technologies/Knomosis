@@ -52,8 +52,8 @@ use live::{hex, wait_for, L1, POLL};
 use serde_json::{json, Value};
 
 /// What the first watcher puts in a transaction: enough to run a few of the
-/// queue's actions, but not all of its segment, which takes 2 million.
-const LITTLE_GAS: u64 = 800_000;
+/// queue's actions, but not all of its segment, which takes 770,000.
+const LITTLE_GAS: u64 = 600_000;
 
 /// The period whose claim takes two transactions, the first in which somebody
 /// who entered in the first period has turns.

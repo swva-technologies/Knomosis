@@ -244,7 +244,12 @@ fn every_slot_does_what_it_may() {
     }
     // The nodes would show the block that draws a turn after it.
     let first_turn = 2 * PERIOD_TURNS;
-    let draws = (first_turn - PERIOD_TURNS) * TURN_BLOCKS + DRAW_BLOCK;
+    let second = (first_turn - PERIOD_TURNS) * TURN_BLOCKS;
+    let draws = second + DRAW_BLOCK;
+    // A transaction of theirs mines a block too, and could take the number.  The
+    // only one that they have to send until then is the draw before this one.
+    l1.mine_to(second - TURN_BLOCKS);
+    wait_for("nobody drew", || inbox.draw(1).unwrap() != [0; 32]);
     l1.mine_to(draws - 1);
     l1.tell("anvil_setNextBlockPrevRandao", &json!([hex(&word(DRAW))]));
     l1.mine_to(draws);
