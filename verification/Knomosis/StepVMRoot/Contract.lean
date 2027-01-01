@@ -71,7 +71,7 @@ structure CollisionFree (ctx : CallContext) (st : LedgerAction) (position : Nat)
     Distinct (tag i) v.data.toList
   /-- The effect that an action repeats has the digest of the proposal's effect only if it is that effect. -/
   effects : ∀ room k x, st.action = .room (.enact room k x) → ∀ tag, Labels ctx tag → ∀ p : Governance.Proposal,
-    bundleValueAt (bundleIn ctx tag) (.proposal room k) = some (entryCellValue (some p)) →
+    bundleValueAt (bundleIn ctx tag) (.proposal room k) = some (Records.bytes (k := .proposal room k) (some p)) →
     keccakBytes (Encodable.encode p.effect) = keccakBytes (Encodable.encode x) → Encodable.encode p.effect = Encodable.encode x
 
 /-! ### What the contract answers -/

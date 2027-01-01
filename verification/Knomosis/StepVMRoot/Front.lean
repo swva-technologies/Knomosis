@@ -52,14 +52,14 @@ theorem cells_bounded (h : Action.fieldsBounded st.action) (hid : id < 2 ^ 64) :
       cases st.action with
       | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
-      | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
+      | deal a => cases a <;> simp [Action.readCells, DealAction.reads]
       | _ => simp [Action.readCells])
   · rw [(writes_pending ht).1]; exact hid
   · exact absurd ht (by
       cases st.action with
       | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
-      | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
+      | deal a => cases a <;> simp [Action.readCells, DealAction.reads]
       | _ => simp [Action.readCells])
 
 /-- Only a withdrawal takes the counter of withdrawals. -/
@@ -71,7 +71,7 @@ theorem counter_cell (h : .bridgeNextWdId ∈ verifierCells st id) : kindOf st.a
       cases st.action with
       | room a => rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _⟩ <;> simp [Action.readCells, RoomAction.readCells]
       | swap a => cases a <;> simp [Action.readCells, SwapAction.readCells]
-      | deal a => cases a <;> simp [Action.readCells, DealAction.readCells]
+      | deal a => cases a <;> simp [Action.readCells, DealAction.reads]
       | _ => simp [Action.readCells])
 
 /-! ### The call -/

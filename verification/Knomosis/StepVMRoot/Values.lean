@@ -7,6 +7,7 @@
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
+import Knomosis.CellTag
 import Knomosis.StepVMRoot.Alloc
 import LegalKernel.FaultProof.VerifierWrites
 

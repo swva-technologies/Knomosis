@@ -18,9 +18,13 @@ namespace Knomosis.StepLaws
 
 open LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance LegalKernel.Swaps
 open LegalKernel.Deals (JuryPool Place JuryRound Deal DealTerms Side)
-open LegalKernel.Authority (ExtendedState)
+open LegalKernel.Authority (ExtendedState Records)
 
 /-! ### One entry -/
+
+/-- The bytes of a record that may be absent (`Records.bytes`), by what it is. -/
+def entryCellValue {α : Type} [Encodable α] (o : Option α) : ByteArray :=
+  o.elim .empty fun x => ⟨(Encodable.encode x).toArray⟩
 
 /-- A value that encodes nothing, or something that satisfies `P`. -/
 def Holds {α : Type} [Encodable α] (P : α → Prop) (v : ByteArray) : Prop :=
@@ -35,65 +39,13 @@ structure Coded {α : Type} [Encodable α] (P : α → Prop) : Prop where
   /-- What is read satisfies `P`. -/
   only : ∀ (l r : Stream) (x : α), Encodable.decode l = .ok (x, r) → P x
 
-section Entry
-variable {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp] [Encodable α] {P : α → Prop}
-
-/-- An encoding is not empty. -/
-theorem Coded.size (C : Coded P) (x : α) : ¬ (ByteArray.mk (Encodable.encode x).toArray).size = 0 := by
-  intro h
-  simp only [ByteArray.size, List.size_toArray, List.length_eq_zero_iff] at h
-  exact C.ne x h
-
-/-- What is written is read. -/
-theorem Coded.entry_self (C : Coded P) (m : Std.TreeMap κ α cmp) (k : κ) {v : ByteArray} (h : Holds P v) :
-    entryCellValue (writeEntry m k v)[k]? = v := by
-  obtain ⟨o, ho, rfl⟩ := h
-  cases o with
-  | none => simp [writeEntry, entryCellValue, Std.TreeMap.getElem?_erase_self]
-  | some x =>
-    unfold writeEntry entryCellValue
-    simp only [C.size x, ite_false, C.back x (ho x rfl), Std.TreeMap.getElem?_insert_self]
-
-/-- What a map holds still satisfies `P`. -/
-theorem Coded.entry_holds (C : Coded P) (m : Std.TreeMap κ α cmp) (k : κ) (v : ByteArray) (h : ∀ x, m[k]? = some x → P x) :
-    ∀ x, (writeEntry m k v)[k]? = some x → P x := by
-  intro x
-  unfold writeEntry
-  split
-  · rw [Std.TreeMap.getElem?_erase_self]; exact nofun
-  · split
-    · next hd => rw [Std.TreeMap.getElem?_insert_self]; rintro ⟨⟩; exact C.only _ _ _ hd
-    · exact h x
-
-/-- The one entry without a key. -/
-theorem Coded.option_self (C : Coded P) (o' : Option α) {v : ByteArray} (h : Holds P v) : entryCellValue (writeOption o' v) = v := by
-  obtain ⟨o, ho, rfl⟩ := h
-  cases o with
-  | none => simp [writeOption, entryCellValue]
-  | some x =>
-    unfold writeOption entryCellValue
-    simp only [C.size x, ite_false, C.back x (ho x rfl)]
-
-/-- It still satisfies `P`. -/
-theorem Coded.option_holds (C : Coded P) (o' : Option α) (v : ByteArray) (h : ∀ x, o' = some x → P x) :
-    ∀ x, writeOption o' v = some x → P x := by
-  intro x
-  unfold writeOption
-  split
-  · exact nofun
-  · split
-    · next hd => rintro ⟨⟩; exact C.only _ _ _ hd
-    · exact h x
-
-end Entry
-
 /-! ### The encodings of rooms, swaps and deals -/
 
 export Encoding.Codec (read_bind)
 
 /-- What a codec has to satisfy is what it was built with. -/
-theorem Coded.of {α : Type} (c : Codec α) : @Coded α c.toEncodable c.Fits :=
-  @Coded.mk α c.toEncodable _ c.ne_nil c.decode_encode fun _ _ _ => c.fits
+theorem Coded.of {α : Type} (c : Codec α) (h : 0 < c.minLength := by decide) : @Coded α c.toEncodable c.Fits :=
+  @Coded.mk α c.toEncodable _ (c.ne_nil h) c.decode_encode fun _ _ _ => c.fits
 
 /-- A room. -/
 theorem coded_room : Coded Encoding.Room.fieldsBounded := .of Codec.room
@@ -136,68 +88,41 @@ theorem coded_deal : Coded Deal.fieldsBounded := .of Codec.deal
 /-- A value that a cell of a room, a swap, a deal or a balance may hold. -/
 def Canon : CellTag → ByteArray → Prop
   | .balance _ _ => fun v => ∃ n < 256 ^ 32, v = amountCellValue n
-  | .room _ => Holds Encoding.Room.fieldsBounded
-  | .role _ _ => Holds fun _ : Turn => True
-  | .proposal _ _ => Holds fun p : Proposal => Encoding.Effect.fieldsBounded p.effect
-  | .vote _ _ _ => Holds fun _ : Choice => True
-  | .swapPool => Holds Encoding.Pool.fieldsBounded
-  | .swapRound _ => Holds fun r : RoundRecord => Encoding.Round.fieldsBounded r.round
-  | .swapOrder _ _ _ => Holds fun o : Order => o.amount < sizeLimit
-  | .juryPool _ => Holds JuryPool.fieldsBounded
-  | .juryPlace _ _ => Holds fun _ : Place => True
-  | .dealCount _ => Holds fun _ : Turn => True
-  | .deal _ => Holds Deal.fieldsBounded
-  | .ballot _ _ => Holds fun _ : Side => True
+  | .record k => fun v => ∃ o : Option k.Value, (∀ x, o = some x → k.codec.Fits x) ∧ v = Records.bytes o
   | _ => fun _ => True
 
 /-- What is written to such a cell is read. -/
 theorem cell_self {t : CellTag} {v : ByteArray} (ht : t.isRead = true) (h : Canon t v) (es : ExtendedState) :
     getCellValue (setCell es t v) t = v := by
-  cases t with
+  cases t using CellTag.casesOn with
   | balance r a =>
     obtain ⟨n, hn, rfl⟩ := h
     have : decodeAmount (amountCellValue n).data.toList = .ok (n, []) := by
       simpa [amountCellValue] using amount_roundtrip_empty n hn
     rw [getCellValue_balance]
     simp only [setCell, this, LegalKernel.getBalance_setBalance_same]
-  | room => exact coded_room.entry_self _ _ h
-  | role => exact coded_turn.entry_self _ _ h
-  | proposal => exact coded_proposal.entry_self _ _ h
-  | vote => exact coded_choice.entry_self _ _ h
-  | swapPool => exact coded_pool.option_self _ h
-  | swapRound => exact coded_round.entry_self _ _ h
-  | swapOrder => exact coded_order.entry_self _ _ h
-  | juryPool => exact coded_juryPool.entry_self _ _ h
-  | juryPlace => exact coded_place.entry_self _ _ h
-  | dealCount => exact coded_turn.entry_self _ _ h
-  | deal => exact coded_deal.entry_self _ _ h
-  | ballot => exact coded_side.entry_self _ _ h
+  | record k =>
+    obtain ⟨o, ho, rfl⟩ := h
+    exact congrArg Records.bytes (es.records.get_write_bytes o ho)
   | _ => cases ht
 
 /-- A state whose rooms, swaps, deals and balances can be encoded. -/
 def Sound (es : ExtendedState) : CellTag → Prop
   | .balance r a => getBalance es.base r a < 256 ^ 32
-  | .room r => ∀ x, es.governance.room? r = some x → Encoding.Room.fieldsBounded x
-  | .proposal r n => ∀ x, es.governance.proposal? r n = some x → Encoding.Effect.fieldsBounded x.effect
-  | .swapPool => ∀ x, es.swaps.pool = some x → Encoding.Pool.fieldsBounded x
-  | .swapRound n => ∀ x, es.swaps.round? n = some x → Encoding.Round.fieldsBounded x.round
-  | .swapOrder n r a => ∀ x, es.swaps.order? n r a = some x → x.amount < sizeLimit
-  | .juryPool p => ∀ x, es.deals.pool? p = some x → JuryPool.fieldsBounded x
-  | .deal d => ∀ x, es.deals.deal? d = some x → Deal.fieldsBounded x
+  | .record k => ∀ x, es.records.get k = some x → k.codec.Fits x
   | _ => True
 
 /-- Its cells may hold what they hold. -/
 theorem Sound.canon {es : ExtendedState} {t : CellTag} (h : Sound es t) : Canon t (getCellValue es t) := by
-  cases t with
+  cases t using CellTag.casesOn with
   | balance r a => exact ⟨_, h, getCellValue_balance ..⟩
-  | room | proposal | swapPool | swapRound | swapOrder | juryPool | deal => exact ⟨_, h, rfl⟩
-  | role | vote | juryPlace | dealCount | ballot => exact ⟨_, fun _ _ => trivial, rfl⟩
+  | record k => exact ⟨_, h, rfl⟩
   | _ => trivial
 
 /-- What a state holds depends on its cell alone. -/
 theorem sound_iff (es es' : ExtendedState) (t : CellTag) (h : cellDatum es t = cellDatum es' t) : Sound es t ↔ Sound es' t := by
-  cases t <;> simp only [cellDatum, CellDatum.amount.injEq, CellDatum.room.injEq, CellDatum.proposal.injEq, CellDatum.pool.injEq,
-    CellDatum.round.injEq, CellDatum.order.injEq, CellDatum.juryPool.injEq, CellDatum.deal.injEq] at h <;> simp only [Sound, h]
+  cases t using CellTag.casesOn <;>
+    simp only [cellDatum, CellDatum.amount.injEq, CellDatum.record.injEq, heq_eq_eq, true_and] at h <;> simp only [Sound, h]
 
 /-- It stays when a cell is written. -/
 theorem Sound.set {es : ExtendedState} (h : ∀ t, Sound es t) (t : CellTag) (v : ByteArray) : ∀ u, Sound (setCell es t v) u := by
@@ -205,29 +130,29 @@ theorem Sound.set {es : ExtendedState} (h : ∀ t, Sound es t) (t : CellTag) (v 
   by_cases e : u = t
   · subst e
     have hc := h u
-    cases u with
+    cases u using CellTag.casesOn with
     | balance r a =>
       simp only [setCell]
       split
       · next n _ hd => simp only [Sound, LegalKernel.getBalance_setBalance_same]; exact Codec.amount.fits hd
       · exact hc
-    | room => exact coded_room.entry_holds _ _ _ hc
-    | proposal => exact coded_proposal.entry_holds _ _ _ hc
-    | swapPool => exact coded_pool.option_holds _ _ hc
-    | swapRound => exact coded_round.entry_holds _ _ _ hc
-    | swapOrder => exact coded_order.entry_holds _ _ _ hc
-    | juryPool => exact coded_juryPool.entry_holds _ _ _ hc
-    | deal => exact coded_deal.entry_holds _ _ _ hc
+    | record k =>
+      intro x
+      show (es.records.write k v).get k = some x → _
+      unfold Records.write
+      split
+      · rw [Records.get_set_self]; exact nofun
+      · split
+        · next hd => rw [Records.get_set_self]; rintro ⟨⟩; exact k.codec.fits hd
+        · exact hc x
     | _ => trivial
   · exact (sound_iff _ _ _ (cellDatum_setCell_ne _ _ _ _ e)).2 (h u)
 
 /-- The empty state is such a state. -/
 theorem sound_empty (t : CellTag) : Sound .empty t := by
-  cases t with
+  cases t using CellTag.casesOn with
   | balance r a => exact (by decide : 0 < 256 ^ 32)
-  | room | proposal | swapPool | swapRound | swapOrder | juryPool | deal =>
-    simp [Sound, ExtendedState.empty, GovernanceState.room?, GovernanceState.proposal?, SwapState.round?, SwapState.order?,
-      GovernanceState.empty, SwapState.empty, Deals.DealState.pool?, Deals.DealState.deal?, Deals.DealState.empty]
+  | record k => cases k <;> exact nofun
   | _ => trivial
 
 /-! ### The state -/

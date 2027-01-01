@@ -402,7 +402,7 @@ theorem plan_of {a : Action} {signer : ActorId} {id : Nat} {b : Nat → Nat}
         · have hm := List.mem_of_getElem? ((List.getElem?_append_right (by simpa using hl)).symm.trans hc)
           exfalso
           simp only [List.append_nil, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq] at hm
-          cases d <;> simp [DealAction.dealCells] at hm
+          cases d <;> simp [DealAction.writes] at hm
       obtain ⟨hj', rfl⟩ := hj'
       have hal := plannedBalances_alias_consistent read (.deal d) signer _ hplan
       refine (plannedBalanceAt?_of_mem _ r' u _ (List.mem_map.2 ⟨u, List.mem_of_getElem? hj', rfl⟩) hal).trans ?_
