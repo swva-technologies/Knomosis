@@ -179,8 +179,6 @@ library SlotReader {
     ///      an address.  A kind nobody uses sets `bad`.
     function _layout(Cursor memory c, uint8 kind) private pure returns (bytes memory) {
         if (kind == 0) return "uuum";
-        if (kind == 1 || kind == 2 || kind == 5 || kind == 6 || kind == 7) return "uum";
-        if (kind == 3) return "u";
         if (kind == 4) return "uk";
         if (kind == 13) return "uumu";
         if (kind == 14) return "uumam";

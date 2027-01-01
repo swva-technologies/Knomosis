@@ -401,8 +401,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
         if (k == keccak256("transfer")) {
             (, gotX, gotY) =
                 StepWrites.deriveTransferBalances(xPre, yPre, x, y, amountA);
-        } else if (k == keccak256("credit")) {
-            (, gotX) = StepWrites.deriveCreditBalance(xPre, amountA);
         } else if (k == keccak256("debit")) {
             (, gotX) = StepWrites.deriveDebitBalance(xPre, amountA);
         } else if (k == keccak256("deposit")) {
@@ -609,26 +607,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
     {
         uint8 kind =
             uint8(vm.parseJsonUint(raw, string.concat(base, ".actionKindByte")));
-        // Adjudicability comes from Lean, not from a constant here, so
-        // the two predicates are PINNED rather than restated — a
-        // variant excluded on one stack and not the other fails at this
-        // line instead of silently adjudicating one-sided.
-        bool adjudicable =
-            vm.parseJsonBool(raw, string.concat(base, ".adjudicable"));
-        assertEq(
-            StepWrites.isAdjudicable(kind), adjudicable,
-            string.concat("adjudicability at ", base)
-        );
-        if (!adjudicable) {
-            // The write set exists on the Lean side and is deliberately
-            // unreachable on the L1 one.  Nothing further to compare.
-            assertGt(
-                vm.parseJsonUint(raw, string.concat(base, ".cellCount")), 0,
-                string.concat("a refused variant still has a Lean write set at ",
-                    base)
-            );
-            return;
-        }
         StepWrites.Cell[] memory got = proxy.deriveWriteSet(
             kind,
             vm.parseJsonBytes(raw, string.concat(base, ".actionFieldsHex")),
@@ -652,33 +630,25 @@ contract StepVMCrossCheck is CrossCheckFramework {
         }
     }
 
-    /// @notice The bulk pair and the retired kinds are refused, and
-    ///         only those.
-    /// @dev    The deployment decision made executable.  A gate never
-    ///         observed to fire is indistinguishable from an absent
-    ///         one, so both directions are checked.
-    function test_writeSet_refuses_the_bulk_pair_and_the_retired_kinds() public {
-        // Long enough for EVERY adjudicable kind's `_need` floor: the
-        // widest is `depositWithFee` at 112 bytes.
+    /// @notice The retired kinds and the kinds past the last one are
+    ///         refused, and only those.
+    function test_writeSet_refuses_exactly_the_kinds_that_do_not_exist() public {
+        // Long enough for EVERY kind's `_need` floor: the widest is
+        // `depositWithFee` at 112 bytes.
         bytes memory fields = new bytes(112);
-        uint8[13] memory refused = [6, 7, 8, 9, 10, 11, 17, 18, 21, 22, 23, 24, 25];
-        for (uint256 i = 0; i < refused.length; i++) {
-            vm.expectRevert(abi.encodeWithSelector(
-                StepWrites.ActionNotAdjudicable.selector, refused[i]));
-            proxy.deriveWriteSet(refused[i], fields, 7, 6, 0);
-        }
-        // An unknown kind is refused too — a new `Action` constructor
-        // must be considered rather than defaulting into the
-        // kernel-identity family.  43 is the first unassigned index.
-        vm.expectRevert(
-            abi.encodeWithSelector(StepWrites.ActionNotAdjudicable.selector, uint8(43)));
-        proxy.deriveWriteSet(43, fields, 7, 6, 0);
-        // ...and every adjudicable kind still derives.
-        for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
+        for (uint8 k = 0; k <= 48; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
-            if (!StepWrites.isAdjudicable(k)) continue;
-            checkGe(proxy.deriveWriteSet(k, fields, 7, 6, 0).length, 3,
-                "every adjudicable kind writes at least three budgets and nonces");
+            bool exists = k <= 42 && !(k >= 1 && k <= 3) && !(k >= 5 && k <= 12)
+                && k != 17 && k != 18 && !(k >= 21 && k <= 25);
+            checkEq(StepWrites.isAction(k), exists, "whether the kind exists");
+            if (exists) {
+                checkGe(proxy.deriveWriteSet(k, fields, 7, 6, 0).length, 3,
+                    "every action writes at least two budgets and a nonce");
+            } else {
+                vm.expectRevert(
+                    abi.encodeWithSelector(StepWrites.UnknownActionKind.selector, k));
+                proxy.deriveWriteSet(k, fields, 7, 6, 0);
+            }
         }
     }
 
@@ -696,7 +666,8 @@ contract StepVMCrossCheck is CrossCheckFramework {
     {
         bytes4 s = revertSelector(err);
         if (s == StepWrites.FrontierMissingCell.selector) return "FrontierMissingCell";
-        if (s == StepWrites.ActionNotAdjudicable.selector) return "ActionNotAdjudicable";
+        if (s == StepWrites.UnknownActionKind.selector) return "UnknownActionKind";
+        if (s == StepWrites.UnknownCellKind.selector) return "UnknownCellKind";
         if (s == StepWrites.ActionFieldsTooShort.selector) return "ActionFieldsTooShort";
         if (s == StepWrites.MalformedCellValue.selector) return "MalformedCellValue";
         if (s == CBEEncode.CBEValueTooWide.selector) return "CBEValueTooWide";

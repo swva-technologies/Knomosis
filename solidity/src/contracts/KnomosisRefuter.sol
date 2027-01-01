@@ -247,9 +247,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
         Approval memory approval,
         Witness calldata w
     ) private view {
-        // The ledger refuses a kind that no dispute can settle.
-        if (!StepWrites.isAdjudicable(action.kind)) return;
-        // Nor does it see a ballot whose draw is not L1's.
+        // The ledger does not see a ballot whose draw is not L1's.
         if (action.kind == BALLOT && !_trueDraw(r.turn, action.fields)) return;
         Step calldata s = w.steps[r.steps++];
         uint256 index = r.turn * ClaimClock.TURN_SLOTS + r.slot;

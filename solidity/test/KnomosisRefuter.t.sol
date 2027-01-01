@@ -19,7 +19,7 @@ import {CalldataActionSource} from "./BlobActionSource.t.sol";
 import {TestInbox} from "./utils/TestInbox.sol";
 
 /// @notice A step whose root names all it was given.  The law refuses to
-///         freeze resource 98.
+///         sell 98 units.
 contract TestStep {
     error Unopened();
 
@@ -43,7 +43,7 @@ function stepped(bytes32 pre, LedgerAction memory action, uint256 index) pure re
     return (keccak256(abi.encode(pre, action, index)) >> 8 << 8) | bytes32(uint256(2));
 }
 
-/// @notice Refuses to freeze resource 99.
+/// @notice Refuses to sell 99 units.
 contract TestAdmission {
     function admits(
         bytes calldata,
@@ -66,7 +66,7 @@ contract KnomosisRefuterTest is Test {
     /// The first slot of the segment.
     uint256 private constant START = 16;
     uint64 private constant SIGNER = 7;
-    uint8 private constant FREEZE = 3;
+    uint8 private constant SELL = 32;
     uint8 private constant POLICY = 15;
     bytes32 private constant PRE = bytes32(uint256(2) << 248 | 0xabcd);
 
@@ -97,19 +97,19 @@ contract KnomosisRefuterTest is Test {
     function test_slots_run_in_order() public {
         bytes memory data;
         for (uint8 i = 0; i < 4; ++i) {
-            data = bytes.concat(data, _freeze(i));
+            data = bytes.concat(data, _sale(i));
         }
         bytes32 root = _start();
         for (uint8 i = 0; i < 4; ++i) {
-            root = _after(root, _frozen(i), START + i);
+            root = _after(root, _sold(i), START + i);
         }
         _assertReaches(root, _posted(START, data), 4);
     }
 
     function test_what_the_ledger_refuses_changes_nothing() public {
-        bytes memory data = bytes.concat(_freeze(1), _freeze(99), _freeze(98), _freeze(2));
-        bytes32 root = _after(_start(), _frozen(1), START);
-        _assertReaches(_after(root, _frozen(2), START + 3), _posted(START, data), 4);
+        bytes memory data = bytes.concat(_sale(1), _sale(99), _sale(98), _sale(2));
+        bytes32 root = _after(_start(), _sold(1), START);
+        _assertReaches(_after(root, _sold(2), START + 3), _posted(START, data), 4);
     }
 
     /// No cells are asked for a kind that no dispute can settle.
@@ -149,8 +149,8 @@ contract KnomosisRefuterTest is Test {
         batches[1] = _queued(START + 1, START + 2, 6);
         batches[2] = _record(false, "", START + 2, START + 3);
         batches[3] = _queued(START + 3, START + 5, 7);
-        bytes32 root = _after(_start(), _queuedFreeze(6), START + 1);
-        _assertReaches(_after(root, _queuedFreeze(7), START + 3), batches, 2);
+        bytes32 root = _after(_start(), _queuedSale(6), START + 1);
+        _assertReaches(_after(root, _queuedSale(7), START + 3), batches, 2);
     }
 
     function test_every_slot_may_be_of_another_batch() public {
@@ -158,7 +158,7 @@ contract KnomosisRefuterTest is Test {
         bytes32 root = _start();
         for (uint8 i = 0; i < 4; ++i) {
             batches[i] = _queued(START + i, START + i + 1, i);
-            root = _after(root, _queuedFreeze(i), START + i);
+            root = _after(root, _queuedSale(i), START + i);
         }
         _assertReaches(root, batches, 4);
     }
@@ -174,15 +174,15 @@ contract KnomosisRefuterTest is Test {
     // ----------------------------------------------------------- In two parts
 
     function test_a_segment_runs_in_parts() public {
-        bytes memory data = bytes.concat(_freeze(1), _freeze(2), _freeze(3), _nothing(1));
+        bytes memory data = bytes.concat(_sale(1), _sale(2), _sale(3), _nothing(1));
         KnomosisRefuter.Shown memory shown = _posted(START, data);
-        bytes32 two = _after(_after(_start(), _frozen(1), START), _frozen(2), START + 1);
+        bytes32 two = _after(_after(_start(), _sold(1), START), _sold(2), START + 1);
         vm.expectRevert(KnomosisRefuter.NotReached.selector);
         refuter.advance(TURN, SEGMENT, PRE, 3, _witness(2, _one(shown), 1));
         refuter.advance(TURN, SEGMENT, PRE, 1, _witness(0, _one(shown), 1));
         refuter.advance(TURN, SEGMENT, PRE, 2, _witness(1, _one(shown), 1));
         _assertReached(TURN, SEGMENT, PRE, 2, two);
-        bytes32 root = _after(two, _frozen(3), START + 2);
+        bytes32 root = _after(two, _sold(3), START + 2);
         bytes memory rest = abi.encode(_witness(2, _one(shown), 1));
         assertFalse(refuter.refuted(TURN, SEGMENT, PRE, L1Root.pack(root), rest));
         assertTrue(refuter.refuted(TURN, SEGMENT, PRE, L1Root.pack(two), rest));
@@ -223,14 +223,14 @@ contract KnomosisRefuterTest is Test {
     // -------------------------------------------------- What proves nothing
 
     function test_what_is_not_shown_reverts() public {
-        KnomosisRefuter.Shown memory shown = _posted(START, bytes.concat(_freeze(1), _nothing(3)));
+        KnomosisRefuter.Shown memory shown = _posted(START, bytes.concat(_sale(1), _nothing(3)));
         _assertProvesNothing(_witness(0, _one(shown), 0), "a missing step");
         KnomosisRefuter.Witness memory w = _witness(0, _one(shown), 1);
         w.steps[0].opened = new StepWrites.OpenedCell[](0);
         _assertProvesNothing(w, "cells that do not open");
         _assertProvesNothing(_witness(0, new KnomosisRefuter.Shown[](0), 1), "a missing batch");
 
-        bytes memory other = bytes.concat(_freeze(2), _nothing(3));
+        bytes memory other = bytes.concat(_sale(2), _nothing(3));
         vm.expectRevert(IActionSource.BadOpening.selector);
         _refuted(_witness(0, _one(KnomosisRefuter.Shown(shown.record, other)), 1));
 
@@ -289,12 +289,12 @@ contract KnomosisRefuterTest is Test {
         return stepped(pre, action, TURN * 3272 + slot);
     }
 
-    function _frozen(uint8 resource) private pure returns (LedgerAction memory) {
-        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, false, PRICE, POSTER, PAY, false);
+    function _sold(uint8 units) private pure returns (LedgerAction memory) {
+        return LedgerAction(SELL, abi.encodePacked(uint64(units)), SIGNER, false, PRICE, POSTER, PAY, false);
     }
 
-    function _queuedFreeze(uint8 resource) private pure returns (LedgerAction memory) {
-        return LedgerAction(FREEZE, abi.encodePacked(uint64(resource)), SIGNER, true, 0, 0, 0, false);
+    function _queuedSale(uint8 units) private pure returns (LedgerAction memory) {
+        return LedgerAction(SELL, abi.encodePacked(uint64(units)), SIGNER, true, 0, 0, 0, false);
     }
 
     /// The signer, the signature and the limits: 255 units, and turn 255.
@@ -303,14 +303,14 @@ contract KnomosisRefuterTest is Test {
         return abi.encodePacked(uint8(1), uint8(SIGNER), new bytes(65), hex"0001ff01ff"); // SIGNER is 7
     }
 
-    function _short(uint8 resource) private pure returns (bytes memory) {
-        return resource == 0
-            ? abi.encodePacked(FREEZE, uint8(0))
-            : abi.encodePacked(FREEZE, uint8(1), resource);
+    function _short(uint8 units) private pure returns (bytes memory) {
+        return units == 0
+            ? abi.encodePacked(SELL, uint8(0))
+            : abi.encodePacked(SELL, uint8(1), units);
     }
 
-    function _freeze(uint8 resource) private pure returns (bytes memory) {
-        return _slots(bytes.concat(_head(), _short(resource)));
+    function _sale(uint8 units) private pure returns (bytes memory) {
+        return _slots(bytes.concat(_head(), _short(units)));
     }
 
     /// A policy of one clause that allows many recipients.
@@ -369,11 +369,11 @@ contract KnomosisRefuterTest is Test {
         return _record(true, data, first, first + data.length / 128);
     }
 
-    function _queued(uint256 first, uint256 end, uint8 resource)
+    function _queued(uint256 first, uint256 end, uint8 units)
         private
         returns (KnomosisRefuter.Shown memory)
     {
-        return _record(false, _short(resource), first, end);
+        return _record(false, _short(units), first, end);
     }
 
     function _one(KnomosisRefuter.Shown memory shown)

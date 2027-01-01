@@ -104,8 +104,8 @@ contract KnomosisStepVMRoot {
 
     /// @notice Deploy-time self-check, called by the deploy scripts.
     ///
-    /// @dev    The cap has to exceed the widest frontier any adjudicable
-    ///         variant produces, doubled: each opened cell can bring one
+    /// @dev    The cap has to exceed the widest frontier any
+    ///         action produces, doubled: each opened cell can bring one
     ///         witness.  A cap below that would refuse honest bundles,
     ///         which on a terminal step costs the responsible party the
     ///         game.  The width is asked of the write set itself.
@@ -117,7 +117,7 @@ contract KnomosisStepVMRoot {
         );
     }
 
-    /// @notice The widest frontier any adjudicable action can produce:
+    /// @notice The widest frontier any action can produce:
     ///         the largest write set plus read set over the frozen
     ///         kinds, repeats counted.
     ///
@@ -143,7 +143,7 @@ contract KnomosisStepVMRoot {
     {
         require(probeFields.length >= PROBE_FIELD_BYTES, "ProbeFieldsTooShort");
         for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
-            if (!StepWrites.isAdjudicable(k)) continue;
+            if (!StepWrites.isAction(k)) continue;
             uint256 n =
                 StepWrites.deriveWriteSet(k, probeFields, 0, 0, 0).length
                     + StepWrites.deriveReadSet(k, probeFields, 0).length;

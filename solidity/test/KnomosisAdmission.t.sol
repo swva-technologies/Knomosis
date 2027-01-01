@@ -19,19 +19,19 @@ import {StepWrites} from "src/lib/StepWrites.sol";
 ///
 /// @dev    The ledger's rules are checked against Lean on the generated
 ///         corpus (`StepVMRootMulti.t.sol`), where every signature is
-///         good.  Here the action is one no rule refuses, a freeze, so the
+///         good.  Here the action is one no rule refuses, a sale of budget, so the
 ///         signature decides.
 contract KnomosisAdmissionTest is Test {
     uint256 private constant SECRET = 0xA11CE;
     uint64 private constant SIGNER = 7;
     uint64 private constant NONCE = 5;
     bytes32 private constant DEPLOYMENT = keccak256("a deployment");
-    uint8 private constant FREEZE = 3;
+    uint8 private constant SELL = 32;
 
     /// @dev A table that allows everything: no rows, a default rule with no
-    ///      grants that allows every other kind, and no bar on bulk kinds.
+    ///      grants that allows every other kind.
     bytes private table = bytes.concat(
-        _arrayOf(0), _arrayOf(0), CBEEncode.uintValue(1), CBEEncode.uintValue(0));
+        _arrayOf(0), _arrayOf(0), CBEEncode.uintValue(1));
     bytes private fields = abi.encodePacked(uint64(1));
     bytes private key;
     KnomosisAdmission private admission;
@@ -106,29 +106,22 @@ contract KnomosisAdmissionTest is Test {
         StepWrites.OpenedCell[] memory cells = _cells(_keyCell());
         cells[1].preValue = CBEEncode.uintValue(2);
         return admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, charge, SIGNER, 1, false), approval, index, cells);
-    }
-
-    function test_a_bulk_action_is_refused() public view {
-        assertFalse(admission.admits(
-            table, LedgerAction(6, new bytes(48), SIGNER, false, 1, SIGNER, 1, false),
-            _approval(_signature(SECRET, NONCE, DEPLOYMENT)), 0,
-            _cells(_keyCell())));
+            table, LedgerAction(SELL, fields, SIGNER, false, charge, SIGNER, 1, false), approval, index, cells);
     }
 
     function test_another_table_is_not_judged() public {
         bytes memory other = bytes.concat(
-            _arrayOf(0), _arrayOf(0), CBEEncode.uintValue(1), CBEEncode.uintValue(1));
+            _arrayOf(0), _arrayOf(0), CBEEncode.uintValue(0));
         vm.expectRevert(abi.encodeWithSelector(
             KnomosisAdmission.PolicyTableMismatch.selector, _hash(table), _hash(other)));
         admission.admits(
-            other, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1, false),
+            other, LedgerAction(SELL, fields, SIGNER, false, 1, SIGNER, 1, false),
             _approval(new bytes(65)), 0, _cells(_keyCell()));
     }
 
     function _admits(bytes memory signature, bytes memory keyCell) private view returns (bool) {
         return admission.admits(
-            table, LedgerAction(FREEZE, fields, SIGNER, false, 1, SIGNER, 1, false), _approval(signature), 0, _cells(keyCell));
+            table, LedgerAction(SELL, fields, SIGNER, false, 1, SIGNER, 1, false), _approval(signature), 0, _cells(keyCell));
     }
 
     /// @dev An approval that costs no more than 1 and runs in the first turn.
@@ -136,7 +129,7 @@ contract KnomosisAdmissionTest is Test {
         return Approval(signature, Limits(1, 0, false));
     }
 
-    /// @dev The four cells a freeze opens where its signer posted it: the
+    /// @dev The cells the rules read where the signer posted the sale: the
     ///      signer's nonce, budget, key and policy.
     function _cells(bytes memory keyCell)
         private
@@ -180,7 +173,7 @@ contract KnomosisAdmissionTest is Test {
         returns (bytes32)
     {
         return SignInput.signingDigest(
-            FREEZE, actionFields, SIGNER, nonce, limits, abi.encodePacked(deployment));
+            SELL, actionFields, SIGNER, nonce, limits, abi.encodePacked(deployment));
     }
 
     function _hash(bytes memory encoding) private pure returns (bytes32) {

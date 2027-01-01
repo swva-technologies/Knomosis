@@ -339,20 +339,7 @@ library StepWrites {
         return (false, senderBal, receiverBal);
     }
 
-    /// @notice `mint` / `reward`: credit under a positivity check.
-    /// @dev    One function for both because the two laws have the
-    ///         same cell effect; they differ in conservation
-    ///         classification, which is not an L1 concern.
-    function deriveCreditBalance(uint256 bal, uint256 amount)
-        internal
-        pure
-        returns (bool applies, uint256 newBal)
-    {
-        applies = amount > 0 && creditFits(bal, amount);
-        newBal = applies ? bal + amount : bal;
-    }
-
-    /// @notice `burn` / `withdraw`: debit under a sufficiency check.
+    /// @notice `withdraw`: debit under a sufficiency check.
     function deriveDebitBalance(uint256 bal, uint256 amount)
         internal
         pure
@@ -364,13 +351,10 @@ library StepWrites {
 
     /// @notice `deposit`: a credit with no positivity clause.
     /// @dev    A bridge deposit's admissibility is settled by the
-    ///         bridge gate (the consumed-deposit cell, the attested
-    ///         receipt), not by the kernel transition, so
-    ///         `Laws.deposit.pre` carries no `amount > 0` — it was
-    ///         literally `True` until the C-3 ceiling landed.  Separate
-    ///         from `deriveCreditBalance` for exactly that reason:
-    ///         reusing the positivity-guarded one would silently no-op
-    ///         a legitimate zero deposit.
+    ///         bridge gate (the consumed-deposit cell, L1's record), not
+    ///         by the kernel transition, so `Laws.deposit.pre` asks only
+    ///         that the sum fits: a zero deposit is taken, and must not
+    ///         silently do nothing.
     function deriveDepositBalance(uint256 bal, uint256 amount)
         internal
         pure
@@ -607,39 +591,24 @@ library StepWrites {
         return 0;
     }
 
-    /// @notice The action's write set is not derivable from the
-    ///         pre-root.
-    /// @dev    True only for the two bulk variants, whose set is the
-    ///         actor set at a resource; `smtCellKey` hashes the cell
-    ///         identity, so balance cells at one resource share no key
-    ///         prefix and no subtree argument enumerates them.  A
-    ///         deployment leaning on the fault proof must not authorise
-    ///         them — mirrors `FaultProof.FaultProofAdjudicable`.
-    error ActionNotAdjudicable(uint8 actionKind);
+    /// @notice No action has this kind.
+    error UnknownActionKind(uint8 actionKind);
+
+    /// @notice No cell has this kind.
+    error UnknownCellKind(uint8 cellKind);
 
     /// @notice The highest frozen `Action` dispatcher index.
     uint8 internal constant MAX_ACTION_KIND = 42;
 
-    /// @dev    One bit per kind up to `MAX_ACTION_KIND` that has no
-    ///         derivable write set: the bulk pair 6 and 7, and the retired kinds
-    ///         8 to 12, 17, 18 and 21 to 25.
-    uint256 private constant RETIRED_OR_BULK_KINDS = 0x3E61FC0;
+    /// @dev    One bit per retired kind: 1 to 3, 5 to 12, 17, 18 and 21 to
+    ///         25, permanent holes the ledger's decoder refuses.
+    uint256 private constant RETIRED_KINDS = 0x3E61FEE;
 
-    /// @notice Whether the fault proof can adjudicate a step of this
-    ///         kind.  Mirrors `FaultProof.FaultProofAdjudicable`.
-    ///
-    /// @dev    A DECIDABLE predicate rather than a property implicit in
-    ///         `deriveWriteSet`'s arms, so a caller can refuse before
-    ///         doing any work and a deployment can express the
-    ///         restriction in its `AuthorityPolicy`.
-    ///
-    ///         False on exactly the two bulk variants — whose write set
-    ///         is the actor set at a resource, which an L1 holding only
-    ///         the pre-root cannot enumerate — on the retired kinds (8
-    ///         to 12, 17, 18 and 21 to 25, permanent holes the L2
-    ///         decoder refuses), and on unknown kinds.
-    function isAdjudicable(uint8 actionKind) internal pure returns (bool) {
-        return actionKind <= MAX_ACTION_KIND && (RETIRED_OR_BULK_KINDS >> actionKind) & 1 == 0;
+    /// @notice Whether an action of this kind exists.
+    /// @param  actionKind the kind.
+    /// @return whether it does.
+    function isAction(uint8 actionKind) internal pure returns (bool) {
+        return actionKind <= MAX_ACTION_KIND && (RETIRED_KINDS >> actionKind) & 1 == 0;
     }
 
     /// @notice The action fields are shorter than the variant's layout.
@@ -709,13 +678,6 @@ library StepWrites {
             out[1] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 8)});
             out[2] = Cell({kind: 0, keyA: r, keyB: _fieldUint64(fields, 16)});
             _appendUniform(out, 3, signer);
-        } else if (actionKind == 1 || actionKind == 2 || actionKind == 5) {
-            // mint / burn / reward: `r || actor || amount`.
-            _need(actionKind, fields, 48);
-            out = new Cell[](4);
-            out[1] = Cell({
-                kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
-            _appendUniform(out, 2, signer);
         } else if (actionKind == 4) {
             // replaceKey: `actor || key-bytes`.
             _need(actionKind, fields, 8);
@@ -794,12 +756,7 @@ library StepWrites {
         } else if (isDealAction(actionKind)) {
             out = _dealWrites(actionKind, fields, signer);
         } else {
-            // freezeResource writes nothing but the uniform pair.  The
-            // bulk pair, the retired kinds and unknown kinds are
-            // refused: no write set can be VERIFIED for them.
-            if (!isAdjudicable(actionKind)) revert ActionNotAdjudicable(actionKind);
-            out = new Cell[](3);
-            _appendUniform(out, 1, signer);
+            revert UnknownActionKind(actionKind);
         }
         out[0] = Cell({kind: CELL_BUDGET, keyA: poster, keyB: 0});
     }
@@ -1085,7 +1042,7 @@ library StepWrites {
         if ((cellKind >= 2 && cellKind <= 5) || (cellKind >= 15 && cellKind <= 26)) {
             return "";
         }
-        revert ActionNotAdjudicable(cellKind);
+        revert UnknownCellKind(cellKind);
     }
 
     /// @notice Whether a cell value is the canonical absent one.

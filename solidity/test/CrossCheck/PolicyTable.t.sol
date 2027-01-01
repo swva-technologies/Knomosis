@@ -87,11 +87,6 @@ contract PolicyTableCrossCheck is CrossCheckFramework {
                     vm.parseJsonBool(json, string.concat(base, ".default.otherKinds")),
                     "default otherKinds"
                 );
-                checkEq(
-                    t.faultProofOnly,
-                    vm.parseJsonBool(json, string.concat(base, ".faultProofOnly")),
-                    "faultProofOnly"
-                );
                 for (uint256 r = 0; r < t.rows.length; ++r) {
                     string memory rb = string.concat(base, ".rows[", vm.toString(r), "]");
                     checkEq(
@@ -267,8 +262,6 @@ contract PolicyTableCrossCheck is CrossCheckFramework {
         for (uint256 r = 0; r < t.rows.length; ++r) {
             out = bytes.concat(out, _head(TAG_UINT, t.rows[r].signer), _encodeRule(t.rows[r].rule));
         }
-        out = bytes.concat(
-            out, _encodeRule(t.defaultRule), _head(TAG_UINT, t.faultProofOnly ? 1 : 0)
-        );
+        out = bytes.concat(out, _encodeRule(t.defaultRule));
     }
 }

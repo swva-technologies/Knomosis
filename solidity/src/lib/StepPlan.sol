@@ -75,7 +75,7 @@ library StepPlan {
     /// @notice Everything one step's cells are derived from, read off the
     ///         action and the cells it opens.
     /// @param  laws       the laws of rooms, swap rounds and deals.
-    /// @param  action     the action, of a kind the fault proof adjudicates.
+    /// @param  action     the action.
     /// @param  logIndex   the step's position in the log.
     /// @param  cells      the step's write set; more may follow it.
     /// @param  opened     the cells with their proven values.
@@ -230,15 +230,8 @@ library StepPlan {
                 StepWrites.readFieldUint(fields, 24, 32)
             );
         }
-        if (actionKind == 1 || actionKind == 5) {
-            // mint / reward: one credit under a positivity check
-            // and the C-3 ceiling.  amount @16 (32).
-            (applies, new0) = StepWrites.deriveCreditBalance(
-                pre0, StepWrites.readFieldUint(fields, 16, 32));
-            return (applies, new0, pre1);
-        }
-        if (actionKind == 2 || actionKind == 14) {
-            // burn / withdraw: one debit under a sufficiency check.
+        if (actionKind == 14) {
+            // withdraw: one debit under a sufficiency check.
             // A debit needs no ceiling conjunct — subtraction only
             // shrinks.  amount @16 (32).
             (applies, new0) = StepWrites.deriveDebitBalance(
