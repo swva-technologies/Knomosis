@@ -53,18 +53,94 @@ def RoomAction.fieldsBounded : RoomAction → Prop
 instance (a : RoomAction) : Decidable (RoomAction.fieldsBounded a) := by
   cases a <;> unfold RoomAction.fieldsBounded <;> infer_instance
 
-/-! ## Codecs -/
+/-! ## Layouts -/
 
-namespace Codec
+open scoped Layout
 
-/-- The six numbers of a rule. -/
-def voteRule : Codec VoteRule :=
-  .record (word ⊹ word ⊹ word ⊹ word ⊹ word ⊹ word)
+/-- The six numbers of a rule.  A wallet shows them under the rule's name. -/
+def Layout.voteRule (rule : String) : Layout VoteRule :=
+  .record (id (rule ++ "QuorumBps") ⊕ id (rule ++ "ThresholdBps") ⊕ id (rule ++ "MinApprovals") ⊕
+      id (rule ++ "Window") ⊕ id (rule ++ "Delay") ⊕ id (rule ++ "Grace"))
     (fun r => (r.quorumBps, r.thresholdBps, r.minApprovals, r.window, r.delay, r.grace))
     (fun (quorumBps, thresholdBps, minApprovals, window, delay, grace) =>
       { quorumBps, thresholdBps, minApprovals, window, delay, grace })
     (fun _ => True) (fun _ => rfl) (fun _ => rfl)
     fun _ => ⟨fun _ => ⟨⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, fun _ => ⟨⟩⟩
+
+/-- What a charter says. -/
+def Layout.charter : Layout (ByteArray × EthAddress × VoteRule × VoteRule) :=
+  hash "charterHash" ⊕ address "exitAddress" ⊕ voteRule "charter" ⊕ voteRule "payout"
+
+/-- The effects.  Each has a name of its own, so a wallet names what is
+    proposed. -/
+def Codec.effectKinds : Kinds Effect where
+  tag := Effect.ctorIdx
+  table := [
+    .mk 0 "Charter" _ .charter
+      (fun | .charter h x r₁ r₂ => some (h, x, r₁, r₂) | _ => none)
+      (fun (h, x, r₁, r₂) => .charter h x r₁ r₂),
+    .mk 1 "Officers" _ (.id "registrar" ⊕ .id "steward")
+      (fun | .officers r s => some (r, s) | _ => none)
+      (fun (r, s) => .officers r s),
+    .mk 2 "Payout" _ (.id "resource" ⊕ .id "recipient" ⊕ .amount "amount")
+      (fun | .payout r a n => some (r, a, n) | _ => none)
+      (fun (r, a, n) => .payout r a n),
+    .mk 3 "Deal" _ .dealTerms
+      (fun | .deal t => some t | _ => none)
+      .deal]
+
+/-- The table holds the effects whose fields are bounded. -/
+theorem Effect.fits_iff (e : Effect) : Codec.effectKinds.Fits e ↔ Effect.fieldsBounded e := by
+  cases e <;> simp [Kinds.Fits, Kinds.on, Kinds.find, Codec.effectKinds, fieldsBounded, Effect.ctorIdx, Layout.charter,
+    Layout.voteRule]
+
+/-- A vote, which a wallet shows as a word. -/
+def Layout.vote (name : String) : Layout Choice :=
+  .choice name [.approve, .reject, .abstain] Choice.ctorIdx
+    (fun | .approve => "approve" | .reject => "reject" | .abstain => "abstain")
+    (by intro a; cases a <;> exact ⟨rfl, by decide⟩) (by intro a b; cases a <;> cases b <;> simp)
+
+/-- The six room actions.  A blob holds their fields in the long form. -/
+def Codec.roomAction : Kinds RoomAction where
+  tag := RoomAction.tag
+  table := [
+    .mk 26 "OpenRoom" _ ((.id "room" ⊕ .id "registrar" ⊕ .id "steward" ⊕ .charter).plain)
+      (fun | .openRoom k r s h x r₁ r₂ => some (k, r, s, h, x, r₁, r₂) | _ => none)
+      (fun (k, r, s, h, x, r₁, r₂) => .openRoom k r s h x r₁ r₂),
+    .mk 27 "SetRole" _ ((.id "room" ⊕ .id "actor" ⊕ .bool "member").plain)
+      (fun | .setRole k a m => some (k, a, m) | _ => none)
+      (fun (k, a, m) => .setRole k a m),
+    .mk 28 "Propose" _ ((.id "room" ⊕ .id "proposal" ⊕ effectKinds.layout).plain)
+      (fun | .propose k n e => some (k, n, e) | _ => none)
+      (fun (k, n, e) => .propose k n e),
+    .mk 29 "CastVote" _ ((.id "room" ⊕ .id "proposal" ⊕ .vote "choice").plain)
+      (fun | .castVote k n c => some (k, n, c) | _ => none)
+      (fun (k, n, c) => .castVote k n c),
+    .mk 30 "CancelProposal" _ ((.id "room" ⊕ .id "proposal").plain)
+      (fun | .cancelProposal k n => some (k, n) | _ => none)
+      (fun (k, n) => .cancelProposal k n),
+    .mk 31 "Enact" _ ((.id "room" ⊕ .id "proposal" ⊕ effectKinds.layout).plain)
+      (fun | .enact k n e => some (k, n, e) | _ => none)
+      (fun (k, n, e) => .enact k n e)]
+
+/-- The table holds the actions whose fields are bounded. -/
+theorem RoomAction.fits_iff (a : RoomAction) : Codec.roomAction.Fits a ↔ RoomAction.fieldsBounded a := by
+  cases a <;> simp [Kinds.Fits, Kinds.on, Kinds.find, Codec.roomAction, fieldsBounded, RoomAction.tag, Layout.charter,
+    Layout.voteRule, Layout.vote] <;> exact Effect.fits_iff _
+
+/-! ## Codecs of the records -/
+
+namespace Codec
+open scoped Codec
+
+/-- The six numbers of a rule. -/
+abbrev voteRule : Codec VoteRule := (Layout.voteRule "").long
+
+/-- A vote. -/
+abbrev vote : Codec Choice := (Layout.vote "").long
+
+/-- An effect: which one, then its fields. -/
+abbrev effect : Codec Effect := effectKinds.long
 
 /-- A room. -/
 def room : Codec Room :=
@@ -75,33 +151,10 @@ def room : Codec Room :=
     Room.fieldsBounded (fun _ => rfl) (fun _ => rfl)
     fun _ => ⟨fun h => ⟨⟨⟩, ⟨⟩, h, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, fun h => h.2.2.1⟩
 
-/-- An effect: which one, then its fields. -/
-def effect : Codec Effect := Variants.codec {
-  kind := Effect.ctorIdx
-  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
-  variant := fun
-    | 0 => some ⟨_, hash ⊹ address ⊹ voteRule ⊹ voteRule,
-        fun | .charter h x r₁ r₂ => some (h, x, r₁, r₂) | _ => none, fun (h, x, r₁, r₂) => .charter h x r₁ r₂, fun _ h => h.1⟩
-    | 1 => some ⟨_, word ⊹ word, fun | .officers r s => some (r, s) | _ => none, fun (r, s) => .officers r s, fun _ _ => ⟨⟩⟩
-    | 2 => some ⟨_, word ⊹ word ⊹ amount,
-        fun | .payout r a n => some (r, a, n) | _ => none, fun (r, a, n) => .payout r a n, fun _ h => h.2.2⟩
-    | 3 => some ⟨_, dealTerms, fun | .deal t => some t | _ => none, .deal, fun _ h => h⟩
-    | _ => none
-  Fits := Effect.fieldsBounded
-  maxLength := 194
-  covers := fun
-    | .charter .., h => ⟨_, _, rfl, rfl, rfl, ⟨h, ⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
-    | .officers .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩⟩, by decide⟩
-    | .payout .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
-    | .deal _, h => ⟨_, _, rfl, rfl, rfl, h, by decide⟩ }
-
 /-- What became of a proposal. -/
 def outcome : Codec Outcome :=
-  .choice [.pending, .enacted, .cancelled] Outcome.ctorIdx (by intro a; cases a <;> rfl) (by decide)
-
-/-- A vote. -/
-def vote : Codec Choice :=
-  .choice [.approve, .reject, .abstain] Choice.ctorIdx (by intro a; cases a <;> rfl) (by decide)
+  .choice .nat [.pending, .enacted, .cancelled] Outcome.ctorIdx
+    (by intro a; cases a <;> exact ⟨rfl, Nat.le_of_ble_eq_true rfl⟩)
 
 /-- A proposal. -/
 def proposal : Codec Proposal :=
@@ -110,35 +163,7 @@ def proposal : Codec Proposal :=
     (fun (effect, rule, opened, electorate, approve, reject, abstain, outcome) =>
       { effect, rule, opened, electorate, approve, reject, abstain, outcome })
     (Effect.fieldsBounded ·.effect) (fun _ => rfl) (fun _ => rfl)
-    fun _ => ⟨fun h => ⟨h, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, (·.1)⟩
-
-/-- The six room actions.  The kind is written by the two action codecs
-    (`Encoding/Action.lean`, `Encoding/PostedAction.lean`). -/
-def roomAction : Variants RoomAction where
-  kind := RoomAction.tag
-  kind_lt a := by cases a <;> exact Nat.le_of_ble_eq_true rfl
-  variant
-    | 26 => some ⟨_, word ⊹ word ⊹ word ⊹ hash ⊹ address ⊹ voteRule ⊹ voteRule,
-        fun | .openRoom k r s h x r₁ r₂ => some (k, r, s, h, x, r₁, r₂) | _ => none,
-        fun (k, r, s, h, x, r₁, r₂) => .openRoom k r s h x r₁ r₂, fun _ h => h.2.2.2.1⟩
-    | 27 => some ⟨_, word ⊹ word ⊹ bool,
-        fun | .setRole k a m => some (k, a, m) | _ => none, fun (k, a, m) => .setRole k a m, fun _ _ => ⟨⟩⟩
-    | 28 => some ⟨_, word ⊹ word ⊹ effect,
-        fun | .propose k n e => some (k, n, e) | _ => none, fun (k, n, e) => .propose k n e, fun _ h => h.2.2⟩
-    | 29 => some ⟨_, word ⊹ word ⊹ vote,
-        fun | .castVote k n c => some (k, n, c) | _ => none, fun (k, n, c) => .castVote k n c, fun _ _ => ⟨⟩⟩
-    | 30 => some ⟨_, word ⊹ word,
-        fun | .cancelProposal k n => some (k, n) | _ => none, fun (k, n) => .cancelProposal k n, fun _ _ => ⟨⟩⟩
-    | 31 => some ⟨_, word ⊹ word ⊹ effect,
-        fun | .enact k n e => some (k, n, e) | _ => none, fun (k, n, e) => .enact k n e, fun _ h => h.2.2⟩
-    | _ => none
-  Fits := RoomAction.fieldsBounded
-  maxLength := 221
-  covers
-    | .openRoom .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩, h, ⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
-    | .propose .., h | .enact .., h => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, h⟩, by decide⟩
-    | .setRole .., _ | .castVote .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩, ⟨⟩⟩, by decide⟩
-    | .cancelProposal .., _ => ⟨_, _, rfl, rfl, rfl, ⟨⟨⟩, ⟨⟩⟩, by decide⟩
+    fun _ => ⟨fun h => ⟨(Effect.fits_iff _).mpr h, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, fun h => (Effect.fits_iff _).mp h.1⟩
 
 end Codec
 

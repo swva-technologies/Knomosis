@@ -136,63 +136,6 @@ def Action.fieldsBounded : Action → Prop
 instance Action.decFieldsBounded (a : Action) : Decidable (Action.fieldsBounded a) := by
   cases a <;> unfold Action.fieldsBounded <;> infer_instance
 
-/-! ## Encoder -/
-
-/-- Encode an `Action` as constructor-tag + fields.  Total on every
-    `Action` value; lossy (modular truncation) on numeric fields
-    `≥ 2^64`. -/
-def Action.encode : Action → Stream
-  | .transfer r s r' a            =>
-      Encodable.encode (T := Nat) 0 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) s.toNat ++
-      Encodable.encode (T := Nat) r'.toNat ++
-      encodeAmount a
-  | .replaceKey actor newKey      =>
-      Encodable.encode (T := Nat) 4 ++
-      Encodable.encode (T := Nat) actor.toNat ++
-      Encodable.encode (T := ByteArray) newKey
-  | .deposit r recipient amount d =>
-      Encodable.encode (T := Nat) 13 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) recipient.toNat ++
-      encodeAmount amount ++
-      Encodable.encode (T := Nat) d
-  | .withdraw r sender amount rcp maxFee =>
-      -- Audit-2: encode `recipientL1` as a 20-byte BE ByteArray
-      -- (CBE byte string), losslessly representing the full 160-bit
-      -- Ethereum address.  The pre-audit Nat encoding truncated to
-      -- 64 bits — making two distinct EthAddresses sharing low
-      -- 64 bits indistinguishable in `signingInput`, enabling
-      -- signature replay.
-      Encodable.encode (T := Nat) 14 ++
-      Encodable.encode (T := Nat) r.toNat ++
-      Encodable.encode (T := Nat) sender.toNat ++
-      encodeAmount amount ++
-      Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++
-      encodeAmount maxFee
-  | .declareLocalPolicy p           =>
-      Encodable.encode (T := Nat) 15 ++
-      Encodable.encode (T := LocalPolicy) p
-  | .revokeLocalPolicy              =>
-      Encodable.encode (T := Nat) 16
-  | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
-      Encodable.encode (T := Nat) 19 ++
-      Encodable.encode (T := Nat) recipient.toNat ++
-      encodeAmount userAmount ++
-      encodeAmount poolAmount ++
-      Encodable.encode (T := Nat) depositId ++
-      encodeAmount seedAmount
-  | .topUpActionBudget recipient units =>
-      Encodable.encode (T := Nat) 20 ++
-      Encodable.encode (T := Nat) recipient.toNat ++
-      Encodable.encode (T := Nat) units
-  | .sellBudget units =>
-      Encodable.encode (T := Nat) 32 ++ Encodable.encode (T := Nat) units
-  | .room a => Encodable.encode (T := Nat) a.tag ++ Codec.roomAction.encodeFields a
-  | .swap a => Encodable.encode (T := Nat) a.tag ++ Codec.swapAction.encodeFields a
-  | .deal a => Encodable.encode (T := Nat) a.tag ++ Codec.dealAction.encodeFields a
-
 /-! ## Decoder -/
 
 /-- Read a `Nat` field from the stream and assert it fits in `UInt64`. -/
@@ -225,129 +168,6 @@ def Action.readNatField (s : Stream) :
 def Action.readAmountField (s : Stream) :
     Except DecodeError (Nat × Stream) :=
   decodeAmount s
-
-/-- Decode an `Action` from the front of `s`.  Returns the recovered
-    `Action` and the residual stream. -/
-def Action.decode (s : Stream) : Except DecodeError (Action × Stream) :=
-  match Encodable.decode (T := Nat) s with
-  | .ok (0, s₁) =>
-    -- transfer (r, sender, receiver, amount)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (sender, s₃) =>
-        match Action.readUInt64Field s₃ with
-        | .ok (receiver, s₄) =>
-          match Action.readAmountField s₄ with
-          | .ok (amount, s₅) => .ok (.transfer r sender receiver amount, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (4, s₁) =>
-    -- replaceKey (actor, newKey)
-    match Action.readUInt64Field s₁ with
-    | .ok (actor, s₂) =>
-      match Encodable.decode (T := ByteArray) s₂ with
-      | .ok (newKey, s₃) => .ok (.replaceKey actor newKey, s₃)
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (13, s₁) =>
-    -- deposit (r, recipient, amount, depositId)
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (recipient, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) =>
-          match Action.readNatField s₄ with
-          | .ok (d, s₅) => .ok (.deposit r recipient amount d, s₅)
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (14, s₁) =>
-    -- withdraw (r, sender, amount, recipientL1, maxFee).
-    -- Audit-2: recipientL1 is decoded as a 20-byte BE ByteArray,
-    -- then converted via `EthAddress.ofBytes`.  Rejection cases:
-    -- the ByteArray decode fails (truncated stream), or the
-    -- decoded bytes don't form a valid 20-byte EthAddress.
-    match Action.readUInt64Field s₁ with
-    | .ok (r, s₂) =>
-      match Action.readUInt64Field s₂ with
-      | .ok (sender, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (amount, s₄) =>
-          match Encodable.decode (T := ByteArray) s₄ with
-          | .ok (rcpBytes, s₅) =>
-            match Bridge.EthAddress.ofBytes rcpBytes with
-            | some rcp =>
-              match Action.readAmountField s₅ with
-              | .ok (maxFee, s₆) => .ok (.withdraw r sender amount rcp maxFee, s₆)
-              | .error e => .error e
-            | none =>
-              .error (.invalidLength
-                s!"withdraw recipientL1 expects 20 bytes; got {rcpBytes.size}")
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (15, s₁) =>
-    -- declareLocalPolicy (policy)
-    match Encodable.decode (T := LocalPolicy) s₁ with
-    | .ok (p, s₂) => .ok (.declareLocalPolicy p, s₂)
-    | .error e => .error e
-  | .ok (16, s₁) =>
-    -- revokeLocalPolicy (no fields)
-    .ok (.revokeLocalPolicy, s₁)
-  | .ok (19, s₁) =>
-    -- depositWithFee (recipient, userAmount, poolAmount, depositId, seedAmount)
-    match Action.readUInt64Field s₁ with
-    | .ok (recipient, s₂) =>
-      match Action.readAmountField s₂ with
-      | .ok (userAmount, s₃) =>
-        match Action.readAmountField s₃ with
-        | .ok (poolAmount, s₄) =>
-          match Action.readNatField s₄ with
-          | .ok (depositId, s₅) =>
-            match Action.readAmountField s₅ with
-            | .ok (seedAmount, s₆) =>
-              .ok (.depositWithFee recipient userAmount poolAmount depositId seedAmount, s₆)
-            | .error e => .error e
-          | .error e => .error e
-        | .error e => .error e
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (20, s₁) =>
-    -- topUpActionBudget (recipient, units)
-    match Action.readUInt64Field s₁ with
-    | .ok (recipient, s₂) =>
-      match Action.readNatField s₂ with
-      | .ok (units, s₃) => .ok (.topUpActionBudget recipient units, s₃)
-      | .error e => .error e
-    | .error e => .error e
-  | .ok (32, s₁) =>
-    match Action.readNatField s₁ with
-    | .ok (units, s₂) => .ok (.sellBudget units, s₂)
-    | .error e => .error e
-  | .ok (kind, s₁) =>
-    if 35 ≤ kind then
-      match Codec.dealAction.decodeFields kind s₁ with
-      | .ok (a, s₂) => .ok (.deal a, s₂)
-      | .error e => .error e
-    else if 33 ≤ kind then
-      match Codec.swapAction.decodeFields kind s₁ with
-      | .ok (a, s₂) => .ok (.swap a, s₂)
-      | .error e => .error e
-    else
-      match Codec.roomAction.decodeFields kind s₁ with
-      | .ok (a, s₂) => .ok (.room a, s₂)
-      | .error e => .error e
-  | .error e => .error e
-
-instance instEncodableAction : Encodable Action where
-  encode := Action.encode
-  decode := Action.decode
 
 /-! ## Helper round-trip lemmas -/
 
@@ -394,6 +214,111 @@ theorem readAmountField_roundtrip (n : Nat) (rest : Stream) (h : n < 256 ^ 32) :
   unfold Action.readAmountField
   exact amount_roundtrip n rest h
 
+/-! ## The actions, in one table -/
+
+/-- A policy. -/
+def Codec.policy : Codec LocalPolicy where
+  encode := LocalPolicy.encode
+  decode := LocalPolicy.decode
+  Fits := LocalPolicy.fieldsBounded
+  minLength := 0
+  maxLength := LocalPolicy.MAX_POLICY_ENCODE_BYTES
+  roundtrip := localPolicy_roundtrip
+  fits h := by
+    unfold LocalPolicy.decode at h
+    split at h
+    · split at h <;> cases h
+      assumption
+    · cases h
+  le_length _ := Nat.zero_le _
+  length_le _ h := h.2.2
+
+/-- A policy, whose bytes a wallet hashes. -/
+def Layout.policy (name : String) : Layout LocalPolicy :=
+  .blob "bytes" name .policy .policy (fun p => ⟨(LocalPolicy.encode p).toArray⟩) (fun _ => Iff.rfl)
+    fun a b ha hb h => localPolicy_encode_injective a b ha hb (congrArg (·.data.toList) h)
+
+/-- It holds the policies inside their bounds. -/
+theorem Layout.policy_fits (n : String) (p : LocalPolicy) :
+    (policy n).long.Fits p ↔ LocalPolicy.fieldsBounded p := Iff.rfl
+
+open scoped Layout in
+/-- A deposit with its fee.  Its record holds the sum of its two parts. -/
+def Layout.depositWithFee : Layout (ActorId × Amount × Amount × Nat × Amount) :=
+  (id "recipient" ⊕ amount "userAmount" ⊕ amount "poolAmount" ⊕ count "depositId" ⊕
+    amount "seedAmount").only (fun (_, u, p, d, s) => u + p < 256 ^ 32 ∧ d < 256 ^ 8 ∧ s < 256 ^ 32)
+    "a deposit of more than there can be" fun (_, u, p, _, _) ⟨h, hd, hs⟩ =>
+      ⟨⟨⟩, Nat.lt_of_le_of_lt (Nat.le_add_right u p) h, Nat.lt_of_le_of_lt (Nat.le_add_left p u) h, hd, hs⟩
+
+/-- It holds the deposits whose sum is an amount. -/
+theorem Layout.depositWithFee_fits (x : ActorId) (u p d s : Nat) :
+    depositWithFee.long.Fits (x, u, p, d, s) ↔ u + p < 256 ^ 32 ∧ d < 256 ^ 8 ∧ s < 256 ^ 32 := Iff.rfl
+
+open scoped Layout in
+/-- The actions that belong to no family. -/
+def ledgerKinds : List (Kind Action.tag) := [
+  .mk 0 "Transfer" _ (.id "resource" ⊕ .id "sender" ⊕ .id "recipient" ⊕ .amount "amount")
+    (fun | .transfer r s r' a => some (r, s, r', a) | _ => none)
+    (fun (r, s, r', a) => .transfer r s r' a),
+  .mk 4 "ReplaceKey" _ (.id "actor" ⊕ .key "newKey")
+    (fun | .replaceKey a k => some (a, k) | _ => none)
+    (fun (a, k) => .replaceKey a k),
+  .mk 13 "Deposit" _ (.id "resource" ⊕ .id "recipient" ⊕ .amount "amount" ⊕ .count "depositId")
+    (fun | .deposit r x a d => some (r, x, a, d) | _ => none)
+    (fun (r, x, a, d) => .deposit r x a d),
+  .mk 14 "Withdraw" _ (.id "resource" ⊕ .id "sender" ⊕ .amount "amount" ⊕ .address "recipientL1" ⊕
+      .amount "maxFee")
+    (fun | .withdraw r s a x f => some (r, s, a, x, f) | _ => none)
+    (fun (r, s, a, x, f) => .withdraw r s a x f),
+  .mk 15 "DeclareLocalPolicy" _ (.policy "policy")
+    (fun | .declareLocalPolicy p => some p | _ => none)
+    .declareLocalPolicy,
+  .mk 16 "RevokeLocalPolicy" _ .none
+    (fun | .revokeLocalPolicy => some () | _ => none)
+    (fun _ => .revokeLocalPolicy),
+  .mk 19 "DepositWithFee" _ .depositWithFee
+    (fun | .depositWithFee x u p d s => some (x, u, p, d, s) | _ => none)
+    (fun (x, u, p, d, s) => .depositWithFee x u p d s),
+  .mk 20 "TopUpActionBudget" _ (.id "recipient" ⊕ .count "units")
+    (fun | .topUpActionBudget x n => some (x, n) | _ => none)
+    (fun (x, n) => .topUpActionBudget x n),
+  .mk 32 "SellBudget" _ (.count "units")
+    (fun | .sellBudget n => some n | _ => none)
+    .sellBudget]
+
+/-- **Every action**: its number, what a wallet calls it, and its fields,
+    which give its three written forms. -/
+def actionKinds : Kinds Action where
+  tag := Action.tag
+  table := ledgerKinds ++
+    Codec.roomAction.table.map (·.lift Action.tag .room (fun | .room a => some a | _ => none)
+      (fun _ => rfl) fun _ => rfl) ++
+    Codec.swapAction.table.map (·.lift Action.tag .swap (fun | .swap a => some a | _ => none)
+      (fun _ => rfl) fun _ => rfl) ++
+    Codec.dealAction.table.map (·.lift Action.tag .deal (fun | .deal a => some a | _ => none)
+      (fun _ => rfl) fun _ => rfl)
+  small := by
+    simp only [List.forall_mem_append, List.forall_mem_map]
+    exact ⟨⟨⟨by decide, Codec.roomAction.small⟩, Codec.swapAction.small⟩, Codec.dealAction.small⟩
+  covers := by
+    intro a
+    cases a with
+    | room a | swap a | deal a => cases a <;> exact ⟨_, _, rfl, rfl, rfl⟩
+    | _ => exact ⟨_, _, rfl, rfl, rfl⟩
+
+/-- The table holds the actions whose fields are bounded. -/
+theorem Action.fits_iff (a : Action) : actionKinds.Fits a ↔ Action.fieldsBounded a := by
+  cases a with
+  | room a => have h := RoomAction.fits_iff a; cases a <;> exact h
+  | swap a => have h := SwapAction.fits_iff a; cases a <;> exact h
+  | deal a => have h := DealAction.fits_iff a; cases a <;> exact h
+  | _ =>
+    have id (x : UInt64) : x.toNat < 18446744073709551616 := x.toNat_lt
+    simp [Kinds.Fits, Kinds.on, Kinds.find, actionKinds, ledgerKinds, Action.tag, fieldsBounded, id,
+      Layout.policy_fits, Layout.depositWithFee_fits]
+
+instance instEncodableAction : Encodable Action := actionKinds.long.toEncodable
+
 /-! ## Action round-trip headline theorem -/
 
 /-- Round-trip with suffix: encoding `a` and appending `rest`, then
@@ -401,179 +326,8 @@ theorem readAmountField_roundtrip (n : Nat) (rest : Stream) (h : n < 256 ^ 32) :
     canonical-encoding bound. -/
 @[headline "Phase 4" "CBE round-trip"]
 theorem action_roundtrip (a : Action) (rest : Stream) (h : Action.fieldsBounded a) :
-    Encodable.decode (T := Action) (Encodable.encode a ++ rest) = .ok (a, rest) := by
-  cases a with
-  | transfer r s r' am =>
-    obtain ⟨_, _, _, h4⟩ := h
-    show Action.decode (Action.encode (.transfer r s r' am) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    -- The encoded form is concat of 5 nat encodings.  Re-bracket and step
-    -- through each readUInt64Field / readNatField.
-    rw [show
-      Encodable.encode (T := Nat) 0 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) s.toNat ++ Encodable.encode (T := Nat) r'.toNat ++
-        encodeAmount am ++ rest =
-      Encodable.encode (T := Nat) 0 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) s.toNat ++ (Encodable.encode (T := Nat) r'.toNat ++
-        (encodeAmount am ++ rest))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 0 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip s _]
-    dsimp only
-    rw [readUInt64Field_roundtrip r' _]
-    dsimp only
-    rw [readAmountField_roundtrip am rest h4]
-  | replaceKey actor newKey =>
-    obtain ⟨_, h2⟩ := h
-    show Action.decode (Action.encode (.replaceKey actor newKey) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 4 ++ Encodable.encode (T := Nat) actor.toNat ++
-        Encodable.encode (T := ByteArray) newKey ++ rest =
-      Encodable.encode (T := Nat) 4 ++ (Encodable.encode (T := Nat) actor.toNat ++
-        (Encodable.encode (T := ByteArray) newKey ++ rest))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 4 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip actor _]
-    dsimp only
-    rw [byteArray_roundtrip newKey rest h2]
-  | deposit r recipient amount d =>
-    obtain ⟨_, _, h3, h4⟩ := h
-    show Action.decode (Action.encode (.deposit r recipient amount d) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 13 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) recipient.toNat ++
-        encodeAmount amount ++
-        Encodable.encode (T := Nat) d ++ rest =
-      Encodable.encode (T := Nat) 13 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) recipient.toNat ++
-        (encodeAmount amount ++
-        (Encodable.encode (T := Nat) d ++ rest))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 13 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip recipient _]
-    dsimp only
-    rw [readAmountField_roundtrip amount _ h3]
-    dsimp only
-    rw [readNatField_roundtrip d rest h4]
-  | withdraw r sender amount rcp maxFee =>
-    obtain ⟨_, _, h3, h4⟩ := h
-    show Action.decode (Action.encode (.withdraw r sender amount rcp maxFee) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 14 ++ Encodable.encode (T := Nat) r.toNat ++
-        Encodable.encode (T := Nat) sender.toNat ++
-        encodeAmount amount ++
-        Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++
-        encodeAmount maxFee ++ rest =
-      Encodable.encode (T := Nat) 14 ++ (Encodable.encode (T := Nat) r.toNat ++
-        (Encodable.encode (T := Nat) sender.toNat ++
-        (encodeAmount amount ++
-        (Encodable.encode (T := ByteArray) (Bridge.EthAddress.toBytes rcp) ++
-        (encodeAmount maxFee ++ rest)))))
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 14 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip r _]
-    dsimp only
-    rw [readUInt64Field_roundtrip sender _]
-    dsimp only
-    rw [readAmountField_roundtrip amount _ h3]
-    dsimp only
-    -- 20-byte ByteArray round-trip: size = 20 < 2^64.
-    have hsize : (Bridge.EthAddress.toBytes rcp).size < 256 ^ 8 := by
-      rw [Bridge.EthAddress.toBytes_size]
-      decide
-    rw [byteArray_roundtrip (Bridge.EthAddress.toBytes rcp) _ hsize]
-    dsimp only
-    -- EthAddress round-trip: ofBytes ∘ toBytes = some.
-    rw [Bridge.EthAddress.ofBytes_toBytes rcp]
-    dsimp only
-    rw [readAmountField_roundtrip maxFee rest h4]
-  | declareLocalPolicy p =>
-    -- h : LocalPolicy.fieldsBounded p
-    show Action.decode (Action.encode (.declareLocalPolicy p) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    rw [show
-      Encodable.encode (T := Nat) 15 ++ Encodable.encode (T := LocalPolicy) p ++ rest =
-      Encodable.encode (T := Nat) 15 ++ (Encodable.encode (T := LocalPolicy) p ++ rest)
-        from by simp [List.append_assoc]]
-    rw [nat_roundtrip 15 _ (by decide)]
-    simp only []
-    rw [show Encodable.decode (T := LocalPolicy)
-              (Encodable.encode (T := LocalPolicy) p ++ rest) = .ok (p, rest)
-        from localPolicy_roundtrip p rest h]
-  | revokeLocalPolicy =>
-    show Action.decode (Action.encode .revokeLocalPolicy ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    simp only [nat_roundtrip 16 _ (by decide)]
-  | depositWithFee recipient userAmount poolAmount depositId seedAmount =>
-    obtain ⟨_, h23, h4, h5⟩ := h
-    have h2 := Nat.lt_of_le_of_lt (Nat.le_add_right userAmount poolAmount) h23
-    have h3 := Nat.lt_of_le_of_lt (Nat.le_add_left poolAmount userAmount) h23
-    show Action.decode (Action.encode
-            (.depositWithFee recipient userAmount poolAmount depositId seedAmount) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    simp only [List.append_assoc]
-    rw [nat_roundtrip 19 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip recipient _]
-    dsimp only
-    rw [readAmountField_roundtrip userAmount _ h2]
-    dsimp only
-    rw [readAmountField_roundtrip poolAmount _ h3]
-    dsimp only
-    rw [readNatField_roundtrip depositId _ h4]
-    dsimp only
-    rw [readAmountField_roundtrip seedAmount rest h5]
-  | sellBudget units =>
-    show Action.decode (Action.encode (.sellBudget units) ++ rest) = .ok (_, rest)
-    unfold Action.encode Action.decode
-    simp only [List.append_assoc]
-    rw [nat_roundtrip 32 _ (by decide)]
-    simp only []
-    rw [readNatField_roundtrip units rest h]
-  | topUpActionBudget recipient units =>
-    obtain ⟨_, h2⟩ := h
-    show Action.decode (Action.encode (.topUpActionBudget recipient units) ++ rest)
-        = .ok (_, rest)
-    unfold Action.encode Action.decode
-    simp only [List.append_assoc]
-    rw [nat_roundtrip 20 _ (by decide)]
-    simp only []
-    rw [readUInt64Field_roundtrip recipient _]
-    dsimp only
-    rw [readNatField_roundtrip units rest h2]
-  | room a =>
-    show Action.decode (Action.encode (.room a) ++ rest) = .ok (_, rest)
-    have h_fields : Codec.roomAction.decodeFields a.tag _ = _ := Codec.roomAction.roundtrip a rest h
-    unfold Action.encode Action.decode
-    rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
-    cases a <;> simp only [Governance.RoomAction.tag] at h_fields ⊢ <;>
-      rw [ite_eq_right (by decide), ite_eq_right (by decide), h_fields]
-  | swap a =>
-    show Action.decode (Action.encode (.swap a) ++ rest) = .ok (_, rest)
-    have h_fields : Codec.swapAction.decodeFields a.tag _ = _ := Codec.swapAction.roundtrip a rest h
-    unfold Action.encode Action.decode
-    rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
-    cases a <;> simp only [Swaps.SwapAction.tag] at h_fields ⊢ <;>
-      rw [ite_eq_right (by decide), ite_eq_left (by decide), h_fields]
-  | deal a =>
-    show Action.decode (Action.encode (.deal a) ++ rest) = .ok (_, rest)
-    have h_fields : Codec.dealAction.decodeFields a.tag _ = _ := Codec.dealAction.roundtrip a rest h
-    unfold Action.encode Action.decode
-    rw [List.append_assoc, nat_roundtrip a.tag _ (by cases a <;> exact of_decide_eq_true rfl)]
-    cases a <;> simp only [Deals.DealAction.tag] at h_fields ⊢ <;>
-      rw [ite_eq_left (by decide), h_fields]
+    Encodable.decode (T := Action) (Encodable.encode a ++ rest) = .ok (a, rest) :=
+  actionKinds.long.roundtrip a rest ((Action.fits_iff a).mpr h)
 
 /-- Empty-suffix round-trip for `Action`. -/
 theorem action_roundtrip_empty (a : Action) (h : Action.fieldsBounded a) :
@@ -595,48 +349,12 @@ theorem action_encode_injective (a₁ a₂ : Action)
            = Except.ok (a₂, []) := r₁.symm.trans r₂
   exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
 
-/-! ## LP.4 Action.tag agreement with the encoder
-
-The `Action.tag` projection (defined in
-`Authority/LocalPolicySemantics.lean`) and the leading byte of
-`Action.encode` are constructed to agree on every constructor.
-The theorem below discharges the agreement mechanically: every
-constructor's `Action.tag` value matches its CBE encoder's
-leading uint, so a `denyTags`-clause's tag check (over
-`Action.tag`) and the on-wire CBE tag byte (over `Action.encode`)
-share the same vocabulary.
-
-This theorem is stated *here* rather than in the LocalPolicy
-modules because both `Action.tag` and `Action.encode` must exist
-together for the agreement to be expressible; LP.4 is the first
-work unit where both cover the full constructor list. -/
-
-/-- LP.4: `Action.tag` agrees with the leading uint of
-    `Action.encode`.  For every action `a`, the encoded byte
-    sequence begins with `Encodable.encode (T := Nat) (Action.tag
-    a)`.  Proven by `cases a` plus per-branch `rfl`. -/
+/-- An action's bytes begin with its kind, so a policy that denies kinds
+    (`denyTags`) and the bytes speak of the same ones. -/
 theorem Action.tag_matches_encode_tag (a : Action) :
     ∃ tail : Stream,
-      Encodable.encode (T := Action) a =
-      Encodable.encode (T := Nat) (Action.tag a) ++ tail := by
-  cases a with
-  | transfer r s r' am            => exact ⟨_, rfl⟩
-  | replaceKey actor newKey       => exact ⟨_, rfl⟩
-  | deposit r recipient amount d  => exact ⟨_, rfl⟩
-  | withdraw r sender amount rcp maxFee => exact ⟨_, rfl⟩
-  | declareLocalPolicy p          => exact ⟨_, rfl⟩
-  | revokeLocalPolicy             =>
-    refine ⟨[], ?_⟩
-    show Action.encode .revokeLocalPolicy =
-         Encodable.encode (T := Nat) (Action.tag .revokeLocalPolicy) ++ []
-    rw [List.append_nil]
-    rfl
-  | depositWithFee _ _ _ _ _  => exact ⟨_, rfl⟩
-  | topUpActionBudget _ _     => exact ⟨_, rfl⟩
-  | room _                        => exact ⟨_, rfl⟩
-  | sellBudget _                  => exact ⟨_, rfl⟩
-  | swap _                        => exact ⟨_, rfl⟩
-  | deal _                        => exact ⟨_, rfl⟩
+      Encodable.encode (T := Action) a = Encodable.encode (T := Nat) (Action.tag a) ++ tail :=
+  ⟨_, rfl⟩
 
 /-! ## Spot-check `example`s (compile-time-only test vectors) -/
 
