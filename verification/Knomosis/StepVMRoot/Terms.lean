@@ -21,6 +21,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 open LegalKernel LegalKernel.Encoding LegalKernel.Deals
 
+variable {e0 e1 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256}
 
 /-- The end of bytes that stand in the call data stands there too. -/
@@ -168,7 +170,7 @@ theorem payout_enter {d ret : U256} {xs : List UInt8} {r acc amt : Nat} (h : Byt
     (h0 : Has xs 27 (Encodable.encode (T := Nat) r)) (b0 : r < 2 ^ 64)
     (h1 : Has xs 36 (Encodable.encode (T := Nat) acc)) (b1 : acc < 2 ^ 64)
     (h2 : Has xs 45 (encodeAmount amt)) (b2 : amt < 2 ^ 256) :
-    Enter prog ctx 222 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 222 ⟨e0 :: e1 :: d :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨amt.toU256 :: acc.toU256 :: r.toU256 :: s, m⟩) := by
   obtain ⟨g1, g2, g3⟩ := gather_uint h h0 b0
   obtain ⟨r1, r2, r3, r4, r5⟩ := h.fitsAt g3
@@ -185,7 +187,7 @@ theorem dealPayment_enter {d ret : U256} {xs : List UInt8} {res amount minPay : 
     (h1 : Has xs 68 (Encodable.encode (T := Nat) res)) (b1 : res < 2 ^ 64)
     (h2 : Has xs 113 (encodeAmount amount)) (b2 : amount < Swaps.sizeLimit)
     (h3 : Has xs 188 (encodeAmount minPay)) (b3 : minPay < Swaps.sizeLimit) :
-    Enter prog ctx 222 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 222 ⟨e0 :: e1 :: d :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(amount + 3 * max minPay (amount / 30)).toU256 :: Nat.toU256 2 :: res.toU256 :: s, m⟩) := by
   have hs := h.short
   have hh := h.high

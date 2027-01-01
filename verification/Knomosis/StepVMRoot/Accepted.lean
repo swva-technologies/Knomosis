@@ -141,7 +141,7 @@ theorem balance_is (O : Opening ctx o n tag (bundleValueAt b)) {j v : Nat} (hj :
         intro e
         have e := congrArg U256.toNat e
         rw [toNat_word (by omega)] at e
-        cases t <;> simp [CellTag.kindIndex, RecordKey.kind] at e ht
+        cases t <;> simp [CellTag.kindIndex, LegalKernel.Authority.RecordKey.kind, LegalKernel.Authority.LawKey.kind] at e ht
         all_goals exact absurd e (by decide +kernel)
       have : (match (tailCells st.action st.signer id)[j]? with
           | some (.balance r u) => bundleBalanceReader b r u = some v

@@ -140,7 +140,7 @@ theorem pass_place {i a : Nat} (hf : f + 384 < 2 ^ 64) (hi : i < 4) (ha : a < i)
     (hQ : ∀ M, Paying m M f (fun j => if j < i then firstPlace acc j else if j = i then a + 1 else 0) l →
       Enter prog ctx 211 ⟨g.toU256 :: n.toU256 :: C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 ::
         (f + 128).toU256 :: s, M⟩ Q) :
-    Enter prog ctx 191 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 13009 :: Nat.toU256 13015 :: g.toU256 :: n.toU256 ::
+    Enter prog ctx 191 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 11020 :: Nat.toU256 11026 :: g.toU256 :: n.toU256 ::
       C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 :: (f + 128).toU256 :: s, M⟩ (Then prog ctx t_2b0c_c211 Q) := by
   have at_find {q : St} : Ends prog ctx t_2abb_c211 q Q ↔ Enter prog ctx 211 q Q :=
     (Enter.of (show prog[211]? = some t_2abb_c211 from rfl)).symm
@@ -167,7 +167,7 @@ theorem credit_place {i a : Nat} (hl : 128 ≤ f) (hf : f + 384 < 2 ^ 64) (hi : 
       Enter prog ctx 212 ⟨C.toU256 :: f.toU256 :: (i + 1).toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 ::
         n.toU256 :: ret :: s, M⟩ Q) (he : acc i = acc a) (hj : ∀ j < a, acc j ≠ acc i)
     (h : Paying m M f (fun j => if j < i then firstPlace acc j else if j = i then a else 0) l) :
-    Enter prog ctx 191 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 13050 :: Nat.toU256 13057 :: i.toU256 :: f.toU256 ::
+    Enter prog ctx 191 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 11061 :: Nat.toU256 11068 :: i.toU256 :: f.toU256 ::
       C.toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 :: n.toU256 :: ret :: s, M⟩ (Then prog ctx t_2b35_c211 Q) := by
   obtain rfl := firstPlace_eq he.symm hj
   have hp : (fun j => if j < i then firstPlace acc j else if j = i then firstPlace acc i else 0) =

@@ -19,6 +19,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.FaultProof LegalKernel.Encoding
   LegalKernel.FaultProof.StepVMCoherence
 
+variable {e5 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' M : Memory} {s : List U256}
 
 /-- Leave out the later writes that did not touch a string. -/
@@ -444,7 +446,7 @@ theorem join_enter6 {l f t1 t2 t3 t4 t5 t6 : Nat} {x1 x2 x3 x4 x5 x6 : Bytes} (h
     (h : ∀ M' f', Grown m M' f f' → f' ≤ f + l + 64 → Held M' f' f (x1 ++ x2 ++ x3 ++ x4 ++ x5 ++ x6) →
       Q (.returned ⟨f.toU256 :: s, M'⟩)) :
     Ends prog ctx t_2f26_c160 ⟨t6.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: t3.toU256 :: Nat.toU256 32 :: t4.toU256 ::
-      Nat.toU256 32 :: t5.toU256 :: Nat.toU256 32 :: t2.toU256 :: Nat.toU256 32 :: t1.toU256 :: Nat.toU256 9370 ::
+      Nat.toU256 32 :: t5.toU256 :: Nat.toU256 32 :: t2.toU256 :: Nat.toU256 32 :: t1.toU256 :: Nat.toU256 6918 ::
       Nat.toU256 32 :: ret :: s, m⟩ Q := by
   have a1 := h1.high
   have a2 := h2.high
@@ -753,7 +755,7 @@ theorem derive_budget {l f p r fits applies f0 recipient units sum po py tg len 
   have G5 : Grown m m4 f f2 := ((g0.trans hf g1).trans hf (g2.trans g1.free g3)).trans hf (g4.trans g3.free (Grown.refl g4.free))
   rw [then_returned]
   have last {M : Memory} (g : Grown m4 M f2 f2) : Enter prog ctx 216
-      ⟨(movedBudget c t tg recipient units signer sum po py).toU256 :: Nat.toU256 9370 :: ret :: s, M⟩
+      ⟨(movedBudget c t tg recipient units signer sum po py).toU256 :: Nat.toU256 6918 :: ret :: s, M⟩
       (Then prog ctx t_1b06_c160 Q) := by
     refine uint_enter g.free (by omega) (fun hc => absurd hc (by rw [toNat_word (by omega)]; omega))
       fun m5 _ g5 h5 => ?_
@@ -812,7 +814,7 @@ theorem balance_round {M : Memory} {f b p qc j v : Nat} {cells : List Raw} {x y 
   have grow : Grown M (M.extend qc 32) f f := hf.extend
   -- Another cell: the next one.
   have other (hne : (k1, x1, y1) ≠ (Nat.toU256 0, x, y)) {M' : Memory} (g : Grown M M' f f) : Enter prog ctx 159
-      ⟨j.toU256 :: Nat.toU256 14698 :: i.toU256 :: o :: n.toU256 :: Nat.toU256 0 :: p.toU256 :: qc.toU256 :: ret :: s, M'⟩
+      ⟨j.toU256 :: Nat.toU256 12669 :: i.toU256 :: o :: n.toU256 :: e5 :: p.toU256 :: Nat.toU256 0 :: s, M'⟩
       (Then prog ctx t_317d_c73 Q) := by
     rw [next_enter (by omega)]
     obtain ⟨K, hK⟩ : ∃ K : St → Prop, ∀ q, Enter prog ctx 217 q Q ↔ K q := ⟨_, fun _ => Iff.rfl⟩

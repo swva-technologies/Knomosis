@@ -20,6 +20,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence LegalKernel.Encoding
 
+variable {e0 e1 e2 e3 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {f p q b : Nat}
   {recipient units signer charge poster pay : Nat}
 
@@ -262,7 +264,7 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
       Planned m M' f p f'' r bal 1
         (if (A ∧ B) ∧ charge ≤ c + (if recipient = signer then units else 0) then 1 else 0)
         recipient units signer charge poster pay rs len n.toU256 oo → Q (.returned ⟨p.toU256 :: s, M'⟩)) :
-    Enter prog ctx 43 ⟨yes B :: a :: ret :: p.toU256 :: s, M⟩ Q := by
+    Enter prog ctx 43 ⟨e0 :: e1 :: e2 :: yes B :: a :: ret :: p.toU256 :: s, M⟩ Q := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
@@ -306,7 +308,7 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
   have at_61 {q' : St} : Ends prog ctx t_2260_c44 q' Q ↔ Enter prog ctx 44 q' Q :=
     (Enter.of (show prog[44]? = some t_2260_c44 from rfl)).symm
   have last {C : Prop} [Decidable C] (j : U256) (hC : C ↔ A ∧ B) :
-      Enter prog ctx 44 ⟨j :: a :: yes C :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
+      Enter prog ctx 44 ⟨e0 :: a :: e2 :: e3 :: yes C :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
     by_cases hAB : C
     · have := pays (hC.1 hAB) (yes C)
       revert this

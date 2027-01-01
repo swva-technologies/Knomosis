@@ -18,6 +18,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence
 
+variable {e3 e4 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {f : Nat} {d : U256}
   {xs : List UInt8}
 
@@ -83,7 +85,7 @@ variable {o n : U256} {ret : U256}
 
 /-- A new key: empty, or a compressed one behind its head. -/
 theorem fits_key (hl : xs.length < 2 ^ 32) :
-    Enter prog ctx 233 ⟨Nat.toU256 4 :: d :: xs.length.toU256 :: o :: n :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 233 ⟨Nat.toU256 4 :: d :: xs.length.toU256 :: e3 :: e4 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨yes (xs.length = 41 ∨ xs.length = 8) :: s, m⟩) := by
   have hl : xs.length < 2 ^ 256 := by omega
   steps_lit [code 233, yes_eq hl (show 41 < 2 ^ 256 by omega), yes_eq hl (show 8 < 2 ^ 256 by omega),
@@ -94,7 +96,7 @@ theorem fits_key (hl : xs.length < 2 ^ 32) :
 
 /-- A policy no longer than allowed. -/
 theorem fits_policy (hl : xs.length < 2 ^ 32) :
-    Enter prog ctx 233 ⟨Nat.toU256 15 :: d :: xs.length.toU256 :: o :: n :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 233 ⟨Nat.toU256 15 :: d :: xs.length.toU256 :: e3 :: e4 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨yes (xs.length ≤ 1024) :: s, m⟩) := by
   have hl : xs.length < 2 ^ 256 := by omega
   steps_lit [code 233, yes_lt (show 1024 < 2 ^ 256 by omega) hl, yes_not, Nat.not_lt]
@@ -103,7 +105,7 @@ theorem fits_policy (hl : xs.length < 2 ^ 32) :
 theorem fits_deposit {amt pool : Nat} (h : BytesIn ctx d xs)
     (h1 : Has xs 8 (uint256BE amt).data.toList) (b1 : amt < 2 ^ 256)
     (h2 : Has xs 40 (uint256BE pool).data.toList) (b2 : pool < 2 ^ 256) :
-    Enter prog ctx 233 ⟨Nat.toU256 19 :: d :: xs.length.toU256 :: o :: n :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 233 ⟨Nat.toU256 19 :: d :: xs.length.toU256 :: e3 :: e4 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨yes (amt + pool < 2 ^ 256) :: s, m⟩) := by
   have e : (amt.toU256 + pool.toU256).ltCheck amt.toU256 = yes (¬ amt + pool < 2 ^ 256) := by
     simp only [yes, U256.ltCheck, U256.lt_iff_toNat_lt_toNat, U256.toNat_add, toNat_word b1,
@@ -115,7 +117,7 @@ theorem fits_deposit {amt pool : Nat} (h : BytesIn ctx d xs)
 
 /-- An action whose writes always fit. -/
 theorem fits_plain {k : Nat} (hk : k < 256) (h4 : k ≠ 4) (h14 : k ≠ 14) (h15 : k ≠ 15) (h19 : k ≠ 19) :
-    Enter prog ctx 233 ⟨k.toU256 :: d :: xs.length.toU256 :: o :: n :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 233 ⟨k.toU256 :: d :: xs.length.toU256 :: e3 :: e4 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 1 :: s, m⟩) := by
   have e {j : Nat} (hj : j < 256) (h : k ≠ j) : k.toU256.eqCheck j.toU256 = Nat.toU256 0 := by
     rw [yes_eq (by omega) (by omega), yes, ite_eq_right h]
@@ -135,7 +137,7 @@ theorem fits_withdraw {c p : Nat} (hc : c < 2 ^ 63) (hf : Free m p)
       ∀ m' p' v, Grown m m' p p' → p' ≤ p + 2 ^ 32 + 64 → v < 2 ^ 64 →
       decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some v →
       Q (.returned ⟨yes (v < 2 ^ 64 - 1) :: s, m'⟩)) :
-    Enter prog ctx 233 ⟨Nat.toU256 14 :: d :: xs.length.toU256 :: o :: c.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 233 ⟨Nat.toU256 14 :: d :: xs.length.toU256 :: e3 :: e4 :: ret :: s, m⟩ Q := by
   have e {v : Nat} (hv : v < 2 ^ 256) : v.toU256.ltCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) =
       yes (v < 2 ^ 64 - 1) := by
     simp only [yes, U256.ltCheck, U256.lt_iff_toNat_lt_toNat, toNat_word hv,

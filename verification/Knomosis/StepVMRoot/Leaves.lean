@@ -84,7 +84,7 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
     room_enter (ctx := ctx) (m := M) (n := 32) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   have hempty (hz : ∀ m' f' p, Grown m m' f f' → f' ≤ f + 96 →
       Held m' f' p [] → Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-      Enter prog ctx reserveFn ⟨m.wordAt 64 :: Nat.toU256 32 :: Nat.toU256 14248 ::
+      Enter prog ctx reserveFn ⟨m.wordAt 64 :: Nat.toU256 32 :: Nat.toU256 12232 ::
         m.wordAt 64 :: ret :: s, m.extend 64 32⟩ (Then prog ctx t_2fc8_c117 Q) := by
     steps [hf.ptr, hroom, toNat_word (show f < 2 ^ 256 by omega)]
     refine hz _ (f + 32) _ (hf.grow (by omega) (by omega) (by read_word) ?_) (by omega)
@@ -102,11 +102,11 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
       (by decide +kernel) (fun i hi => ?_) (by omega) (by omega)
       fun m' h1 h2 => h m' _ _ h1 (by omega) h2
     rw [reverse_getD _ hi, natToBytesLE_getD _ _ _ hi, toNat_word (by omega)]
-  case nonce | bridgeNextWdId | budget =>
+  case nonce | bridgeNextDeposit | bridgeNextWdId | budget =>
     have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
       room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
     simp only [CellTag.kindIndex]
-    steps_lit [code absentFn, code 113, code 114]
+    steps_lit [code absentFn, code 112, code 113, code 114]
     refine head_enter (fun h => absurd h (by decide +kernel)) fun hx => ?_
     steps [hf.ptr, hroom, Nat.toU256_add_toU256, toNat_word (show f < 2 ^ 256 by omega),
       toNat_word (show f + 32 < 2 ^ 256 by omega), toNat_word (show f + 33 < 2 ^ 256 by omega),
@@ -116,8 +116,8 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
       fun m' h1 h2 => h m' _ _ h1 (by omega) h2
     rw [headWord_getD _ hi, natToBytesLE_getD _ _ _ hi, toNat_word (by omega)]
   all_goals
-    simp only [CellTag.kindIndex, RecordKey.kind]
-    steps_lit [code absentFn, code 113, code 114, code 116, code 117]
+    simp only [CellTag.kindIndex, LegalKernel.Authority.RecordKey.kind, LegalKernel.Authority.LawKey.kind]
+    steps_lit [code absentFn, code 112, code 113, code 114, code 115, code 116, code 117]
     exact hempty h
 
 /-! ### Leaves -/
@@ -171,7 +171,9 @@ theorem leaf_enter {f p : Nat} {v : List UInt8} (t : CellTag) {key ret : U256} (
     hv3.str.read, keccak_scratch]
   by_cases he : keccakBytes v = keccakBytes (canonicalAbsentValue t).data.toList
   · have hw : leafWord t key v = 0 := ite_eq_left he
-    rw [ite_eq_right (by rw [he]; simp), word_zero, ← hw]
+    rw [ite_eq_right (by rw [he]; simp)]
+    steps [code 62, word_zero]
+    rw [← hw]
     exact h _ f3 (e3.trans hf ((h3.free.extend).trans h3.free (Free.extend h3.free.extend.free))) hle
   · have hw : leafWord t key v = leaf key (keccakBytes v) := ite_eq_right he
     rw [ite_eq_left (fun h => he h.symm)]

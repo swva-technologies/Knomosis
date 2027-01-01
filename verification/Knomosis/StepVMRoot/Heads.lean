@@ -182,10 +182,9 @@ theorem InData.item {pf a : U256} {k i : Nat} (h : InData ctx pf a k) (hk : k â‰
   omega
 
 /-- **What the walk reads** is the proof there. -/
-noncomputable def readsAt {pf : U256} (hpf : Nat.toU256 4 + wordOf ctx 132 = pf)
+noncomputable def readsAt {pf : U256}
     (hm : InData ctx pf pf 0) (hcd : ctx.calldata.length < 2 ^ 63) :
     Reads ctx pf (maskWord ctx pf) (sibling ctx pf) where
-  place := hpf
   maskAt := dataOf ctx pf pf
   sibsAt := dataOf ctx pf (sibsHead pf)
   maskLen := lenOf ctx pf pf

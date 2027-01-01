@@ -76,14 +76,14 @@ theorem at_rest {q : St} : Ends prog ctx t_0611_c5 q Q ↔ Rest₂ ctx q Q := If
 /-- **The siblings' check**, the claimed root's, and the result. -/
 theorem rest_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     {m₀ m : Memory} {g top : Nat} {r : U256 × U256}
-    {ap x : U256} {s : List U256} (hn : m₀.wordAt L.pend = L.n.toU256)
-    (hx4 : Bytes.toU256 (ctx.calldata.sliceD 4 32 0) = x)
+    {ap x off z : U256} {s : List U256} (hn : m₀.wordAt L.pend = L.n.toU256)
+    (hoff : Nat.toU256 4 + off = pf)
     (hpos : 0 < L.n) (htop : top < 2 ^ 64) (hg : g < 2 ^ 64)
     (hS : State L W m₀ m g top [(256, r)])
     (hbad : ¬ (R.sibsLen.toNat = taken W g ∧ r.1 = x) → ∀ out, Q (.reverted out))
     (hgood : R.Fits → R.sibsLen.toNat = taken W g → r.1 = x →
       Q (.finished (r.2.toBytes ++ ap.toBytes))) :
-    Rest₂ ctx ⟨L.cur.toU256 :: ap :: L.pend.toU256 :: s, m⟩ Q := by
+    Rest₂ ctx ⟨off :: pf :: L.cur.toU256 :: ap :: x :: L.pend.toU256 :: z :: s, m⟩ Q := by
   have := L.pend_ge; have := L.apart; have := L.cur_le; have := L.pend_le; have := L.cur_ge
   have := L.small; have ht := taken_le (W := W) g
   obtain ⟨⟨q, q1, q2, q3, q4⟩, -, -⟩ := hS.pending
@@ -92,9 +92,9 @@ theorem rest_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
   unfold Rest₂
   by_cases hfit : R.Fits
   case neg =>
-    steps [R.place, R.sibsPlace]
+    steps [sibs_place hoff]
     exact R.unfit hfit fun out => hunfit hfit out
-  steps [R.place, R.sibsPlace, R.sibs hfit, toNat_word (show L.cur + 32 < 2 ^ 256 by omega), hS.sibling,
+  steps [sibs_place hoff, R.sibs hfit, toNat_word (show L.cur + 32 < 2 ^ 256 by omega), hS.sibling,
     Nat.toU256_add_toU256]
   have hsib : R.sibsLen - Nat.toU256 (taken W g) = 0 ↔ R.sibsLen.toNat = taken W g := by
     rw [show R.sibsLen = R.sibsLen.toNat.toU256 from eq_word rfl,
@@ -107,7 +107,7 @@ theorem rest_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     have hx : r.1 - x = 0 ↔ r.1 = x := sub_eq_zero_iff
     steps [wordAt_extend, hlen, ft, toNat_word (show L.pend + 32 < 2 ^ 256 by omega), q3,
       Nat.toU256_add_toU256, toNat_word (show q + 32 < 2 ^ 256 by omega),
-      toNat_word (show q + 64 < 2 ^ 256 by omega), q4.2.1, q4.2.2, hx4]
+      toNat_word (show q + 64 < 2 ^ 256 by omega), q4.2.1, q4.2.2]
     by_cases h2 : r.1 = x
     · rw [ite_eq_left (hx.2 h2), hS.top_eq, Nat.toU256_add_toU256, toNat_word (by omega),
         toNat_word (by omega), show (64 : Nat) = 32 + 32 from rfl, Memory.read_append,
@@ -124,19 +124,19 @@ theorem rest_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
 the claimed one; otherwise the root after is returned. -/
 theorem finish_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     {m₀ m : Memory} {g top i : Nat} {r : U256 × U256}
-    {c n ap x : U256} {s : List U256} {z : U256} (hn : m₀.wordAt L.pend = L.n.toU256)
-    (hx4 : Bytes.toU256 (ctx.calldata.sliceD 4 32 0) = x)
+    {c n ap x off z y : U256} {s : List U256} (hn : m₀.wordAt L.pend = L.n.toU256)
+    (hoff : Nat.toU256 4 + off = pf)
     (hpos : 0 < L.n) (htop : top < 2 ^ 64) (hg : g < 2 ^ 64)
     (hS : State L W m₀ m g top [(256, r)])
     (hbad : ¬ (UsedUp ctx R g ∧ r.1 = x) → ∀ out, Q (.reverted out))
     (hgood : R.Fits → UsedUp ctx R g → r.1 = x → Q (.finished (r.2.toBytes ++ ap.toBytes))) :
-    Finish ctx ⟨(1 : Nat).toU256 :: n :: c :: i.toU256 :: L.cur.toU256 :: ap ::
+    Finish ctx ⟨(1 : Nat).toU256 :: n :: c :: i.toU256 :: y :: off :: pf :: L.cur.toU256 :: ap :: x ::
       L.pend.toU256 :: z :: s, m⟩ Q := by
   have := L.pend_ge; have := L.apart; have := L.cur_le; have := L.pend_le; have := L.cur_ge
   have := L.small; have ht := taken_le (W := W) g
   unfold Finish
   steps [toNat_word (show L.cur < 2 ^ 256 by omega), hS.gap, Nat.toU256_add_toU256, Nat.add_comm 7 g,
-    R.place', R.mask, ↓at_rest]
+    R.mask, ↓at_rest]
   rw [word_shr (by omega), show (g + 7) >>> 3 = (g + 7) / 8 from Nat.shiftRight_eq_div_pow ..,
     show Nat.toU256 7 = Nat.toU256 (2 ^ 3 - 1) from rfl, word_and_mask (by omega) (by omega),
     show 2 ^ 3 = 8 from rfl]
@@ -148,7 +148,7 @@ theorem finish_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
     have hS2 := (hS.extend (a := L.cur) (n := 32)).extend (a := L.cur) (n := 32)
     by_cases h0 : g % 8 = 0
     · rw [h0, ite_eq_left (by decide +kernel), ite_eq_left (by decide +kernel)]
-      exact rest_enter R hunfit hn hx4 hpos htop hg hS2 (fun h => hbad fun h' => h ⟨h'.1.2.2, h'.2⟩)
+      exact rest_enter R hunfit hn hoff hpos htop hg hS2 (fun h => hbad fun h' => h ⟨h'.1.2.2, h'.2⟩)
         fun hf h => hgood hf ⟨h1, fun h' => absurd h0 h', h⟩
     · have hne : ¬ Nat.toU256 (g % 8) = 0 := fun h => by
         have := congrArg U256.toNat h
@@ -185,7 +185,7 @@ theorem finish_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
         exact ⟨fun h => ⟨h.2.1 h0, h.2.2⟩, fun h => ⟨rfl, fun _ => h.1, h.2⟩⟩
       by_cases h2 : (ctx.calldata.getD (a + k) 0).toNat >>> (g % 8) = 0
       · rw [ite_eq_left (not_not.2 (hbyte.2 h2))]
-        exact rest_enter R hunfit hn hx4 hpos htop hg hS2
+        exact rest_enter R hunfit hn hoff hpos htop hg hS2
           (fun h => hbad fun h' => h ⟨(hused.1 h'.1).2, h'.2⟩)
           fun hf h => hgood hf (hused.2 ⟨h2, h⟩)
       · rw [ite_eq_right (fun h => h2 (hbyte.1 (not_not.1 h)))]

@@ -20,6 +20,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.Encoding
 open LegalKernel.FaultProof
 
+variable {e1 e2 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {a : U256}
 
 /-! ### The opened cells -/
@@ -128,7 +130,7 @@ theorem find_loop {n : Nat} {k x y ret : U256} (hn : n < 2 ^ 64) (hk : k.toNat <
     (h0 : (∀ i < n, ¬ Is ctx a k x y i) → Q (.returned ⟨(~~~ Nat.toU256 0) :: s, m⟩)) :
     ∀ (d i : Nat), i + d = n → (∀ j < i, ¬ Is ctx a k x y j) →
     Enter prog ctx findLoop
-      ⟨i.toU256 :: k :: y :: x :: a :: n.toU256 :: ret :: s, m⟩ Q := by
+      ⟨i.toU256 :: e1 :: y :: x :: a :: n.toU256 :: ret :: s, m⟩ Q := by
   intro d
   induction d with
   | zero =>
@@ -179,7 +181,7 @@ theorem find_enter {n : Nat} {k x y ret : U256} (hn : n < 2 ^ 64) (hk : k.toNat 
     (h1 : ∀ i < n, Is ctx a k x y i → (∀ j < i, ¬ Is ctx a k x y j) →
       Q (.returned ⟨i.toU256 :: s, m⟩))
     (h0 : (∀ i < n, ¬ Is ctx a k x y i) → Q (.returned ⟨(~~~ Nat.toU256 0) :: s, m⟩)) :
-    Enter prog ctx findFn ⟨a :: n.toU256 :: k :: x :: y :: ret :: s, m⟩ Q := by
+    Enter prog ctx findFn ⟨a :: n.toU256 :: e2 :: x :: y :: ret :: s, m⟩ Q := by
   have at_loop {q : St} : Ends prog ctx t_267d_c141 q Q ↔ Enter prog ctx findLoop q Q :=
     (Enter.of (show prog[findLoop]? = some t_267d_c141 from rfl)).symm
   steps [code findFn, ↓at_loop]

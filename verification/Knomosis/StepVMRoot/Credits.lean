@@ -61,14 +61,14 @@ theorem credit_fits {a u : Nat} (hf : Free m f) (hf' : f + 2 ^ 33 < 2 ^ 64)
     (Enter.of (show prog[64]? = some t_28be_c64 from rfl)).symm
   -- The budget is looked up and the credits are added.
   have core {M : Memory} (g : Grown m M f f) (hu0 : u ≠ 0) (hU : units < 2 ^ 64) (hP : pay < 2 ^ 64) :
-      Enter prog ctx 189 ⟨o :: n.toU256 :: a.toU256 :: Nat.toU256 6132 :: Nat.toU256 12394 ::
-        (b + 32).toU256 :: Nat.toU256 12436 :: b.toU256 :: a.toU256 :: Nat.toU256 12461 ::
+      Enter prog ctx 189 ⟨o :: n.toU256 :: a.toU256 :: Nat.toU256 2733 :: Nat.toU256 10405 ::
+        (b + 32).toU256 :: Nat.toU256 10447 :: b.toU256 :: a.toU256 :: Nat.toU256 10472 ::
           (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: ret :: s, M⟩ (Then prog ctx t_0aad_c63 Q) := by
     -- What is left once the count is known.
     have last {M' : Memory} {f' v : Nat} (g' : Grown m M' f f') (hf' : f' ≤ f + 2 ^ 32 + 64)
         (hv : v < 2 ^ 64) (hB : BudgetIs ctx o n a v) :
-        Enter prog ctx 64 ⟨(b + 32).toU256 :: v.toU256 :: Nat.toU256 12436 :: b.toU256 :: a.toU256 ::
-          Nat.toU256 12461 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: ret :: s, M'⟩ Q := by
+        Enter prog ctx 64 ⟨(b + 32).toU256 :: v.toU256 :: Nat.toU256 10447 :: b.toU256 :: a.toU256 ::
+          Nat.toU256 10472 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: ret :: s, M'⟩ Q := by
       have w {i : Nat} (hi : i + 32 ≤ 192) : M'.wordAt (b + i) = m.wordAt (b + i) :=
         g'.same.wordAt (by omega) (by omega)
       have w0 : M'.wordAt b = recipient.toU256 := (w (i := 0) (by omega)).trans hm.recipient

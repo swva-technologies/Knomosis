@@ -404,8 +404,7 @@ theorem planned_fee {acc z user pool seed : Nat} (h : BytesIn ctx d xs)
 theorem planned_two {k z : Nat} (hk : k < 256) (hn : k ≠ 19) :
     Enter prog ctx 188 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
         y.toU256 :: z.toU256 :: ret :: s, m⟩ Q ↔
-      Enter prog ctx 256 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
-        y.toU256 :: Nat.toU256 0x311e :: z.toU256 :: ret :: s,
+      Enter prog ctx 256 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 :: y.toU256 :: Nat.toU256 0x311e :: s,
         m⟩ (Then prog ctx t_2959_c188 Q) := by
   steps_lit [code 188, kind_byte hk, kind_byte' hk, kind_not hk (show 19 < 256 by omega) hn,
     ite_true]

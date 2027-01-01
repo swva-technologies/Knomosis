@@ -20,6 +20,8 @@ namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 
+variable {u v w : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {base n : Nat}
 
 /-- The head of `placeLoop`, where `sortLoop` runs into it. -/
@@ -33,8 +35,8 @@ theorem openedCount_enter {lv o i q top : Nat} {wn ap wp : U256} {s : List U256}
     (hlt : lv + 32 + 32 * o ≤ top) (h0 : 96 ≤ lv)
     (h64 : m.wordAt 64 = top.toU256) (htop : top + 96 < 2 ^ 64)
     (h : ∀ m', m'.wordAt 64 = (top + 96).toU256 → Same m m' 96 (top - 96) →
-      Enter prog ctx placeLoop ⟨i.toU256 :: lv.toU256 :: wn :: ap :: n.toU256 :: wp :: i.toU256 :: base.toU256 :: q.toU256 :: s, m'⟩ Q) :
-    Enter prog ctx sortLoop ⟨wn :: n.toU256 :: wp :: i.toU256 :: lv.toU256 :: ap :: base.toU256 :: s, m⟩ Q := by
+      Enter prog ctx placeLoop ⟨i.toU256 :: lv.toU256 :: wn :: n.toU256 :: u :: w :: ap :: v :: wp :: i.toU256 :: base.toU256 :: q.toU256 :: s, m'⟩ Q) :
+    Enter prog ctx sortLoop ⟨wn :: n.toU256 :: wp :: i.toU256 :: lv.toU256 :: u :: base.toU256 :: ap :: v :: w :: s, m⟩ Q := by
   have hlt' : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 :=
     U256.ltCheck_ne_zero_of_toNat_lt (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
   have hlo : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 o) = 0 :=
@@ -62,8 +64,9 @@ theorem witness_enter {lv o i top wat : Nat} {ap wp : U256} {s : List U256}
       Holds m' (top + 96) (pathIndex (wordOf ctx (wat + 64 * (i - o))))
         (leaf (wordOf ctx (wat + 64 * (i - o))) (wordOf ctx (wat + 64 * (i - o) + 32)))
         (leaf (wordOf ctx (wat + 64 * (i - o))) (wordOf ctx (wat + 64 * (i - o) + 32))) →
-      Enter prog ctx placeLoop ⟨i.toU256 :: lv.toU256 :: (n - o).toU256 :: ap :: n.toU256 :: wp :: i.toU256 :: base.toU256 :: (top + 96).toU256 :: s, m'⟩ Q) :
-    Enter prog ctx sortLoop ⟨(n - o).toU256 :: n.toU256 :: wp :: i.toU256 :: lv.toU256 :: ap :: base.toU256 :: s, m⟩ Q := by
+      Enter prog ctx placeLoop ⟨i.toU256 :: lv.toU256 :: (n - o).toU256 :: n.toU256 :: u :: w :: ap :: v :: wp :: i.toU256 :: base.toU256 :: (top
+        + 96).toU256 :: s, m'⟩ Q) :
+    Enter prog ctx sortLoop ⟨(n - o).toU256 :: n.toU256 :: wp :: i.toU256 :: lv.toU256 :: u :: base.toU256 :: ap :: v :: w :: s, m⟩ Q := by
   have hlt' : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 :=
     U256.ltCheck_ne_zero_of_toNat_lt (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
   have hlo : (Nat.toU256 i).ltCheck (Nat.toU256 o) = 0 :=
@@ -155,8 +158,8 @@ theorem sort_loop {lv F wat : Nat} {os : List Placed} {m₀ : Memory} {ap wp : U
     (sortCells ((toSort ctx os wat F (n - os.length)).drop i) S = none → ∀ out, Q (.reverted out)) →
     (∀ T, sortCells ((toSort ctx os wat F (n - os.length)).drop i) S = some T →
       ∀ m' top, top ≤ F + 192 * n → Sorting lv base n F os m₀ m' top T →
-      Ready ctx ⟨(n - os.length).toU256 :: n.toU256 :: wp :: n.toU256 :: lv.toU256 :: ap :: base.toU256 :: s, m'⟩ Q) →
-    Enter prog ctx sortLoop ⟨(n - os.length).toU256 :: n.toU256 :: wp :: i.toU256 :: lv.toU256 :: ap :: base.toU256 :: s, m⟩ Q := by
+      Ready ctx ⟨(n - os.length).toU256 :: n.toU256 :: wp :: n.toU256 :: lv.toU256 :: u :: base.toU256 :: ap :: v :: w :: s, m'⟩ Q) →
+    Enter prog ctx sortLoop ⟨(n - os.length).toU256 :: n.toU256 :: wp :: i.toU256 :: lv.toU256 :: u :: base.toU256 :: ap :: v :: w :: s, m⟩ Q := by
   have hlen : (toSort ctx os wat F (n - os.length)).length = n := by simp [toSort]; omega
   intro k
   induction k with
@@ -177,7 +180,8 @@ theorem sort_loop {lv F wat : Nat} {os : List Placed} {m₀ : Memory} {ap wp : U
     have step : ∀ m1, Sorting lv base n F os m₀ m1
           (F + 96 * (i + 1) + 96 * (i + 1 - os.length)) S → Kept₁ m1 base n cell →
         cell.1 + 96 ≤ F + 96 * (i + 1) + 96 * (i + 1 - os.length) →
-        Enter prog ctx placeLoop ⟨i.toU256 :: lv.toU256 :: (n - os.length).toU256 :: ap :: n.toU256 :: wp :: i.toU256 :: base.toU256 :: cell.1.toU256 :: s, m1⟩ Q := by
+        Enter prog ctx placeLoop ⟨i.toU256 :: lv.toU256 :: (n - os.length).toU256 :: n.toU256 :: u :: w :: ap :: v :: wp :: i.toU256 ::
+          base.toU256 :: cell.1.toU256 :: s, m1⟩ Q := by
       intro m1 h1 h2 h3
       have hp := place_spec cell S.reverse []
       rw [← hS, ← List.length_reverse]

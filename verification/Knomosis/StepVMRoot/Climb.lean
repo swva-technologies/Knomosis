@@ -106,9 +106,6 @@ abbrev climbLoop : Nat := 219
 
 /-- What the walk reads of its call data: the gap mask's words, and the siblings. -/
 structure Reads (ctx : Env) (pf : U256) (W sib : Nat → U256) where
-  /-- The proof's place, as the code reads it again and again: the head of the call's fifth
-  argument, after the four bytes of the selector. -/
-  place : Nat.toU256 4 + Bytes.toU256 (ctx.calldata.sliceD 132 32 0) = pf
   /-- Where the gap mask is. -/
   maskAt : U256
   /-- Where the siblings are. -/
@@ -139,17 +136,9 @@ structure Reads (ctx : Env) (pf : U256) (W sib : Nat → U256) where
 def Reads.Unfit {ctx : Env} {pf : U256} {W sib : Nat → U256} (R : Reads ctx pf W sib)
     (Q : Res → Prop) : Prop := ¬ R.Fits → ∀ out, Q (.reverted out)
 
-/-- The proof's place, with the sum the other way round. -/
-theorem Reads.place' {ctx : Env} {pf : U256} {W sib : Nat → U256} (R : Reads ctx pf W sib) :
-    Bytes.toU256 (ctx.calldata.sliceD 132 32 0) + Nat.toU256 4 = pf := by
-  rw [← R.place]
-  exact U256.toNat_inj _ _ (by rw [U256.toNat_add, U256.toNat_add, Nat.add_comm])
-
-/-- The place of the siblings' head, as the code reads it. -/
-theorem Reads.sibsPlace {ctx : Env} {pf : U256} {W sib : Nat → U256}
-    (R : Reads ctx pf W sib) :
-    Bytes.toU256 (ctx.calldata.sliceD 132 32 0) + Nat.toU256 36 = pf + Nat.toU256 32 := by
-  rw [← R.place]
+/-- The place of the siblings' head, as the code reads it: `off` is where the proof is in the call's arguments. -/
+theorem sibs_place {off pf : U256} (h : Nat.toU256 4 + off = pf) : Nat.toU256 36 + off = pf + Nat.toU256 32 := by
+  rw [← h]
   refine U256.toNat_inj _ _ ?_
   simp (disch := omega) only [U256.toNat_add, toNat_word, Nat.lowBits_eq]
   omega

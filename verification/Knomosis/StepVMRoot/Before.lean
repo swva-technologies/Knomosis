@@ -18,6 +18,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence LegalKernel.Encoding
 
+variable {e2 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {f p q : Nat}
 
 /-- The balance that a cell's value holds, where it is one. -/
@@ -121,7 +123,7 @@ theorem balance_read {o x y : U256} {n i : Nat} {M : Memory} {t : List U256} (hf
     (hz : (∀ v, ¬ HeldBalance ctx o n x y v) → ∀ z, Q (.reverted z))
     (h : ∀ m' f' v, Grown M m' f f' → f' ≤ f + 2 ^ 32 + 64 → v < 2 ^ 256 → HeldBalance ctx o n x y v →
       Enter prog ctx 201 ⟨v.toU256 :: i.toU256 :: Nat.toU256 1 :: t, m'⟩ Q) :
-    Enter prog ctx findFn ⟨o :: n.toU256 :: Nat.toU256 0 :: x :: y :: Nat.toU256 0x2a29 :: i.toU256 :: t, M⟩
+    Enter prog ctx findFn ⟨o :: n.toU256 :: e2 :: x :: y :: Nat.toU256 0x2a29 :: t, M⟩
       (Then prog ctx t_2342_c46 Q) := by
   obtain ⟨h288, hA1, hA2⟩ := hA
   refine find_enter (by omega) (by decide +kernel) (fun h z => ?_) (fun j hj his hb => ?_) (fun h => ?_)

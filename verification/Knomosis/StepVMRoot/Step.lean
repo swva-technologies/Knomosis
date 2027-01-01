@@ -20,6 +20,8 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence LegalKernel.Encoding
 
+variable {e0 e1 e2 e3 e4 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m M : Memory} {s : List U256} {f p q f' r n len : Nat}
   {recipient units signer charge poster pay : Nat} {rs : Nat → List UInt8} {o : U256}
 
@@ -152,7 +154,7 @@ def FitsAs (ctx : Env) (k : Nat) (d : U256) (len : Nat) (o : U256) (n : Nat) (W 
     f + 2 ^ 33 < 2 ^ 64 → ((¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z)) →
     (R → ∀ z, Q (.reverted z)) →
     (¬ R → ∀ m' f', Grown m m' f f' → f' ≤ f + 2 ^ 32 + 2560 → Q (.returned ⟨yes W :: s, m'⟩)) →
-    Enter prog ctx 233 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q
+    Enter prog ctx 233 ⟨k.toU256 :: d :: len.toU256 :: e3 :: e4 :: ret :: s, m⟩ Q
 
 /-- The write set's cells stand in memory at `q`, below `p`. -/
 def CellsIn (m : Memory) (p q : Nat) (cells : List Raw) : Prop :=
@@ -272,7 +274,7 @@ theorem plan_finish {j1 j2 j3 j4 a ret : U256} {k acc : Nat} {d : U256} {cells :
   -- The end, once the new balances are stored.
   have fin (M2 : Memory) (f2 : Nat) (hf2 : f2 ≤ f1 + 384)
       (P2 : Planned m M2 f p f2 r (F v).2 1 0 acc units signer charge poster pay rs len n.toU256 o) :
-      Enter prog ctx 43 ⟨yes L :: a :: ret :: p.toU256 :: s,
+      Enter prog ctx 43 ⟨e0 :: e1 :: e2 :: yes L :: a :: ret :: p.toU256 :: s,
         M2.write (p + 128) (if (F v).1 = 1 then 1 else 0 : Nat).toU256.toBytes⟩ Q :=
     finish_plan (A := (F v).1 = 1) P2.applied (by omega) hn hcd hsig b1 (b2 hE) b3 b4 hr
       (fun h3 h4 => hs hE v hare h3.1 h3.2 h4) fun M' f'' c hf'' hc P => hyes hE M' f'' v c (by omega) hare hc P
