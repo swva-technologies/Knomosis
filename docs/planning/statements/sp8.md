@@ -14,7 +14,7 @@ statement is new, eighteen change, and one goes.
 
 ## Review record
 
-`status:` is `proposed` until the owner approves an entry.
+Approved by the owner on 2027-01-01.
 
 ## What changes, in one table
 
@@ -45,7 +45,7 @@ empty one: `SeatList.ofCalls calls`, where a call has its caller and its period.
 `drawn period` holds the numbers of the seats in the draw of that period.
 
 ### `draw_has_no_empty_place`
-status: proposed · unit: SQ.9 · headline
+status: approved (2027-01-01) · unit: SQ.9 · headline
 
 In the draw of any period no seat is there twice. Every number in it is a seat
 that has not left by then. And once no call can change the period any more,
@@ -65,7 +65,7 @@ theorem draw_has_no_empty_place (calls : List (EthAddress × Nat × SeatCall)) (
 ```
 
 ### `holder_fixed`
-status: proposed · unit: SQ.9 · headline
+status: approved (2027-01-01) · unit: SQ.9 · headline
 
 Whoever makes calls once a period's randomness is known cannot hand a turn of
 that period to somebody else. Whoever had it still has it, or nobody has,
@@ -93,7 +93,7 @@ always was: `record` is the bridge's list of deposits in order, and
 `depositedOnL1 record r` is their sum in the money `r`.
 
 ### `deposit_never_reapplied`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 The deposits that a run credits are exactly the next ones, in order and without
 a gap, and the counter ends after the last of them. The old text said that none
@@ -109,7 +109,7 @@ theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
 ```
 
 ### `only_recorded_deposits_credited`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 Take any list of actions, also one written by an attacker. What the ledger
 counted as deposits are the first ones on L1, no more than there are, and each
@@ -133,7 +133,7 @@ theorem only_recorded_deposits_credited {cfg : RuntimeConfig}
 ```
 
 ### `deposit_always_applies`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 Whatever else the list holds, a deposit that the bridge took is credited when
 its slot is reached.
@@ -171,7 +171,7 @@ each kind of money of the list, withdrawn plus on the ledger is `deposited`.
 `credited log r` is the sum of the deposits in a log.
 
 ### `chain_conserves`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 If the books are right at the start, they are right after any run, with what
 the run credited added to what was deposited.
@@ -185,7 +185,7 @@ theorem chain_conserves (cfg : RuntimeConfig) (bridged : List ResourceId)
 ```
 
 ### `chain_solvent`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 No run from a start without deposits withdraws more than it credited.
 
@@ -198,7 +198,7 @@ theorem chain_solvent (cfg : RuntimeConfig) (bridged : List ResourceId)
 ```
 
 ### `chain_accounting_equation`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 What was credited is what was withdrawn plus what the bridge still holds.
 
@@ -212,7 +212,7 @@ theorem chain_accounting_equation (cfg : RuntimeConfig) (bridged : List Resource
 ```
 
 ### `Bridge.BridgeState.encode_injective`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 Two states of the bridge with the same bytes are the same: the same counters
 and the same pending withdrawals. The conditions on the old records go, and one
@@ -266,7 +266,7 @@ somebody has given notice: a stuck chain is closed after a day's notice, and
 that notice is a transaction now.
 
 ### `settled_root_true`
-status: proposed · unit: DG.10 · headline
+status: approved (2027-01-01) · unit: DG.10 · headline
 
 Every root that settles is the true one.
 
@@ -279,7 +279,7 @@ theorem settled_root_true (R : Refuter Root) (L : Ledger Root) (genesis : Root)
 ```
 
 ### `honest_bond_safe`
-status: proposed · unit: DG.10 · headline
+status: approved (2027-01-01) · unit: DG.10 · headline
 
 Whoever claims only true roots keeps the bond and the claims.
 
@@ -299,7 +299,7 @@ theorem honest_bond_safe (R : Refuter Root) (L : Ledger Root) (genesis : Root)
 ```
 
 ### `true_claim_settles`
-status: proposed · unit: DG.10 · headline
+status: approved (2027-01-01) · unit: DG.10 · headline
 
 A true claim settles once its week is over, or a false rival can be refuted in
 that very moment.
@@ -322,7 +322,7 @@ theorem true_claim_settles (R : Refuter Root) (L : Ledger Root) (genesis : Root)
 ```
 
 ### `exit_only_when_stuck`
-status: proposed · unit: DG.10 · headline
+status: approved (2027-01-01) · unit: DG.10 · headline
 
 As long as one honest claimant attends, nobody can close the chain.
 
@@ -338,7 +338,7 @@ theorem exit_only_when_stuck (R : Refuter Root) (L : Ledger Root) (genesis : Roo
 ## LI.9: the signed form
 
 ### `signingInputWith_injective`
-status: proposed · unit: LI.9 · headline
+status: approved (2027-01-01) · unit: LI.9 · headline
 
 One signed message names one action, one signer, one number, one set of limits
 and one deployment.
@@ -365,7 +365,7 @@ In these five a condition goes and nothing else changes, so each holds in
 every case it held in before.
 
 ### `verifierPostRootMulti_complete`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 L1's verifier reaches the right root from an honest proof. It no longer needs
 that the action's numbers fit their fields (`h_action`): one
@@ -382,7 +382,7 @@ theorem verifierPostRootMulti_complete (hH : Hash32 H) (es : ExtendedState) (st 
 ```
 
 ### `verifierPostRootMulti_eq_none_iff`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 L1's verifier refuses to answer only when the proof is bad. It loses the same
 condition.
@@ -397,7 +397,7 @@ theorem verifierPostRootMulti_eq_none_iff (hH : Hash32 H) (es : ExtendedState)
 ```
 
 ### `refute_complete`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 Every false root can be refuted. It loses `h_fits`, the same condition for each
 entry of the segment.
@@ -415,7 +415,7 @@ theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
 ```
 
 ### `exit_claim_sound`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 The exit pays only what the ledger owes. It loses the bound on how many
 deposits there are: the counter in the state has one of its own (`h_bounds`).
@@ -430,7 +430,7 @@ theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : A
 ```
 
 ### `exit_claim_complete`
-status: proposed · unit: RX.11a · headline
+status: approved (2027-01-01) · unit: RX.11a · headline
 
 Everything the ledger owes can be claimed at the exit. It loses the same bound.
 
