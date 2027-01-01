@@ -88,12 +88,12 @@ macro "two_zeros" h:term "," hf:term "=>" h':ident : tactic => `(tactic| (
 first place is still empty, and goes on to the budget cell. -/
 def Writes (ctx : Env) (m : Memory) (f : Nat) (d : U256) (len signer poster : Nat)
     (nextWd : U256) (k : Nat) (cs : List (Option Raw)) : Prop :=
-  ∀ {Q : Res → Prop} {y a1 a2 a3 a4 a5 a6 a7 : U256} {s : List U256},
+  ∀ {Q : Res → Prop} {y a1 a2 a3 a4 a5 a6 a7 z : U256} {s : List U256},
     (∀ m' p f', Making m f m' f' p cs → f' ≤ f + 2560 →
       Enter prog ctx 1 ⟨poster.toU256 :: y :: Nat.toU256 665 :: a1 :: a2 :: a3 :: a4 :: a5 :: a6 ::
-        a7 :: p.toU256 :: s, m'⟩ Q) →
+        a7 :: p.toU256 :: z :: s, m'⟩ Q) →
     Ends prog ctx t_0176_c283 ⟨poster.toU256 :: k.toU256 :: len.toU256 :: signer.toU256 :: y ::
-      nextWd :: a1 :: a2 :: a3 :: a4 :: a5 :: a6 :: a7 :: d :: s, m⟩ Q
+      nextWd :: a1 :: a2 :: a3 :: a4 :: a5 :: a6 :: a7 :: d :: z :: s, m⟩ Q
 
 /-- A new array of `n` places. -/
 theorem Making.new {n : Nat} (g : Grown m m' f f₀) (h : CellsAt m' f₀ f (List.replicate n none)) :
