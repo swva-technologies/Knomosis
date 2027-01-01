@@ -50,12 +50,15 @@ def itemBytes (arg : Nat → Bytes) (i : Nat) : Bytes := (List.range i).flatMap 
 def itemHeads (arg : Nat → Bytes) (n i : Nat) : Bytes :=
   (List.range i).flatMap fun j => (32 * n + (itemBytes arg j).length).toU256.toBytes
 
-/-- **The call data of the question**: `KnomosisStepLaws.run`, of an action, a position, `n` opened
-cells, and whether the budgets have room. -/
+/-- **What a contract of laws is asked with**: an action, a position, `n` opened cells, and whether
+what came before fits. -/
+def request (action : Bytes) (pos : U256) (cs : Nat → Raw × Bytes) (n : Nat) (room : Prop) [Decidable room] : Bytes :=
+  (Nat.toU256 128).toBytes ++ (pos.toBytes ++ ((128 + action.length).toU256.toBytes ++ ((yes room).toBytes ++
+    (action ++ (n.toU256.toBytes ++ (itemHeads (cellArg cs) n n ++ itemBytes (cellArg cs) n))))))
+
+/-- **The call data of the question**: `run`, which the contract of the laws and the gate both have. -/
 def question (action : Bytes) (pos : U256) (cs : Nat → Raw × Bytes) (n : Nat) (room : Prop) [Decidable room] : Bytes :=
-  [0xc4, 0xb4, 0x15, 0xe1] ++ ((Nat.toU256 128).toBytes ++ (pos.toBytes ++ ((128 + action.length).toU256.toBytes ++
-    ((yes room).toBytes ++
-      (action ++ (n.toU256.toBytes ++ (itemHeads (cellArg cs) n n ++ itemBytes (cellArg cs) n)))))))
+  [0xc4, 0xb4, 0x15, 0xe1] ++ request action pos cs n room
 
 /-! ### What stands in memory -/
 
@@ -297,52 +300,46 @@ theorem cellBytes_length (cs : Nat → Raw × Bytes) {n b : Nat} (h : ∀ j < n,
     rw [itemBytes_succ, List.length_append, cellArg_length, cellSize, Nat.succ_mul]
     omega
 
-/-- **The opened cells handed over**, from cell `i` on, and then the question. -/
-theorem question_loop {laws : U256} {n e f : Nat} {o : U256} {V : Prop} [Decidable V] (m0 : Memory) (hn : n < 2 ^ 20)
-    (he : e < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32) (h288 : 160 ≤ f) (hfe : f + 132 ≤ e)
-    (w1 : m0.wordAt 160 = Nat.toU256 128) (w2 : m0.wordAt 192 = n.toU256) (w3 : m0.wordAt 224 = f.toU256)
-    (w4 : m0.wordAt 256 = o)
+/-- **The opened cells handed over**, from cell `i` on, and then what came before. -/
+theorem request_loop {ret : U256} {n e f : Nat} {o : U256} {V : Prop} [Decidable V] (m0 : Memory) (hn : n < 2 ^ 20)
+    (he : e < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32) (hfe : f + 128 ≤ e)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
-    (h : ∀ m' M cur, Listed m0 m' (passed ctx o) e n n → cur = e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) n).length →
-      (∀ j < n, (valueAt ctx o j).length ≤ ctx.calldata.length) → Alike (m'.write (f + 100) (yes V).toBytes) M →
-      Q (.asks (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
-          (.next (.push [14, 9] (by decide)) (.branch t_2c06_c194 t_0e09_c194)))))
-        ⟨(Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws :: f.toU256 :: (cur.toU256 - f.toU256) :: f.toU256 ::
-          Nat.toU256 0 :: s, M⟩ [])) :
+    (h : ∀ m' cur, Listed m0 m' (passed ctx o) e n n → cur = e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) n).length →
+      (∀ j < n, (valueAt ctx o j).length ≤ ctx.calldata.length) →
+      Q (.returned ⟨cur.toU256 :: s, m'.write (f + 96) (yes V).toBytes⟩)) :
     ∀ (d i : Nat) (m : Memory) (cur : Nat), i + d = n → Listed m0 m (passed ctx o) e n i →
       cur = e + 32 + 32 * n + (itemBytes (cellArg (passed ctx o)) i).length →
       (∀ j < i, (valueAt ctx o j).length ≤ ctx.calldata.length) →
-      Enter prog ctx 194 ⟨i.toU256 :: (e + 32 + 32 * i).toU256 :: e.toU256 :: Nat.toU256 1 :: yes V :: laws ::
-        cur.toU256 :: (o + (32 * i).toU256) :: s, m⟩ Q := by
+      Enter prog ctx 264 ⟨e.toU256 :: (e + 32 + 32 * i).toU256 :: o :: i.toU256 :: n.toU256 ::
+        (ctx.calldata.length.toU256 - o + ~~~ Nat.toU256 126) :: cur.toU256 :: (o + (32 * i).toU256) :: f.toU256 :: ret ::
+          yes V :: s, m⟩ Q := by
   intro d
   induction d with
   | zero =>
     intro i m cur hi hm hcur hsz
-    have W2 : m.wordAt 192 = n.toU256 := (hm.same.wordAt (by omega) (by omega)).trans w2
-    have W3 : m.wordAt 224 = f.toU256 := (hm.same.wordAt (by omega) (by omega)).trans w3
     obtain rfl : i = n := by omega
     have hlt : (Nat.toU256 i).ltCheck (Nat.toU256 i) = 0 :=
       U256.ltCheck_eq_zero_of_toNat_le (Nat.le_refl _)
-    steps_mem [code 194, W2, W3, hlt, ite_true, yes_not, not_not]
-    exact h m _ cur hm hcur hsz (by alike)
+    rw [code 264]
+    steps_mem [hlt, ite_true, yes_not, not_not]
+    exact h m cur hm hcur hsz
   | succ d ih =>
     intro i m cur hi hm hcur hsz
-    have W1 : m.wordAt 160 = Nat.toU256 128 := (hm.same.wordAt (by omega) (by omega)).trans w1
-    have W2 : m.wordAt 192 = n.toU256 := (hm.same.wordAt (by omega) (by omega)).trans w2
-    have W4 : m.wordAt 256 = o := (hm.same.wordAt (by omega) (by omega)).trans w4
     have hsum := cellBytes_length (n := i) (passed ctx o) (fun j hj => (hsz j hj).trans_lt hcd) i (Nat.le_refl _)
     have hbad : ¬ Fine ctx o i → ∀ z, Q (.reverted z) := fun h => hr fun hf => h (hf i (by omega))
     have e1 : o + wordOf ctx (o + (32 * i).toU256).toNat = cellAt ctx o i := rfl
+    have e1' : wordOf ctx (o + (32 * i).toU256).toNat + o = cellAt ctx o i := U256.add_comm
     have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 :=
       U256.ltCheck_ne_zero_of_toNat_lt (by
         rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-    steps_mem [code 194, W2, W4, hlt, ite_false, e1, U256.eqCheck_eq_zero_iff]
+    rw [code 264]
+    steps_mem [hlt, ite_false, e1, e1', U256.eqCheck_eq_zero_iff]
     split
     swap
     · next hc => exact hbad (fun hf => hc (U256.sltCheck_ne_zero_iff.2 hf.place)) _
     by_cases hk : (kindAt ctx o i).toNat < 256
     swap
-    · steps_mem [W4, code 259, e1]
+    · steps_mem [code 259, e1, e1']
       split
       · next hc => exact absurd (byte_check.1 hc) hk
       · exact hbad (fun hf => hk hf.kind) _
@@ -362,7 +359,7 @@ theorem question_loop {laws : U256} {n e f : Nat} {o : U256} {V : Prop} [Decidab
       rw [valueAt, sliceD_eq_map, List.length_map, List.length_range]
     generalize hle : (lenOf ctx (cellAt ctx o i) (valueHead ctx o i)).toNat = l at *
     have hle' : lenOf ctx (cellAt ctx o i) (valueHead ctx o i) = l.toU256 := eq_word hle
-    steps_mem [hle', W1, W4, Nat.add_comm 128 cur, putBytes_enter hl]
+    steps_mem [hle', Nat.add_comm 128 cur, putBytes_enter hl]
     have hi' : (cur.toU256 - e.toU256 + ~~~ Nat.toU256 31) =
         (32 * n + (itemBytes (cellArg (passed ctx o)) i).length).toU256 := by
       refine eq_word ?_
@@ -398,7 +395,7 @@ theorem Wrote.left {p : Nat} {xs ys : Bytes} (h : Wrote m p (xs ++ ys)) : Wrote 
 
 /-- How long an action is. -/
 theorem actionArg_length {k signer charge poster pay : Nat} {xs : Bytes} {queued relayed : Bool} :
-    (actionArg k xs signer queued charge poster pay relayed).length = 160 + (xs.length + 31) / 32 * 32 := by
+    (actionArg k xs signer queued charge poster pay relayed).length = 288 + (xs.length + 31) / 32 * 32 := by
   simp only [actionArg, List.length_append, U256.length_toBytes, bytesArg_length]
   omega
 
@@ -413,132 +410,94 @@ theorem BytesIn.slice {d : U256} {xs : List UInt8} (h : BytesIn ctx d xs) :
 /-- A string where memory has the same bytes. -/
 theorem Wrote.alike {p : Nat} {xs : Bytes} (h : Wrote m p xs) (ha : Alike m m') : Wrote m' p xs := h.same fun j _ _ => ha j
 
-/-- **What `planStep` asks the laws of rooms and swaps**: `question`, and with it the step's own
-memory. -/
-theorem question_enter {laws a pos o ret p d z1 z2 z3 z4 : U256} {k signer charge poster pay n f : Nat} {xs : List UInt8}
-    {queued relayed : Bool} {V : Prop} [Decidable V] (hf : Free m f) (h288 : 160 ≤ f) (hS : Aside m xs.length n.toU256 o)
-    (hf' : f < 2 ^ 62) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
+/-- **The question, written** at `f`: `request`, and nothing before it changes. -/
+theorem request_enter {a pos o ret d : U256} {k signer charge poster pay n f : Nat} {xs : List UInt8}
+    {queued relayed : Bool} {V : Prop} [Decidable V] (hf : f < 2 ^ 62) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
     (hA : ActionIn ctx a k d xs signer charge poster pay) (hF : FlagsIn ctx a queued relayed)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
     (h : ∀ m' q, (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) →
-      q = question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n V →
-      Wrote m' f q → Same m m' 0 224 → Same m m' 256 (f - 256) → m'.wordAt 224 = f.toU256 → q.length < 2 ^ 55 →
-      Q (.asks (.next (.plain (.swap 4)) (.next (.plain (.dup 5)) (.next (.plain .iszero)
-          (.next (.push [14, 9] (by decide)) (.branch t_2c06_c194 t_0e09_c194)))))
-        ⟨(Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws :: f.toU256 :: q.length.toU256 :: f.toU256 ::
-          Nat.toU256 0 :: z1 :: z2 :: z3 :: z4 :: Nat.toU256 384 :: a :: ret :: p :: s, m'⟩ [])) :
-    Ends prog ctx t_2ac0_c59
-      ⟨yes V :: laws :: pos :: Nat.toU256 384 :: z1 :: z2 :: z3 :: z4 :: Nat.toU256 1 :: a :: ret :: p :: s, m⟩ Q := by
+      q = request (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n V →
+      Wrote m' f q → Same m m' 0 f → q.length < 2 ^ 55 → Q (.returned ⟨(f + q.length).toU256 :: s, m'⟩)) :
+    Enter prog ctx 194 ⟨f.toU256 :: a :: pos :: o :: n.toU256 :: yes V :: ret :: s, m⟩ Q := by
   have hl : xs.length < 2 ^ 32 := by have := hA.fields.high; omega
   have h1 := hA.signer_lt
   have h2 := hA.poster_lt
   have h32 {w : U256} : w.toBytes.length = 32 := U256.length_toBytes w
-  have at_x {q' : St} : Ends prog ctx t_2bcd_c59 q' Q ↔ Enter prog ctx 194 q' Q :=
-    (Enter.of (show prog[194]? = some t_2bcd_c59 from rfl)).symm
+  have at_x {q' : St} : Ends prog ctx t_1fe5_c194 q' Q ↔ Enter prog ctx 264 q' Q :=
+    (Enter.of (show prog[264]? = some t_1fe5_c194 from rfl)).symm
   have hxs : ctx.calldata.sliceD d.toNat xs.length 0 = xs := hA.fields.slice
-  have e1 : (f + 388 + 32 + (xs.length + 31) / 32 * 32).toU256 - f.toU256 + ~~~Nat.toU256 3 =
+  have e1 : (f + 384 + 32 + (xs.length + 31) / 32 * 32).toU256 - f.toU256 =
       (128 + (actionArg k xs signer queued charge poster pay relayed).length).toU256 := by
     refine eq_word ?_
-    rw [actionArg_length, show ~~~ Nat.toU256 3 = Nat.toU256 (2 ^ 256 - 4) by decide +kernel, U256.toNat_add,
-      U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq,
-      Nat.lowBits_eq]
+    rw [actionArg_length, U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]
     omega
-  have e2 : (f + 388 + 32 + (xs.length + 31) / 32 * 32).toU256 + n.toU256 <<< 5 + Nat.toU256 32 =
-      (f + 388 + 32 + (xs.length + 31) / 32 * 32 + 32 + 32 * n).toU256 := by
+  have e2 : (f + 384 + 32 + (xs.length + 31) / 32 * 32).toU256 + n.toU256 <<< 5 + Nat.toU256 32 =
+      (f + 384 + 32 + (xs.length + 31) / 32 * 32 + 32 + 32 * n).toU256 := by
     refine eq_word ?_
     rw [U256.toNat_add, U256.toNat_add, U256.toNat_shiftLeft, toNat_word (by omega), toNat_word (by omega),
       toNat_word (by omega), Nat.lowBits_eq, Nat.lowBits_eq, Nat.shiftLeft_eq]
     omega
-  steps_mem [hf.ptr, hS.block, hS.count, hS.cells, byteArg_enter hA.kind hA.small, kind_byte' hA.small, taken_enter, hA.inside,
+  steps_mem [code 194, byteArg_enter hA.kind hA.small, kind_byte' hA.small, taken_enter, hA.inside,
     ite_true, hA.len, hA.data, putBytes_enter hl, accountArg_enter hA.signerAt h1, accountArg_enter hA.posterAt h2, low64 h1,
     low64 h2, wordAt_copied, flagArg_enter hF.queuedAt, flagArg_enter hF.relayedAt, hA.chargeAt, hA.payAt, yes_not, not_not, ↓at_x]
   rw [e2]
-  generalize hM : Memory.extend _ 256 32 = M
+  generalize hM : Memory.write _ (f + 384 + 32 + (xs.length + 31) / 32 * 32) n.toU256.toBytes = M
   have hlen : (actionArg k xs signer queued charge poster pay relayed).length =
-    160 + (xs.length + 31) / 32 * 32 := actionArg_length
-  have key (m0 : Memory) : Wrote (((m0.write (f + 388) xs.length.toU256.toBytes).write (f + 420) xs).write
-      (f + (420 + xs.length)) (Nat.toU256 0).toBytes) (f + 388) (bytesArg xs) := by
-    simpa only [Nat.add_assoc, Nat.reduceAdd] using Wrote.bytesArg (m := m0) (p := f + 388) (xs := xs) rfl
-  have hact : Wrote M (f + 132) (actionArg k xs signer queued charge poster pay relayed) := by
+    288 + (xs.length + 31) / 32 * 32 := actionArg_length
+  have key (m0 : Memory) : Wrote (((m0.write (f + 384) xs.length.toU256.toBytes).write (f + 416) xs).write
+      (f + (416 + xs.length)) (Nat.toU256 0).toBytes) (f + 384) (bytesArg xs) := by
+    simpa only [Nat.add_assoc, Nat.reduceAdd] using Wrote.bytesArg (m := m0) (p := f + 384) (xs := xs) rfl
+  have hact : Wrote M (f + 128) (actionArg k xs signer queued charge poster pay relayed) := by
     subst hM
     refine .append ?_ (.append ?_ (.append ?_ (.append ?_ (.append ?_ (.append ?_ (.append ?_
       (.append ?_ ?_))))))) <;> simp only [h32, Nat.add_assoc, Nat.reduceAdd]
     iterate 8 (· wrote)
-    repeat first
-      | with_reducible refine Wrote.extend ?_
-      | with_reducible refine .keep ?_ (by rw [bytesArg_length]; simp only [h32]; omega)
+    repeat with_reducible refine .keep ?_ (by rw [bytesArg_length]; simp only [h32]; omega)
     rw [hxs]
     exact key _
-  have hn' : Wrote M (f + 388 + 32 + (xs.length + 31) / 32 * 32) n.toU256.toBytes := by
+  have hn' : Wrote M (f + 384 + 32 + (xs.length + 31) / 32 * 32) n.toU256.toBytes := by
     subst hM; wrote
-  have hsel : Wrote M f [0xc4, 0xb4, 0x15, 0xe1] := by
-    have e : (Nat.toU256 3300136417 <<< 224).toBytes = [0xc4, 0xb4, 0x15, 0xe1] ++ List.replicate 28 0 := by
-      decide +kernel
-    subst hM
-    repeat first
-      | with_reducible refine Wrote.extend ?_
-      | with_reducible refine .keep ?_ (.inl (by simp only [List.length_cons, List.length_nil]; omega))
-    refine Wrote.left (ys := List.replicate 28 0) ?_
-    rw [← e]
-    exact .put
-  have hoff : Wrote M (f + 4) (Nat.toU256 128).toBytes := by subst hM; wrote
-  have hpos : Wrote M (f + 36) pos.toBytes := by subst hM; wrote
-  have hlist : Wrote M (f + 68) (128 + (actionArg k xs signer queued charge poster pay relayed).length).toU256.toBytes := by
+  have hoff : Wrote M f (Nat.toU256 128).toBytes := by subst hM; wrote
+  have hpos : Wrote M (f + 32) pos.toBytes := by subst hM; wrote
+  have hlist : Wrote M (f + 64) (128 + (actionArg k xs signer queued charge poster pay relayed).length).toU256.toBytes := by
     subst hM; rw [e1]; wrote
-  have hS1 : Same m M 0 224 := fun j _ _ => by
-    subst hM
-    simp (disch := omega) only [Memory.byteAt_extend, Memory.byteAt_write_of_lt]
-  have hS2 : Same m M 256 (f - 256) := fun j _ _ => by
-    subst hM
-    simp (disch := omega) only [Memory.byteAt_extend, Memory.byteAt_write_of_lt]
-    exact Memory.byteAt_write_of_ge (by rw [h32]; omega)
-  have w1 : M.wordAt 160 = Nat.toU256 128 := (hS1.wordAt (by omega) (by omega)).trans hS.block
-  have w2 : M.wordAt 192 = n.toU256 := (hS1.wordAt (by omega) (by omega)).trans hS.count
-  have w3 : M.wordAt 224 = f.toU256 := by subst hM; simp (disch := omega) only [wordAt_extend, wordAt_other, wordAt_copied, wordAt_same]
-  have w4 : M.wordAt 256 = o := (hS2.wordAt (by omega) (by omega)).trans hS.cells
+  have hS : Same m M 0 f := by
+    subst hM; untouched
   clear hM
-  obtain ⟨e, he⟩ : ∃ e, e = f + 388 + 32 + (xs.length + 31) / 32 * 32 := ⟨_, rfl⟩
+  obtain ⟨e, he⟩ : ∃ e, e = f + 384 + 32 + (xs.length + 31) / 32 * 32 := ⟨_, rfl⟩
   rw [← he] at hn' ⊢
   have eo : o + (32 * 0).toU256 = o := U256.toNat_inj _ _ (by
     rw [U256.toNat_add, toNat_word (by omega), Nat.lowBits_eq]
     exact Nat.mod_eq_of_lt (U256.toNat_lt o))
-  have key := fun h => question_loop (ctx := ctx) (Q := Q) (laws := laws) (V := V)
-    (o := o) (s := z1 :: z2 :: z3 :: z4 :: Nat.toU256 384 :: a :: ret :: p :: s) (n := n) (e := e) M hn (by omega) hcd
-    h288 (by omega) w1 w2 w3 w4 hr h n 0 M
+  have key := fun h => request_loop (ctx := ctx) (Q := Q) (ret := ret) (V := V)
+    (o := o) (s := s) (n := n) (e := e) (f := f) M hn (by omega) hcd (by omega) hr h n 0 M
     (e + 32 + 32 * n) (by omega)
     ⟨.refl, fun i hi => absurd hi (by simp [itemHeads]), fun i hi => absurd hi (by simp [itemBytes])⟩
     (by simp [itemBytes]) (by omega)
   rw [eo] at key
-  refine key fun m1 M' cur hL hcur hsz hal => ?_
+  refine key fun m1 cur hL hcur hsz => ?_
   have hsum := cellBytes_length (n := n) (passed ctx o) (fun j hj => (hsz j hj).trans_lt hcd) n (Nat.le_refl _)
   have hhead := itemHeads_length (cellArg (passed ctx o)) n n
-  have hq : (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n V).length =
+  have hq : (request (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n V).length =
       cur - f := by
-    simp only [question, List.length_append, h32, List.length_cons, List.length_nil, hlen, hhead]
+    simp only [request, List.length_append, h32, hlen, hhead]
     omega
-  have hsub : cur.toU256 - f.toU256 = (cur - f).toU256 := by
-    refine eq_word ?_
-    rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]
-    omega
-  have low {b : Nat} {ys : Bytes} (hw : Wrote M b ys) (hb : b + ys.length ≤ e + 32) (hd : b + ys.length ≤ f + 100 ∨ f + 132 ≤ b) :
-      Wrote M' b ys :=
-    ((hw.same (hL.same.part (Nat.zero_le _) (by omega))).keep (by rw [h32]; omega)).alike hal
-  have far {b : Nat} {ys : Bytes} (hw : Wrote m1 b ys) (hb : f + 132 ≤ b) : Wrote M' b ys :=
-    (hw.keep (.inr (by rw [h32]; omega))).alike hal
-  have same {b l : Nat} (hs : Same m M b l) (hb : b + l ≤ f) : Same m M' b l :=
-    ((hs.trans (hL.same.part (Nat.zero_le _) (by omega))).trans (.word (.inl (by omega)))).trans fun j _ _ => hal j
-  have key := h M' _ hsz rfl ?_ (same hS1 (by omega)) (same hS2 (by omega)) ?_ (by omega)
-  · rw [hsub, ← hq]
+  have low {b : Nat} {ys : Bytes} (hw : Wrote M b ys) (hb : b + ys.length ≤ e + 32) (hd : b + ys.length ≤ f + 96 ∨ f + 128 ≤ b) :
+      Wrote (m1.write (f + 96) (yes V).toBytes) b ys :=
+    (hw.same (hL.same.part (Nat.zero_le _) (by omega))).keep (by rw [h32]; omega)
+  have far {b : Nat} {ys : Bytes} (hw : Wrote m1 b ys) (hb : f + 128 ≤ b) :
+      Wrote (m1.write (f + 96) (yes V).toBytes) b ys := hw.keep (.inr (by rw [h32]; omega))
+  have hlow := (hS.trans (hL.same.part (Nat.zero_le _) (by omega))).trans
+    (Same.word (m := m1) (a := 0) (n := f) (b := f + 96) (w := yes V) (.inl (by omega)))
+  have key := h _ _ hsz rfl ?_ hlow (by rw [hq]; omega)
+  · rw [hq, show f + (cur - f) = cur by omega] at key
     exact key
-  · refine .append (low hsel ?_ ?_) (.append (low hoff ?_ ?_) (.append (low hpos ?_ ?_) (.append (low hlist ?_ ?_)
-      (.append ((Wrote.put (p := f + 100)).alike hal) (.append (low hact ?_ ?_) (.append ?_ (.append ?_ ?_)))))))
+  · refine .append (low hoff ?_ ?_) (.append (low hpos ?_ ?_) (.append (low hlist ?_ ?_)
+      (.append (Wrote.put (p := f + 96)) (.append (low hact ?_ ?_) (.append ?_ (.append ?_ ?_))))))
     rotate_right 3
-    · exact cast (congrArg (Wrote M' · _) (by rw [h32, h32, h32, h32, hlen]; simp only [List.length_cons, List.length_nil]; omega)) (low hn' (by rw [h32]) (.inr (by omega)))
-    · exact cast (congrArg (Wrote M' · _) (by rw [h32, h32, h32, h32, h32, hlen]; simp only [List.length_cons, List.length_nil]; omega)) (far hL.heads (by omega))
-    · exact cast (congrArg (Wrote M' · _) (by rw [h32, h32, h32, h32, h32, hlen, hhead]; simp only [List.length_cons, List.length_nil]; omega)) (far hL.cells (by omega))
-    all_goals simp only [h32, List.length_cons, List.length_nil, hlen]; omega
-  · have w := (hL.same.wordAt (i := 224) (Nat.zero_le _) (by omega)).trans w3
-    have w' : (m1.write (f + 100) (yes V).toBytes).wordAt 224 = f.toU256 := (wordAt_other (.inr (by omega))).trans w
-    exact (Same.wordAt (a := 224) (n := 32) (fun j _ _ => hal j) (Nat.le_refl _) (Nat.le_refl _)).trans w'
+    · exact cast (congrArg (Wrote _ · _) (by rw [h32, h32, h32, h32, hlen]; omega)) (low hn' (by rw [h32]) (.inr (by omega)))
+    · exact cast (congrArg (Wrote _ · _) (by rw [h32, h32, h32, h32, h32, hlen]; omega)) (far hL.heads (by omega))
+    · exact cast (congrArg (Wrote _ · _) (by rw [h32, h32, h32, h32, h32, hlen, hhead]; omega)) (far hL.cells (by omega))
+    all_goals simp only [h32, hlen]; omega
 
 end Knomosis.StepVMRoot
