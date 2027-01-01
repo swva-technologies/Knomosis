@@ -90,8 +90,8 @@ source ~/.elan/env            # put lean/lake on PATH for the current shell
 **The three canonical "did I break anything?" queries:**
 
 ```bash
-lake test                                   # Lean — ~1 380 tests across 133 suites
-(cd runtime  && cargo test --workspace)     # Rust — ~1 210 tests across the 15-crate workspace
+lake test                                   # Lean — ~1 200 tests across 124 suites
+(cd runtime  && cargo test --workspace)     # Rust — ~1 110 tests across the 15-crate workspace
 (cd solidity && forge test)                 # Solidity — ~470 tests across 59 suites
 ```
 
