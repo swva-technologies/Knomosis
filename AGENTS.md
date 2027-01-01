@@ -347,12 +347,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | M | Cell keys always diverge | `FaultProof.keysSeparated_cellTags` | `FaultProof/Frontier.lean` |
 | M | The frontier is strictly ascending | `FaultProof.pathSorted_frontierOf` | `FaultProof/Frontier.lean` |
 | M | Its keys are distinct | `FaultProof.frontierOf_keys_nodup` | `FaultProof/Frontier.lean` |
-| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
 | B-3 | SMT root injectivity | `FaultProof.smtRoot_perm_of_eq_under_collision_free` | `FaultProof/SmtInjective.lean` |
-| B-3 | Published root determines every cell | `FaultProof.commitExtendedStateWith_determines_cells` | `FaultProof/StateCellsInjective.lean` |
-| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedStateWith_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` |
-| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
-| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
 | M | The wire is blind to entries off the frontier | `FaultProof.multiSiblings_congr` | `FaultProof/SmtWalk.lean` |
 | M | The wire is blind to the leaves | `FaultProof.multiSiblings_key_congr` | `FaultProof/SmtWalk.lean` |
 | M | The wire round-trips | `FaultProof.expandMultiProof_buildMultiProof` | `FaultProof/SmtProof.lean` |
@@ -361,7 +356,12 @@ The Genesis Plan promises a small set of type-level guarantees
 | M | A verified proof opens the tree's own cells | `FaultProof.SmtMultiProof.opens_of_root` | `FaultProof/SmtProof.lean` |
 | M | One root opens a cell one way | `FaultProof.SmtMultiProof.opened_unique` | `FaultProof/SmtProof.lean` |
 | M | One proof, both roots | `FaultProof.SmtMultiProof.root_of_agree` | `FaultProof/SmtProof.lean` |
+| B-3 | Published root determines every cell | `FaultProof.commitExtendedStateWith_determines_cells` | `FaultProof/StateCellsInjective.lean` |
+| B-3 | Root observes exactly the cells | `FaultProof.commitExtendedStateWith_eq_of_cells_agree` | `FaultProof/StateCellsInjective.lean` |
 | M | One wire, two roots | `FaultProof.multiFold_eq_commit_pre`, `FaultProof.multiFold_eq_commit_post` | `FaultProof/MultiProof.lean` |
+| B-3 | Writing one cell leaves the rest | `FaultProof.getCellValue_setCell_ne` | `FaultProof/CellStore.lean` |
+| B-3 | setCell round-trips the reader | `FaultProof.getCellValue_setCell_getCellValue` | `FaultProof/CellWrites.lean` |
+| B-3 | A step's write set is complete | `FaultProof.writeSetComplete_stepFunction` | `FaultProof/StepWriteSets.lean` |
 | M | An alias cannot fork the plan | `FaultProof.plannedBalances_alias_consistent` | `FaultProof/Terminate.lean` |
 | M | Verifier soundness | `FaultProof.verifierPostRootMulti_sound` | `FaultProof/Terminate.lean` |
 | M | Refusal means a bad bundle | `FaultProof.verifierPostRootMulti_eq_none_iff` | `FaultProof/Terminate.lean` |

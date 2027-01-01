@@ -14,7 +14,7 @@ Remediation plan §4.3 and §9.6; design note `docs/planning/agent_laws_design.m
 
 `status:` is `proposed` until the owner approves an entry.
 
-## GL.9g: ten statements lose a condition
+## GL.9g: fourteen statements lose a condition
 
 The kinds `mint`, `burn`, `freezeResource`, `reward`, `distributeOthers` and
 `proportionalDilute` are deleted.  Two conditions existed only because of
@@ -42,6 +42,19 @@ every case it held in before.
 | `FaultProof.slot_step_total` | `h_only` |
 | `FaultProof.refute_sound` | `h_only` |
 | `FaultProof.refute_complete` | `h_only` |
+| `Runtime.only_recorded_deposits_credited` | `T`, and the two conditions on it inside `h_deployment` |
+| `Runtime.deposit_always_applies` | the same |
+| `Runtime.exit_covered` | the same |
+| `ClaimChain.Setting.refuter_decides` | the field `provable` of `S.Sound` |
+
+The last four lose theirs through a structure they take as a hypothesis, so
+the change shows there and not in their own text.
+
+- `DepositsFromL1 cfg T bridged genesis` said three things: the policy is the
+  table `T`, `T` lets nobody create or destroy a bridged asset, and what the
+  genesis state is like.  Without the first two it is `DepositsFromL1 bridged
+  genesis`, about the genesis state alone.
+- `Setting.Sound` had the field `provable : S.table.faultProofOnly = true`.
 
 ### `chain_conserves`
 status: proposed · unit: GL.9g · headline
@@ -90,8 +103,9 @@ It is now "the bundle is bad":
       bundleShapeOk H (commitExtendedStateWith H es) st b = false
 ```
 
-### The other six
+### The other ten
 status: proposed · unit: GL.9g · headline
 
-Their text is that of SP1, SP3 and SP4 without the one condition in the table
-above.  `headlines.md` gets the full text of all ten when they are proved.
+Their text is that of SP1, SP3 and SP4 without what the table above names.
+All fourteen are proved on the branch, and `headlines.md` has their full text,
+marked `proposed`.
