@@ -45,7 +45,7 @@ struct Header {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Entry {
-    /// The Lean constructor name — the canonical §11A.5 event-type name the
+    /// The Lean constructor name — the canonical §5.3 event-type name the
     /// gateway must render (e.g. `"balanceChanged"`, `"reserveSeeded"`).
     kind: String,
     /// The frozen constructor tag (`0..=47`).

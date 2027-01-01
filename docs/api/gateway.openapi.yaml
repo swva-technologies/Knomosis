@@ -242,7 +242,7 @@ paths:
       summary: List all (resource, amount) balances for an actor.
       description: |
         Reads the eventually-consistent `knomosis-indexer` per-(actor, resource)
-        balance view (abi.md §11A.2). Unknown actors return an empty list
+        balance view (abi.md §11A.1). Unknown actors return an empty list
         (balances default to zero in the kernel). Supports `ETag` /
         `If-None-Match` revalidation keyed on the indexer cursor.
       parameters:
@@ -300,7 +300,7 @@ paths:
       tags: [state]
       operationId: getBudget
       summary: Get an actor's action budget (Workstream GP).
-      description: Reads the actor's prepaid action budget from the indexer (abi.md §11A.4).
+      description: Reads the actor's prepaid action budget from the indexer (abi.md §11A.1).
       parameters:
         - $ref: '#/components/parameters/ActorId'
       responses:
@@ -376,7 +376,7 @@ paths:
       operationId: getPool
       summary: Get a gas-pool resource view (Workstream GP).
       description: |
-        Reads the indexer gas-pool ledger (abi.md §11A.4) for a single
+        Reads the indexer gas-pool ledger (abi.md §11A.1) for a single
         (pool actor, resource). The `resource` query parameter selects the
         ledger (`0` = ETH, `1` = BOLD); it defaults to `0` when omitted. A
         pool actor with no ledger entry returns balance `"0"` (not 404),
@@ -408,7 +408,9 @@ paths:
       operationId: getRoom
       summary: Get a governed room.
       description: |
-        The charter, the rules and the officers in force, as the kernel holds them.
+        The charter, the rules and the officers in force, the room's agent with what
+        the votes let it do, and a payment to members that is open, as the kernel
+        holds them.
         The treasury is an ordinary account: read its money from
         `/actors/{treasury}/balances`.
       parameters:
@@ -1100,7 +1102,7 @@ components:
       type: string
       pattern: '^[0-9]+$'
       description: >-
-        Resource id (the §11A.2 keyspace u64) as a decimal string.
+        Resource id (the §11A.1 keyspace u64) as a decimal string.
         Well-known: "0" = ETH, "1" = BOLD.
       examples: ["0", "1"]
 
@@ -1272,7 +1274,8 @@ components:
         payoutRule: { $ref: '#/components/schemas/VoteRule' }
     Room:
       type: object
-      required: [room, treasury, registrar, steward, members, charter, seq, finalSeq, confirming]
+      required: [room, treasury, registrar, steward, members, charter, turn, agent,
+                 allowances, shares, seq, finalSeq, confirming]
       properties:
         room: { $ref: '#/components/schemas/BigInt' }
         treasury:
@@ -1282,9 +1285,105 @@ components:
         steward: { $ref: '#/components/schemas/ActorId' }
         members: { $ref: '#/components/schemas/BigInt' }
         charter: { $ref: '#/components/schemas/Charter' }
+        turn:
+          description: >-
+            The open turn, which the ledger's next entry falls in. Without a
+            live stream, the turn of the last entry known.
+          $ref: '#/components/schemas/BigInt'
+        agent:
+          description: The room's agent, or null if no vote has named one.
+          oneOf:
+            - { type: "null" }
+            - $ref: '#/components/schemas/RoomAgent'
+        allowances:
+          description: The agent's budgets, by number.
+          type: array
+          items: { $ref: '#/components/schemas/Allowance' }
+        shares:
+          description: The payment to all members that is open, or null.
+          oneOf:
+            - { type: "null" }
+            - $ref: '#/components/schemas/MemberShares'
         seq: { $ref: '#/components/schemas/Cursor' }
         finalSeq: { $ref: '#/components/schemas/FinalSeq' }
         confirming: { $ref: '#/components/schemas/Confirming' }
+    TradeLimits:
+      description: What the agent may order in swap rounds from the treasury.
+      type: object
+      required: [mostEth, mostBold, keepEth, keepBold, interval]
+      properties:
+        mostEth:
+          description: The most ETH that one trade sells, in wei; 0 sells none.
+          $ref: '#/components/schemas/BigInt'
+        mostBold: { $ref: '#/components/schemas/BigInt' }
+        keepEth:
+          description: What a trade of ETH has to leave in the treasury.
+          $ref: '#/components/schemas/BigInt'
+        keepBold: { $ref: '#/components/schemas/BigInt' }
+        interval:
+          description: How many turns after a trade the next one may come, at least 1.
+          $ref: '#/components/schemas/BigInt'
+    RoomAgent:
+      type: object
+      required: [account, paused, trades, traded]
+      properties:
+        account: { $ref: '#/components/schemas/ActorId' }
+        paused:
+          type: boolean
+          description: The steward has stopped it, and it may neither pay nor trade.
+        trades: { $ref: '#/components/schemas/TradeLimits' }
+        traded:
+          description: The turn of its last trade; 0 before the first.
+          $ref: '#/components/schemas/BigInt'
+    AllowanceTerms:
+      type: object
+      required: [resource, recipient, perPayment, perPeriod, period, last]
+      properties:
+        resource: { $ref: '#/components/schemas/Resource' }
+        recipient:
+          description: The only account that it pays; 0 for any.
+          $ref: '#/components/schemas/ActorId'
+        perPayment: { $ref: '#/components/schemas/BigInt' }
+        perPeriod:
+          description: The most that it pays in a period. 0 in a vote ends the budget.
+          $ref: '#/components/schemas/BigInt'
+        period:
+          description: How many turns a period has. Periods count from the vote's enactment.
+          $ref: '#/components/schemas/BigInt'
+        last:
+          description: The last turn that it pays in.
+          $ref: '#/components/schemas/BigInt'
+    Allowance:
+      type: object
+      required: [allowance, terms, since, left]
+      properties:
+        allowance: { $ref: '#/components/schemas/BigInt' }
+        terms: { $ref: '#/components/schemas/AllowanceTerms' }
+        since:
+          description: The turn it was voted into force in.
+          $ref: '#/components/schemas/BigInt'
+        left:
+          description: What it still pays in the period of `turn`.
+          $ref: '#/components/schemas/BigInt'
+    MemberShares:
+      description: >-
+        A payment to everybody who could vote on a proposal and is still a member.
+        Anybody may sign a `PayShare` for a member, and `ReturnShares` after `last`.
+      type: object
+      required: [proposal, resource, each, opened, left, last]
+      properties:
+        proposal: { $ref: '#/components/schemas/BigInt' }
+        resource: { $ref: '#/components/schemas/Resource' }
+        each: { $ref: '#/components/schemas/BigInt' }
+        opened:
+          description: The turn the proposal opened in. Who joined in it or later gets nothing.
+          $ref: '#/components/schemas/BigInt'
+        left:
+          description: How many shares have not been paid.
+          $ref: '#/components/schemas/BigInt'
+        last:
+          description: The last turn in which a share is paid.
+          $ref: '#/components/schemas/BigInt'
     Effect:
       description: What a proposal does when it is enacted.
       oneOf:
@@ -1312,6 +1411,33 @@ components:
           properties:
             kind: { const: deal }
             terms: { $ref: '#/components/schemas/DealTerms' }
+        - type: object
+          description: The room's agent, with the limits of its trades.
+          required: [kind, account, trades]
+          properties:
+            kind: { const: agent }
+            account: { $ref: '#/components/schemas/ActorId' }
+            trades: { $ref: '#/components/schemas/TradeLimits' }
+        - type: object
+          description: A budget of the agent, in the place of any with the same number.
+          required: [kind, allowance, terms]
+          properties:
+            kind: { const: allowance }
+            allowance: { $ref: '#/components/schemas/BigInt' }
+            terms: { $ref: '#/components/schemas/AllowanceTerms' }
+        - type: object
+          description: The same amount for every member, set aside when it is enacted.
+          required: [kind, resource, each, count, window]
+          properties:
+            kind: { const: shares }
+            resource: { $ref: '#/components/schemas/Resource' }
+            each: { $ref: '#/components/schemas/BigInt' }
+            count:
+              description: The number of members when the proposal opens.
+              $ref: '#/components/schemas/BigInt'
+            window:
+              description: For how many turns after the enactment shares are paid.
+              $ref: '#/components/schemas/BigInt'
     Proposal:
       type: object
       required: [room, proposal, effect, rule, opened, turn, electorate,
@@ -1628,7 +1754,7 @@ components:
     BudgetView:
       type: object
       required: [actorId, remaining, seq, finalSeq, confirming]
-      description: An actor's prepaid action budget (Workstream GP; abi.md §11A.4).
+      description: An actor's prepaid action budget (Workstream GP; abi.md §11A.1).
       properties:
         actorId: { $ref: '#/components/schemas/ActorId' }
         remaining:
@@ -1647,14 +1773,14 @@ components:
       type: object
       required: [poolId, resource, balance, seq, finalSeq, confirming]
       description: >-
-        Per-(pool-actor, resource) gas-pool ledger (abi.md §11A.4). `resource`
+        Per-(pool-actor, resource) gas-pool ledger (abi.md §11A.1). `resource`
         is "0" (ETH) or "1" (BOLD). `balance` is the pool actor's own ledger
         balance.
       properties:
         poolId:
           type: string
           pattern: '^[0-9]+$'
-          description: Gas-pool actor id (the §11A.2 keyspace u64) as a decimal string.
+          description: Gas-pool actor id (the §11A.1 keyspace u64) as a decimal string.
         resource: { $ref: '#/components/schemas/Resource' }
         balance: { $ref: '#/components/schemas/BigInt' }
         seq: { $ref: '#/components/schemas/Cursor' }
@@ -1675,7 +1801,7 @@ components:
             receiver `balanceChanged`).
         type:
           type: string
-          description: Event-type name from the abi.md §11A.5 registry (frozen tags 0..42; the retired tags are never emitted).
+          description: Event-type name from the abi.md §5.3 (frozen tags 0..47; the retired tags are never emitted).
           examples: ["balanceChanged"]
         actor:
           type: [string, "null"]
@@ -1718,7 +1844,7 @@ components:
       type: object
       required:
         [contractVersion, deploymentId, submitProtocolVersion,
-         indexerSeq, indexerSchemaVersion]
+         indexerSeq, indexerSchemaVersion, depositsEnd]
       properties:
         contractVersion:
           type: string
@@ -1737,11 +1863,15 @@ components:
           type: [integer, "null"]
           minimum: 1
           description: >-
-            The on-disk indexer schema version, or null when reads are
+            The on-disk indexer schema version, now 5, or null when reads are
             disabled (no --indexer-db).
-        kernel:
-          type: string
-          description: Kernel implementation behind the host (e.g. PersistentKernel).
+        depositsEnd:
+          type: [string, "null"]
+          pattern: '^[0-9]+$'
+          description: >-
+            When L1 takes the deployment's last deposit, in Unix seconds. Everything
+            else goes on after it. Null without --l1-rpc, or if L1 does not answer.
+          examples: ["1861920000"]
     Limits:
       type: object
       required: [turn, maxCharge, lastTurn]

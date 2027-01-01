@@ -6,7 +6,7 @@
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! G3.2 event decode → JSON: render a CBE event payload to the §6.2 /
-//! §11A.5 `Event` contract shape.
+//! §5.3 `Event` contract shape.
 //!
 //! **§6.2 value rules.**  Big integers (amounts, budget units, nonces) and
 //! ids render as **decimal strings**; byte fields (keys, policies,
@@ -743,7 +743,7 @@ mod tests {
     /// decimal strings, byte fields as `0x`-hex).  This is the complete BFF-contract regression guard the
     /// per-field tests above only sample: a `render_known` refactor that
     /// dropped, renamed, or mistyped a payload field for **any** tag fails
-    /// here.  (The type name is cross-checked against the §11A.5 registry,
+    /// here.  (The type name is cross-checked against the §5.3 registry,
     /// so it need not be re-transcribed.)
     ///
     /// NOTE: the bytes come from the Rust `encode_event` (byte-identical to

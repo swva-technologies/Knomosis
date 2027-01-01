@@ -270,7 +270,7 @@ theorem swap_state (ha : st.action.swap? st.signer = some (z, a)) (O : Opens cs 
     obtain ⟨v, hv⟩ := hb i hi (by rw [O.kind hi, e]; rfl)
     rw [e]
     exact balance_canon hv
-  obtain ⟨es, h1, h2, h3, h4⟩ := state_of O hc
+  obtain ⟨es, h1, h2, h3, h4⟩ := state_of (G := (· < 27)) O hc
   refine ⟨es, h1, h2, h3, fun i hi r x e => h4 i hi r x e (hr i hi r x e), fun t ht hread h27 => ?_⟩
   obtain ⟨i, hi, rfl⟩ := O.all t ht
   refine ⟨_, O.value i hi, ?_⟩

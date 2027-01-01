@@ -25,9 +25,9 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {p : Nat
 
 /-! ### The terms of a proposed deal -/
 
-gather_loop 71 gather_second
-gather_loop 72 gather_first
-gather_loop 73 gather_third
+gather_loop 32 71 gather_second
+gather_loop 32 72 gather_first
+gather_loop 32 73 gather_third
 
 /-- The last of the tests. -/
 theorem last_enter {a b : U256} (P : Prop) [Decidable P] (no : ¬ P → ∀ z, Q (.reverted z)) (yes_ : P → Q (.returned ⟨v :: s, m⟩)) :

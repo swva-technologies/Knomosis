@@ -45,19 +45,6 @@ theorem gather334 {w r : U256} (k : Nat) : ∀ i, i + k = 8 →
       rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
     steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)]
 
-/-- The word that holds `each * count`, if one does. -/
-theorem product_word {each count : Nat} (b4 : each < 2 ^ 256) (b5 : count < 2 ^ 64) (h0 : count ≠ 0) :
-    (((each * count).toU256 / count.toU256).eqCheck each.toU256 = StepVMRoot.yes (each * count < 2 ^ 256)) := by
-  have e1 : (each * count).toU256 = (each * count % 2 ^ 256).toU256 := eq_word (by
-    rw [U256.toNat_toU256, Nat.lowBits_eq])
-  have hm : each * count % 2 ^ 256 < 2 ^ 256 := Nat.mod_lt _ (by decide)
-  have hd := Nat.lt_of_le_of_lt (Nat.div_le_self (each * count % 2 ^ 256) count) hm
-  rw [e1, word_div hm (by omega) h0, yes_eq hd b4]
-  refine yes_congr ⟨fun hq => ?_, fun hq => ?_⟩
-  · have := Nat.div_mul_le_self (each * count % 2 ^ 256) count
-    rw [hq] at this; exact Nat.lt_of_le_of_lt this hm
-  · rw [Nat.mod_eq_of_lt hq, Nat.mul_div_cancel _ (Nat.pos_of_ne_zero h0)]
-
 set_option maxRecDepth 4000 in
 /-- **`paidAmount`** of shares: the sum, or 0 where a word does not hold it. -/
 theorem sharesPaid_enter {each count : Nat} (h : BytesIn ctx d xs) (h2 : Tagged xs 18 0 8 6) (h4 : Tagged xs 36 6 32 each)

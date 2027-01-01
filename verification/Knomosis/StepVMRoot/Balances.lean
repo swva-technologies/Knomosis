@@ -270,6 +270,19 @@ theorem account_lt {top room : Nat} (ht : top < 2 ^ 64) (b0 : room < 2 ^ 64) : t
 
 section Paid
 
+/-- The word that holds `each * count`, if one does. -/
+theorem product_word {each count : Nat} (b4 : each < 2 ^ 256) (b5 : count < 2 ^ 64) (h0 : count ≠ 0) :
+    (((each * count).toU256 / count.toU256).eqCheck each.toU256 = yes (each * count < 2 ^ 256)) := by
+  have e1 : (each * count).toU256 = (each * count % 2 ^ 256).toU256 := eq_word (by
+    rw [U256.toNat_toU256, Nat.lowBits_eq])
+  have hm : each * count % 2 ^ 256 < 2 ^ 256 := Nat.mod_lt _ (by decide)
+  have hd := Nat.lt_of_le_of_lt (Nat.div_le_self (each * count % 2 ^ 256) count) hm
+  rw [e1, word_div hm (by omega) h0, yes_eq hd b4]
+  refine yes_congr ⟨fun hq => ?_, fun hq => ?_⟩
+  · have := Nat.div_mul_le_self (each * count % 2 ^ 256) count
+    rw [hq] at this; exact Nat.lt_of_le_of_lt this hm
+  · rw [Nat.mod_eq_of_lt hq, Nat.mul_div_cancel _ (Nat.pos_of_ne_zero h0)]
+
 variable {room r acc : Nat} (h : BytesIn ctx d xs) (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
   (hz : amt < 2 ^ 256)
 include h h0 b0 hz
@@ -343,21 +356,9 @@ theorem pays_shares {each count : Nat} (h2 : Has xs 18 (Encodable.encode (T := N
   · subst h0
     rw [ite_eq_left rfl, ite_eq_left rfl, he, Nat.mul_zero, ite_eq_left (by decide)]
   rw [ite_eq_right h0, ite_eq_left h0]
-  have e1 : (each * count).toU256 = (each * count % 2 ^ 256).toU256 := eq_word (by
-    rw [U256.toNat_toU256, Nat.lowBits_eq])
-  have hm : each * count % 2 ^ 256 < 2 ^ 256 := Nat.mod_lt _ (by decide)
-  have hd := Nat.lt_of_le_of_lt (Nat.div_le_self (each * count % 2 ^ 256) count) hm
-  rw [e1, word_div hm (by omega) h0, yes_eq hd b4, yes_not, ← e1, he]
+  rw [product_word b4 b5 h0, yes_not, he]
   simp only [yes_eq_zero, not_not]
-  have iff : each * count % 2 ^ 256 / count = each ↔ each * count < 2 ^ 256 := by
-    constructor
-    · intro hq
-      have := Nat.div_mul_le_self (each * count % 2 ^ 256) count
-      rw [hq] at this; exact Nat.lt_of_le_of_lt this hm
-    · intro hq; rw [Nat.mod_eq_of_lt hq, Nat.mul_div_cancel _ (Nat.pos_of_ne_zero h0)]
-  by_cases hq : each * count < 2 ^ 256
-  · rw [ite_eq_left (iff.2 hq), ite_eq_left hq]
-  · rw [ite_eq_right (fun h => hq (iff.1 h)), ite_eq_right hq]
+  split <;> rfl
 
 /-- **What an agent pays** for its room. -/
 theorem pays_agent (h1 : Has xs 18 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64)

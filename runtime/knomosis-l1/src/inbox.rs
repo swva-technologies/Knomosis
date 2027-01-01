@@ -524,7 +524,7 @@ pub fn read_address(text: &str) -> Option<Address> {
 
 /// What a wallet has to ask L1's inbox.  Nothing on L2 says which account an
 /// address has: the owner can have any key sign for it.  Nor does it say what
-/// L1 drew, which a juror's ballot names.
+/// L1 drew, which a juror's ballot names, or until when deposits are taken.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InboxReader {
     /// The node to ask.
@@ -556,6 +556,22 @@ impl InboxReader {
         let draw = view(&self.rpc, &self.inbox, "drawOf(uint256)", &[word(period)])?;
         Ok((draw != [0; 32]).then(|| lowest(&draw)))
     }
+
+    /// When the bridge takes its last deposit, in Unix seconds.  It was fixed
+    /// when the deployment was made.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn deposits_end(&self) -> Result<u64, L1Error> {
+        let bridge = bridge_of(&self.rpc, &self.inbox)?;
+        number(&view(&self.rpc, &bridge, "depositsEnd()", &[])?).ok_or(L1Error::Answer("a time"))
+    }
+}
+
+/// The bridge that puts deposits in an inbox.
+fn bridge_of(rpc: &Rpc, inbox: &Address) -> Result<Address, L1Error> {
+    address(view(rpc, inbox, "BRIDGE()", &[])?).ok_or(L1Error::Answer("an inbox's bridge"))
 }
 
 /// The number that a draw stands for in a ballot.
@@ -589,8 +605,7 @@ impl Inbox {
 
     /// The bridge that puts deposits in it.
     pub(crate) fn bridge(&self) -> Result<Address, L1Error> {
-        address(view(&self.rpc, &self.address, "BRIDGE()", &[])?)
-            .ok_or(L1Error::Answer("an inbox's bridge"))
+        bridge_of(&self.rpc, &self.address)
     }
 
     /// The node's newest block, counted from the opening of turn 0.

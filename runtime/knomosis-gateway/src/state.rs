@@ -14,7 +14,7 @@
 //! (G1.4).
 
 use std::sync::atomic::{AtomicBool, AtomicUsize};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use knomosis_indexer::cursor::verify_identifier;
 use knomosis_indexer::INDEXER_IDENTIFIER;
@@ -88,6 +88,8 @@ pub struct AppState {
     /// unauthenticated caller amplifies one request into three.  See
     /// [`crate::system::READINESS_CACHE_TTL`].
     pub readiness: crate::system::ReadinessCache,
+    /// When deposits end, once L1 has said so: it never changes.
+    pub deposits_end: OnceLock<u64>,
     /// The bounded host-connection pool for the submit path (G2.1b),
     /// present iff `--host-addr` was configured.  `None` makes
     /// `POST /v1/actions` answer `503` (submit disabled).
@@ -179,6 +181,7 @@ impl AppState {
             auth,
             rate_limiter,
             readiness: crate::system::ReadinessCache::default(),
+            deposits_end: OnceLock::new(),
             host_pool,
             idempotency,
             cors,

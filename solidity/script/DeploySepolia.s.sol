@@ -77,15 +77,15 @@ contract DeploySepolia is Script {
     /// @notice The hash of the step verifier's code that `verification/` proves
     ///         right.  `verification/check.sh` compares it with the proofs.
     bytes32 internal constant PROVED_STEP_VM =
-        0xe695ca59936ddebb2d342747ff897f7aabfa941dc612ae9197d456d29bc0fa85;
+        0xf720f8dce7b0227a4c2ff2ef4130e5061bb0ebfb36f2f01781d5b4a40def1ca2;
 
     /// @notice The same of its laws.
     bytes32 internal constant PROVED_STEP_LAWS =
-        0xf6ffcf41e3828731ecbc774be3de1a59194df6d183984d6f93a16587c661e7bb;
+        0x85f53b98020b988c5550c0a23abe499595852356cbd2c66dd413283edab76518;
 
     /// @notice The same of its law gate.
     bytes32 internal constant PROVED_LAW_GATE =
-        0x3e04c44ee80395547a67901bd71fc78a7ced1982dc1842efd565ca3c6dea6a0e;
+        0x51e1ca7492f9d76289d4befbb11b1b6b5b400518b0d21ba457ace23ba505e410;
 
     function run() external virtual {
         _deployAll(_readConfig());
@@ -191,7 +191,7 @@ contract DeploySepolia is Script {
             new KnomosisClaimChain(d.inbox, d.refuter, cfg.claimBond, cfg.genesisStateCommit);
         vm.stopBroadcast();
 
-        require(d.inbox == inboxAt, "the inbox is not where the bridge looks for it");
+        require(address(d.inbox) == address(inboxAt), "the inbox is not where the bridge looks for it");
         require(address(d.sequencerBond) == address(seatsAt), "the inbox names another bond");
         require(address(d.claimChain) == address(chainAt), "the inbox names another chain");
         require(address(d.stepVM).codehash == PROVED_STEP_VM, "not the proved step verifier");

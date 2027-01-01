@@ -425,11 +425,11 @@ theorem DealDrew.taken {i : Nat} (hi : i < n) {c : DealCells} (h : DealDrew cs n
 
 /-! ### The state of the cells -/
 
-/-- **A state of the cells**, when those of rooms, swaps and deals hold encodings: the one that the opened cells make, if
+/-- **A state of the cells**, when those of the kinds `G` of records hold encodings: the one that the opened cells make, if
 they make one. -/
-theorem state_of (O : Opens cs n read ts u) (hs : ∀ i < n, 15 ≤ (u i).kindIndex → (u i).kindIndex < 27 → Canon (u i) ⟨(cs i).2.toArray⟩) :
+theorem state_of {G : Nat → Prop} (O : Opens cs n read ts u) (hs : ∀ i < n, 15 ≤ (u i).kindIndex → G (u i).kindIndex → Canon (u i) ⟨(cs i).2.toArray⟩) :
     ∃ es, (∀ es', openedState read ts = some es' → es' = es) ∧ (∀ t, Sound es t) ∧
-      (∀ i < n, 15 ≤ (u i).kindIndex → (u i).kindIndex < 27 → getCellValue es (u i) = ⟨(cs i).2.toArray⟩) ∧
+      (∀ i < n, 15 ≤ (u i).kindIndex → G (u i).kindIndex → getCellValue es (u i) = ⟨(cs i).2.toArray⟩) ∧
         ∀ i < n, ∀ r x, u i = .balance r x → Canon (u i) ⟨(cs i).2.toArray⟩ → getCellValue es (u i) = ⟨(cs i).2.toArray⟩ := by
   classical
   by_cases he : ∃ es, openedState read ts = some es
@@ -549,7 +549,7 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
         obtain ⟨c1, c2, ht⟩ := hd.taken hi
         rw [O.kind hi] at ht
         exact (takes_canon (by omega) h27 _ c1).1 ⟨c2, ht⟩
-    obtain ⟨es, he, sound, hv, -⟩ := state_of O canon
+    obtain ⟨es, he, sound, hv, -⟩ := state_of (G := (· < 27)) O canon
     refine ⟨roomCellsOf es.governance es.deals st.signer (valuesOf cs n) a, funext fun m => ?_, room_fits sound _ _ ?_, fun h31 D hD => ?_, ?_⟩
     · by_cases hm : m < 4 ∨ m = 7 ∨ m = 10
       · exact O.values hv (fun t ht h h' => (room_values ha es _ t ht h h').2) (by omega) (room_unnamed ha _ _ _ hm)
@@ -682,11 +682,11 @@ theorem deal_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
     obtain ⟨h22, h27⟩ : 22 ≤ (u i).kindIndex ∧ (u i).kindIndex < 27 := by
       refine ⟨Nat.le_of_not_lt fun h => ?_, Nat.lt_of_not_le fun h => ?_⟩ <;> exact hs c (by rw [DealTakes, ite_eq_left (by omega)])
     exact ⟨by rwa [ha], fun _ => no_state O hi (by omega) fun hc => let ⟨c', h⟩ := (takes_canon h22 h27 _ c).2 hc; hs c' h⟩
-  · obtain ⟨es, -, sound, hv, -⟩ := state_of O (canon hd)
+  · obtain ⟨es, -, sound, hv, -⟩ := state_of (G := (· < 27)) O (canon hd)
     obtain ⟨e, h⟩ := told hd sound hv
     rw [e, h]
   · intro hV c hd ok _ hok hl
-    obtain ⟨es, he, sound, hv, -⟩ := state_of O (canon hd)
+    obtain ⟨es, he, sound, hv, -⟩ := state_of (G := (· < 27)) O (canon hd)
     obtain ⟨rfl, -⟩ := told hd sound hv
     refine ⟨True, ok, inferInstance, inferInstance, _, rfl, hl, iff_of_true trivial (by rwa [ha]),
       fun _ hB => ⟨O.canon hb (canon hd) hB, fun es' he' => ?_⟩⟩

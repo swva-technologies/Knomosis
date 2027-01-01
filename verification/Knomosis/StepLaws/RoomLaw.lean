@@ -231,11 +231,6 @@ theorem word_sub {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 256) : a.toU256 - b.toU
   refine eq_word ?_
   rw [U256.toNat_sub, toNat_word ha, toNat_word (by omega), Nat.lowBits_eq]; omega
 
-/-- Reading what is not written. -/
-theorem read_below {a b k : Nat} {zs : Bytes} (h : b + k ≤ a) : ((m.write a zs).read b k).1 = (m.read b k).1 := by
-  rw [Memory.read_eq_map, Memory.read_eq_map]
-  exact List.map_congr_left fun i hi => Memory.byteAt_write_of_lt (by have := List.mem_range.1 hi; omega)
-
 /-- A word less a literal, as the compiler writes it. -/
 theorem lit_sub' {n k : Nat} (h : k < n) (hn : n < 2 ^ 256) : ~~~ Nat.toU256 k + n.toU256 = (n - (k + 1)).toU256 := by
   rw [U256.add_comm, sub_lit h hn]
