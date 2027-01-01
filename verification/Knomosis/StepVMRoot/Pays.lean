@@ -20,8 +20,6 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel.FaultProof
 open LegalKernel.FaultProof.StepVMCoherence LegalKernel.Encoding
 
-variable {e0 e1 e2 e3 : U256}
-
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {f p q b : Nat}
   {recipient units signer charge poster pay : Nat}
 
@@ -66,23 +64,21 @@ theorem canPay_enter {v : List UInt8} {ret : U256} (hf : Free m f) (hv : Held m 
 def BudgetHeld (ctx : CallContext) (o : U256) (n a c : Nat) : Prop :=
   ∃ i, First ctx o n (Nat.toU256 13) a.toU256 0 i ∧ decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some c
 
-/-- **The records of a plan** at `r`: twelve byte strings, none of them below `lo`. -/
+/-- **The records of a plan** at `r`: sixteen byte strings, none of them below `lo`. -/
 structure RecordsAt (m : Memory) (lo f r : Nat) (rs : Nat → List UInt8) : Prop where
   /-- It is past the plan. -/
   low : lo ≤ r
   /-- It is in use. -/
-  high : r + 384 ≤ f
+  high : r + 512 ≤ f
   /-- Each record, or the empty one. -/
-  item : ∀ i < 12, ∃ t, m.wordAt (r + 32 * i) = Nat.toU256 t ∧ Held m f t (rs i) ∧ (t = 96 ∧ rs i = [] ∨ lo ≤ t)
+  item : ∀ i < 16, ∃ t, m.wordAt (r + 32 * i) = Nat.toU256 t ∧ Held m f t (rs i) ∧ (t = 96 ∧ rs i = [] ∨ lo ≤ t)
 
 /-- **A plan in the making** at `p`: memory `M` holds it, `f` was free before it and `f'` is now. -/
 structure Planned (m M : Memory) (f p f' r : Nat) (bal : Nat → Nat) (fits applies : Nat)
-    (recipient units signer charge poster pay : Nat) (rs : Nat → List UInt8) (len : Nat) (n o : U256) : Prop where
+    (recipient units signer charge poster pay : Nat) (rs : Nat → List UInt8) : Prop where
   /-- What was in use before it. -/
   spilled : Spilled m M f f'
-  /-- What the code keeps beside it. -/
-  aside : Aside M len n o
-  /-- That is before all of it. -/
+  /-- The compiler's own words are before all of it. -/
   base : 160 ≤ f
   /-- It is past what was in use. -/
   low : f ≤ p
@@ -97,13 +93,13 @@ structure Planned (m M : Memory) (f p f' r : Nat) (bal : Nat → Nat) (fits appl
 
 section Planned
 
-variable {M M' : Memory} {f' r f'' len : Nat} {bal : Nat → Nat} {fits applies : Nat} {rs : Nat → List UInt8} {no oo : U256}
+variable {M M' : Memory} {f' r f'' : Nat} {bal : Nat → Nat} {fits applies : Nat} {rs : Nat → List UInt8} {oo : U256}
 
 /-- It stays when memory changes only past it and in the one word that nobody reads. -/
 theorem Planned.over
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
-    (hf : Free M' f'') (hle : f' ≤ f'') (h1 : Same M M' 96 128) (h2 : Same M M' 256 (f' - 256)) :
-    Planned m M' f p f'' r bal fits applies recipient units signer charge poster pay rs len no oo := by
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs)
+    (hf : Free M' f'') (hle : f' ≤ f'') (h1 : Same M M' 96 32) (h2 : Same M M' 160 (f' - 160)) :
+    Planned m M' f p f'' r bal fits applies recipient units signer charge poster pay rs := by
   have h0 := h.base
   have h3 := h.low
   have h4 := h.high
@@ -111,12 +107,9 @@ theorem Planned.over
     (h2.wordAt (by omega) (by omega)).trans e
   obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h.plan
   obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h.moves
-  obtain ⟨d1, d2, d3, d4⟩ := h.aside
   have r1 := h.records.low
   have r2 := h.records.high
   refine ⟨⟨hf, Nat.le_trans h.spilled.le hle, h.spilled.same.trans (h2.part (by omega) (by omega))⟩,
-    ⟨(h1.wordAt (by omega) (by omega)).trans d1, (h1.wordAt (by omega) (by omega)).trans d2,
-      (h1.wordAt (by omega) (by omega)).trans d3, (h2.wordAt (by omega) (by omega)).trans d4⟩,
     h0, h3, Nat.le_trans h4 hle, ⟨w a1 ?_ ?_, fun i hi => w (a2 i hi) ?_ ?_, w a3 ?_ ?_,
       w a4 ?_ ?_, w a5 ?_ ?_, w a6 ?_ ?_⟩, ⟨w b1 ?_ ?_, w b2 ?_ ?_, w b3 ?_ ?_, w b4 ?_ ?_, w b5 ?_ ?_,
       w b6 ?_ ?_⟩, ⟨r1, Nat.le_trans r2 hle, fun i hi => ?_⟩⟩
@@ -130,21 +123,21 @@ theorem Planned.over
 
 /-- It stays when memory grows. -/
 theorem Planned.grow
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs)
     (g : Grown M M' f' f'') :
-    Planned m M' f p f'' r bal fits applies recipient units signer charge poster pay rs len no oo := by
+    Planned m M' f p f'' r bal fits applies recipient units signer charge poster pay rs := by
   have h0 := h.base
   have h3 := h.low
   have h4 := h.high
   exact h.over g.free g.le (g.same.part (by omega) (by omega)) (g.same.part (by omega) (by omega))
 
-/-- Other words, and other records.  One of the words set aside may change, too. -/
+/-- Other words, and other records.  The word at 128 may change, too. -/
 theorem Planned.set {bal' : Nat → Nat} {fits' applies' r' : Nat} {rs' : Nat → List UInt8}
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
-    (h1 : Same M M' 64 160) (h1' : Same M M' 256 (p - 256)) (h2 : Same M M' (p + 160) (f' - (p + 160)))
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs)
+    (h1 : Same M M' 64 64) (h1' : Same M M' 160 (p - 160)) (h2 : Same M M' (p + 160) (f' - (p + 160)))
     (hr : RecordsAt M (p + 480) f' r' rs')
     (hp : PlanAt M' p (p + 160) (p + 992) r' bal' fits' applies') :
-    Planned m M' f p f' r' bal' fits' applies' recipient units signer charge poster pay rs' len no oo := by
+    Planned m M' f p f' r' bal' fits' applies' recipient units signer charge poster pay rs' := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
@@ -152,14 +145,11 @@ theorem Planned.set {bal' : Nat → Nat} {fits' applies' r' : Nat} {rs' : Nat �
   have w {a : Nat} {w : U256} (e : M.wordAt a = w) (ha : p + 160 ≤ a) (ha' : a + 32 ≤ p + 1184) :
       M'.wordAt a = w := (h2.wordAt (by omega) (by omega)).trans e
   obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h.moves
-  obtain ⟨d1, d2, d3, d4⟩ := h.aside
   have r1 := hr.low
   have r2 := hr.high
   refine ⟨⟨⟨(h1.wordAt (by omega) (by omega)).trans c3.ptr, c3.low, c3.top,
     (h1.wordAt (by omega) (by omega)).trans c3.zero⟩, h.spilled.le,
-    h.spilled.same.trans (h1'.part (by omega) (by omega))⟩, ⟨(h1.wordAt (by omega) (by omega)).trans d1,
-      (h1.wordAt (by omega) (by omega)).trans d2, (h1.wordAt (by omega) (by omega)).trans d3,
-      (h1'.wordAt (by omega) (by omega)).trans d4⟩, c0, c1, c2, hp, ⟨w b1 ?_ ?_, w b2 ?_ ?_, w b3 ?_ ?_,
+    h.spilled.same.trans (h1'.part (by omega) (by omega))⟩, c0, c1, c2, hp, ⟨w b1 ?_ ?_, w b2 ?_ ?_, w b3 ?_ ?_,
     w b4 ?_ ?_, w b5 ?_ ?_, w b6 ?_ ?_⟩, ⟨r1, r2, fun i hi => ?_⟩⟩
   all_goals try omega
   obtain ⟨t, e, ht, ht'⟩ := hr.item i hi
@@ -172,11 +162,11 @@ theorem Planned.set {bal' : Nat → Nat} {fits' applies' r' : Nat} {rs' : Nat �
 
 /-- A word of the plan, written. -/
 theorem Planned.word {a : Nat} {w : U256} {fits' applies' r' : Nat} {rs' : Nat → List UInt8}
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs)
     (h1 : p + 32 ≤ a) (h2 : a + 32 ≤ p + 160) (hr : RecordsAt M (p + 480) f' r' rs')
     (hp : (M.write a w.toBytes).wordAt p = (p + 160).toU256 → Four (M.write a w.toBytes) (p + 160) bal →
       PlanAt (M.write a w.toBytes) p (p + 160) (p + 992) r' bal fits' applies') :
-    Planned m (M.write a w.toBytes) f p f' r' bal fits' applies' recipient units signer charge poster pay rs' len no oo := by
+    Planned m (M.write a w.toBytes) f p f' r' bal fits' applies' recipient units signer charge poster pay rs' := by
   have c0 := h.base
   have c1 := h.low
   refine h.set (Same.word (by omega)) (Same.word (by omega)) (Same.word (by omega)) hr
@@ -186,9 +176,9 @@ theorem Planned.word {a : Nat} {w : U256} {fits' applies' r' : Nat} {rs' : Nat �
 
 /-- The word that says whether the action applies, written. -/
 theorem Planned.applied {ap : Nat}
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo) :
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs) :
     Planned m (M.write (p + 128) (Nat.toU256 ap).toBytes) f p f' r bal fits ap
-      recipient units signer charge poster pay rs len no oo := by
+      recipient units signer charge poster pay rs := by
   obtain ⟨-, -, a3, a4, a5, -⟩ := h.plan
   have o {b : Nat} (hb : b + 32 ≤ p + 128) := wordAt_other (m := M) (w := ap.toU256) (a := p + 128) (b := b) (.inr hb)
   exact h.word (by omega) (by omega) h.records fun e1 e2 => ⟨e1, e2, (o (by omega)).trans a3, (o (by omega)).trans a4,
@@ -196,20 +186,20 @@ theorem Planned.applied {ap : Nat}
 
 /-- Whether everything fits, written. -/
 theorem Planned.fitted {ok : Nat}
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo) :
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs) :
     Planned m (M.write (p + 96) (Nat.toU256 ok).toBytes) f p f' r bal ok applies
-      recipient units signer charge poster pay rs len no oo := by
+      recipient units signer charge poster pay rs := by
   obtain ⟨-, -, a3, a4, -, a6⟩ := h.plan
   have o {b : Nat} (hb : p + 96 + 32 ≤ b ∨ b + 32 ≤ p + 96) := wordAt_other (m := M) (w := ok.toU256) hb
   exact h.word (by omega) (by omega) h.records fun e1 e2 => ⟨e1, e2, (o (by omega)).trans a3, (o (by omega)).trans a4,
     wordAt_same rfl, (o (by omega)).trans a6⟩
 
-/-- Twelve other records, written. -/
+/-- Sixteen other records, written. -/
 theorem Planned.recorded {r' : Nat} {rs' : Nat → List UInt8}
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs)
     (hr : RecordsAt M (p + 480) f' r' rs') :
     Planned m (M.write (p + 64) r'.toU256.toBytes) f p f' r' bal fits applies
-      recipient units signer charge poster pay rs' len no oo := by
+      recipient units signer charge poster pay rs' := by
   obtain ⟨-, -, a3, -, a5, a6⟩ := h.plan
   have o {b : Nat} (hb : p + 64 + 32 ≤ b ∨ b + 32 ≤ p + 64) := wordAt_other (m := M) (w := r'.toU256) hb
   exact h.word (by omega) (by omega) hr fun e1 e2 => ⟨e1, e2, (o (by omega)).trans a3, wordAt_same rfl,
@@ -217,9 +207,9 @@ theorem Planned.recorded {r' : Nat} {rs' : Nat → List UInt8}
 
 /-- Other balances. -/
 theorem Planned.balanced {bal' : Nat → Nat}
-    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
+    (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs)
     (hB : BesideFour M M' f' f'' (p + 160)) (h4 : Four M' (p + 160) bal') :
-    Planned m M' f p f'' r bal' fits applies recipient units signer charge poster pay rs len no oo := by
+    Planned m M' f p f'' r bal' fits applies recipient units signer charge poster pay rs := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
@@ -230,9 +220,8 @@ theorem Planned.balanced {bal' : Nat → Nat}
       M'.wordAt a = w := ((hB.same a 32 h1 h2 h3).wordAt (Nat.le_refl _) (Nat.le_refl _)).trans e
   obtain ⟨a1, -, a3, a4, a5, a6⟩ := h.plan
   obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h.moves
-  obtain ⟨d1, d2, d3, d4⟩ := h.aside
   refine ⟨⟨hB.free, Nat.le_trans h.spilled.le hB.le, h.spilled.same.trans (hB.same _ _ (by omega) (by omega) (by omega))⟩,
-    ⟨w d1 ?_ ?_ ?_, w d2 ?_ ?_ ?_, w d3 ?_ ?_ ?_, w d4 ?_ ?_ ?_⟩, c0, c1, Nat.le_trans c2 hB.le,
+    c0, c1, Nat.le_trans c2 hB.le,
     ⟨w a1 ?_ ?_ ?_, h4, w a3 ?_ ?_ ?_, w a4 ?_ ?_ ?_, w a5 ?_ ?_ ?_, w a6 ?_ ?_ ?_⟩,
     ⟨w b1 ?_ ?_ ?_, w b2 ?_ ?_ ?_, w b3 ?_ ?_ ?_, w b4 ?_ ?_ ?_, w b5 ?_ ?_ ?_, w b6 ?_ ?_ ?_⟩,
     ⟨r1, Nat.le_trans r2 hB.le, fun i hi => ?_⟩⟩
@@ -253,7 +242,7 @@ instance {k : Nat} : Decidable (HasLaw k) := by unfold HasLaw; infer_instance
 /-- **The end of `planStep`**: the action applies where the law, the balances and the signer's budget
 let it. -/
 theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidable B]
-    (h : Planned m M f p f' r bal 1 (if A then 1 else 0) recipient units signer charge poster pay rs len n.toU256 oo)
+    (h : Planned m M f p f' r bal 1 (if A then 1 else 0) recipient units signer charge poster pay rs)
     (ht : f' + 2 ^ 33 < 2 ^ 64) (hn : n < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32)
     (hsig : ∀ {M : Memory} {ret : U256} {s : List U256} {Q : Res → Prop},
       Enter prog ctx 121 ⟨(a + Nat.toU256 64) :: ret :: s, M⟩ Q ↔ Q (.returned ⟨signer.toU256 :: s, M⟩))
@@ -263,35 +252,28 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
     (hQ : ∀ M' f'' c, f'' ≤ f' + 2 ^ 32 + 64 → (A ∧ B → BudgetHeld ctx oo n signer c) →
       Planned m M' f p f'' r bal 1
         (if (A ∧ B) ∧ charge ≤ c + (if recipient = signer then units else 0) then 1 else 0)
-        recipient units signer charge poster pay rs len n.toU256 oo → Q (.returned ⟨p.toU256 :: s, M'⟩)) :
-    Enter prog ctx 43 ⟨e0 :: e1 :: e2 :: yes B :: a :: ret :: p.toU256 :: s, M⟩ Q := by
+        recipient units signer charge poster pay rs → Q (.returned ⟨p.toU256 :: s, M'⟩)) :
+    Enter prog ctx 43 ⟨Nat.toU256 128 :: n.toU256 :: oo :: yes B :: a :: ret :: p.toU256 :: s, M⟩ Q := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
   have c3 : M.wordAt (p + 128) = yes A := h.plan.applies.trans (by unfold yes; split <;> rfl)
-  have d2 := h.aside.block
-  have d3 := h.aside.count
-  have d4 := h.aside.cells
-  have g1 := h.grow (h.spilled.free.extend (a := 160) (n := 32) |>.extend (a := p + 128) (n := 32))
-  generalize hN : (M.extend 160 32).extend (p + 128) 32 = N at g1
+  have g1 := h.grow (h.spilled.free.extend (a := p + 128) (n := 32))
+  generalize hN : M.extend (p + 128) 32 = N at g1
   have none (hAB : ¬ (A ∧ B)) : Q (.returned ⟨p.toU256 :: s, N.write (p + 128) (yes False).toBytes⟩) := by
     refine hQ _ f' 0 (by omega) (fun h => absurd h hAB) ?_
     have := g1.applied (ap := 0)
     simpa only [yes, hAB, false_and, ite_false] using this
-  have pays (hAB : A ∧ B) (j : U256) : Ends prog ctx t_2270_c44 ⟨a :: j :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
+  have pays (hAB : A ∧ B) (j : U256) : Ends prog ctx t_2270_c44 ⟨a :: n.toU256 :: oo :: j :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
     have hz' := hz hAB
-    have e3 := g1.aside.count
-    have e4 := g1.aside.cells
-    have g2 := g1.grow ((g1.spilled.free.extend (a := 192) (n := 32)).extend (a := 256) (n := 32))
-    steps_mem [hsig, low64 b3, low64' b3, e3, e4]
+    steps_mem [hsig, low64 b3, low64' b3]
     refine opened_enter hn (fun h z => ?_) (fun h z => ?_) fun i hi hd => ?_
     · steps [hr h z]
     · steps [hz' (fun c ⟨j, hj, _⟩ => h j hj.1 hj.2.1) z]
     obtain ⟨hl1, hl2⟩ := hd.value_le hcd
-    generalize (N.extend 192 32).extend 256 32 = K at *
-    have hKb := g2.plan.budget
+    have hKb := g1.plan.budget
     steps_mem [hKb]
-    have g3 := g2.grow (g2.spilled.free.extend (a := p + 32) (n := 32))
+    have g3 := g1.grow (g1.spilled.free.extend (a := p + 32) (n := 32))
     refine copy_enter (p := f') g3.spilled.free hcd (by omega) hl1 hl2 (fun hc z => ?_) fun m1 f1 g4 hf1 hv => ?_
     · steps [hr (fun hf => hc (hf i hi.1).inside) z]
     have hv' : Held m1 f1 f' (valueAt ctx oo i) := hv
@@ -307,8 +289,8 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
     simpa only [yes, hAB, true_and, and_self] using this
   have at_61 {q' : St} : Ends prog ctx t_2260_c44 q' Q ↔ Enter prog ctx 44 q' Q :=
     (Enter.of (show prog[44]? = some t_2260_c44 from rfl)).symm
-  have last {C : Prop} [Decidable C] (j : U256) (hC : C ↔ A ∧ B) :
-      Enter prog ctx 44 ⟨e0 :: a :: e2 :: e3 :: yes C :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
+  have last {C : Prop} [Decidable C] (e0 : U256) (hC : C ↔ A ∧ B) :
+      Enter prog ctx 44 ⟨e0 :: a :: n.toU256 :: oo :: yes C :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
     by_cases hAB : C
     · have := pays (hC.1 hAB) (yes C)
       revert this
@@ -318,7 +300,7 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
       revert this
       steps_mem [code 44, yes_eq_zero, hAB, not_false_eq_true, ite_true, yes_not, not_not, not_true_eq_false]
       exact id
-  steps_mem [code 43, d2, c3, yes_eq_zero, yes_not, not_not, ↓at_61, hN]
+  steps_mem [code 43, c3, yes_eq_zero, yes_not, not_not, ↓at_61, hN]
   by_cases hA : A
   · rw [ite_eq_right (not_not.2 hA)]
     exact last _ (by simp only [hA, true_and])
