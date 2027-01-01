@@ -81,6 +81,9 @@ abstract contract ClaimRunner is CrossCheckFramework {
     KnomosisClaimChain internal chain;
     uint256 internal start;
     uint256 internal blobs;
+    /// The moment of the last transaction taken.
+    uint256 internal lastBlock;
+    uint256 internal lastTime;
     mapping(bytes32 blob => uint256[]) internal held;
     mapping(uint256 bond => mapping(uint256 period => KnomosisClaimChain.Claim)) internal records;
     mapping(uint256 bond => mapping(uint256 period => uint256[])) internal shown;
@@ -142,28 +145,37 @@ abstract contract ClaimRunner is CrossCheckFramework {
         vm.roll(5_000_000);
         start = vm.getBlockNumber();
         _deploy(all.deployed);
-        ClaimStep[] calldata steps = all.steps;
-        uint256 last = 0;
-        uint256 lastTime = 0;
-        for (uint256 i = 0; i < steps.length; ++i) {
-            ClaimStep calldata step = steps[i];
-            string memory where_ = _where(number, i, step.kind);
-            if (step.inBlock < last || step.time < lastTime) {
-                assertEq(step.taken, 0, string.concat(where_, "back in time"));
-                continue;
-            }
-            vm.roll(start + step.inBlock);
-            vm.warp(FIRST_TIME + step.time);
-            bool ok = _send(step, i == 0 ? step.chain : steps[i - 1].chain);
-            assertEq(ok, step.taken == 1, string.concat(where_, "taken"));
-            if (ok) {
-                (last, lastTime) = (step.inBlock, step.time);
-                ++t[step.kind];
-            } else {
-                ++r[step.kind];
-            }
-            _compare(step.chain, last, where_);
+        lastBlock = 0;
+        lastTime = 0;
+        for (uint256 i = 0; i < all.steps.length; ++i) {
+            _replayed(number, i, all.steps, t, r);
         }
+    }
+
+    function _replayed(
+        uint256 number,
+        uint256 i,
+        ClaimStep[] calldata steps,
+        uint256[13] memory t,
+        uint256[13] memory r
+    ) internal {
+        ClaimStep calldata step = steps[i];
+        string memory where_ = _where(number, i, step.kind);
+        if (step.inBlock < lastBlock || step.time < lastTime) {
+            assertEq(step.taken, 0, string.concat(where_, "back in time"));
+            return;
+        }
+        vm.roll(start + step.inBlock);
+        vm.warp(FIRST_TIME + step.time);
+        bool ok = _send(step, i == 0 ? step.chain : steps[i - 1].chain);
+        assertEq(ok, step.taken == 1, string.concat(where_, "taken"));
+        if (ok) {
+            (lastBlock, lastTime) = (step.inBlock, step.time);
+            ++t[step.kind];
+        } else {
+            ++r[step.kind];
+        }
+        _compare(step.chain, lastBlock, where_);
     }
 
     function _where(uint256 number, uint256 i, uint256 kind) internal pure returns (string memory) {

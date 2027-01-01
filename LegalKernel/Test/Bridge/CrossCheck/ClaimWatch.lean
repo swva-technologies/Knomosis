@@ -74,8 +74,8 @@ def row (c : Chain) (k : ClaimChain.Claim Nat) : Json :=
 def rowsOf (r : GenRun) : List Json := Id.run do
   let mut c := init 0
   let mut rows : Array Json := #[]
-  for (block, t) in r.ts do
-    if let some next := c.step (refuter (ledger r.final)) block t then
+  for (now, t) in r.ts do
+    if let some next := c.step (refuter (ledger r.final)) now t then
       let settled := c.marker ≠ next.marker
       for k in next.claims do
         let changed := settled || !c.claims.any fun k' =>
@@ -88,7 +88,7 @@ def rowsOf (r : GenRun) : List Json := Id.run do
   return rows.toList
 
 /-- The rows. -/
-def rows : List Json := ((genRuns 41 75).flatMap rowsOf)
+def rows : List Json := ((genRuns 42 75).flatMap rowsOf)
 
 /-- The fixture's JSON value. -/
 def buildFixture (rows : List Json) : Json :=
