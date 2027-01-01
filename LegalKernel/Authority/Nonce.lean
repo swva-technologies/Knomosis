@@ -109,9 +109,8 @@ structure ExtendedState where
       public keys.  Mutable by `replaceKey` actions through
       `apply_admissible`. -/
   registry : KeyRegistry
-  /-- The bridge ledger (Workstream C.1.2).  Tracks consumed L1
-      deposit-receipt hashes (with per-deposit `(resource, amount)`
-      metadata) and pending L2 withdrawals.  Mutable by `deposit` /
+  /-- The bridge ledger (Workstream C.1.2).  Counts the L1 deposits
+      credited and holds the pending L2 withdrawals.  Mutable by `deposit` /
       `withdraw` actions through `apply_bridge_admissible_with`;
       preserved by every other admissibility path
       (`apply_admissible_with_preserves_bridge`).

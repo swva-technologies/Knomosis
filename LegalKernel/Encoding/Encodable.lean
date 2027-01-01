@@ -834,9 +834,9 @@ The layer ships:
     "decode both sides" packaged as a polymorphic helper so every
     atomic-carrier injectivity proof is a three-line specialisation.
   * **EI.1.d** — `encodeAsBytes_eq_injective_of_encode_eq_injective`:
-    framing-injectivity for the four `*.encodeAsBytes` wrappers used
-    by the encoder stack (BalanceMap / DepositRecord /
-    PendingWithdrawal / LocalPolicy).  The `Equiv`-flavoured sibling
+    framing-injectivity for the three `*.encodeAsBytes` wrappers used
+    by the encoder stack (BalanceMap / PendingWithdrawal /
+    LocalPolicy).  The `Equiv`-flavoured sibling
     lives in `Encoding/State.lean` (where `Std.TreeMap.Equiv` is in
     scope).
   * **EI.1.f** — `uIntN_encode_injective` quartet: unconditional
@@ -899,11 +899,10 @@ end Encodable
 
 /-! ### EI.1.d — Framing-injectivity helper (`Eq` variant)
 
-The `*.encodeAsBytes` framing pattern is used four times in the
+The `*.encodeAsBytes` framing pattern is used three times in the
 encoder stack:
 
   * `BalanceMap.encodeAsBytes`       (`Encoding/State.lean`)
-  * `DepositRecord.encodeAsBytes`    (`Encoding/State.lean`)
   * `PendingWithdrawal.encodeAsBytes` (`Encoding/State.lean`)
   * `LocalPolicy.encodeAsBytes`      (`Encoding/LocalPolicy.lean`)
 

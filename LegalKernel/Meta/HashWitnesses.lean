@@ -232,8 +232,7 @@ theorem oneHolder_canonical : ExtendedState.CanonicalBounds oneHolder where
   nonces_val := by decide
   registry_size := by decide
   lp_pol := by decide
-  bs_cons_id := by decide
-  bs_cons_rec := by decide
+  bs_dep := by decide
   bs_pend_id := by decide
   bs_pend_wd := by decide
   bs_nxt := by decide
@@ -266,8 +265,7 @@ theorem oneWithdrawn_canonical : ExtendedState.CanonicalBounds oneWithdrawn wher
   nonces_val := oneHolder_canonical.nonces_val
   registry_size := oneHolder_canonical.registry_size
   lp_pol := oneHolder_canonical.lp_pol
-  bs_cons_id := by decide +kernel
-  bs_cons_rec := by decide +kernel
+  bs_dep := by decide +kernel
   bs_pend_id := by decide +kernel
   bs_pend_wd := by decide +kernel
   bs_nxt := by decide +kernel
@@ -458,8 +456,6 @@ structure HonestStep (es : ExtendedState) (st : SignedAction) : Prop where
   wellFormed : StateCellsWellFormed es
   /-- Every field of the state fits its head. -/
   canonical : ExtendedState.CanonicalBounds es
-  /-- So does every field of the action. -/
-  action : Action.fieldsBounded st.action
   /-- The step's cell keys do not collide. -/
   keys : CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) checksumHash
   /-- Nor does anything else the verifier hashes. -/
@@ -473,7 +469,6 @@ variable {es : ExtendedState} {st : SignedAction}
 
 /-- An honest step, from what the kernel can check of it. -/
 theorem of_checks (wellFormed : StateCellsWellFormed es) (canonical : ExtendedState.CanonicalBounds es)
-    (action : Action.fieldsBounded st.action)
     (keys : CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) checksumHash)
     (h_n : bundleNextWdId (stepMultiBundleWith checksumHash es st) = es.bridge.nextWdId)
     (h : checksumsSeparate
@@ -484,7 +479,6 @@ theorem of_checks (wellFormed : StateCellsWellFormed es) (canonical : ExtendedSt
             (getCellValue es)) = true) : HonestStep es st where
   wellFormed := wellFormed
   canonical := canonical
-  action := action
   keys := keys
   collisionFree := honestTerminate_collisionFree
     (stepCells_keyInjective _ _ _ wellFormed canonical.bs_nxt keys) h_n h
@@ -494,7 +488,7 @@ include idx h
 
 /-- The honest bundle, and the root it proves. -/
 theorem complete : witness_type% verifierPostRootMulti_complete :=
-  ⟨checksumHash, checksumHash_size, es, st, idx, h.wellFormed, h.canonical, h.action,
+  ⟨checksumHash, checksumHash_size, es, st, idx, h.wellFormed, h.canonical,
    h.keys, trivial⟩
 
 /-- The honest bundle, accepted. -/
@@ -502,12 +496,12 @@ theorem sound : witness_type% verifierPostRootMulti_sound :=
   ⟨checksumHash, checksumHash_size, es, st, idx, stepMultiBundleWith checksumHash es st, _,
    h.wellFormed, h.canonical, h.collisionFree,
    verifierPostRootMulti_complete checksumHash_size es st idx h.wellFormed h.canonical
-     h.action h.keys, trivial⟩
+     h.keys, trivial⟩
 
 /-- The honest bundle, not refused. -/
 theorem not_refused : witness_type% verifierPostRootMulti_eq_none_iff :=
   ⟨checksumHash, checksumHash_size, es, st, idx, stepMultiBundleWith checksumHash es st,
-   h.wellFormed, h.canonical, h.action, h.collisionFree, trivial⟩
+   h.wellFormed, h.canonical, h.collisionFree, trivial⟩
 
 /-- The honest bundle, on which the verifier and the runtime agree. -/
 theorem admits : witness_type% verifierAdmissible_iff :=
@@ -515,9 +509,9 @@ theorem admits : witness_type% verifierAdmissible_iff :=
       (stepMultiBundleWith checksumHash es st) = true := by
     refine (Bool.eq_false_or_eq_true _).resolve_right fun h_shape => ?_
     have := (verifierPostRootMulti_eq_none_iff checksumHash_size es st idx _ h.wellFormed h.canonical
-      h.action h.collisionFree).mpr h_shape
+      h.collisionFree).mpr h_shape
     rw [verifierPostRootMulti_complete checksumHash_size es st idx h.wellFormed
-      h.canonical h.action h.keys] at this
+      h.canonical h.keys] at this
     cases this
   ⟨checksumHash, checksumHash_size, (fun _ _ _ => true), unrestrictedTable, ByteArray.empty, es, st,
    idx, stepMultiBundleWith checksumHash es st, h.wellFormed, h.canonical, h.collisionFree,
@@ -527,7 +521,7 @@ end HonestStep
 
 /-- The transfer. -/
 theorem oneTransfer_honest : HonestStep oneHolder oneTransfer :=
-  .of_checks oneHolder_wellFormed.1 oneHolder_canonical (by decide)
+  .of_checks oneHolder_wellFormed.1 oneHolder_canonical
     oneTransfer_keys (by decide +kernel) (by decide +kernel)
 
 /-- Room 1 has one member, account 7, who opened proposal 0 a turn after
@@ -564,8 +558,7 @@ theorem oneRoom_canonical {approve : UInt64} (h : approve = 0 ∨ approve = 1) :
   nonces_val := oneHolder_canonical.nonces_val
   registry_size := oneHolder_canonical.registry_size
   lp_pol := oneHolder_canonical.lp_pol
-  bs_cons_id := oneHolder_canonical.bs_cons_id
-  bs_cons_rec := oneHolder_canonical.bs_cons_rec
+  bs_dep := oneHolder_canonical.bs_dep
   bs_pend_id := oneHolder_canonical.bs_pend_id
   bs_pend_wd := oneHolder_canonical.bs_pend_wd
   bs_nxt := oneHolder_canonical.bs_nxt
@@ -581,13 +574,13 @@ theorem oneRoom_wellFormed {approve : UInt64} (h : approve = 0 ∨ approve = 1) 
 /-- The vote. -/
 theorem oneVote_honest : HonestStep (oneRoom 0) oneVote :=
   .of_checks (oneRoom_wellFormed (.inl rfl))
-    (oneRoom_canonical (.inl rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
+    (oneRoom_canonical (.inl rfl)) (collisionFreeOn_of_cutHash separate)
     (by decide +kernel) (by decide +kernel)
 
 /-- The payout. -/
 theorem onePayout_honest : HonestStep (oneRoom 1) onePayout :=
   .of_checks (oneRoom_wellFormed (.inr rfl))
-    (oneRoom_canonical (.inr rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
+    (oneRoom_canonical (.inr rfl)) (collisionFreeOn_of_cutHash separate)
     (by decide +kernel) (by decide +kernel)
 
 /-- The transfer, accepted at its true root. -/
@@ -668,7 +661,7 @@ theorem transferSlots_read : headResult postedCodec transferSlots =
     some (projectSigned { oneTransfer with sig := ⟨Array.replicate wireSignatureSize 0⟩ }) := by
   have h := headResult_toSlots postedCodec _ (posted_fits_slots
     (projectSigned { oneTransfer with sig := ⟨Array.replicate wireSignatureSize 0⟩ })
-    ⟨oneTransfer_honest.action, rfl, rfl⟩) []
+    ⟨by decide, rfl, rfl⟩) []
   rwa [List.append_nil] at h
 
 /-- The runtime of a deployment that takes every action. -/

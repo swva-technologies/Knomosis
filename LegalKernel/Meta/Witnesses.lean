@@ -182,15 +182,6 @@ theorem state_encode_injective_witness : witness_type% State.encode_injective :=
 theorem nonceState_encode_injective_witness : witness_type% NonceState.encode_injective :=
   ⟨⟨∅⟩, ⟨∅⟩, by witness_fill⟩
 
-/-- A five-wei deposit. -/
-def sampleDeposit : DepositRecord := ⟨0, 5⟩
-
-/-- The sample deposit record is within every bound. -/
-@[witness_for Encoding.Bridge.DepositRecord.encode_injective]
-theorem depositRecord_encode_injective_witness :
-    witness_type% Encoding.Bridge.DepositRecord.encode_injective :=
-  ⟨sampleDeposit, sampleDeposit, by decide, by decide, rfl, trivial⟩
-
 /-- A five-unit pending withdrawal to the zero address. -/
 def sampleWithdrawal : PendingWithdrawal := ⟨0, EthAddress.zero, 5, 0, 0, 0⟩
 
@@ -299,8 +290,8 @@ def denyAllTable : PolicyTable := { rows := [], default := .deny }
 def denyAllCfg : Runtime.RuntimeConfig :=
   { verify := fun _ _ _ => true, policy := denyAllTable.toPolicy, deploymentId := ByteArray.empty }
 
-/-- The empty state is a bridge genesis for resource `0`. -/
-theorem emptyBridgeGenesisOk : Bridge.BridgeGenesisOk [0] ExtendedState.empty :=
+/-- The empty state's books balance for resource `0`: nothing came in. -/
+theorem emptyBridgeBooks : Bridge.BridgeBooks [0] (fun _ => 0) ExtendedState.empty :=
   ⟨fun k hk => by simp [ExtendedState.empty, Bridge.BridgeState.empty] at hk, by intro r _; rfl⟩
 
 /-- A log mixing a deposit, two transfers and a withdrawal. -/
@@ -313,20 +304,18 @@ def chainWitnessLog : List (Nat × LedgerAction) :=
 /-- The empty state run through `chainWitnessLog`. -/
 @[witness_for Bridge.chain_conserves]
 theorem chain_conserves_witness : witness_type% Bridge.chain_conserves :=
-  ⟨denyAllCfg, [0], ⟨0, ExtendedState.empty⟩, _,
-    Runtime.runtime_trace_reachable denyAllCfg ⟨0, ExtendedState.empty⟩ chainWitnessLog,
-    emptyBridgeGenesisOk, trivial⟩
+  ⟨denyAllCfg, [0], _, ⟨0, ExtendedState.empty⟩, chainWitnessLog, emptyBridgeBooks, trivial⟩
 
 /-- Solvency at resource `0` after `chainWitnessLog`. -/
 @[witness_for Bridge.chain_solvent]
 theorem chain_solvent_witness : witness_type% Bridge.chain_solvent :=
-  ⟨denyAllCfg, [0], ExtendedState.empty, emptyBridgeGenesisOk,
+  ⟨denyAllCfg, [0], ExtendedState.empty, emptyBridgeBooks,
     chainWitnessLog, 0, List.mem_cons_self, trivial⟩
 
 /-- The escrow identity at resource `0` after `chainWitnessLog`. -/
 @[witness_for Bridge.chain_accounting_equation]
 theorem chain_accounting_equation_witness : witness_type% Bridge.chain_accounting_equation :=
-  ⟨denyAllCfg, [0], ExtendedState.empty, emptyBridgeGenesisOk,
+  ⟨denyAllCfg, [0], ExtendedState.empty, emptyBridgeBooks,
     chainWitnessLog, 0, List.mem_cons_self, trivial⟩
 
 /-! ## Runtime traces under the binary's table
@@ -384,8 +373,7 @@ theorem witnessGenesisCanonical : ExtendedState.CanonicalBounds witnessGenesis w
   nonces_val := by decide
   registry_size := by decide
   lp_pol := by decide
-  bs_cons_id := by decide
-  bs_cons_rec := by decide
+  bs_dep := by decide
   bs_pend_id := by decide
   bs_pend_wd := by decide
   bs_nxt := by decide
@@ -643,7 +631,7 @@ def nonceWitnessGenesis : ExtendedState :=
 /-! ## AD: deposits from L1
 
 One deposit of ETH, one that also buys budget, and one of BOLD, credited to
-actor `7` out of order behind an action it queued. -/
+actor `7` behind an action it queued. -/
 
 /-- The resources the bridge carries: ETH (`0`) and BOLD (`1`). -/
 def bridgedResources : List ResourceId := [0, 1]
@@ -659,37 +647,41 @@ theorem l1WitnessRecord_accepted : Runtime.BridgeAccepts bridgedResources l1Witn
   fee := by decide
   bounded r := by
     simp only [Runtime.depositedOnL1, l1WitnessRecord, List.map_cons, List.map_nil,
-      List.sum_cons, List.sum_nil, Runtime.L1Deposit.entry, DepositRecord.amountAt]
+      List.sum_cons, List.sum_nil, Runtime.L1Deposit.amountAt]
     by_cases h_eth : 0 = r
     · subst h_eth; decide
     · by_cases h_bold : 1 = r
       · subst h_bold; decide
       · simp only [h_eth, h_bold, ite_false]; decide
+  eth := by decide
 
-/-- Actor `7` has a key and a budget, and nobody has any money. -/
-theorem l1Witness_deployment : Runtime.DepositsFromL1 bridgedResources
-    nonceWitnessGenesis :=
-  ⟨⟨fun k hk => by simp [nonceWitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
+/-- Actor `7` has a key, and nobody has money or budget. -/
+def l1WitnessGenesis : ExtendedState :=
+  { ExtendedState.empty with registry := KeyRegistry.empty.register 7 witnessKey }
+
+/-- It is the genesis of a deployment whose money all comes from L1. -/
+theorem l1Witness_deployment : Runtime.DepositsFromL1 bridgedResources l1WitnessGenesis :=
+  ⟨⟨fun k hk => by simp [l1WitnessGenesis, ExtendedState.empty, BridgeState.empty] at hk,
     by intro r _; rfl⟩, rfl⟩
 
 /-- The entries. -/
 def l1WitnessList : List (Nat × Runtime.ListEntry) :=
-  [(0, .queued 7 .revokeLocalPolicy), (1, .deposit 1), (2, .deposit 0), (3, .deposit 2)]
+  [(0, .queued 7 .revokeLocalPolicy), (1, .deposit 0), (2, .deposit 1), (3, .deposit 2)]
 
-/-- The books after the list hold deposit 1. -/
+/-- The ledger after the list has counted all three. -/
 @[witness_for Runtime.only_recorded_deposits_credited]
 theorem only_recorded_deposits_credited_witness :
     witness_type% Runtime.only_recorded_deposits_credited :=
   ⟨binaryCfg, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
-    l1WitnessRecord_accepted, 1, ⟨0, 5000000100⟩, rfl, trivial⟩
+    l1WitnessRecord_accepted, trivial⟩
 
-/-- The deposit that buys budget, first of the three. -/
+/-- The deposit that buys budget, second of the three. -/
 @[witness_for Runtime.deposit_always_applies]
 theorem deposit_always_applies_witness : witness_type% Runtime.deposit_always_applies :=
-  ⟨binaryCfg, _, _, l1WitnessRecord, l1WitnessList, l1Witness_deployment,
-    l1WitnessRecord_accepted, by decide,
-    l1WitnessList.take 1, l1WitnessList.drop 2, 1, 1, ⟨7, 0, 100, 5000000000, 1000000000⟩,
-    rfl, rfl, by decide +kernel, trivial⟩
+  ⟨binaryCfg, _, _, l1WitnessRecord, l1WitnessList, 3, l1Witness_deployment,
+    l1WitnessRecord_accepted, binaryTable_poolGuarded, by decide, by decide, rfl,
+    l1WitnessList.take 2, l1WitnessList.drop 3, 2, 1, ⟨7, 0, 100, 5000000000, 1000000000⟩,
+    rfl, rfl, trivial⟩
 
 /-- Actor `7` revoking its policy at nonce `n`. -/
 def revokeAt (n : Nat) : LedgerAction :=

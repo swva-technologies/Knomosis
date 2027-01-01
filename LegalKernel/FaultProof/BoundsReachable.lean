@@ -42,8 +42,8 @@ other arguments, and `Runtime/CanonicalReachable.lean`
   a trace the starting state has room for
   (`Runtime.HeadRoom`), as `expectsNonce_le_of_reachableIn` below
   already says for the nonce.
-* the payload-sized fields (`registry_size`, `lp_pol`,
-  `bs_cons_id`, …), the withdrawal counter and the budgets
+* the payload-sized fields (`registry_size`, `lp_pol`, …), the
+  bridge's two counters and the budgets
   (`budget_val`) are bounded by neither: a payload is as wide as its sender
   makes it, and a budget grows by whatever a grant adds.
   `Authority.widthGate` refuses a crossing write of any of them

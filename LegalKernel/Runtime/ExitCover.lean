@@ -128,6 +128,58 @@ private theorem budgets_le_total (b : BudgetState) {accounts : List ActorId}
   show b[a]?.getD 0 = b[a]?.elim 0 id
   cases b[a]? <;> rfl
 
+/-! ## The deposits -/
+
+/-- What deposit `id` brought of resource `r`. -/
+private def creditAt (record : List L1Deposit) (r : ResourceId) (id : DepositId) : Nat :=
+  record[id]?.elim 0 (·.amountAt r)
+
+/-- The first `n` deposits, by their ids. -/
+private theorem credits_range (record : List L1Deposit) (r : ResourceId) (n : Nat) :
+    ((List.range n).map (creditAt record r)).sum = depositedOnL1 (record.take n) r := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.take_add_one, List.map_append, List.sum_append, ih]
+    unfold depositedOnL1 creditAt
+    cases h : record[n]? <;> simp [h]
+
+/-- Distinct deposits come to no more than the record. -/
+private theorem credits_le_record (record : List L1Deposit) (r : ResourceId) :
+    ∀ ids : List Nat, ids.Nodup →
+      (ids.map (creditAt record r)).sum ≤ depositedOnL1 record r := by
+  suffices ∀ (n : Nat) (ids : List Nat), ids.Nodup →
+      (∀ id ∈ ids, id < n ∨ creditAt record r id = 0) →
+      (ids.map (creditAt record r)).sum ≤ ((List.range n).map (creditAt record r)).sum by
+    intro ids h_nodup
+    refine Nat.le_trans (this record.length ids h_nodup fun id _ => ?_) (Nat.le_of_eq ?_)
+    · by_cases h : id < record.length
+      · exact .inl h
+      · exact .inr (by simp [creditAt, List.getElem?_eq_none (Nat.le_of_not_lt h)])
+    · rw [credits_range, List.take_length]
+  intro n
+  induction n with
+  | zero =>
+    intro ids _ h_zero
+    have : ids.map (creditAt record r) = ids.map fun _ => 0 := List.map_congr_left fun id h_id =>
+      (h_zero id h_id).resolve_left (Nat.not_lt_zero _)
+    rw [this, List.map_const', List.sum_replicate_nat]; exact Nat.le_of_eq (Nat.mul_zero _)
+  | succ n ih =>
+    intro ids h_nodup h_small
+    rw [List.range_succ, List.map_append, List.sum_append]
+    by_cases h_in : n ∈ ids
+    · have h_perm := (List.perm_cons_erase h_in).map (creditAt record r)
+      have := ih (ids.erase n) (h_nodup.erase n) fun id h_id => by
+        obtain ⟨h_ne, h_id⟩ := (h_nodup.mem_erase_iff).mp h_id
+        exact (h_small id h_id).imp_left fun h => by omega
+      rw [h_perm.sum_nat]
+      simp only [List.map_cons, List.sum_cons, List.map_nil, List.sum_nil]
+      omega
+    · exact Nat.le_trans (ih ids h_nodup fun id h_id =>
+        (h_small id h_id).imp_left fun h => by
+          have : id ≠ n := fun h_eq => h_in (h_eq ▸ h_id)
+          omega) (Nat.le_add_right _ _)
+
 /-! ## What the claims are worth -/
 
 /-- What a payment is of a resource. -/
@@ -193,9 +245,8 @@ private theorem add_up {paid balances budgets deposits orders deals pool court r
     seen. -/
 private theorem claims_covered {record : List L1Deposit}
     {es : ExtendedState} {book : AddressBook} {r : ResourceId}
-    (h_books : totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r)
-    (h_consumed : ∀ (id : DepositId) e, es.bridge.consumed[id]? = some e →
-      record[id]?.map L1Deposit.entry = some e)
+    (h_books : totalWithdrawn es r + TotalSupply es.base r =
+      depositedOnL1 (record.take es.bridge.nextDeposit) r)
     (h_pool : weiPerBudgetUnit * es.budgets.total ≤ getBalance es.base 0 gasPoolActor)
     (h_orders : Swaps.weigh (fun k o => if Swaps.paidIn k.1.2 = r then
       (es.swaps.round? k.1.1).elim 0 (·.round.out k.1.2 o.amount) else 0) es.swaps.orders ≤
@@ -214,7 +265,7 @@ private theorem claims_covered {record : List L1Deposit}
     | .budget a => if r = 0 then some a else none
     | _ => none
   let depositOf : ExitClaim → Option DepositId
-    | .deposit id => if es.bridge.consumed[id]? = none then some id else none
+    | .deposit id => if es.bridge.nextDeposit ≤ id then some id else none
     | _ => none
   let orderOf : ExitClaim → Option Swaps.OrderKey
     | .order n r' a => some ((n, r'), a)
@@ -257,8 +308,7 @@ private theorem claims_covered {record : List L1Deposit}
         simp only [Option.bind_some, balanceOf, budgetOf, depositOf, orderOf, dealOf]
         split
         · refine Nat.le_trans (payTo_le book es d.recipient r d.resource _) ?_
-          simp only [Option.elim_none, Option.elim_some, creditAt, h_d, L1Deposit.entry,
-            DepositRecord.amountAt]
+          simp only [Option.elim_none, Option.elim_some, creditAt, h_d, L1Deposit.amountAt]
           split
           · next h => simp [h.1]
           · exact Nat.zero_le _
@@ -370,28 +420,19 @@ private theorem claims_covered {record : List L1Deposit}
     · rfl
   -- The deposits that are not credited come on top of those that are.
   have h_deposits : ((claims.filterMap depositOf).map (creditAt record r)).sum +
-      totalDeposited es r ≤ depositedOnL1 record r := by
+      depositedOnL1 (record.take es.bridge.nextDeposit) r ≤ depositedOnL1 record r := by
     have h_nodup : (claims.filterMap depositOf).Nodup := nodup_picked (fun c c' a h h' => by
       cases c <;> cases c' <;> simp_all [depositOf]) h
-    have h_credited : totalDeposited es r =
-        ((es.bridge.consumed.toList.map (·.1)).map (creditAt record r)).sum := by
-      rw [totalDeposited, ledgerSum_eq_listSum (fun e => DepositRecord.amountAt e r), List.map_map]
-      refine congrArg List.sum (List.map_congr_left fun x hx => ?_)
-      have := h_consumed x.1 x.2 (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mp hx)
-      obtain ⟨d, h_d, h_e⟩ := Option.map_eq_some_iff.mp this
-      simp only [Function.comp, creditAt, h_d, h_e]
-    rw [h_credited, ← List.sum_append, ← List.map_append]
+    rw [← credits_range, ← List.sum_append, ← List.map_append]
     refine credits_le_record record r _ (List.nodup_append.mpr
-      ⟨h_nodup, ?_, fun id h_id id' h_id' h_eq => ?_⟩)
-    · rw [Std.TreeMap.map_fst_toList_eq_keys]; exact Std.TreeMap.nodup_keys
-    · subst h_eq
-      obtain ⟨c, -, h_c⟩ := List.mem_filterMap.mp h_id
-      obtain ⟨x, h_x, rfl⟩ := List.mem_map.mp h_id'
-      have := Std.TreeMap.mem_toList_iff_getElem?_eq_some.mp h_x
-      cases c <;> simp only [depositOf, reduceCtorEq] at h_c
-      split at h_c
-      · next h => cases h_c; rw [h] at this; cases this
-      · cases h_c
+      ⟨h_nodup, List.nodup_range, fun id h_id id' h_id' h_eq => ?_⟩)
+    subst h_eq
+    obtain ⟨c, -, h_c⟩ := List.mem_filterMap.mp h_id
+    have h_lt := List.mem_range.mp h_id'
+    cases c <;> simp only [depositOf, reduceCtorEq] at h_c
+    split at h_c
+    · next h_le => cases h_c; exact absurd h_lt (Nat.not_lt.mpr h_le)
+    · cases h_c
   exact add_up h_sum h_balances h_budgets h_swaps h_deals h_deposits h_books
 
 /-- **The exit is covered.**  Whatever is paid of a bridged resource,
@@ -430,8 +471,7 @@ theorem exit_covered {H : ByteArray → ByteArray} {cfg : RuntimeConfig}
   have h_owes := court_holds_what_it_owes cfg h_court ⟨0, genesis⟩ log h_deals h_idx r
   rw [h_log] at h_kept h_owes
   have h_claims := claims_covered (book := book)
-    ((books_runList list h_deployment h_record).2 r h_r)
-    (fun id e h => (only_recorded_deposits_credited h_deployment h_record id e h).2)
+    ((only_recorded_deposits_credited h_deployment h_record).2.2 r h_r)
     h_pool h_orders h_kept h_owes now h_once
   have h_paid : b.paidOut r = ((b.paid.map (·.1)).map fun c =>
       (c.payment book record (runList cfg record genesis list) now).elim 0 (·.amountAt r)).sum := by

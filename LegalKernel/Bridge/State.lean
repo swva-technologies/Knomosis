@@ -13,13 +13,9 @@ LegalKernel.Bridge.State — Workstream C.1 (`docs/dev_history/ethereum_integrat
 The bridge ledger that tracks the L1 ↔ L2 deposit / withdrawal flow.
 A `BridgeState` carries:
 
-  * `consumed`   — the set of L1 deposit-receipt hashes that have
-                   been credited on L2, indexed by the canonical
-                   numeric (BE-decoded) form of the receipt hash.
-                   Each entry is a `DepositRecord` carrying the
-                   `(resource, amount)`
-                   metadata required by the bridge accounting
-                   theorems (§7.6 / §15E).
+  * `nextDeposit` — how many of L1's deposits have been credited.
+                   They are credited in the order of their numbers,
+                   so this is also the number of the next.
   * `pending`    — the set of withdrawal requests awaiting L1
                    redemption, indexed by an internal monotonically-
                    increasing `WithdrawalId`.  Each entry is a
@@ -29,22 +25,6 @@ A `BridgeState` carries:
                    `withdraw` action.
 
 Design notes:
-
-  * `DepositId : Type := Nat` (rather than the integration plan's
-    sketch of `ByteArray`).  The runtime adaptor parses a 32-byte
-    L1 deposit-receipt hash and converts it to its canonical big-
-    endian numeric form at the bridge boundary; conversion is
-    injective on fixed-length 32-byte inputs.  The Nat
-    representation lets `consumed` be a `Std.TreeMap Nat _ compare`
-    (using Lean core's lawful `compare` on `Nat`) without having to
-    introduce a custom `ByteArray` comparator and re-prove the
-    `TransCmp` / `LawfulEqCmp` laws for it.  Documented as a
-    deviation from §7.1.1 in the integration plan.
-
-  * `DepositRecord` is the audit-2 amendment to §7.1.1 (the original
-    sketch tracked `consumed : TreeMap DepositId Unit`, but the
-    bridge accounting theorem requires per-deposit metadata, so the
-    value type is a record of the resource and the amount).
 
   * `BridgeState` is a structural record; deployments construct
     `BridgeState.empty` at genesis and let the kernel-side machinery
@@ -59,9 +39,7 @@ kernel invariant.
 Coverage map:
 
   * §7.1.1 (WU C.1.1) — `DepositId`, `WithdrawalId`,
-    `DepositRecord`, `PendingWithdrawal`, `BridgeState`,
-    `BridgeState.empty`, the four `empty_*_*` smoke-test
-    theorems.
+    `PendingWithdrawal`, `BridgeState`, `BridgeState.empty`.
 -/
 
 import LegalKernel.Kernel

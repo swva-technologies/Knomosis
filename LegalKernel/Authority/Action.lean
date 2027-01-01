@@ -94,15 +94,13 @@ inductive Action
       effect (registry update) happens in `apply_admissible`. -/
   | replaceKey (actor : ActorId) (newKey : PublicKey)
   /-- Bridge deposit (Workstream C.4 / §7.4) at frozen index 13.
-      Credits `amount` units of resource `r` to `recipient` on L2,
-      marking the L1 `depositId` as consumed.
+      Credits `amount` units of resource `r` to `recipient` on L2.
 
       Kernel-level effect: `Laws.deposit`-shaped balance increment.
-      Bridge-level effect: `BridgeState.consumed` is updated via
-      `applyActionToBridgeState` (Workstream C.0).  The `depositId`
-      uniqueness check lives at the bridge-admissibility layer
-      (`BridgeAdmissibleWith`); the kernel-level precondition is
-      trivial. -/
+      Bridge-level effect: `applyActionToBridgeState` counts it in
+      `BridgeState.nextDeposit`.  That `depositId` is the next one is
+      checked at the bridge-admissibility layer
+      (`BridgeAdmissibleWith`). -/
   | deposit (r : ResourceId) (recipient : ActorId)
             (amount : Amount) (depositId : Bridge.DepositId)
   /-- Bridge withdrawal (Workstream C.4 / §7.4) at frozen index 14.
@@ -212,8 +210,8 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   | .transfer r s r' a            => Laws.transfer r s r' a
   | .replaceKey _ _               => Laws.noop
   -- Workstream C: bridge actions.  Compile to the corresponding
-  -- balance-mutating laws.  The bridge-level effects (`consumed`
-  -- map insertion, `pending` map insertion + `nextWdId` bump) are
+  -- balance-mutating laws.  The bridge-level effects (`nextDeposit`
+  -- bump, `pending` map insertion + `nextWdId` bump) are
   -- handled separately by `applyActionToBridgeState` inside
   -- `apply_bridge_admissible_with`.
   | .deposit r recipient amount d   => Laws.deposit  r recipient amount d

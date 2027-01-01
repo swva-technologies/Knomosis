@@ -148,12 +148,6 @@ theorem transferSetting_sound :
   policy := rfl
   genesis := rfl
   ready s _ := transferSetting_ready s
-  fits s _ e h_e := by
-    by_cases h_s : s = ⟨0, 0, 0⟩
-    · subst h_s
-      rw [List.mem_singleton.mp (show e ∈ [(0, ListEntry.posted {} transferSlots)] from h_e)]
-      trivial
-    · rw [show transferSetting.entries s = [] from ite_eq_right h_s] at h_e; cases h_e
   honest _ _ := List.mem_singleton_self _
   keys s _ := by
     by_cases h_s : s = ⟨0, 0, 0⟩

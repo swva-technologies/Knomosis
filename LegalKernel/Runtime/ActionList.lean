@@ -1025,41 +1025,109 @@ private theorem entryAt_deposit {s : L1Inbox} {turn slot : Nat} {id : DepositId}
         cases h
       · cases h
 
+/-- Of two deposits the later has the later place. -/
+private theorem deposits_in_order {s : L1Inbox} (h : Laid s) {id id' : DepositId}
+    {d d' : DepositEntry} (h_d : s.deposits.reverse[id]? = some d)
+    (h_d' : s.deposits.reverse[id']? = some d') (h_lt : id < id') :
+    d.place.turn < d'.place.turn ∨
+      d.place.turn = d'.place.turn ∧ d.place.first < d'.place.first := by
+  have h_packed : ∀ placed : List Placement, depositLane.Packed placed → (∀ p ∈ placed, 0 < p.slots) →
+      placed.Pairwise fun newer older => older.turn < newer.turn ∨
+        older.turn = newer.turn ∧ older.first < newer.first := by
+    intro placed
+    induction placed with
+    | nil => exact fun _ _ => .nil
+    | cons p ps ih =>
+      intro h h_pos
+      refine .cons (fun q hq => ?_) (ih h.2.2.2 fun q hq => h_pos q (List.mem_cons_of_mem _ hq))
+      have h_turn := Nat.le_trans (depositLane.turn_le_lastTurn h.2.2.2 q hq) h.2.2.1
+      have h_first := (List.pairwise_cons.mp (depositLane.pairwise_of_packed h)).1 q hq
+      have := h_pos q (List.mem_cons_of_mem _ hq)
+      omega
+  have h_rev := List.pairwise_reverse.mpr
+    (List.pairwise_map.mp (h_packed s.depositPlaces h.deposits h.depositSlots))
+  obtain ⟨h_len, rfl⟩ := List.getElem?_eq_some_iff.mp h_d
+  obtain ⟨h_len', rfl⟩ := List.getElem?_eq_some_iff.mp h_d'
+  exact List.pairwise_iff_getElem.mp h_rev _ _ h_len h_len' h_lt
+
+/-- A list that rises and leaves nothing out counts from zero. -/
+private theorem eq_range_of_rising : ∀ (l : List Nat) (n : Nat), l.Pairwise (· < ·) →
+    (∀ x ∈ l, n ≤ x) → (∀ x ∈ l, ∀ y, n ≤ y → y < x → y ∈ l) → l = List.range' n l.length
+  | [], _, _, _, _ => rfl
+  | x :: l, n, h, h_ge, h_all => by
+    obtain ⟨h_x, h_l⟩ := List.pairwise_cons.mp h
+    obtain rfl : n = x := by
+      refine Nat.le_antisymm (h_ge x List.mem_cons_self) (Nat.le_of_not_lt fun h_lt => ?_)
+      rcases List.mem_cons.mp (h_all x List.mem_cons_self n (Nat.le_refl _) h_lt) with h | h
+      · omega
+      · have := h_x n h; omega
+    refine congrArg (n :: ·) (eq_range_of_rising l (n + 1) h_l h_x fun y h_y z h_z h_lt => ?_)
+    refine (List.mem_cons.mp (h_all y (List.mem_cons_of_mem _ h_y) z (by omega) h_lt)).resolve_left ?_
+    omega
+
 /-- **What `deposit_always_applies` asks of the list holds of the inbox's**:
-    no deposit is in it twice. -/
-@[api] theorem actionList_deposits_nodup (R : InboxRules) (calls : List L1Call) (turns : Nat) :
-    (depositIds ((ofCalls R calls).actionList turns)).Nodup := by
-  generalize ofCalls R calls = s
-  -- Two entries of the list that name one deposit are in one slot.
-  have h_same {t t' slot slot' : Nat} {id : DepositId}
-      (h : (s.entryAt t slot).depositId? = some id)
-      (h' : (s.entryAt t' slot').depositId? = some id) : t = t' ∧ slot = slot' := by
-    have named {e : ListEntry} (h : e.depositId? = some id) : e = .deposit id := by
-      cases e <;> cases h; rfl
-    obtain ⟨d, h_get, h_turn, h_slot⟩ := entryAt_deposit (named h)
-    obtain ⟨d', h_get', h_turn', h_slot'⟩ := entryAt_deposit (named h')
-    cases h_get.symm.trans h_get'
-    subst h_turn
-    subst h_turn'
-    exact ⟨rfl, h_slot.symm.trans h_slot'⟩
+    it names the deposits in order, and leaves none out. -/
+@[api] theorem actionList_deposits_in_order (R : InboxRules) (calls : List L1Call) (turns : Nat) :
+    ∃ n, depositIds ((ofCalls R calls).actionList turns) = List.range n := by
+  have h_laid := laid_ofCalls R calls
+  have h_runs := deposit_runs R calls
+  generalize ofCalls R calls = s at *
+  have named {e : ListEntry} {id : DepositId} (h : e.depositId? = some id) : e = .deposit id := by
+    cases e <;> cases h; rfl
   have h_drawn : depositIds (s.actionList turns) =
       depositIds ((List.range turns).flatMap s.turnList) := by
     unfold depositIds actionList
     simp only [List.filterMap_flatMap, runsIn, List.filterMap_map]
     congr 1; funext turn; congr 1; funext e
     exact ListEntry.depositId?_drawn ..
+  have h_mem {id : DepositId} : id ∈ depositIds ((List.range turns).flatMap s.turnList) ↔
+      ∃ turn < turns, ∃ slot < s.slotsOf turn, s.entryAt turn slot = .deposit id := by
+    simp only [depositIds, List.mem_filterMap, List.mem_flatMap, List.mem_range, turnList,
+      List.mem_map]
+    constructor
+    · rintro ⟨_, ⟨turn, h_turn, slot, h_slot, rfl⟩, h_id⟩
+      exact ⟨turn, h_turn, slot, h_slot, named h_id⟩
+    · rintro ⟨turn, h_turn, slot, h_slot, h_id⟩
+      exact ⟨_, ⟨turn, h_turn, slot, h_slot, rfl⟩, by rw [h_id]; rfl⟩
+  -- Of two entries the later names the later deposit.
+  have h_later {t t' slot slot' : Nat} {id id' : DepositId}
+      (h : (s.entryAt t slot).depositId? = some id)
+      (h' : (s.entryAt t' slot').depositId? = some id')
+      (h_lt : t < t' ∨ t = t' ∧ slot < slot') : id < id' := by
+    obtain ⟨d, h_get, h_turn, h_slot⟩ := entryAt_deposit (named h)
+    obtain ⟨d', h_get', h_turn', h_slot'⟩ := entryAt_deposit (named h')
+    subst h_turn h_turn' h_slot h_slot'
+    refine Nat.lt_of_not_le fun h_le => ?_
+    rcases Nat.lt_or_eq_of_le h_le with h_lt' | rfl
+    · rcases deposits_in_order h_laid h_get' h_get h_lt' with h₁ | ⟨h₁, h₂⟩
+      · omega
+      · rw [h₁] at h_lt; omega
+    · cases h_get.symm.trans h_get'; omega
   rw [h_drawn]
-  unfold depositIds
-  refine List.Pairwise.filterMap (R := fun a b : Nat × ListEntry =>
-    ∀ id, a.2.depositId? = some id → b.2.depositId? ≠ some id) _
-    (fun a b h id h_a id' h_b => by rintro rfl; exact h id h_a h_b) ?_
-  refine List.pairwise_flatMap.mpr ⟨fun turn _ => ?_, ?_⟩
-  · refine List.pairwise_map.mpr (List.nodup_range.imp fun h_ne id h h' => ?_)
-    exact h_ne (h_same h h').2
-  · refine List.nodup_range.imp fun h_ne a h_a b h_b id h h' => ?_
-    obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_a
-    obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_b
-    exact h_ne (h_same h h').1
+  refine ⟨_, (eq_range_of_rising _ 0 ?_ (fun _ _ => Nat.zero_le _) fun id h_id id' _ h_lt => ?_).trans
+    List.range_eq_range'.symm⟩
+  · refine List.Pairwise.filterMap (R := fun a b : Nat × ListEntry =>
+      ∀ id id', a.2.depositId? = some id → b.2.depositId? = some id' → id < id') _
+      (fun a b h id h_a id' h_b => h id id' h_a h_b) ?_
+    refine List.pairwise_flatMap.mpr ⟨fun turn _ => ?_, ?_⟩
+    · exact List.pairwise_map.mpr (List.pairwise_lt_range.imp fun h_lt _ _ h h' =>
+        h_later h h' (.inr ⟨rfl, h_lt⟩))
+    · refine List.pairwise_lt_range.imp fun h_lt a h_a b h_b _ _ h h' => ?_
+      obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_a
+      obtain ⟨_, _, rfl⟩ := List.mem_map.mp h_b
+      exact h_later h h' (.inl h_lt)
+  · obtain ⟨turn, h_turn, slot, _, h_at⟩ := h_mem.mp h_id
+    obtain ⟨d, h_get, rfl, _⟩ := entryAt_deposit h_at
+    obtain ⟨h_len, _⟩ := List.getElem?_eq_some_iff.mp h_get
+    have h_len : id' < s.deposits.length := by
+      rw [List.length_reverse] at h_len; exact Nat.lt_trans h_lt h_len
+    obtain ⟨place, _, h_in⟩ := h_runs id' (by simpa [record] using h_len)
+    obtain ⟨slot', h_slot', h_eq⟩ := List.mem_map.mp h_in
+    have h_at' : s.entryAt place.turn slot' = .deposit id' := (Prod.mk.inj h_eq).2
+    obtain ⟨d', h_get', h_turn', _⟩ := entryAt_deposit h_at'
+    refine h_mem.mpr ⟨place.turn, ?_, slot', List.mem_range.mp h_slot', h_at'⟩
+    have := deposits_in_order h_laid h_get' h_get h_lt
+    omega
 
 end L1Inbox
 

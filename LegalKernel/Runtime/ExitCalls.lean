@@ -130,11 +130,11 @@ def owedAt (cs : CommittedState) (now : Turn) (account : ActorId) (owner : EthAd
   let held (what : String) (c : ExitClaim) :=
     (c.payment book [] es now).map fun p => (what, p, c.cells [], (ExitClaim.call owner none · c))
   let returned (d : InboxDeposit) :=
-    let payment := if es.bridge.consumed[d.id]? = none then
+    let payment := if es.bridge.nextDeposit ≤ d.id then
       payTo book es account d.deposit.resource (d.deposit.userAmount + d.deposit.poolAmount)
       else none
     payment.map fun p =>
-      ("deposit", p, .bridgeConsumed d.id :: ExitClaim.payeeCells account,
+      ("deposit", p, .bridgeNextDeposit :: ExitClaim.payeeCells account,
         (ExitClaim.call owner (some d) · (.deposit d.id)))
   let orders := es.swaps.orders.keys.filter (·.2 = account)
   let parties := es.deals.deals.toList.flatMap fun (n, d) =>

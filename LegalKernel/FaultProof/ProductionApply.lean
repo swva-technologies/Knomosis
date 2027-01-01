@@ -14,8 +14,8 @@ semantic core for the fault-proof layer.
 ## Why this exists
 
 The runtime advances state through
-`Bridge.apply_bridge_admissible_with_budget`, whose bridge leg records
-consumed deposits and appends pending withdrawals.  The published
+`Bridge.apply_bridge_admissible_with_budget`, whose bridge leg counts
+the deposits credited and appends pending withdrawals.  The published
 root follows it, so the fault-proof layer refers to this module's
 functions.
 
