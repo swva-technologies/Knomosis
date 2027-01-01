@@ -58,9 +58,25 @@ def actions : List SignedAction :=
 /-- Windows of each kind that the reader is held to. -/
 def readsPerKind : Nat := 40
 
-/-- What the reader is given: the elements of a few slots. -/
+/-- The deal actions with an amount `n` that only a deal has to hold. -/
+def dealAmounts (n : Nat) : List Action :=
+  let terms : Deals.DealTerms :=
+    { text := ⟨Array.replicate 32 7⟩, resource := 1, payer := 4, agent := 4, payee := 5
+      pool := 1, amount := 9, fallback := 3, last := 8, minPay := 2 }
+  [ .deal (.openPool 1 1 n), .deal (.openDeal 0 { terms with amount := n })
+  , .deal (.openDeal 0 { terms with fallback := n }), .deal (.openDeal 0 { terms with minPay := n }) ]
+
+/-- One window for each of `dealAmounts n`. -/
+def dealWindows (n : Nat) : List (List Stream) :=
+  (dealAmounts n).map fun action =>
+    (toSlots (PostedAction.encode
+      { action, signer := 4, sig := ⟨Array.replicate wireSignatureSize 0xAB⟩, limits := {} })).flatMap slotToElements
+
+/-- What the reader is given: the elements of a few slots, and last the
+    largest amounts that a deal can hold and the ones after them. -/
 def windows : List (List Stream) :=
-  (liveActionTags.flatMapM fun kind => Gen.replicateGen readsPerKind (Gen.wireWindow kind)).run' 3
+  (liveActionTags.flatMapM fun kind => Gen.replicateGen readsPerKind (Gen.wireWindow kind)).run' 3 ++
+    dealWindows (Swaps.sizeLimit - 1) ++ dealWindows Swaps.sizeLimit
 
 /-- What the first slot of a window does. -/
 def readWindow (els : List Stream) : Option PostedAction :=
@@ -107,6 +123,11 @@ def tests : List TestCase :=
           assertThat (read.any fun r => r.any (·.action.tag == k)) s!"kind {k} is never read"
         let nothing := (read.filter Option.isNone).length
         assertThat (3 * nothing ≥ read.length) s!"{nothing} of {read.length} hold nothing" }
+  , { name := "a deal's amounts are read up to the most that it can hold"
+    , body := do
+        assertEq ((dealAmounts (Swaps.sizeLimit - 1)).map some)
+          ((dealWindows (Swaps.sizeLimit - 1)).map fun w => (readWindow w).map (·.action)) "the most"
+        assertThat ((dealWindows Swaps.sizeLimit).all fun w => (readWindow w).isNone) "one more" }
   , { name := "write slot_reads.json fixture file"
     , body := CrossCheck.writeFixture "slot_reads.json" buildReadsFixture.encodeIndented } ]
 
