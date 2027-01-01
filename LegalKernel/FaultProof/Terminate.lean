@@ -66,9 +66,8 @@ open LegalKernel.Runtime
 /-! ## The cell list
 
 The verifier's counterpart to `LedgerAction.writeCellsAt`, which it cannot
-call: that takes the state, and the only state-keyed cell an
-adjudicable action writes is `withdraw`'s pending entry, keyed by the
-PRE-state's counter — which is itself a proven cell. -/
+call: that takes the state, and the only state-keyed cell an action
+writes is `withdraw`'s pending entry, keyed by the PRE-state's counter — which is itself a proven cell. -/
 
 /-- The cells a step writes, as a function of the action and the proven
     `.bridgeNextWdId` pre-value: the budget of whoever posted the action,
