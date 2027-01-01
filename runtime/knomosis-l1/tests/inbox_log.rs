@@ -51,7 +51,7 @@ fn corpus() -> Corpus {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../solidity/test/CrossCheck/fixtures/inbox_log.json");
     let json: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    assert_eq!(json["identifier"], "knomosis-inbox/log/v3");
+    assert_eq!(json["identifier"], "knomosis-inbox/log/v4");
     let column = |name: &str| -> Vec<Vec<u8>> {
         let rows = json[name].as_array().unwrap().iter();
         rows.map(|row| hex::decode(row.as_str().unwrap().trim_start_matches("0x")).unwrap())
@@ -144,6 +144,7 @@ const LEASE: u32 = 60;
 const FEES: PostingFees = PostingFees {
     slots: 7,
     poster: 5,
+    gas: 80_000,
     base_fee: 3_000_000_000,
     blob_base_fee: 2,
 };
@@ -235,7 +236,8 @@ fn posted(block: u64, posting: &Posting) -> Log {
         word(posting.first.into()),
         word(posting.fees.slots.into()),
         word(posting.fees.poster),
-        word(8 * 32),
+        word(9 * 32),
+        word(posting.fees.gas),
         word(posting.fees.base_fee),
         word(posting.fees.blob_base_fee),
         [0; 32], // the opening's hash says nothing here
@@ -268,7 +270,7 @@ enum Told {
 /// The part of a request that names the fees.
 fn header(fees: PostingFees) -> Vec<u8> {
     let mut header = fees.slots.to_be_bytes().to_vec();
-    for number in [fees.poster, fees.base_fee, fees.blob_base_fee] {
+    for number in [fees.poster, fees.gas, fees.base_fee, fees.blob_base_fee] {
         header.extend(number.to_be_bytes());
     }
     header
@@ -280,6 +282,7 @@ fn opened(turn: u64) -> Vec<u8> {
     header(PostingFees {
         slots: 0,
         poster: common::ACCOUNT,
+        gas: 165_000,
         base_fee: common::base_fee(turn * TURN_BLOCKS),
         blob_base_fee: 7,
     })
@@ -321,8 +324,8 @@ fn play_host(
                 let whole = request[9..13] == 3272u32.to_be_bytes();
                 assert!(whole || request[9..13] == expected[9..13]);
                 let lease = u32::from_be_bytes(request[13..17].try_into().unwrap());
-                let behind = request[45..].strip_prefix(&expected[45..]).unwrap();
-                let fees = request[17..45].to_vec();
+                let behind = request[53..].strip_prefix(&expected[53..]).unwrap();
+                let fees = request[17..53].to_vec();
                 told.send(Told::Turn(turn, whole, lease, fees, behind.to_vec()))
                     .unwrap();
                 if turn == breaks_at && !std::mem::replace(&mut broken, true) {
@@ -467,6 +470,38 @@ fn the_follower_keeps_the_log_a_copy() {
     }
     let nobodys = Told::Turn(10, false, 0, header(PostingFees::default()), Vec::new());
     while next() != nobodys {}
+}
+
+/// Before a batch is on L1, its gas is taken for the most that one took lately.
+#[test]
+fn gas_is_what_others_took() {
+    let posting = |block: u64, gas| {
+        let posting = Posting {
+            turn: block / TURN_BLOCKS,
+            first: 0,
+            fees: PostingFees { gas, ..FEES },
+            blobs: vec![[7; 32]],
+            record: Vec::new(),
+        };
+        posted(block, &posting)
+    };
+    let chain = Arc::new(Mutex::new(Chain {
+        head: 9000,
+        logs: vec![
+            posting(6000, 900_000),
+            posting(7000, 70_000),
+            posting(7500, 60_000),
+            posting(8001, 800_000),
+        ],
+        ..Chain::default()
+    }));
+    let dir = tempfile::tempdir().unwrap();
+    let inbox = common::serve(&chain, dir.path()).inbox;
+    let gas = |block, event| inbox.fees_at(block, &[1; 20], event).unwrap().gas;
+    assert_eq!(gas(8000, *POSTED), 70_000);
+    assert_eq!(gas(8001, *POSTED), 800_000);
+    assert_eq!(gas(5000, *POSTED), 165_000);
+    assert_eq!(gas(8000, *RELAYED), 280_000);
 }
 
 /// A blob counts only if its hash is the one L1 has, whatever else the node

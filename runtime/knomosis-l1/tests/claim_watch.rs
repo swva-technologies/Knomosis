@@ -68,6 +68,7 @@ fn verdicts_are_leans() {
             blobs: Vec::new(),
             oldest: 0,
             since: number(&row["complete"]),
+            time: 0,
         };
         let written = roots(&row["elements"]);
         let length = usize::try_from(number(&row["blobs"])).unwrap() * BLOB_ELEMENTS;

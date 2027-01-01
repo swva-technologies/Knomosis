@@ -103,6 +103,9 @@ pub struct PostingFees {
     pub slots: u32,
     /// The account of whoever posts, or 0.
     pub poster: u64,
+    /// The gas that recording it took on L1.  As long as there is no posting,
+    /// what earlier ones took stands in for it.
+    pub gas: u64,
     /// The base fee of the posting's block, in wei.  As long as there is no
     /// posting, that of the block that opened the turn stands in for it.
     pub base_fee: u64,
@@ -117,8 +120,9 @@ impl PostingFees {
     /// advice to those who sign.
     #[must_use]
     pub fn alone(&self) -> u64 {
-        // The gas of a posting with its share of the claims, and of a blob.
-        let cost = 80_000 * u128::from(self.base_fee) + 131_072 * u128::from(self.blob_base_fee);
+        // And of a blob.
+        let cost = u128::from(self.gas) * u128::from(self.base_fee)
+            + 131_072 * u128::from(self.blob_base_fee);
         u64::try_from((11 * cost).div_ceil(10_000_000_000).max(1)).unwrap_or(u64::MAX)
     }
 }
@@ -178,6 +182,7 @@ impl FollowRequest {
         out.extend_from_slice(&self.fees.slots.to_be_bytes());
         for number in [
             self.fees.poster,
+            self.fees.gas,
             self.fees.base_fee,
             self.fees.blob_base_fee,
         ] {
@@ -207,7 +212,7 @@ impl FollowRequest {
         {
             out.push(2);
             posted.write_head(&mut out);
-            for number in [fees.poster, fees.base_fee, fees.blob_base_fee] {
+            for number in [fees.poster, fees.gas, fees.base_fee, fees.blob_base_fee] {
                 out.extend_from_slice(&number.to_be_bytes());
             }
             out.extend_from_slice(&place_fee.to_be_bytes());
@@ -459,6 +464,7 @@ impl RelayRequest<'_> {
             self.turn,
             self.waits,
             self.fees.poster,
+            self.fees.gas,
             self.fees.base_fee,
             self.fees.blob_base_fee,
         ] {

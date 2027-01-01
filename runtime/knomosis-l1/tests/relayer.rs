@@ -190,6 +190,7 @@ fn a_relayer_brings_what_waited_a_turn() {
         fees: PostingFees {
             slots: 0,
             poster: ACCOUNT,
+            gas: 280_000,
             base_fee: room(base_fee(head)),
             blob_base_fee: room(7),
         },

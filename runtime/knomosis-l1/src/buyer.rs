@@ -338,7 +338,7 @@ impl Session<'_> {
         }
         self.learn(&bought, head)?;
 
-        let base = inbox.fees_at(head, &self.buyer.sender.address())?.base_fee;
+        let [base, _] = inbox.prices_at(head)?;
         if self.buyer.max_base_fee < base {
             return Ok(());
         }
