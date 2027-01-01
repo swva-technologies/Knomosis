@@ -201,6 +201,12 @@ def TypedField.encode (H : ByteArray → ByteArray) : TypedField → ByteArray
   | .word n => encodeUint256BE n
   | .blob b => H b
 
+/-- A member is one word. -/
+theorem TypedField.encode_size {H : ByteArray → ByteArray} (hH : Hash32 H) (f : TypedField) : (f.encode H).size = 32 := by
+  cases f with
+  | word n => exact encodeUint256BE_size n
+  | blob b => exact hH b
+
 /-- The byte strings an action's `bytes` members hash. -/
 def fieldBlobs : List TypedField → List ByteArray
   | [] => []
@@ -434,6 +440,10 @@ def only (c : Layout α) (P : α → Prop) [DecidablePred P] (error : String)
 def plain (c : Layout α) : Layout α :=
   { c with short := c.long, keys := fun _ => [], short_fits := by simp }
 
+/-- The EIP-712 type of a struct with these members. -/
+def typeString (c : Layout α) (s : Shape) : String :=
+  c.title s ++ "(" ++ ",".intercalate (c.members s) ++ ")"
+
 /-! What the long form holds, member by member. -/
 
 @[simp] theorem id_fits (n : String) (x : UInt64) : (id n).long.Fits x ↔ True := Iff.rfl
@@ -649,11 +659,6 @@ def layout : Layout α where
     exact congrArg v.join (v.layout.words_inj ha hb hs hcf h)
 
 @[simp] theorem layout_fits (a : α) : c.layout.long.Fits a ↔ c.Fits a := Iff.rfl
-
-/-- What a wallet calls a value, up to the members that every signed message
-    ends with. -/
-def typeHead (s : Shape) : String :=
-  c.layout.title s ++ "(" ++ String.join ((c.layout.members s).map (· ++ ","))
 
 /-- The fields read back. -/
 theorem roundtrip (a : α) (rest : Stream) (h : c.Fits a) :
