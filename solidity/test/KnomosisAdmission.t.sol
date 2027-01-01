@@ -173,7 +173,7 @@ contract KnomosisAdmissionTest is Test {
         returns (bytes32)
     {
         return SignInput.signingDigest(
-            SELL, actionFields, SIGNER, nonce, limits, abi.encodePacked(deployment));
+            SELL, actionFields, SIGNER, nonce, limits, deployment);
     }
 
     function _hash(bytes memory encoding) private pure returns (bytes32) {

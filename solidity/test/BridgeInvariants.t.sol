@@ -117,7 +117,7 @@ contract BridgeInvariantsTest is ClaimTestBase, BoldTestSupport, SettledWithdraw
     uint256 private burnt;
 
     function setUp() public override {
-        vm.roll(5_000_000);
+        _toBlock(FIRST_BLOCK);
         _etchBold();
         inbox = new TestInbox();
         ledger = new Ledger(inbox);

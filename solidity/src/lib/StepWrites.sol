@@ -1144,18 +1144,18 @@ library StepWrites {
         pure
         returns (bytes memory)
     {
-        // Balances ride the amount head; nonces, the withdrawal counter
-        // and budgets the uint head.
+        // Balances ride the amount head; nonces, the two counters of
+        // the bridge and budgets the uint head.
         if (cellKind == 0) return CBEEncode.amountValue(0);
-        if (cellKind == 1 || cellKind == 6 || cellKind == 13) return CBEEncode.uintValue(0);
-        // Registry, local policy, the two bridge records and the
-        // records of rooms, swaps, deals and agents read as genuinely EMPTY when absent — which is why their present
-        // values go through the byte-string encoder, whose 9-byte head
+        if (cellKind == 1 || cellKind == 4 || cellKind == 6 || cellKind == 13) return CBEEncode.uintValue(0);
+        // Registry, local policy, pending withdrawals and the records of
+        // rooms, swaps, deals and agents read as genuinely EMPTY when
+        // absent — which is why their present values go through the byte-string encoder, whose 9-byte head
         // is there even for a zero-length payload.  Without that a
         // registration with the empty key would be indistinguishable
         // from an absent one, and registration is an admissibility
         // gate.
-        if ((cellKind >= 2 && cellKind <= 5) || (cellKind >= 15 && cellKind <= 30)) {
+        if (cellKind == 2 || cellKind == 3 || cellKind == 5 || (cellKind >= 15 && cellKind <= 30)) {
             return "";
         }
         revert UnknownCellKind(cellKind);

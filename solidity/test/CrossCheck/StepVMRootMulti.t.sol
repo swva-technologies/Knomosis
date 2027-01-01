@@ -273,7 +273,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         returns (bytes memory)
     {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(OUR_SECRET, SignInput.signingDigest(
-            kind, fields, signer, nonce, limits, abi.encodePacked(OUR_DEPLOYMENT)));
+            kind, fields, signer, nonce, limits, OUR_DEPLOYMENT));
         return abi.encodePacked(r, s, v);
     }
 
