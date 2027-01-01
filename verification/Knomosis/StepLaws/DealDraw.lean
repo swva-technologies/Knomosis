@@ -27,9 +27,9 @@ set_option quotPrecheck false in
 /-- What the stages keep below what they look at. -/
 local notation "rest" => (xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: p.toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s)
 
-gather_on 8 262 gather262
+gather_on 8 280 gather280
 gather_of 8 264 gather264
-gather_on 8 266 gather266
+gather_on 8 283 gather283
 
 /-- **Once something is refused**, nothing else is looked at. -/
 theorem refused_draw {a b e x y z w t g h i : U256} : ∀ n ∈ [94, 95, 96],
@@ -79,7 +79,7 @@ theorem period_stage {period : Nat} {a : U256} (hp : p + 192 < 2 ^ 64) (R : Row 
   have n2 := times_ok (x := j.start.toNat / 60 + 2) (by omega) (by omega)
   have n3 : (j.start.toNat / 60 + 2).toU256 * Nat.toU256 60 = ((j.start.toNat / 60 + 2) * 60).toU256 := Nat.toU256_mul_toU256 ..
   steps_mem [code 115, ↓at_loop, R, w1, low64 l1, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, n1, n2, not_false_eq_true]
-  refine (gather262 8 0 rfl).2 ?_
+  refine (gather280 8 0 rfl).2 ?_
   rw [hg, n3, ← e]
   have l4 : j.drawPeriod * 60 < 2 ^ 256 := by omega
   by_cases h : period = j.drawPeriod
@@ -245,7 +245,7 @@ theorem pick_stage {pl : Nat} {xa xb xc : List UInt8} (w : Desk m f C P v O c) (
   have at_loop {q : St} : Ends prog ctx t_320d_c119 q Q ↔ Enter prog ctx 283 q Q := (code 283).symm
   have z0 : ¬ d.places.toNat = 0 := fun e => h0 (UInt64.toNat_inj.1 e)
   steps_mem [code 119, ↓at98, ↓at_loop, hf.ptr, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, n1, n2, n3, not_false_eq_true, p1, p2, p3, p4, p5, g1, g2, g3, ha, hb, hc, room_enter, wordAt_below, W, low64 l1, low64' l1, zero_test, z0]
-  refine (gather266 8 0 rfl).2 ?_
+  refine (gather283 8 0 rfl).2 ?_
   rw [hg]
   obtain ⟨G, h⟩ := drawn_bytes hf ht la lb lc _ rfl
   have h := (h.grown (G.free.extend (a := f) (n := 32))).read

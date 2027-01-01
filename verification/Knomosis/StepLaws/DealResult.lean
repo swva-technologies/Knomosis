@@ -193,7 +193,7 @@ theorem rule_enter {M : Memory} {done : Prop} [Decidable done] {b : Side} (g : G
     (h2 : M.wordAt (416 + (O + 128)) = (offerWord d.byPayee).toU256) (b1 : offerWord d.byPayer < 2 ^ 256) (b2 : offerWord d.byPayee < 2 ^ 256)
     {res : Option Deal.Result} (e : res = if done then some (d.rule b) else none)
     (hQ : ∀ M', Grown m M' f (f + 96) → Row M' f (resultWords res) → Q (.returned ⟨f.toU256 :: s, M'⟩)) :
-    Enter prog ctx 173 ⟨(O + 128).toU256 :: (sideWord b).toU256 :: Nat.toU256 0x440f :: f.toU256 :: (f + 32).toU256 :: (f + 64).toU256 :: ret :: f.toU256 :: s, M⟩ Q := by
+    Enter prog ctx 173 ⟨(O + 128).toU256 :: (sideWord b).toU256 :: Nat.toU256 0x4b20 :: f.toU256 :: (f + 32).toU256 :: (f + 64).toU256 :: ret :: f.toU256 :: s, M⟩ Q := by
   have ht := g.free.top
   have hb : sideWord b < 3 := by cases b <;> decide
   have hb' : sideWord b.other < 3 := by cases b <;> decide
@@ -206,12 +206,12 @@ theorem rule_enter {M : Memory} {done : Prop} [Decidable done] {b : Side} (g : G
     · exact h0
     all_goals rfl
   have none {M : Memory} {o : Option Amount} (g : Grown m M f (f + 96)) (h0 : M.wordAt f = StepVMRoot.yes done) (h : ¬ 1 < offerWord o) (e : o = d.offer b) :
-      Enter prog ctx 296 ⟨Nat.toU256 0 :: (sideWord b).toU256 :: Nat.toU256 0x440f :: f.toU256 :: (f + 32).toU256 :: (f + 64).toU256 :: ret :: f.toU256 :: s, M⟩ Q := by
+      Enter prog ctx 296 ⟨Nat.toU256 0 :: (sideWord b).toU256 :: Nat.toU256 0x4b20 :: f.toU256 :: (f + 32).toU256 :: (f + 64).toU256 :: ret :: f.toU256 :: s, M⟩ Q := by
     steps_mem [code 296, other_enter, sided_enter]
     exact last g h0 (by rw [← e, (offer_less o).2 (by omega)])
   have some {M : Memory} {o : Option Amount} (g : Grown m M f (f + 96)) (h0 : M.wordAt f = StepVMRoot.yes done) (ho : offerWord o < 2 ^ 256)
       (h : 1 < offerWord o) (e : o = d.offer b) :
-      Enter prog ctx 292 ⟨(offerWord o).toU256 :: Nat.toU256 19225 :: (sideWord b).toU256 :: Nat.toU256 0x440f :: f.toU256 :: (f + 32).toU256 ::
+      Enter prog ctx 292 ⟨(offerWord o).toU256 :: Nat.toU256 19225 :: (sideWord b).toU256 :: Nat.toU256 0x4b20 :: f.toU256 :: (f + 32).toU256 ::
         (f + 64).toU256 :: ret :: f.toU256 :: s, M⟩ (Then prog ctx t_4b19_c174 Q) := by
     refine (pred_enter ho (by omega)).2 ?_
     steps_mem [other_enter, sided_enter]

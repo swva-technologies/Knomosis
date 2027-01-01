@@ -24,8 +24,8 @@ variable {e2 : U256}
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f f' C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal}
 
-gather_on 8 251 gather251
-gather_of 32 253 gather253
+gather_on 8 269 gather269
+gather_of 32 271 gather271
 
 /-- What the fields of an offer are. -/
 theorem offer_fields {deal : DealId} {share dep : Amount} {file : ByteArray} {r : ResourceId}
@@ -248,7 +248,7 @@ theorem deposit_stage {side : Side} {dep : Amount} {e : U256} (w : Desk m f C P 
   have g5 : UInt8.toNat 6 = 6 := rfl
   rw [g5] at g1
   steps_mem [code 95, at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3]
-  refine (gather253 31 1 rfl).2 ?_
+  refine (gather271 31 1 rfl).2 ?_
   rw [hg]
   have ha : d.terms.amount < 2 ^ 112 := bd.1.2.1
   have hm : d.terms.minPay < 2 ^ 112 := bd.1.2.2.2
@@ -279,7 +279,7 @@ theorem resource_stage {side : Side} {r : ResourceId} {e : U256} (w : Desk m f C
   have l1 := r.toNat_lt; have l2 := d.terms.resource.toNat_lt
   rw [g5] at g1
   steps_mem [code 94, at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3]
-  refine (gather251 7 1 rfl).2 ?_
+  refine (gather269 7 1 rfl).2 ?_
   rw [hg]
   steps_mem [code 269, W, g4, low64 l1, low64 l2, low64' l1, low64' l2, yes_eq, yes_not]
   simp only [eq_comm (a := d.terms.resource.toNat), UInt64.toNat_inj]

@@ -9,6 +9,7 @@
 import Knomosis.StepLaws.DealPool
 import Knomosis.StepLaws.DealOpen
 import Knomosis.StepLaws.Copies
+import Knomosis.StepLaws.TermsFit
 
 /-!
 Knomosis.StepLaws.DealNew: opening a deal, whoever pays (MV.1e).
@@ -64,17 +65,17 @@ local macro "test_of" name:ident fn:num next:num ":" b:term : command => `(
               rw [word_div c4 (by omega) (by decide), Nat.mul_div_cancel_left _ (by decide), U256.sub_self], ite_eq_left rfl]
            exact hQ _ (hf.extend.trans hf hf.extend.free.extend)))
 
-test_of test148 148 149 : fun t _ _ => t.payee.toNat = t.payer.toNat
-test_of test149 149 150 : fun t _ _ => t.payer.toNat = 2
-test_of test150 150 151 : fun t _ _ => t.agent.toNat = 2
-test_of test151 151 152 : fun t _ _ => t.payee.toNat = 2
-test_of test152 152 153 : fun t _ _ => t.amount = 0
-test_of test153 153 154 : fun t _ _ => t.amount < t.fallback
-test_of test154 154 155 : fun t _ _ => t.minPay = 0
-test_of test155 155 156 : fun t _ _ => t.amount < 3 * t.minPay
-test_of test156 156 157 : fun t _ now => ¬ now.toNat < t.last.toNat
-test_of test157 157 158 : fun t q _ => ¬ q.resource.toNat = t.resource.toNat
-test_of test158 158 159 : fun t q _ => q.maxDeal < t.amount
+test_of test156 156 157 : fun t _ _ => t.payee.toNat = t.payer.toNat
+test_of test157 157 158 : fun t _ _ => t.payer.toNat = 2
+test_of test158 158 159 : fun t _ _ => t.agent.toNat = 2
+test_of test159 159 160 : fun t _ _ => t.payee.toNat = 2
+test_of test160 160 161 : fun t _ _ => t.amount = 0
+test_of test161 161 162 : fun t _ _ => t.amount < t.fallback
+test_of test162 162 163 : fun t _ _ => t.minPay = 0
+test_of test163 163 164 : fun t _ _ => t.amount < 3 * t.minPay
+test_of test164 164 165 : fun t _ now => ¬ now.toNat < t.last.toNat
+test_of test165 165 166 : fun t q _ => ¬ q.resource.toNat = t.resource.toNat
+test_of test166 166 167 : fun t q _ => q.maxDeal < t.amount
 
 /-- Terms are known from their bytes. -/
 theorem terms_injective {t' : DealTerms} (h1 : DealTerms.fieldsBounded t) (h2 : DealTerms.fieldsBounded t')
@@ -198,30 +199,6 @@ theorem begin_enter {o : Option Deal} (T : Table m f C P v) (hv : v 10 = cellByt
   -- The tests go one after another, whichever the first one finds.
   have rest {M3 : Memory} (G : Grown M2 M3 (f + 960) (f + 960)) : Enter prog ctx 156 ⟨yes ((cellBytes o).length ≠ 0 ∨ t'.payee.toNat = t'.agent.toNat) :: (Encodable.encode t').length.toU256 ::
       d :: now.toNat.toU256 :: f.toU256 :: R.toU256 :: (C + 320).toU256 :: ret :: s, M3⟩ Q := by
-    refine test148 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test149 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test150 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test151 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test152 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test153 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test154 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test155 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
     refine test156 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
     replace G := G.trans g2.free g3
     clear g3
@@ -229,6 +206,30 @@ theorem begin_enter {o : Option Deal} (T : Table m f C P v) (hv : v 10 = cellByt
     replace G := G.trans g2.free g3
     clear g3
     refine test158 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test159 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test160 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test161 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test162 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test163 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test164 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test165 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test166 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
     replace G := G.trans g2.free g3
     clear g3
     refine begin_last T (g2.trans F G) h (by omega) (Nat.le_refl _) ⟨r3 G, ?_, ?_⟩ hb (r4 G) (by omega) (fun hh M t => no ?_ M _ t (by omega)) fun hh M f' P' t l => hQ _ ?_ M f' P' t (by omega)

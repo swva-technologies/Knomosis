@@ -21,7 +21,7 @@ open Knomosis.StepVMRoot hiding prog code
 variable {ctx : Env} {Q : Res → Prop} {m m' M : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f f' C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal} {on : Bool} {p : Nat} {j J : JuryRound} {choice : Side}
 
-gather_of 8 267 gather267
+gather_of 8 284 gather284
 
 /-- Where a round stands in memory. -/
 def roundAt (O : Nat) (on : Bool) : Nat := if on then O + 896 else O + 704
@@ -191,7 +191,7 @@ theorem vote_enter (hx : BytesIn ctx D xs) (hn : Tagged xs 72 0 8 (sideWord choi
   have g5 : (UInt8.toNat 0).toU256 = 0 := rfl
   rw [g5] at g1
   steps_mem [code 120, ↓at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
-  refine (gather267 8 0 rfl).2 ?_
+  refine (gather284 8 0 rfl).2 ?_
   rw [hg]
   have q0 : (Nat.toU256 1).eqCheck ((Nat.toU256 1 <<< 64 - Nat.toU256 1).and (Nat.toU256 0)) = Nat.toU256 0 := by decide +kernel
   have q1 : (Nat.toU256 1).eqCheck ((Nat.toU256 1 <<< 64 - Nat.toU256 1).and (Nat.toU256 1)) = Nat.toU256 1 := by decide +kernel

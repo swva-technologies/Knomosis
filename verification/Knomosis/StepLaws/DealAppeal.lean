@@ -23,7 +23,7 @@ variable {e0 e1 e7 : U256}
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f f' C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal}
 
-gather_of 32 270 gather270
+gather_of 32 287 gather287
 
 /-- The gap is an amount. -/
 theorem gap_lt (bd : Deal.fieldsBounded d) : d.gap < sizeLimit := Nat.lt_of_le_of_lt (Nat.sub_le _ _) (by
@@ -145,7 +145,7 @@ theorem bond_stage {bond : Amount} (w : Desk m f C P v O c) (hd : c.deal = some 
   have g5 : UInt8.toNat 6 = 6 := rfl
   rw [g5] at g1
   steps_mem [code 137, at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
-  refine (gather270 31 1 rfl).2 ?_
+  refine (gather287 31 1 rfl).2 ?_
   rw [hg]
   have b1 := hn.1
   have b2 : d.bond < 2 ^ 256 := Nat.lt_trans (bond_lt bd) (by decide)

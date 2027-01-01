@@ -67,7 +67,7 @@ theorem change_enter {a p A S H : Nat} (h1 : m.wordAt a = A.toU256) (h2 : m.word
 theorem owing_enter {a p A S H L : Nat} (h1 : m.wordAt a = A.toU256) (h2 : m.wordAt (p + 32) = S.toU256) (ha : a < 2 ^ 65) (hp : p < 2 ^ 65)
     (hA : A < 2 ^ 112) (hS : S < 2 ^ 112) (hH : H < 2 ^ 114) (hL : L < 2 ^ 180)
     (hQ : ∀ M, Looked m M → Q (.returned ⟨(A - S + H - L).toU256 :: s, M⟩)) :
-    Enter prog ctx 298 ⟨L.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: Nat.toU256 0x4701 :: a.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 298 ⟨L.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: Nat.toU256 0x4e12 :: a.toU256 :: ret :: s, m⟩ Q := by
   steps_mem [code 298]
   refine change_enter h1 h2 ha hp hA hS hH fun M l => ?_
   steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 65]

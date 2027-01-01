@@ -27,8 +27,8 @@ set_option quotPrecheck false in
 /-- What the stages keep below what they look at. -/
 local notation "tail" => ((flagWord on).toU256 :: xs.length.toU256 :: D :: D' :: now.toNat.toU256 :: p.toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s)
 
-gather_on 8 256 gather256
-gather_of 32 259 gather259
+gather_on 8 274 gather274
+gather_of 32 277 gather277
 
 /-- **Once something is refused**, nothing else is looked at. -/
 theorem refused_ballot {a b e x y z w t g h i : U256} : ∀ k ∈ [82, 83, 84, 85, 86, 87, 88, 89, 90],
@@ -127,7 +127,7 @@ theorem ballot_resource {r : ResourceId} (hp : O + 704 ≤ p ∧ p + 192 ≤ O +
   have l1 := r.toNat_lt; have l2 := d.terms.resource.toNat_lt
   rw [g5] at g1
   steps_mem [code 108, at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3]
-  refine (gather256 7 1 rfl).2 ?_
+  refine (gather274 7 1 rfl).2 ?_
   rw [hg]
   steps_mem [code 274, W, g4, low64 l1, low64 l2, low64' l1, low64' l2, yes_eq, yes_not]
   simp only [eq_comm (a := d.terms.resource.toNat), UInt64.toNat_inj]
@@ -148,7 +148,7 @@ theorem ballot_pay {x : Amount} (hp : O + 704 ≤ p ∧ p + 192 ≤ O + 1088) (w
   have g5 : UInt8.toNat 6 = 6 := rfl
   rw [g5] at g1
   steps_mem [code 109, at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
-  refine (gather259 31 1 rfl).2 ?_
+  refine (gather277 31 1 rfl).2 ?_
   rw [hg]
   have b1 := hn.1
   cases on with
