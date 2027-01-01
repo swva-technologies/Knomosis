@@ -19,8 +19,6 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot LegalKernel LegalKernel.FaultProof LegalKernel.Encoding
   LegalKernel.FaultProof.StepVMCoherence
 
-variable {e5 : U256}
-
 variable {ctx : Env} {Q : Res → Prop} {m m' M : Memory} {s : List U256}
 
 /-- Leave out the later writes that did not touch a string. -/
@@ -123,40 +121,6 @@ theorem read_below {a b n : Nat} {ys : Bytes} (h : b + n ≤ a) : ((m.write a ys
   rw [List.mem_range] at hi
   exact Memory.byteAt_write_of_lt (by omega)
 
-/-- **Two strings, joined.** -/
-theorem join_enter2 {l f t1 t2 : Nat} {x1 x2 : Bytes} {j ret : U256} (hf : Free m f) (h1 : Held m f t1 x1) (h2 : Held m f t2 x2)
-    (hl : x1.length + x2.length = l) (hf' : f + l + 128 < 2 ^ 64)
-    (h : ∀ M' f', Grown m M' f f' → f' ≤ f + l + 64 → Held M' f' f (x1 ++ x2) → Q (.returned ⟨f.toU256 :: s, M'⟩)) :
-    Ends prog ctx t_50b8_c253 ⟨t2.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: t1.toU256 :: j :: Nat.toU256 32 :: ret ::
-      s, m⟩ Q := by
-  have a1 := h1.high
-  have a2 := h2.high
-  have a0 := hf.low
-  have e1 : (f + x1.length + x2.length + 32).toU256 - f.toU256 = (l + 32).toU256 := by
-    rw [word_sub (by omega) (by omega)]; congr 1; omega
-  have e2 : (l + 32).toU256 + ~~~Nat.toU256 31 = l.toU256 := by
-    refine eq_word ?_
-    rw [show ~~~ Nat.toU256 31 = Nat.toU256 (2 ^ 256 - 32) by decide +kernel, U256.toNat_add, toNat_word (by omega),
-      toNat_word (by omega), Nat.lowBits_eq]
-    omega
-  have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
-    room_enter (ctx := ctx) (m := M) (n := l + 32) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-  steps_mem [hf.ptr, h1.str.1, h2.str.1, wordAt_below, read_below, read_extend, h1.read, h2.read, e1, e2, hroom]
-  have hl' : (x1 ++ x2).length = l := by simp only [List.length_append]; exact hl
-  refine h _ (f + (l + 32 + 31) / 32 * 32) ⟨⟨Memory.wordAt_write_self .., by omega, by omega, ?_⟩, by omega, ?_⟩ (by omega)
-    ⟨⟨?_, ?_⟩, by omega, by omega⟩
-  · refine Eq.trans (Same.wordAt (a := 96) (n := 32) ?_ (Nat.le_refl _) (Nat.le_refl _)) hf.zero
-    untouched
-  · untouched
-  · rw [hl']
-    refine Wrote.wordAt ?_
-    wrote
-  · have at_ {N : Memory} {b b' : Nat} {xs : Bytes} (h : Wrote N b xs) (e : b' = b) : Wrote N b' xs := e ▸ h
-    refine Wrote.append ?_ ?_
-    · wrote
-    · refine at_ (b := f + x1.length + 32) ?_ (by omega)
-      wrote
-
 section Cell
 
 variable {i n k signer charge poster pay : Nat} {q o a pos p d ret : U256} {xs : List UInt8}
@@ -184,9 +148,9 @@ abbrev Derives (ctx : Env) (Q : Res → Prop) (k : Nat) (len : Nat) (d pos q a o
     ⟨k.toU256 :: len.toU256 :: d :: pos :: q :: a :: o :: n.toU256 :: i.toU256 :: p :: ret :: s, m⟩ Q
 
 /-- **A room's cell, a swap's or a deal's**: the plan's record. -/
-theorem derive_record {k l f p r fits applies f0 recipient units sg sum po py len : Nat} {m0 : Memory} {bal : Nat → Nat} {no oo : U256}
-    {rs : Nat → List UInt8} (h1 : 15 ≤ k) (h2 : k < 27)
-    (P : Planned m0 m f0 p f r bal fits applies recipient units sg sum po py rs len no oo)
+theorem derive_record {k l f p r fits applies f0 recipient units sg sum po py : Nat} {m0 : Memory} {bal : Nat → Nat}
+    {rs : Nat → List UInt8} (h1 : 15 ≤ k) (h2 : k < 31)
+    (P : Planned m0 m f0 p f r bal fits applies recipient units sg sum po py rs)
     (h : Gives Q m f s (rs (k - 15))) :
     Derives ctx Q k l d pos q a o n i p.toU256 ret s m := by
   have c1 := P.high
@@ -194,29 +158,27 @@ theorem derive_record {k l f p r fits applies f0 recipient units sg sum po py le
   have hr := P.plan.records
   have r2 := P.records.high
   obtain ⟨t, a1, a2, a3⟩ := P.records.item (k - 15) (by omega)
-  have go : ∀ j, j = k - 15 → m.wordAt ((32 * j).toU256 + r.toU256).toNat = t.toU256 := by
-    rintro j rfl
-    rw [Nat.toU256_add_toU256, toNat_word (by omega), Nat.add_comm]; exact a1
   have fin (b1 l1 b2 l2) : Q (.returned ⟨t.toU256 :: s, (m.extend b1 l1).extend b2 l2⟩) :=
     have g := (P.spilled.free.extend (a := b1) (n := l1)).trans P.spilled.free
       ((P.spilled.free.extend (a := b1) (n := l1)).free.extend (a := b2) (n := l2))
     h _ f t g (by omega) (a2.grown g)
-  have num : ∀ k < 27, 15 ≤ k → (~~~Nat.toU256 14 + Nat.toU256 k).gtCheck (Nat.toU256 255) = 0 ∧
-      (((~~~Nat.toU256 14 + Nat.toU256 k).and (Nat.toU256 255)).ltCheck (Nat.toU256 12)).eqCheck 0 = 0 ∧
-      (Nat.toU256 8160).and ((~~~Nat.toU256 14 + Nat.toU256 k) <<< 5) = (32 * (k - 15)).toU256 := by
+  have num : ∀ k < 31, 15 ≤ k → (~~~Nat.toU256 14 + Nat.toU256 k).gtCheck (Nat.toU256 255) = 0 ∧
+      (~~~Nat.toU256 14 + Nat.toU256 k).and (Nat.toU256 255) = (k - 15).toU256 := by
     decide +kernel
-  obtain ⟨n1, n2, n3⟩ := num k h2 h1
+  obtain ⟨n1, n2⟩ := num k h2 h1
   unfold Derives
-  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 15 ∨ k = 16 ∨ k = 17 ∨ k = 18 ∨ k = 19 ∨
-      k = 20 ∨ k = 21 ∨ k = 22 ∨ k = 23 ∨ k = 24 ∨ k = 25 ∨ k = 26 := by
+  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : k = 15 ∨ k = 16 ∨
+      k = 17 ∨ k = 18 ∨ k = 19 ∨ k = 20 ∨ k = 21 ∨ k = 22 ∨ k = 23 ∨ k = 24 ∨ k = 25 ∨ k = 26 ∨ k = 27 ∨ k = 28 ∨ k = 29 ∨
+      k = 30 := by
     omega
   all_goals
-    steps_mem []
-    rw [ite_eq_left n1, ite_eq_left n2, hr, n3, go _ rfl]
+    steps_mem [hr]
+    rw [ite_eq_left n1, n2, place16_enter (by omega) (by omega)]
+    steps_mem [a1]
     exact fin ..
 
 /-- **A counter's cell**: one more. -/
-theorem derive_counter {k l f : Nat} (hk : k = 6 ∨ (k = 1 ∧ wordOf ctx (a + Nat.toU256 96).toNat = yes False))
+theorem derive_counter {k l f : Nat} (hk : k = 4 ∨ k = 6 ∨ (k = 1 ∧ wordOf ctx (a + Nat.toU256 96).toNat = yes False))
     (hf : Free m f) (hf' : f + 2 ^ 34 < 2 ^ 64)
     (hn : n < 2 ^ 64) (hi : i < n) (hr : ¬ Fine ctx o i → ∀ z, Q (.reverted z)) (hcd : ctx.calldata.length < 2 ^ 32)
     (hz : (∀ c, c + 1 < 2 ^ 64 → decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ ≠ some c) → ∀ z, Q (.reverted z))
@@ -228,7 +190,9 @@ theorem derive_counter {k l f : Nat} (hk : k = 6 ∨ (k = 1 ∧ wordOf ctx (a + 
   have hq0 : yes False - ((yes False).eqCheck 0).eqCheck 0 = 0 := by decide +kernel
   suffices key : ∀ j1, Enter prog ctx 70 ⟨j1 :: Nat.toU256 0 :: o :: n.toU256 :: i.toU256 :: Nat.toU256 0 :: ret :: s, m⟩ Q by
     unfold Derives
-    rcases hk with rfl | ⟨rfl, hq⟩
+    rcases hk with rfl | rfl | ⟨rfl, hq⟩
+    · steps_mem [↓at_x]
+      exact key _
     · steps_mem [↓at_x]
       exact key _
     · steps_mem [↓at_x, hq, hq0, ite_true]
@@ -361,82 +325,6 @@ theorem derive_policy {f : Nat} (hA : ActionIn ctx a k d xs signer charge poster
   · refine Eq.trans (Same.wordAt (a := 96) (n := 32) ?_ (Nat.le_refl _) (Nat.le_refl _)) hf.zero
     untouched
   · untouched
-
-/-- A counter that is zero, encoded in place. -/
-theorem zeroAt {f a k : Nat} {N : Memory} (hf : Free m f) (hf' : f + 128 < 2 ^ 64)
-    (hN : N = ((((m.extend a k).write (f + 32) (Nat.toU256 0).toBytes).write (f + 33) (headWord (Nat.toU256 0)).toBytes).write f
-      (Nat.toU256 9).toBytes).write 64 (f + 64).toU256.toBytes) :
-    Grown m N f (f + 64) ∧ Held N (f + 64) f (natCellValue 0).data.toList := by
-  subst hN
-  have h0 := hf.low
-  refine ⟨⟨⟨Memory.wordAt_write_self .., by omega, by omega, ?_⟩, by omega, ?_⟩, ⟨?_, ?_⟩, by omega, ?_⟩
-  · refine Eq.trans (Same.wordAt (a := 96) (n := 32) ?_ (Nat.le_refl _) (Nat.le_refl _)) hf.zero
-    untouched
-  · untouched
-  · refine Wrote.wordAt ?_
-    change Wrote _ f (Nat.toU256 9).toBytes
-    wrote
-  · refine Wrote.append (xs := [0]) (ys := natToBytesLE 0 8) ?_ ?_
-    · peel
-      exact .cut (by simp) fun i hi => by
-        obtain rfl : i = 0 := by simpa using hi
-        decide +kernel
-    · rw [List.length_singleton]
-      peel
-      refine .cut (by rw [natToBytesLE_length]; omega) fun i hi => ?_
-      rw [natToBytesLE_length] at hi
-      rw [headWord_getD _ hi, natToBytesLE_getD _ _ _ hi, toNat_word (by omega)]
-  · change f + 32 + 9 ≤ _
-    omega
-
-/-- A deposit's record, from its resource on. -/
-theorem consumed_enter {f r x : Nat} {j : U256} (hf : Free m f) (hf' : f + 2 ^ 34 < 2 ^ 64) (hx : x < 2 ^ 256)
-    {m1 : Memory} (g1 : Grown m m1 f (f + 64)) (h1 : Held m1 (f + 64) f (natCellValue r).data.toList)
-    (h : Gives Q m f s ((natCellValue r).data.toList ++ encodeAmount x)) :
-    Enter prog ctx 218 ⟨x.toU256 :: Nat.toU256 0x50b8 :: Nat.toU256 32 :: Nat.toU256 32 :: f.toU256 :: j :: Nat.toU256 32 ::
-      Nat.toU256 0x249a :: ret :: s, m1⟩ (Then prog ctx t_50b8_c253 (Then prog ctx t_1b06_c160 Q)) := by
-  have h0 := hf.low
-  have hz1 : (natCellValue r).data.toList.length = 9 := by
-    simp only [natCellValue, Encodable.encode, cborHeadEncode, List.length_cons, natToBytesLE_length]
-  have hz2 : (encodeAmount x).length = 33 := by
-    simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
-  refine amount_enter g1.free (by omega) fun m2 g2 h2 => ?_
-  rw [toNat_word hx] at h2
-  rw [then_returned]
-  have g := g1.trans hf g2
-  refine join_enter2 (l := 42) g.free (h1.grown g2) h2 (by omega) (by omega) fun m3 f3 g3 hf3 h3 => ?_
-  steps_mem []
-  exact h _ _ _ (g.trans hf g3) (by omega) h3
-
-/-- **A deposit's cell**. -/
-theorem derive_consumed {f r x : Nat} (hA : ActionIn ctx a k d xs signer charge poster pay)
-    (hf : Free m f) (hf' : f + 2 ^ 34 < 2 ^ 64) (hr : r < 2 ^ 64) (hx : x < 2 ^ 256)
-    (h13 : k = 13 → Has xs 0 (uint64BE r).data.toList ∧ Has xs 16 (uint256BE x).data.toList)
-    (h14 : k ≠ 13 → ∃ y z, Has xs 8 (uint256BE y).data.toList ∧ Has xs 40 (uint256BE z).data.toList ∧
-      y + z = x ∧ r = 0)
-    (h : Gives Q m f s ((natCellValue r).data.toList ++ encodeAmount x)) :
-    Derives ctx Q 4 xs.length d pos q a o n i p ret s m := by
-  have h2 := hA.small
-  unfold Derives
-  steps_mem [hA.kind_enter, low_byte (show k.toU256.toNat < 256 by rwa [toNat_word (by omega)]),
-    code 253, kind_byte h2, kind_byte' h2, yes_eq (show 13 < 2 ^ 256 by omega) (show k < 2 ^ 256 by omega), yes_eq_zero]
-  by_cases hk : 13 = k
-  · obtain ⟨a1, a2⟩ := h13 hk.symm
-    steps_mem [hk, not_true_eq_false, field8_0 hA.fields a1 hr, field32_16 hA.fields a2 hx]
-    refine uint_enter hf (by omega) (fun hc => absurd hc (by rw [toNat_word (by omega)]; omega)) fun m1 _ g1 h1 => ?_
-    rw [toNat_word (by omega)] at h1
-    steps_mem []
-    exact consumed_enter hf hf' hx g1 h1 h
-  · obtain ⟨y, z, a1, a2, rfl, rfl⟩ := h14 (Ne.symm hk)
-    steps_mem [hk, Ne.symm hk, not_false_eq_true, ite_true, field32_8 hA.fields a1 (by omega),
-      field32_40 hA.fields a2 (by omega), sum_enter hx]
-    refine head_enter (fun hc => absurd hc (by decide +kernel)) fun _ => ?_
-    have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
-      room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-    steps_mem [hf.ptr, hroom, headWord_and]
-    generalize hN : Memory.write _ 64 _ = N
-    obtain ⟨g1, h1⟩ := zeroAt hf (by omega) hN.symm
-    exact consumed_enter hf hf' hx g1 h1 h
 
 /-- **Six strings, joined.** -/
 theorem join_enter6 {l f t1 t2 t3 t4 t5 t6 : Nat} {x1 x2 x3 x4 x5 x6 : Bytes} (hf : Free m f)
@@ -693,9 +581,9 @@ theorem moved_ends {M : Memory} (hf : Free M f)
 end Moves
 
 /-- **A budget's cell**. -/
-theorem derive_budget {l f p r fits applies f0 recipient units sum po py tg len : Nat} {m0 : Memory} {bal : Nat → Nat} {no oo : U256}
+theorem derive_budget {l f p r fits applies f0 recipient units sum po py tg : Nat} {m0 : Memory} {bal : Nat → Nat}
     {rs : Nat → List UInt8} (hA : ActionIn ctx a k d xs signer charge poster pay)
-    (P : Planned m0 m f0 p f r bal fits applies recipient units signer sum po py rs len no oo)
+    (P : Planned m0 m f0 p f r bal fits applies recipient units signer sum po py rs)
     (hu : units < 2 ^ 64) (hre : recipient < 2 ^ 64) (hsum : sum < 2 ^ 256)
     (hf' : f + 2 ^ 35 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n) (hcd : ctx.calldata.length < 2 ^ 32)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
@@ -742,8 +630,8 @@ theorem derive_budget {l f p r fits applies f0 recipient units sum po py tg len 
   · steps [hz (fun t ⟨j', hj', hv'⟩ => by exact absurd ((first_same hj' hfi ▸ hv').symm.trans (decodeNat_none hc)) nofun) z]
   steps_mem []
   have G3 := G2.grow g3
-  have l0 : 128 ≤ p + 864 := by omega
-  have l1 : p + 864 + 192 ≤ f2 := G3.high
+  have l0 : 128 ≤ p + 992 := by omega
+  have l1 : p + 992 + 192 ≤ f2 := G3.high
   refine canPay_enter g3.free ((hd1.grown g2).grown g3) G3.moves l0 l1 hre hu b1 hsum
     (fun hc z => ?_) fun m4 c g4 hc hdc => ?_
   · steps [hs (fun c ⟨j', hj', hv'⟩ => by exact absurd ((first_same hj' hj ▸ hv').symm.trans (decodeNat_none hc)) nofun) z]
@@ -813,8 +701,8 @@ theorem balance_round {M : Memory} {f b p qc j v : Nat} {cells : List Raw} {x y 
   refine (enter fun _ => rfl).2 ?_
   have grow : Grown M (M.extend qc 32) f f := hf.extend
   -- Another cell: the next one.
-  have other (hne : (k1, x1, y1) ≠ (Nat.toU256 0, x, y)) {M' : Memory} (g : Grown M M' f f) : Enter prog ctx 159
-      ⟨j.toU256 :: Nat.toU256 12669 :: i.toU256 :: o :: n.toU256 :: e5 :: p.toU256 :: Nat.toU256 0 :: s, M'⟩
+  have other (hne : (k1, x1, y1) ≠ (Nat.toU256 0, x, y)) {M' : Memory} (g : Grown M M' f f) : Enter prog ctx 140
+      ⟨j.toU256 :: Nat.toU256 12669 :: i.toU256 :: o :: n.toU256 :: Nat.toU256 0 :: p.toU256 :: qc.toU256 :: ret :: s, M'⟩
       (Then prog ctx t_317d_c73 Q) := by
     rw [next_enter (by omega)]
     obtain ⟨K, hK⟩ : ∃ K : St → Prop, ∀ q, Enter prog ctx 217 q Q ↔ K q := ⟨_, fun _ => Iff.rfl⟩
@@ -896,9 +784,9 @@ theorem balance_loop {f b p qc : Nat} {v : Nat → Nat} {cells : List Raw} {x y 
       exact hne t (by omega) hl'
 
 /-- **A balance's cell**. -/
-theorem derive_balance {l f p qc r fits applies f0 recipient units sg sum po py len : Nat} {m0 : Memory} {bal : Nat → Nat}
-    {no oo : U256} {rs : Nat → List UInt8} {cells : List Raw} {x y : U256}
-    (P : Planned m0 m f0 p f r bal fits applies recipient units sg sum po py rs len no oo)
+theorem derive_balance {l f p qc r fits applies f0 recipient units sg sum po py : Nat} {m0 : Memory} {bal : Nat → Nat}
+    {rs : Nat → List UInt8} {cells : List Raw} {x y : U256}
+    (P : Planned m0 m f0 p f r bal fits applies recipient units sg sum po py rs)
     (hc : ListAt m f qc cells) (hcl : cells.length < 2 ^ 20) (hx : keyAAt ctx o i = x) (hy : keyBAt ctx o i = y)
     (hf' : f + 2 ^ 34 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n)
     (hfine : ¬ Fine ctx o i → ∀ z, Q (.reverted z)) (hv : ∀ j < 4, bal j < 2 ^ 256)
