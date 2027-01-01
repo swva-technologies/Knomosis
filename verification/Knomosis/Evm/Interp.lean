@@ -119,10 +119,13 @@ inductive Res
   `f` goes on with the answer, and then the callers `ks`, the innermost first. -/
   | asks (f : SFunc) (s : St) (ks : List SFunc)
 
-/-- What follows a `STATICCALL` with all the gas there is. -/
-def asked : NextOp → SFunc → Option SFunc
-  | .plain .gas, .next (.message .staticcall) f => some f
-  | _, _ => none
+/-- What follows a `STATICCALL` with all the gas there is, and the state with its operands.  The compiler
+reads the gas at once, or puts two operands in place after it. -/
+def asked : NextOp → SFunc → St → Option (SFunc × St)
+  | .plain .gas, .next (.message .staticcall) f, s => some (f, s)
+  | .plain .gas, .next (.plain (.swap 3)) (.next (.push [] _) (.next (.plain (.swap 4)) (.next (.message .staticcall) f))),
+      ⟨ii :: size :: oi :: target :: s, m⟩ => some (f, ⟨target :: ii :: size :: oi :: 0 :: s, m⟩)
+  | _, _, _ => none
 
 /-- The interpreter, by fuel.  `none` is no answer: the fuel ran out, the stack
 is too short, or the code reached an instruction the interpreter does not have.
@@ -137,8 +140,8 @@ def run (fs : List SFunc) (ctx : Env) (rd : Option Bytes) : Nat → SFunc → St
   | _ + 1, .last .return_, ⟨a :: k :: _, m⟩ => some (.finished (m.read a.toNat k.toNat).1)
   | _ + 1, .last .revert, ⟨a :: k :: _, m⟩ => some (.reverted (m.read a.toNat k.toNat).1)
   | n + 1, .next op f, s =>
-    match asked op f with
-    | some g => some (.asks g s [])
+    match asked op f s with
+    | some (g, q) => some (.asks g q [])
     | none => (exec ctx rd op s).bind (run fs ctx rd n f)
   | n + 1, .dest f, s => run fs ctx rd n f s
   | n + 1, .jump k, ⟨_ :: s, m⟩ => (fs[k]?).bind (run fs ctx rd n · ⟨s, m⟩)

@@ -109,11 +109,9 @@ theorem EndsWith.next {op : NextOp} (hop : op ≠ .plain .gas) (he : exec ctx (s
     (h : EndsWith fs ctx rd f q' Q) : EndsWith fs ctx rd (.next op f) q Q := by
   obtain ⟨n, r, h, hq⟩ := h
   refine ⟨n + 1, r, ?_, hq⟩
-  have ha : asked op f = none := by
+  have ha : asked op f q = none := by
     unfold asked
-    split
-    · exact absurd rfl hop
-    · rfl
+    split <;> first | exact absurd rfl hop | rfl
   simp only [run, ha]
   exact Option.bind_eq_some_iff.2 ⟨q', he, h⟩
 
