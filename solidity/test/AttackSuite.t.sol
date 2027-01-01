@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {ClaimTestBase} from "./utils/ClaimTestBase.sol";

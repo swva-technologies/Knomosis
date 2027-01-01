@@ -225,10 +225,10 @@ name the precise swap-points and consuming theorems.
     `foundry.toml` pins the solc binary path
     (`solc = "/usr/local/bin/solc"`) with
     `evm_version = "osaka"` and `via_ir = true`; the
-    0.8.36 compiler version itself is enforced by
+    0.8.39 compiler version itself is enforced by
     `scripts/setup.sh` and CI installing exactly that
     SHA-256-verified static binary at the pinned path,
-    plus the `pragma solidity 0.8.36` lines in the
+    plus the `pragma solidity 0.8.39` lines in the
     sources.  Any deployment that diverges from the pin
     must re-run the cross-stack suite under the new
     toolchain.

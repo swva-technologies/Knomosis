@@ -65,7 +65,7 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 
 | Need | How |
 |------|-----|
-| Toolchains | `./scripts/setup.sh --build` (Lean + Foundry 1.11.0 + solc 0.8.36); `cd runtime && cargo build --release` (the Rust daemons) |
+| Toolchains | `./scripts/setup.sh --build` (Lean + Foundry 1.11.0 + solc 0.8.39); `cd runtime && cargo build --release` (the Rust daemons) |
 | A funded **Sepolia deployer EOA** | Nine contracts, ≈214M gas under Sepolia's rules since the Glamsterdam fork, where a byte of code costs 1,530 gas; 5 test-ETH cover that at 20 gwei. Get test-ETH from a Sepolia faucet. |
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |

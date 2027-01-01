@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {deploymentIdOf} from "src/lib/DeploymentId.sol";
 import {Limits} from "src/lib/LedgerAction.sol";

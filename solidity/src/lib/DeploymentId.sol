@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 /// @notice A deployment's id: the hash of the EIP-712 domain that every
 ///         signature on its ledger is for (`docs/abi.md` §7).

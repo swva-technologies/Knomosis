@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 /// @title KzgSetup
 /// @notice The first 64 powers of τ in G1, from Ethereum's trusted setup.

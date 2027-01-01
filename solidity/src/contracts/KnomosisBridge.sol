@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 import {IKnomosisDepositInbox} from "src/interfaces/IKnomosisDepositInbox.sol";
 import {ILiquityV2TroveManager} from "src/interfaces/ILiquityV2TroveManager.sol";

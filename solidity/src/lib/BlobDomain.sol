@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 /// @title BlobDomain
 /// @notice The points at which the 4,096 elements of an EIP-4844 blob are

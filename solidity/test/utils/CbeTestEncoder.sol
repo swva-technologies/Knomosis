@@ -4,7 +4,7 @@
 // This program comes with ABSOLUTELY NO WARRANTY.
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 

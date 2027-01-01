@@ -4896,7 +4896,7 @@ to the relevant theorems.
     deployment audit bar:* higher than for upgradeable
     contracts; every contract is `immutable`, with no proxy / no
     `initialize` / no admin role (§15D.8.2).  *Compiler pin:*
-    `foundry.toml` pins `solc_version = "0.8.36"` with
+    `foundry.toml` pins `solc_version = "0.8.39"` with
     `evm_version = "osaka"` and `via_ir = true`.
 
 Cross-references: each assumption gets a `TA-2.X` block in

@@ -49,7 +49,7 @@ hash of the seat is its keccak-256 (`DrawAgrees`).
 ./check.sh
 ```
 
-It needs forge, solc 0.8.36 at `/usr/local/bin/solc` and elan, about 5 GB
+It needs forge, solc 0.8.39 at `/usr/local/bin/solc` and elan, about 5 GB
 of memory and, the first time, 45 minutes on four cores.  Mathlib comes
 compiled from its cache.  Afterwards `lake build` checks what changed.
 

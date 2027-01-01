@@ -90,10 +90,10 @@ curl -sSfL https://github.com/foundry-rs/foundry/releases/download/v1.11.0/found
 tar xzf /tmp/foundry.tar.gz -C /usr/local/foundry/bin
 export PATH="/usr/local/foundry/bin:$PATH"
 
-# Install solc 0.8.36 (one-time):
-curl -sSfL https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux \
+# Install solc 0.8.39 (one-time):
+curl -sSfL https://github.com/ethereum/solidity/releases/download/v0.8.39/solc-static-linux \
   -o /tmp/solc
-echo "c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6  /tmp/solc" | sha256sum -c -
+echo "b8b0642d46838575d3177628b685564b52f51f2aee546cb4dce781951d23c666  /tmp/solc" | sha256sum -c -
 install -m 0755 /tmp/solc /usr/local/bin/solc
 
 # Vendor OpenZeppelin v5.7.0 + forge-std v1.18.0 (run from this dir):
@@ -123,8 +123,8 @@ make clean                        # forge clean
 
 * `solc = "/usr/local/bin/solc"` — the solc *binary path*, not a
   `solc_version` key — with `evm_version = "osaka"`.  The version
-  at that path is pinned to exactly 0.8.36 by the install step above
-  and by CI, and the sources declare `pragma solidity ^0.8.36`.
+  at that path is pinned to exactly 0.8.39 by the install step above
+  and by CI, and the sources declare `pragma solidity ^0.8.39`.
 * `via_ir = true` — required because a few functions are
   stack-too-deep without it.
 * `optimizer_runs = 200`.
