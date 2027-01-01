@@ -255,8 +255,8 @@ impl<L: Log> Source<L> {
                 let seq = entry.position + 1;
                 // A subscriber of final entries that has some already.
                 if sent < seq {
-                    let events = entry.events.clone();
-                    Frame::Entry { seq, events }.write(to)?;
+                    let (events, cells) = (entry.events.clone(), entry.cells.clone());
+                    Frame::Entry { seq, events, cells }.write(to)?;
                     sent = seq;
                 }
             }
@@ -445,6 +445,7 @@ mod tests {
                         position,
                         hash: [byte; 32],
                         events: vec![vec![byte]],
+                        cells: vec![vec![byte, byte]],
                     })
                     .collect(),
             })
@@ -524,6 +525,7 @@ mod tests {
         Frame::Entry {
             seq: position + 1,
             events: vec![vec![byte]],
+            cells: vec![vec![byte, byte]],
         }
     }
 

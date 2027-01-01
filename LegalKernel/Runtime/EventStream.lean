@@ -96,8 +96,8 @@ def eventReaders : Nat := 4
       exact writeSetComplete_stepFunction es st idx t hmem
 
 /-- The events of `entries`, one line for each entry: its position, its hash,
-    its events, in hex with commas between, and the cells it changed, each as
-    its key (`cellKeyPreimage`), `=` and its value.  Also the state after them. -/
+    its events, in hex with commas between, and the cells it changed likewise,
+    each its key (`cellKeyPreimage`) and its value.  Also the state after them. -/
 def eventLines (cfg : RuntimeConfig) (es : ExtendedState) :
     List LogEntry → Except ReplayError (String × ExtendedState)
   | [] => .ok ("", es)
@@ -106,7 +106,7 @@ def eventLines (cfg : RuntimeConfig) (es : ExtendedState) :
     let events := (Events.extractEvents es next e.action).map fun event =>
       bytesHex ⟨(Encodable.encode event).toArray⟩
     let cells := (changedCells es next e.action).map fun (tag, value) =>
-      s!"{bytesHex (cellKeyPreimage tag)}={bytesHex value}"
+      bytesHex (cellKeyPreimage tag ++ value)
     let line :=
       s!"\n{e.position} {bytesHex e.hash} {",".intercalate events} {",".intercalate cells}"
     let (lines, last) ← eventLines cfg next rest

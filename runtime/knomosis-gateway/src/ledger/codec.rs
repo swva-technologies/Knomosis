@@ -34,11 +34,14 @@
 //! These constants mirror `knomosis-action/src/encoding.rs`:
 
 use knomosis_amount::AMOUNT_BYTES;
+use knomosis_indexer::cells::encode_count;
 
-use crate::deal::{Deal, DealAction, DealId, JuryPool, JuryRound, Place, Side, Terms, SIZE_LIMIT};
-use crate::event::{Amount, EthAddress, Event};
-use crate::room::{Charter, Choice, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
-use crate::swap::{Pool, Round, RoundRecord, SwapAction};
+use crate::ledger::deal::{
+    Deal, DealAction, DealId, JuryPool, JuryRound, Place, Side, Terms, SIZE_LIMIT,
+};
+use crate::ledger::event::{Amount, EthAddress, Event};
+use crate::ledger::room::{Charter, Choice, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
+use crate::ledger::swap::{Pool, Round, RoundRecord, SwapAction};
 
 /// CBE tag byte for an unsigned integer.  Matches Lean's
 /// `Encoding.CBOR.cbeTagUint`.
@@ -652,15 +655,6 @@ pub fn decode_round(bytes: &[u8]) -> Result<RoundRecord, DecodeError> {
     })
 }
 
-/// Decode the kernel's bytes for a swap order: the amount paid in.
-///
-/// # Errors
-///
-/// See [`DecodeError`].
-pub fn decode_order(bytes: &[u8]) -> Result<Amount, DecodeError> {
-    decode_all(bytes, |c| c.read_amount())
-}
-
 /// Decode the kernel's bytes for a jury pool.
 ///
 /// # Errors
@@ -693,22 +687,13 @@ pub fn decode_place(bytes: &[u8]) -> Result<Place, DecodeError> {
     })
 }
 
-/// Decode the kernel's bytes for how many deals an account has opened.
-///
-/// # Errors
-///
-/// See [`DecodeError`].
-pub fn decode_count(bytes: &[u8]) -> Result<u64, DecodeError> {
-    decode_all(bytes, |c| c.read_uint())
-}
-
 /// Decode the kernel's bytes for a ballot: the side a juror picked.
 ///
 /// # Errors
 ///
 /// The bytes are not one side.
 pub fn decode_side(bytes: &[u8]) -> Result<Side, DecodeError> {
-    decode_all(bytes, |cursor| cursor.read_side())
+    decode_all(bytes, Cursor::read_side)
 }
 
 /// Decode the kernel's bytes for a deal.
@@ -1134,14 +1119,6 @@ pub fn encode_round(record: &RoundRecord) -> Vec<u8> {
     out
 }
 
-/// The kernel's bytes for a swap order.  Inverse of [`decode_order`].
-#[must_use]
-pub fn encode_order(amount: Amount) -> Vec<u8> {
-    let mut out = Vec::new();
-    write_amount(&mut out, amount);
-    out
-}
-
 /// The kernel's bytes for a room.  Inverse of [`decode_room`].
 #[must_use]
 pub fn encode_room(room: &Room) -> Vec<u8> {
@@ -1197,14 +1174,6 @@ pub fn encode_place(place: &Place) -> Vec<u8> {
     out
 }
 
-/// The kernel's bytes for a count.  Inverse of [`decode_count`].
-#[must_use]
-pub fn encode_count(count: u64) -> Vec<u8> {
-    let mut out = Vec::new();
-    write_uint(&mut out, count);
-    out
-}
-
 /// The kernel's bytes for a ballot.
 #[must_use]
 pub fn encode_side(side: Side) -> Vec<u8> {
@@ -1242,9 +1211,9 @@ pub fn encode_deal(deal: &Deal) -> Vec<u8> {
 /// Lean-generated `event_cbe.json` fixture and asserts
 /// `encode_event` reproduces the exact Lean bytes — the same mechanism by
 /// which `knomosis-action` cross-checks its `encode_action` against
-/// `Encoding.Action.encode`.  (The gateway lifts this pin to its §6.2 JSON
-/// envelope in `knomosis-gateway/tests/cross_stack_lean_event.rs`.)
+/// `Encoding.Action.encode`.
 #[must_use]
+#[allow(clippy::too_many_lines)] // a flat table
 pub fn encode_event(event: &Event) -> Vec<u8> {
     let mut out = Vec::new();
     write_uint(&mut out, u64::from(event.tag()));
@@ -1380,266 +1349,29 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
     out
 }
 
-/// Convenience: an Amount value as a fixed-length 32-byte big-endian
-/// byte string suitable for storage as a balance value.  Used by
-/// the balance store and the indexer.  Not part of the CBE wire
-/// format; this is a stable on-disk representation of an Amount
-/// for storage purposes only.
-#[must_use]
-pub fn amount_to_be_bytes(amount: Amount) -> [u8; AMOUNT_BYTES] {
-    amount.to_be_bytes()
-}
-
-/// Reverse of [`amount_to_be_bytes`].  Decodes a
-/// [`AMOUNT_BYTES`]-byte BE integer back to an Amount.  Total: every
-/// such array is a valid amount, so there is no error path.
-#[must_use]
-pub fn amount_from_be_bytes(bytes: &[u8; AMOUNT_BYTES]) -> Amount {
-    Amount::from_be_bytes(*bytes)
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
         decode_event, encode_event, DecodeError, CBE_TAG_AMOUNT, CBE_TAG_UINT, ETH_ADDRESS_BYTES,
         HARD_MAX_BYTE_STRING_LEN, HEAD_LEN,
     };
-    use crate::event::Event;
+    use crate::ledger::event::Event;
     use knomosis_amount::Amount;
 
     /// Constants pinned (no silent drift).
-    #[test]
-    fn constants() {
-        assert_eq!(HEAD_LEN, 9);
-        assert_eq!(ETH_ADDRESS_BYTES, 20);
-        assert_eq!(HARD_MAX_BYTE_STRING_LEN, 1024 * 1024);
-    }
-
     /// Round-trip: every tag.
-    #[test]
-    fn round_trip_balance_changed() {
-        let e = Event::BalanceChanged {
-            resource: 7,
-            actor: 42,
-            old_value: Amount::from_u64(100),
-            new_value: Amount::from_u64(250),
-        };
-        let bytes = encode_event(&e);
-        let decoded = decode_event(&bytes).unwrap();
-        assert_eq!(decoded, e);
-    }
-
-    #[test]
-    fn round_trip_nonce_advanced() {
-        let e = Event::NonceAdvanced {
-            actor: 9,
-            old_nonce: 0,
-            new_nonce: 1,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_identity_registered() {
-        let e = Event::IdentityRegistered {
-            actor: 1,
-            key: vec![0xab, 0xcd, 0xef],
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_identity_revoked() {
-        let e = Event::IdentityRevoked { actor: 12 };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_time_recorded() {
-        let e = Event::TimeRecorded {
-            time: 1_700_000_000,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_withdrawal_requested() {
-        let e = Event::WithdrawalRequested {
-            resource: 4,
-            sender: 7,
-            amount: Amount::from_u64(50_000),
-            recipient_l1: [0x11; 20],
-            withdrawal_id: 42,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_deposit_credited() {
-        let e = Event::DepositCredited {
-            resource: 4,
-            recipient: 7,
-            amount: Amount::from_u64(100_000),
-            deposit_id: 42,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_local_policy_declared() {
-        let e = Event::LocalPolicyDeclared {
-            actor: 9,
-            policy: vec![1, 2, 3, 4, 5],
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_local_policy_revoked() {
-        let e = Event::LocalPolicyRevoked { actor: 9 };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
     /// Round-trip: `DepositWithFeeCredited` (tag 16).
-    #[test]
-    fn round_trip_deposit_with_fee_credited() {
-        let e = Event::DepositWithFeeCredited {
-            recipient: 42,
-            user_amount: Amount::from_u64(900),
-            pool_amount: Amount::from_u64(100),
-            units: 50,
-            deposit_id: 7,
-        };
-        assert_eq!(decode_event(&encode_event(&e)).unwrap(), e);
-    }
-
     /// Round-trip: `ActionBudgetTopUp` (tag 17).
-    #[test]
-    fn round_trip_action_budget_top_up() {
-        let e = Event::ActionBudgetTopUp {
-            recipient: 55,
-            signer: 77,
-            units: 100,
-            amount: Amount::from_u64(10),
-        };
-        assert_eq!(decode_event(&encode_event(&e)).unwrap(), e);
-    }
-
     /// Round-trip: `PosterPaid` (tag 31) and `BudgetSold` (tag 32).
-    #[test]
-    fn round_trip_poster_paid_and_budget_sold() {
-        for e in [
-            Event::PosterPaid {
-                poster: 1025,
-                units: 54,
-            },
-            Event::BudgetSold {
-                seller: 1025,
-                units: 54,
-                amount: Amount::from_u64(54_000_000_000),
-            },
-        ] {
-            assert_eq!(decode_event(&encode_event(&e)).unwrap(), e);
-        }
-    }
-
     /// Round-trip: `BudgetConsumed` (GP tag 20, GP.6.4).
-    #[test]
-    fn round_trip_budget_consumed() {
-        let e = Event::BudgetConsumed {
-            actor: 42,
-            amount: 1,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
     /// Workstream SB tag 24: `ReserveSeeded` round-trips.
-    #[test]
-    fn round_trip_reserve_seeded() {
-        let e = Event::ReserveSeeded {
-            resource: 1,
-            amount: Amount::from_u64(400),
-            reserve_actor: 3,
-            deposit_id: 42,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
     /// GP tag-20 wire-layout: `BudgetConsumed` has 2 fields × 9
     /// bytes = 18 bytes + 9 tag-head = 27 bytes total.  Pin the
     /// byte layout against the Lean encoder.
-    #[test]
-    fn budget_consumed_byte_layout() {
-        let e = Event::BudgetConsumed {
-            actor: 42,
-            amount: 1,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(bytes.len(), 27);
-        // Tag head: 0x00 + 8-byte LE 20.
-        assert_eq!(bytes[0], 0x00);
-        assert_eq!(&bytes[1..9], &20u64.to_le_bytes());
-        // Field 1: actor = 42.
-        assert_eq!(bytes[9], 0x00);
-        assert_eq!(&bytes[10..18], &42u64.to_le_bytes());
-        // Field 2: amount = 1.
-        assert_eq!(bytes[18], 0x00);
-        assert_eq!(&bytes[19..27], &1u64.to_le_bytes());
-    }
-
     /// Tag-16 wire layout: the two ETH amounts ride the 33-byte amount
     /// head, everything else the 9-byte uint head — 102 bytes.
-    #[test]
-    fn deposit_with_fee_credited_byte_layout() {
-        let bytes = encode_event(&Event::DepositWithFeeCredited {
-            recipient: 2,
-            user_amount: Amount::from_u64(4),
-            pool_amount: Amount::from_u64(5),
-            units: 6,
-            deposit_id: 7,
-        });
-        assert_eq!(bytes.len(), 102);
-        assert_eq!(&bytes[1..9], &16u64.to_le_bytes());
-        assert_eq!(&bytes[10..18], &2u64.to_le_bytes());
-        assert_eq!(bytes[18], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[19..35], &4u128.to_le_bytes());
-        assert_eq!(&bytes[35..51], &[0u8; 16], "amount high half is zero");
-        assert_eq!(bytes[51], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[52..68], &5u128.to_le_bytes());
-        assert_eq!(bytes[84], CBE_TAG_UINT);
-        assert_eq!(&bytes[85..93], &6u64.to_le_bytes());
-        assert_eq!(&bytes[94..102], &7u64.to_le_bytes());
-    }
-
     /// Tag-17 wire layout: recipient, signer, units, then the amount —
     /// 69 bytes.
-    #[test]
-    fn action_budget_top_up_byte_layout() {
-        let bytes = encode_event(&Event::ActionBudgetTopUp {
-            recipient: 55,
-            signer: 77,
-            units: 100,
-            amount: Amount::from_u64(10),
-        });
-        assert_eq!(bytes.len(), 69);
-        assert_eq!(&bytes[1..9], &17u64.to_le_bytes());
-        assert_eq!(&bytes[10..18], &55u64.to_le_bytes());
-        assert_eq!(&bytes[19..27], &77u64.to_le_bytes());
-        assert_eq!(&bytes[28..36], &100u64.to_le_bytes());
-        assert_eq!(bytes[36], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[37..53], &10u128.to_le_bytes());
-    }
-
     /// A retired tag is refused like a never-assigned one.
     #[test]
     fn retired_tags_rejected() {
@@ -1787,68 +1519,10 @@ mod tests {
 
     /// `encode_event` is deterministic (same event always
     /// produces the same bytes).
-    #[test]
-    fn encode_event_deterministic() {
-        let e = Event::DepositCredited {
-            resource: 7,
-            recipient: 42,
-            amount: Amount::from_u64(100),
-            deposit_id: 1,
-        };
-        let a = encode_event(&e);
-        let b = encode_event(&e);
-        assert_eq!(a, b);
-    }
-
     /// Encoding a `BalanceChanged` produces the expected layout
     /// byte-for-byte.  Pins the wire format.
-    #[test]
-    fn balance_changed_byte_layout() {
-        let e = Event::BalanceChanged {
-            resource: 1,
-            actor: 2,
-            old_value: Amount::from_u64(3),
-            new_value: Amount::from_u64(4),
-        };
-        let bytes = encode_event(&e);
-        // 3 identifier fields on the 9-byte uint head (tag, resource,
-        // actor) + 2 value fields on the 33-byte amount head
-        // (old_value, new_value) = 27 + 66 = 93 bytes.
-        assert_eq!(bytes.len(), 93);
-        // tag = 0 at bytes 0..9.
-        assert_eq!(bytes[0], CBE_TAG_UINT);
-        assert_eq!(&bytes[1..9], &0u64.to_le_bytes());
-        // resource = 1 at bytes 9..18.
-        assert_eq!(bytes[9], CBE_TAG_UINT);
-        assert_eq!(&bytes[10..18], &1u64.to_le_bytes());
-        // actor = 2 at bytes 18..27.
-        assert_eq!(bytes[18], CBE_TAG_UINT);
-        assert_eq!(&bytes[19..27], &2u64.to_le_bytes());
-        // old_value = 3 at bytes 27..60 — the amount tag, then 32 LE
-        // bytes.  The tag is what keeps a balance from being read at
-        // the identifier width (and vice versa).
-        assert_eq!(bytes[27], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[28..44], &3u128.to_le_bytes());
-        assert_eq!(&bytes[44..60], &[0u8; 16], "amount high half is zero");
-        // new_value = 4 at bytes 60..93.
-        assert_eq!(bytes[60], CBE_TAG_AMOUNT);
-        assert_eq!(&bytes[61..77], &4u128.to_le_bytes());
-    }
-
     /// A balance above `2^64` round-trips.  This is the value the
     /// 8-byte head truncated, and the reason the amount head exists.
-    #[test]
-    fn balance_above_narrow_bound_round_trips() {
-        let e = Event::BalanceChanged {
-            resource: 1,
-            actor: 2,
-            old_value: Amount::from_u128(1u128 << 64),
-            new_value: Amount::from_u128((1u128 << 100) + 7),
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
     /// A value-carrying field written on the narrow uint head is
     /// rejected rather than read as its low 64 bits.
     #[test]

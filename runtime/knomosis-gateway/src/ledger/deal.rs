@@ -16,7 +16,7 @@
 
 use sha3::{Digest, Keccak256};
 
-use crate::event::{ActorId, Amount, ResourceId};
+use crate::ledger::event::{ActorId, Amount, ResourceId};
 
 /// The number of a jury pool.
 pub type PoolId = u64;
@@ -193,20 +193,6 @@ impl JuryRound {
         let spares = (now.saturating_add(SPARE_TURNS)).saturating_sub(shared) / SPARE_TURNS;
         jury_size(appeal) + spares * if appeal { 3 } else { 1 }
     }
-
-    /// The round with one more vote.  The vote that makes a majority decides.
-    #[must_use]
-    pub fn vote(mut self, appeal: bool, now: u64, side: Side) -> Self {
-        let votes = match side {
-            Side::Payer => &mut self.for_payer,
-            Side::Payee => &mut self.for_payee,
-        };
-        *votes = votes.saturating_add(1);
-        if self.decided.is_none() && jury_size(appeal) < votes.saturating_mul(2) {
-            self.decided = Some((now, side));
-        }
-        self
-    }
 }
 
 /// How a deal ends.
@@ -304,7 +290,7 @@ impl Deal {
     pub fn drawn(&self, random: u64, number: u64, appeal: bool, seat: u64) -> Option<u64> {
         let mut hash = Keccak256::new();
         for n in [random, self.terms.payer, number, u64::from(appeal), seat] {
-            hash.update([crate::decoder::CBE_TAG_UINT]);
+            hash.update([crate::ledger::codec::CBE_TAG_UINT]);
             hash.update(n.to_le_bytes());
         }
         let places = u128::from(self.places);
@@ -429,22 +415,6 @@ impl Deal {
                     .saturating_sub(self.juror_pay(true) * u128::from(round.cast()))
             }),
         }
-    }
-
-    /// The deal after a side's offer.  The second offer begins the case,
-    /// unless the offers are no further apart than a jury costs.
-    #[must_use]
-    pub fn after_offer(mut self, side: Side, now: u64, share: u128) -> Self {
-        match side {
-            Side::Payer => self.by_payer = Some(share),
-            Side::Payee => self.by_payee = Some(share),
-        }
-        if self.offer(side.other()).is_none() {
-            self.offered = now;
-        } else if self.gap() > 3 * self.terms.min_pay {
-            self.first = Some(JuryRound::begin(now));
-        }
-        self
     }
 }
 

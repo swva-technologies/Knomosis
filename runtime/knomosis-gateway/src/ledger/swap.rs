@@ -12,7 +12,7 @@
 //! The field order is the kernel's encoding order
 //! (`LegalKernel/Encoding/Swaps.lean`).
 
-use crate::event::{ActorId, Amount, ResourceId, RESOURCE_ID_ETH};
+use crate::ledger::event::{ActorId, Amount, ResourceId, RESOURCE_ID_ETH};
 
 /// The number of a round: the turn it starts in, halved.
 pub type RoundId = u64;
@@ -85,18 +85,6 @@ impl Round {
             .checked_mul(PAID_BPS)?
             .checked_div(den.checked_mul(BPS_DENOMINATOR)?)
     }
-
-    /// Add `amount`, paid in `from_resource`.  `None` past 256 bits.
-    #[must_use]
-    pub fn pay_in(mut self, from_resource: ResourceId, amount: Amount) -> Option<Self> {
-        let side = if from_resource == RESOURCE_ID_ETH {
-            &mut self.eth_in
-        } else {
-            &mut self.bold_in
-        };
-        *side = side.checked_add(amount)?;
-        Some(self)
-    }
 }
 
 /// The pool: its last round, and what it owes for finished ones.
@@ -147,24 +135,6 @@ impl Pool {
             },
             ..closed
         })
-    }
-
-    /// The pool once it has paid `out` for an order of round `number` that
-    /// paid in `from_resource`.  `None` if it does not owe as much.
-    #[must_use]
-    pub fn pay(self, number: RoundId, from_resource: ResourceId, out: Amount) -> Option<Self> {
-        let mut pool = if self.number == number {
-            self.close()?
-        } else {
-            self
-        };
-        let owed = if from_resource == RESOURCE_ID_ETH {
-            &mut pool.owed_bold
-        } else {
-            &mut pool.owed_eth
-        };
-        *owed = owed.checked_sub(out)?;
-        Some(pool)
     }
 }
 

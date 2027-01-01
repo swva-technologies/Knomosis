@@ -11,8 +11,8 @@
 //! The field order is the kernel's encoding order
 //! (`LegalKernel/Encoding/Governance.lean`).
 
-use crate::deal::Terms;
-use crate::event::{ActorId, Amount, EthAddress, ResourceId};
+use crate::ledger::deal::Terms;
+use crate::ledger::event::{ActorId, Amount, EthAddress, ResourceId};
 
 /// The number of a room.
 pub type RoomId = u64;

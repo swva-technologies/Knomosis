@@ -23,12 +23,12 @@ pub mod rooms;
 pub mod swaps;
 pub mod withdrawals;
 
-use knomosis_indexer::room_view::turn_of;
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::Value;
 
 use crate::http::RouteOutcome;
 use crate::index::{Index, Marks};
+use crate::ledger::turn_of;
 use crate::problem::Problem;
 
 /// Answer `200` with the object `read` builds from one view and how far that
@@ -73,16 +73,17 @@ pub(crate) fn cell(
     snap.get(key).map_err(|e| read_failed("read failed", &e))
 }
 
-/// Read an 8-byte big-endian cell.  An absent one is zero, and any other
-/// width is corruption.
-pub(crate) fn u64_cell(snap: &dyn StorageSnapshot, key: &[u8]) -> Result<u64, RouteOutcome> {
-    match cell(snap, key)? {
-        None => Ok(0),
-        Some(bytes) => bytes
-            .try_into()
-            .map(u64::from_be_bytes)
-            .map_err(|_| read_failed("corrupt cell", &"value is not 8 bytes")),
-    }
+/// Read a cell of one value with `decode`.  An absent one is the value's
+/// default, which is what the kernel has there.
+pub(crate) fn value<T: Default>(
+    snap: &dyn StorageSnapshot,
+    key: &[u8],
+    decode: impl FnOnce(&[u8]) -> Option<T>,
+) -> Result<T, RouteOutcome> {
+    let Some(bytes) = cell(snap, key)? else {
+        return Ok(T::default());
+    };
+    decode(&bytes).ok_or_else(|| read_failed("corrupt cell", &"not the bytes of its kind"))
 }
 
 /// A `500` problem for a read-backend failure: I/O, or a corrupt cell.

@@ -7,23 +7,23 @@
 
 //! `GET /v1/swaps` and `GET /v1/actors/{actor}/orders` — the swap round
 //! that takes orders now, and an account's unpaid orders with what each
-//! gets.  The indexer holds the kernel's own records
-//! (`knomosis_indexer::swap_view`).
+//! gets.  The index has the kernel's own records.
 //!
 //! The answers have every number a wallet needs to sign: the running round
 //! and its reserves for an order, and for a settlement the exact amount.
 
+use crate::ledger::codec::{decode_pool, decode_round};
+use crate::ledger::swap::{round_of, Pool, RESERVE_ACTOR};
 use knomosis_amount::Amount;
-use knomosis_indexer::balance::{balance_key, decode_cell};
-use knomosis_indexer::decoder::{decode_order, decode_pool, decode_round};
-use knomosis_indexer::swap::{round_of, Pool, RESERVE_ACTOR};
-use knomosis_indexer::swap_view::{orders_prefix, parse_order_key, round_key, POOL_KEY};
+use knomosis_indexer::cells::{
+    balance_key, decode_amount, of_account, order_key, pair, round_key, SWAP_POOL_KEY,
+};
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::json;
 
 use crate::http::RouteOutcome;
 use crate::index::Index;
-use crate::reads::{cell, open_turn, read_failed, view};
+use crate::reads::{cell, open_turn, read_failed, value, view};
 
 /// `GET /v1/swaps` — the running round.  Before its first order it has the
 /// reserves an order now would start it from.
@@ -32,12 +32,8 @@ pub fn running_round(index: &Index) -> RouteOutcome {
     let turn = open_turn(index);
     view(index, |snap, marks| {
         let turn = turn(marks);
-        let reserve = |resource| {
-            let balance = cell(snap, &balance_key(RESERVE_ACTOR, resource))?;
-            decode_cell(RESERVE_ACTOR, resource, balance.as_deref())
-                .map_err(|e| read_failed("corrupt reserve balance", &e))
-        };
-        let last = cell(snap, POOL_KEY)?
+        let reserve = |resource| value(snap, &balance_key(RESERVE_ACTOR, resource), decode_amount);
+        let last = cell(snap, &SWAP_POOL_KEY)?
             .map(|bytes| decode_pool(&bytes))
             .transpose()
             .map_err(|e| read_failed("corrupt swap pool", &e))?;
@@ -62,14 +58,13 @@ pub fn actor_orders(index: &Index, actor: u64) -> RouteOutcome {
     view(index, |snap, marks| {
         let running = round_of(turn(marks));
         let orders = snap
-            .scan(&orders_prefix(actor))
+            .scan(of_account(&order_key(actor, 0, 0)))
             .map_err(|e| read_failed("order scan failed", &e))?
             .iter()
             .map(|(key, value)| {
-                let corrupt = |detail: &dyn std::fmt::Display| read_failed("corrupt order", detail);
-                let (round, from_resource) =
-                    parse_order_key(key).ok_or_else(|| corrupt(&"malformed key"))?;
-                let amount = decode_order(value).map_err(|e| corrupt(&e))?;
+                let ((round, from_resource), amount) = pair(key)
+                    .zip(decode_amount(value))
+                    .ok_or_else(|| read_failed("corrupt order", &"not an amount"))?;
                 Ok(json!({
                     "round": round.to_string(),
                     "fromResource": from_resource.to_string(),
@@ -102,12 +97,13 @@ fn amount_out(
 #[cfg(test)]
 mod tests {
     use super::{actor_orders, running_round};
+    use crate::ledger::codec::{encode_pool, encode_round};
+    use crate::ledger::swap::{Pool, Round, RoundRecord};
     use crate::reads::testing::{body, index};
     use knomosis_amount::Amount;
-    use knomosis_indexer::balance::balance_key;
-    use knomosis_indexer::decoder::{encode_order, encode_pool, encode_round};
-    use knomosis_indexer::swap::{Pool, Round, RoundRecord};
-    use knomosis_indexer::swap_view::{order_key, round_key, POOL_KEY};
+    use knomosis_indexer::cells::{
+        balance_key, encode_amount, order_key, round_key, SWAP_POOL_KEY,
+    };
     use serde_json::json;
 
     /// The round of the kernel's own example, one order on each side.
@@ -132,10 +128,16 @@ mod tests {
             orders: 2,
         };
         let (_dir, _writer, reads) = index(&[
-            (POOL_KEY, &encode_pool(&pool)),
+            (&SWAP_POOL_KEY, &encode_pool(&pool)),
             (&round_key(0), &encode_round(&record)),
-            (&order_key(7, 0, 0), &encode_order(Amount::from_u64(10_000))),
-            (&order_key(8, 0, 1), &encode_order(Amount::from_u64(20_000))),
+            (
+                &order_key(7, 0, 0),
+                &encode_amount(Amount::from_u64(10_000)),
+            ),
+            (
+                &order_key(8, 0, 1),
+                &encode_amount(Amount::from_u64(20_000)),
+            ),
         ]);
         assert_eq!(
             body(&running_round(&reads)),
@@ -167,8 +169,8 @@ mod tests {
     #[test]
     fn a_round_without_orders_starts_from_the_reserve() {
         let (_dir, _writer, reads) = index(&[
-            (&balance_key(3, 0), &Amount::from_u64(500).to_be_bytes()),
-            (&balance_key(3, 1), &Amount::from_u64(900).to_be_bytes()),
+            (&balance_key(3, 0), &encode_amount(Amount::from_u64(500))),
+            (&balance_key(3, 1), &encode_amount(Amount::from_u64(900))),
         ]);
         let round = body(&running_round(&reads));
         assert_eq!(
@@ -179,9 +181,9 @@ mod tests {
 
     #[test]
     fn corrupt_records_are_read_failures() {
-        let order = encode_order(Amount::from_u64(1));
+        let order = encode_amount(Amount::from_u64(1));
         let (_dir, _writer, reads) = index(&[
-            (POOL_KEY, &[1, 2]),
+            (&SWAP_POOL_KEY, &[1, 2]),
             (&order_key(7, 0, 0), &order),
             (&order_key(8, 0, 0), &[1]),
         ]);

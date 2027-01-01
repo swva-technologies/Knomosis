@@ -756,6 +756,8 @@ name = "knomosis-gateway"
 version = "0.14.74"
 dependencies = [
  "aws-lc-rs",
+ "hex",
+ "k256",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-event-stream",
@@ -767,6 +769,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha3",
  "signal-hook",
  "subtle",
  "tempfile",
@@ -824,16 +827,10 @@ dependencies = [
 name = "knomosis-indexer"
 version = "0.14.74"
 dependencies = [
- "hex",
- "k256",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-event-stream",
  "knomosis-storage",
- "proptest",
- "serde",
- "serde_json",
- "sha3",
  "tempfile",
  "thiserror",
  "tracing",

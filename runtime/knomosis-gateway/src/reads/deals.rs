@@ -8,19 +8,18 @@
 //! The deals between two accounts and the pools of jurors that settle a
 //! dispute: `GET /v1/actors/{actor}/deals`, `/v1/deals/{payer}/{deal}`,
 //! `/v1/deals/{payer}/{deal}/jury`, `/v1/juries/{pool}` and
-//! `/v1/juries/{pool}/places/{place}`.  The indexer holds the kernel's own
-//! records (`knomosis_indexer::deal_view`).
+//! `/v1/juries/{pool}/places/{place}`.  The index has the kernel's own
+//! records.
 //!
 //! The answers have every number a wallet needs to sign: the deposit of an
 //! offer, the bond of an appeal, a juror's seat, place, draw and pay, and
 //! what closing the deal pays.  A closed deal has no record.
 
-use knomosis_indexer::deal::{jury_size, Deal, DealId, JuryRound, Outcome, Side, DRAW_TURNS};
-use knomosis_indexer::deal_view::{
-    ballot_key, deal_count_key, deal_key, deals_prefix, jury_pool_key, parse_party_key, place_key,
-};
-use knomosis_indexer::decoder::{
-    decode_count, decode_deal, decode_jury_pool, decode_place, decode_side,
+use crate::ledger::codec::{decode_deal, decode_jury_pool, decode_place, decode_side};
+use crate::ledger::deal::{jury_size, Deal, DealId, JuryRound, Outcome, Side, DRAW_TURNS};
+use knomosis_indexer::cells::{
+    ballot_key, deal_count_key, deal_key, deals_prefix, decode_count, jury_pool_key, pair,
+    place_key,
 };
 use knomosis_l1::inbox::InboxReader;
 use knomosis_storage::storage::StorageSnapshot;
@@ -30,7 +29,7 @@ use crate::events::decode::{side, terms};
 use crate::http::RouteOutcome;
 use crate::index::Index;
 use crate::problem::Problem;
-use crate::reads::{absent, cell, open_turn, read_failed, view};
+use crate::reads::{absent, cell, open_turn, read_failed, value, view};
 
 /// `GET /v1/actors/{actor}/deals` — the open deals the account has a part
 /// in, and the number that its next one takes.
@@ -44,14 +43,12 @@ pub fn actor_deals(index: &Index, actor: u64) -> RouteOutcome {
             .map_err(|e| read_failed("deal scan failed", &e))?
             .iter()
             .map(|(key, _)| {
-                let id = parse_party_key(key)
-                    .ok_or_else(|| read_failed("corrupt deal list", &"malformed key"))?;
+                let id =
+                    pair(key).ok_or_else(|| read_failed("corrupt deal list", &"malformed key"))?;
                 Ok(deal_json(id, &deal(snap, id)?, turn))
             })
             .collect::<Result<Vec<_>, RouteOutcome>>()?;
-        let opened = cell(snap, &deal_count_key(actor))?
-            .map_or(Ok(0), |bytes| decode_count(&bytes))
-            .map_err(|e| read_failed("corrupt deal counter", &e))?;
+        let opened = value(snap, &deal_count_key(actor), decode_count)?;
         Ok(json!({
             "actorId": actor.to_string(),
             "nextDeal": opened.to_string(),
@@ -264,16 +261,14 @@ fn round_json(round: &JuryRound) -> Value {
 #[cfg(test)]
 mod tests {
     use super::{actor_deals, deal_json, deal_view, jury_pool_view, jury_view, place_view};
+    use crate::ledger::codec::{encode_deal, encode_jury_pool, encode_place, encode_side};
+    use crate::ledger::deal::{Deal, JuryPool, JuryRound, Place, Side, Terms};
     use crate::mock_l1::MockL1;
     use crate::reads::testing::{body, index};
+    use knomosis_indexer::cells::{
+        ballot_key, deal_count_key, deal_key, deals_prefix, encode_count, jury_pool_key, place_key,
+    };
     use knomosis_indexer::cursor::CURSOR_KEY;
-    use knomosis_indexer::deal::{Deal, JuryPool, JuryRound, Place, Side, Terms};
-    use knomosis_indexer::deal_view::{
-        ballot_key, deal_count_key, deal_key, deals_prefix, jury_pool_key, place_key,
-    };
-    use knomosis_indexer::decoder::{
-        encode_count, encode_deal, encode_jury_pool, encode_place, encode_side,
-    };
     use knomosis_storage::storage::Storage;
     use serde_json::json;
 

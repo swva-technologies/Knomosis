@@ -32,14 +32,15 @@ use std::time::{Duration, Instant};
 
 use knomosis_gateway::config::{Config, LogFormat, SseConfig};
 use knomosis_gateway::http::spawn_plain_listener;
+use knomosis_gateway::ledger::event::Event;
 use knomosis_gateway::mock_events::MockEvents;
 use knomosis_gateway::state::AppState;
 use knomosis_host::frame::read_frame;
 use knomosis_host::verdict::{Verdict, VerdictResponse};
-use knomosis_indexer::balance::balance_key;
-use knomosis_indexer::budget_view::budget_key;
+use knomosis_indexer::cells::{
+    balance_key, budget_key, encode_amount, encode_count, kernel_cell,
+};
 use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
-use knomosis_indexer::event::Event;
 use knomosis_indexer::indexer::Indexer;
 use knomosis_indexer::INDEXER_IDENTIFIER;
 use knomosis_storage::sqlite::SqliteStorage;
@@ -136,21 +137,21 @@ fn start_harness_cfg(
     // Balances: actor 7 holds resources 0 (1000) and 1 (250); actor 9 a
     // distinct balance (must be excluded from actor 7's list).
     writer
-        .put(&balance_key(7, 0), &Amount::from_u64(1000).to_be_bytes())
+        .put(&balance_key(7, 0), &encode_amount(Amount::from_u64(1000)))
         .unwrap();
     writer
-        .put(&balance_key(7, 1), &Amount::from_u64(250).to_be_bytes())
+        .put(&balance_key(7, 1), &encode_amount(Amount::from_u64(250)))
         .unwrap();
     writer
-        .put(&balance_key(9, 0), &Amount::from_u64(5).to_be_bytes())
+        .put(&balance_key(9, 0), &encode_amount(Amount::from_u64(5)))
         .unwrap();
     // Budget: 70 units left.
     writer
-        .put(&budget_key(7), &Amount::from_u64(70).to_be_bytes())
+        .put(&budget_key(7), &encode_count(70))
         .unwrap();
     // Gas pool: 640 wei of ETH.
     writer
-        .put(&balance_key(1, 0), &Amount::from_u64(640).to_be_bytes())
+        .put(&balance_key(1, 0), &encode_amount(Amount::from_u64(640)))
         .unwrap();
     // Cursor.
     writer.put(CURSOR_KEY, &42u64.to_be_bytes()).unwrap();
@@ -457,9 +458,9 @@ fn concurrent_writer_keeps_reads_well_formed_and_monotonic() {
             // writer produces cells at exactly the width the reader
             // expects rather than at whatever a raw integer happens to
             // be.
-            tx.put(&balance_key(7, 0), &Amount::from(v).to_be_bytes())
+            tx.put(&balance_key(7, 0), &encode_amount(Amount::from(v)))
                 .unwrap();
-            tx.put(&balance_key(7, 1), &Amount::from(v + 1).to_be_bytes())
+            tx.put(&balance_key(7, 1), &encode_amount(Amount::from(v + 1)))
                 .unwrap();
             #[allow(clippy::cast_possible_truncation)]
             tx.put(CURSOR_KEY, &(v as u64).to_be_bytes()).unwrap();

@@ -39,15 +39,24 @@ use knomosis_amount::Amount;
 use knomosis_host::kernel::mock::MockKernel;
 use knomosis_host::listener::tcp::TcpListener as HostTcpListener;
 use knomosis_host::server::{Server as HostServer, ServerConfigBuilder};
-use knomosis_indexer::deal::{DealAction, Terms};
-use knomosis_indexer::event::Event;
+use knomosis_indexer::cells::{
+    balance_key, deal_count_key, deal_key, encode_amount, encode_count, encode_signer,
+    jury_pool_key, kernel_cell, nonce_key, order_key, place_key, proposal_key, room_key, round_key,
+    signer_key, SWAP_POOL_KEY,
+};
 use knomosis_indexer::indexer::Indexer;
-use knomosis_indexer::room::{Charter, Effect, RoomAction, VoteRule};
-use knomosis_indexer::swap::{SwapAction, RESERVE_ACTOR};
 use knomosis_storage::sqlite::SqliteStorage;
 
 use crate::config::Config;
-use crate::mock_events::MockEvents;
+use crate::ledger::codec::{
+    encode_deal, encode_jury_pool, encode_place, encode_pool, encode_proposal, encode_room,
+    encode_round,
+};
+use crate::ledger::deal::{Deal, DealAction, JuryPool, Place, Terms};
+use crate::ledger::event::Event;
+use crate::ledger::room::{Charter, Effect, Outcome, Proposal, Room, RoomAction, VoteRule};
+use crate::ledger::swap::{Pool, Round, RoundRecord, SwapAction, RESERVE_ACTOR};
+use crate::mock_events::{bytes_of, Change, MockEvents};
 use crate::mock_l1::MockL1;
 
 /// The compressed public key of private key 1, the curve's generator.
@@ -196,9 +205,10 @@ fn dev_salt() -> u64 {
 fn seed_indexer_db(path: &std::path::Path) -> Result<SqliteStorage, String> {
     let writer = SqliteStorage::open(path).map_err(|e| e.to_string())?;
     let mut indexer = Indexer::open(&writer).map_err(|e| e.to_string())?;
-    for (seq, events) in (1..).zip(demo_log()) {
+    for (seq, changes) in (1..).zip(demo_log()) {
+        let (events, cells) = bytes_of(&changes);
         indexer
-            .apply_batch(seq, &events)
+            .apply_entry(seq, &events, &cells)
             .map_err(|e| e.to_string())?;
     }
     Ok(writer)
@@ -221,24 +231,64 @@ fn spawn_mock_host(stop: &Arc<AtomicBool>) -> Result<(SocketAddr, JoinHandle<()>
     Ok((addr, handle))
 }
 
-/// The demo log: the events of each entry, from seq 1.  The first is one
-/// transfer's two balance changes.  Account 4 belongs to the address of
-/// private key 1, is a member of room 1 and has proposed a payout there.
-/// Account 1 has ordered a swap.  [`demo_deals`] come last.
-fn demo_log() -> Vec<Vec<Event>> {
-    let balance = |actor, resource, old, new| Event::BalanceChanged {
+/// An account's balance goes from `old` to `new`.
+fn balance(actor: u64, resource: u64, old: u64, new: u64) -> Change {
+    let [old_value, new_value] = [old, new].map(Amount::from_u64);
+    let changed = Event::BalanceChanged {
         resource,
         actor,
-        old_value: Amount::from_u64(old),
-        new_value: Amount::from_u64(new),
+        old_value,
+        new_value,
     };
-    let room = |signer, action| {
-        vec![Event::Room {
-            signer,
-            room: 1,
-            action,
-        }]
+    let cell = kernel_cell(&balance_key(actor, resource), &encode_amount(new_value));
+    (changed, vec![cell])
+}
+
+/// The demo log, from seq 1.  The first entry is one transfer's two balance
+/// changes.  Account 4 belongs to the address of private key 1, is a member of
+/// room 1 and has proposed a payout there.  Account 1 has ordered a swap.
+/// [`demo_deals`] come last.
+fn demo_log() -> Vec<Vec<Change>> {
+    let advanced = Event::NonceAdvanced {
+        actor: 1,
+        old_nonce: 0,
+        new_nonce: 1,
     };
+    let registered = Event::IdentityRegistered {
+        actor: 4,
+        key: DEMO_PUBLIC_KEY.to_vec(),
+    };
+    let mut log = vec![
+        vec![balance(1, 0, 1000, 900), balance(2, 0, 0, 100)],
+        vec![(advanced, vec![kernel_cell(&nonce_key(1), &encode_count(1))])],
+        vec![balance(3, 0, 0, 500)],
+        vec![balance(1, 1, 0, 25_000)],
+        vec![(
+            registered,
+            vec![kernel_cell(
+                &signer_key(4),
+                &encode_signer(&DEMO_PUBLIC_KEY),
+            )],
+        )],
+    ];
+    log.extend(demo_room());
+    log.extend([
+        vec![
+            balance(RESERVE_ACTOR, 0, 0, 10_000),
+            balance(RESERVE_ACTOR, 1, 0, 20_000),
+        ],
+        vec![
+            balance(1, 1, 25_000, 24_900),
+            balance(RESERVE_ACTOR, 1, 20_000, 20_100),
+            demo_order(),
+        ],
+    ]);
+    log.extend(demo_deals());
+    log
+}
+
+/// Account 2 opens room 1 and admits account 4, which proposes a payout.
+fn demo_room() -> impl Iterator<Item = Vec<Change>> {
     let rule = VoteRule {
         quorum_bps: 5000,
         threshold_bps: 5000,
@@ -247,75 +297,100 @@ fn demo_log() -> Vec<Vec<Event>> {
         delay: 5,
         grace: 20,
     };
-    let mut log = vec![
-        vec![balance(1, 0, 1000, 900), balance(2, 0, 0, 100)],
-        vec![Event::NonceAdvanced {
-            actor: 1,
-            old_nonce: 0,
-            new_nonce: 1,
-        }],
-        vec![balance(3, 0, 0, 500)],
-        vec![balance(1, 1, 0, 25_000)],
-        vec![Event::IdentityRegistered {
-            actor: 4,
-            key: DEMO_PUBLIC_KEY.to_vec(),
-        }],
-        room(
-            2,
-            RoomAction::Open {
-                registrar: 2,
-                steward: 3,
-                charter: Charter {
-                    charter_hash: [1; 32],
-                    exit_address: [2; 20],
-                    charter_rule: rule,
-                    payout_rule: rule,
-                },
-            },
-        ),
-        room(
-            2,
-            RoomAction::SetRole {
-                actor: 4,
-                member: true,
-            },
-        ),
-        room(
-            4,
-            RoomAction::Propose {
-                proposal: 0,
-                effect: Effect::Payout {
-                    resource: 0,
-                    recipient: 1,
-                    amount: Amount::from_u64(5),
-                },
-            },
-        ),
-        vec![
-            balance(RESERVE_ACTOR, 0, 0, 10_000),
-            balance(RESERVE_ACTOR, 1, 0, 20_000),
-        ],
-        vec![
-            balance(1, 1, 25_000, 24_900),
-            balance(RESERVE_ACTOR, 1, 20_000, 20_100),
-            Event::Swap {
-                signer: 1,
-                action: SwapAction::Order {
-                    round: 0,
-                    from_resource: 1,
-                    amount: Amount::from_u64(100),
-                    min_amount_out: Amount::from_u64(48),
-                },
-            },
-        ],
+    let charter = Charter {
+        charter_hash: [1; 32],
+        exit_address: [2; 20],
+        charter_rule: rule,
+        payout_rule: rule,
+    };
+    let room = |members| {
+        let room = Room {
+            registrar: 2,
+            steward: 3,
+            charter,
+            members,
+        };
+        kernel_cell(&room_key(1), &encode_room(&room))
+    };
+    let effect = Effect::Payout {
+        resource: 0,
+        recipient: 1,
+        amount: Amount::from_u64(5),
+    };
+    let proposal = Proposal {
+        effect,
+        rule,
+        opened: 0,
+        electorate: 1,
+        approve: 0,
+        reject: 0,
+        abstain: 0,
+        outcome: Outcome::Pending,
+    };
+    let open = RoomAction::Open {
+        registrar: 2,
+        steward: 3,
+        charter,
+    };
+    let admit = RoomAction::SetRole {
+        actor: 4,
+        member: true,
+    };
+    let propose = RoomAction::Propose {
+        proposal: 0,
+        effect,
+    };
+    let proposed = kernel_cell(&proposal_key(1, 0), &encode_proposal(&proposal));
+    [
+        (2, open, room(0)),
+        (2, admit, room(1)),
+        (4, propose, proposed),
+    ]
+    .into_iter()
+    .map(|(signer, action, cell)| {
+        let done = Event::Room {
+            signer,
+            room: 1,
+            action,
+        };
+        vec![(done, vec![cell])]
+    })
+}
+
+/// Account 1 orders 100 BOLD's worth of ETH in round 0.
+fn demo_order() -> Change {
+    let amount = Amount::from_u64(100);
+    let round = Round {
+        eth_reserve: Amount::from_u64(10_000),
+        bold_reserve: Amount::from_u64(20_000),
+        bold_in: amount,
+        ..Round::default()
+    };
+    let pool = Pool {
+        round,
+        ..Pool::default()
+    };
+    let record = RoundRecord { round, orders: 1 };
+    let ordered = Event::Swap {
+        signer: 1,
+        action: SwapAction::Order {
+            round: 0,
+            from_resource: 1,
+            amount,
+            min_amount_out: Amount::from_u64(48),
+        },
+    };
+    let cells = vec![
+        kernel_cell(&SWAP_POOL_KEY, &encode_pool(&pool)),
+        kernel_cell(&round_key(0), &encode_round(&record)),
+        kernel_cell(&order_key(1, 0, 1), &encode_amount(amount)),
     ];
-    log.extend(demo_deals());
-    log
+    (ordered, cells)
 }
 
 /// Account 2 opens jury pool 1, gives account 4 a place, and opens a deal with
 /// it.
-fn demo_deals() -> impl Iterator<Item = Vec<Event>> {
+fn demo_deals() -> impl Iterator<Item = Vec<Change>> {
     let terms = Terms {
         agreement: [3; 32],
         resource: 0,
@@ -328,41 +403,51 @@ fn demo_deals() -> impl Iterator<Item = Vec<Event>> {
         last: 480,
         min_pay: 1,
     };
-    [
-        DealAction::OpenPool {
-            pool: 1,
+    let pool = |places| {
+        let pool = JuryPool {
+            keeper: 2,
+            places,
             resource: 0,
             max_deal: 1000,
-        },
-        DealAction::SetPlace {
-            pool: 1,
-            place: 0,
-            juror: 4,
-        },
-        DealAction::Open { number: 0, terms },
+        };
+        kernel_cell(&jury_pool_key(1), &encode_jury_pool(&pool))
+    };
+    let place = Place {
+        actor: 4,
+        since: 0,
+        left: None,
+        removed: None,
+    };
+    let open_pool = DealAction::OpenPool {
+        pool: 1,
+        resource: 0,
+        max_deal: 1000,
+    };
+    let set_place = DealAction::SetPlace {
+        pool: 1,
+        place: 0,
+        juror: 4,
+    };
+    let placed = kernel_cell(&place_key(1, 0), &encode_place(&place));
+    let opened = kernel_cell(&deal_key((2, 0)), &encode_deal(&Deal::open(terms, 0, 1)));
+    let count = kernel_cell(&deal_count_key(2), &encode_count(1));
+    [
+        (open_pool, vec![pool(0)]),
+        (set_place, vec![pool(1), placed]),
+        (DealAction::Open { number: 0, terms }, vec![opened, count]),
     ]
     .into_iter()
-    .map(|action| vec![Event::Deal { signer: 2, action }])
+    .map(|(action, cells)| vec![(Event::Deal { signer: 2, action }, cells)])
 }
 
 /// The entry behind the demo log: account 3 pays account 1.
-fn demo_live_entry() -> Vec<Event> {
-    [(3, 500, 480), (1, 900, 920)]
-        .map(|(actor, old, new)| Event::BalanceChanged {
-            resource: 0,
-            actor,
-            old_value: Amount::from_u64(old),
-            new_value: Amount::from_u64(new),
-        })
-        .into()
+fn demo_live_entry() -> Vec<Change> {
+    vec![balance(3, 0, 500, 480), balance(1, 0, 900, 920)]
 }
 
 #[cfg(test)]
 mod tests {
-    use knomosis_indexer::balance::balance_key;
-    use knomosis_indexer::deal_view::deal_key;
-    use knomosis_indexer::room_view::{proposal_key, room_key};
-    use knomosis_indexer::swap_view::order_key;
+    use knomosis_indexer::cells::{balance_key, deal_key, order_key, proposal_key, room_key};
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
 

@@ -10,7 +10,6 @@
 use knomosis_event_stream::{EventStream, Frame, StreamError};
 use knomosis_storage::sqlite::SqliteStorage;
 
-use crate::decoder::decode_event;
 use crate::indexer::{Indexer, IndexerError};
 
 /// Why the indexer stopped following a stream.
@@ -39,14 +38,7 @@ fn take_frame(
     stream: &mut EventStream,
 ) -> Result<(), FollowError> {
     match stream.next_frame()? {
-        Frame::Entry { seq, events } => {
-            let events = events
-                .iter()
-                .map(|event| decode_event(event))
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|source| IndexerError::Decode { seq, source })?;
-            Ok(indexer.apply_batch(seq, &events)?)
-        }
+        Frame::Entry { seq, events, cells } => Ok(indexer.apply_entry(seq, &events, &cells)?),
         Frame::Final { seq } if seq < indexer.cursor() => {
             tracing::warn!(
                 r#final = seq,

@@ -12,12 +12,11 @@ use std::thread;
 
 use knomosis_amount::Amount;
 use knomosis_event_stream::{EventStream, Frame, Opening, Scope, StreamError, Subscribe};
-use knomosis_indexer::balance::BalanceView;
+use knomosis_indexer::cells::{balance_key, encode_amount, kernel_cell};
 use knomosis_indexer::daemon::{follow, FollowError};
-use knomosis_indexer::decoder::encode_event;
-use knomosis_indexer::event::Event;
 use knomosis_indexer::indexer::{Indexer, IndexerError};
 use knomosis_storage::sqlite::SqliteStorage;
+use knomosis_storage::storage::Storage;
 
 /// Follow a stream of `frames`; why it ended.
 fn run(indexer: &mut Indexer<'_, SqliteStorage>, frames: Vec<Frame>) -> FollowError {
@@ -45,23 +44,17 @@ fn run(indexer: &mut Indexer<'_, SqliteStorage>, frames: Vec<Frame>) -> FollowEr
 
 /// Entry `seq`, which leaves actor 1 with `balance` of resource 0.
 fn entry(seq: u64, balance: u64) -> Frame {
-    let changed = Event::BalanceChanged {
-        resource: 0,
-        actor: 1,
-        old_value: Amount::from_u64(0),
-        new_value: Amount::from_u64(balance),
-    };
-    // The kernel reports the cause of a change after the change.
-    let deposit = Event::DepositCredited {
-        resource: 0,
-        recipient: 1,
-        amount: Amount::from_u64(balance),
-        deposit_id: seq,
-    };
+    let value = encode_amount(Amount::from_u64(balance));
     Frame::Entry {
         seq,
-        events: vec![encode_event(&changed), encode_event(&deposit)],
+        events: vec![vec![1]],
+        cells: vec![kernel_cell(&balance_key(1, 0), &value)],
     }
+}
+
+/// What the index holds of it.
+fn held(storage: &SqliteStorage) -> Option<Vec<u8>> {
+    storage.get(&balance_key(1, 0)).unwrap()
 }
 
 /// Entries are applied as they come, each whole, and the next stream goes on
@@ -70,19 +63,20 @@ fn entry(seq: u64, balance: u64) -> Frame {
 fn entries_are_applied_and_followed_on() {
     let storage = SqliteStorage::open_in_memory().unwrap();
     let mut indexer = Indexer::open(&storage).unwrap();
-    let balance = || BalanceView::new(&storage).get(1, 0).unwrap();
     let nothing = Frame::Entry {
         seq: 9,
         events: Vec::new(),
+        cells: Vec::new(),
     };
-    for (frames, cursor, held) in [
+    for (frames, cursor, balance) in [
         (vec![entry(1, 10), entry(4, 20)], 4, 20),
         (vec![Frame::Final { seq: 3 }, entry(5, 30), nothing], 9, 30),
     ] {
         let ended = run(&mut indexer, frames);
         assert!(matches!(ended, FollowError::Stream(StreamError::Io(_))));
         assert_eq!(indexer.cursor(), cursor);
-        assert_eq!(balance(), Amount::from_u64(held));
+        let value = encode_amount(Amount::from_u64(balance));
+        assert_eq!(held(&storage), Some(value));
     }
 }
 
@@ -100,17 +94,22 @@ fn a_wrong_stream_is_refused() {
         run(&mut indexer, vec![Frame::Back { seq: 1 }]),
         FollowError::Stream(StreamError::Protocol(_))
     ));
-    let Frame::Entry { mut events, .. } = entry(3, 20) else {
+    let Frame::Entry {
+        events, mut cells, ..
+    } = entry(3, 20)
+    else {
         unreachable!();
     };
-    events[1].pop();
+    cells.push(vec![0; 64]);
+    let cut = Frame::Entry {
+        seq: 3,
+        events,
+        cells,
+    };
     assert!(matches!(
-        run(&mut indexer, vec![Frame::Entry { seq: 3, events }]),
-        FollowError::Indexer(IndexerError::Decode { seq: 3, .. })
+        run(&mut indexer, vec![cut]),
+        FollowError::Indexer(IndexerError::Cell { seq: 3, .. })
     ));
     assert_eq!(indexer.cursor(), 2);
-    assert_eq!(
-        BalanceView::new(&storage).get(1, 0).unwrap(),
-        Amount::from_u64(10)
-    );
+    assert_eq!(held(&storage), Some(encode_amount(Amount::from_u64(10))));
 }

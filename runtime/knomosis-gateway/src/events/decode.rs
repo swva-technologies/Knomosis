@@ -17,11 +17,11 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use knomosis_indexer::deal::{DealAction, DealId, Side, Terms};
-use knomosis_indexer::decoder::{decode_event, DecodeError};
-use knomosis_indexer::event::Event;
-use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
-use knomosis_indexer::swap::SwapAction;
+use crate::ledger::codec::{decode_event, DecodeError};
+use crate::ledger::deal::{DealAction, DealId, Side, Terms};
+use crate::ledger::event::Event;
+use crate::ledger::room::{Charter, Choice, Effect, RoomAction, VoteRule};
+use crate::ledger::swap::SwapAction;
 
 /// The §6.2 `Event` JSON envelope.
 #[derive(Clone, Debug, Serialize)]
@@ -549,12 +549,12 @@ fn room_action(action: &RoomAction) -> Value {
 #[cfg(test)]
 mod tests {
     use super::{render_entry, DecodeError, EventJson};
+    use crate::ledger::codec::encode_event;
+    use crate::ledger::deal::{DealAction, Side, Terms};
+    use crate::ledger::event::Event;
+    use crate::ledger::room::{Charter, Choice, Effect, RoomAction, VoteRule};
+    use crate::ledger::swap::SwapAction;
     use knomosis_amount::Amount;
-    use knomosis_indexer::deal::{DealAction, Side, Terms};
-    use knomosis_indexer::decoder::encode_event;
-    use knomosis_indexer::event::Event;
-    use knomosis_indexer::room::{Charter, Choice, Effect, RoomAction, VoteRule};
-    use knomosis_indexer::swap::SwapAction;
     use serde_json::{json, Value};
 
     /// Encode an `Event`, render the bytes, and return the JSON value.

@@ -13,9 +13,6 @@
 use knomosis_event_stream::{join_events, split_events};
 use knomosis_storage::storage::{StorageError, StorageSnapshot, StorageTransaction};
 
-use crate::decoder::encode_event;
-use crate::event::Event;
-
 /// The storage key of an entry's events.  Keys sort by entry.
 fn events_key(seq: u64) -> [u8; 10] {
     let mut key = *b"e/\0\0\0\0\0\0\0\0";
@@ -27,13 +24,12 @@ fn events_key(seq: u64) -> [u8; 10] {
 pub(crate) fn put_events(
     tx: &mut dyn StorageTransaction,
     seq: u64,
-    events: &[Event],
+    events: &[Vec<u8>],
 ) -> Result<(), StorageError> {
     if events.is_empty() {
         return Ok(());
     }
-    let events: Vec<_> = events.iter().map(encode_event).collect();
-    tx.put(&events_key(seq), &join_events(&events))
+    tx.put(&events_key(seq), &join_events(events))
 }
 
 /// An entry's sequence number and the CBE bytes of its events.
@@ -68,8 +64,6 @@ pub fn read_events(
 #[cfg(test)]
 mod tests {
     use super::read_events;
-    use crate::decoder::encode_event;
-    use crate::event::Event;
     use crate::indexer::Indexer;
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
@@ -79,17 +73,11 @@ mod tests {
     fn entries_read_back_in_order() {
         let storage = SqliteStorage::open_in_memory().unwrap();
         let mut indexer = Indexer::open(&storage).unwrap();
-        let event = |new_nonce| Event::NonceAdvanced {
-            actor: 1,
-            old_nonce: 0,
-            new_nonce,
-        };
-        let entry = |seq| (seq, vec![encode_event(&event(seq)); 2]);
-        for seq in [1, 256, 257] {
-            let events = vec![event(seq); 2];
-            indexer.apply_batch(seq, &events).unwrap();
+        let entry = |seq: u64| (seq, vec![seq.to_be_bytes().to_vec(); 2]);
+        for (seq, events) in [1, 256, 257].map(entry) {
+            indexer.apply_entry(seq, &events, &[]).unwrap();
         }
-        indexer.apply_batch(300, &[]).unwrap();
+        indexer.apply_entry(300, &[], &[]).unwrap();
         let index = storage.snapshot().unwrap();
         for (after, limit, found) in [
             (0, 2, vec![entry(1), entry(256)]),

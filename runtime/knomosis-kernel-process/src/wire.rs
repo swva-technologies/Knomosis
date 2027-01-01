@@ -644,7 +644,7 @@ impl EventsRequest {
     }
 }
 
-/// A log entry's events.
+/// A log entry's events, and the cells it changed.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LoggedEvents {
     /// The entry's position on L1's list.
@@ -653,6 +653,9 @@ pub struct LoggedEvents {
     pub hash: [u8; 32],
     /// The CBE bytes of its events.
     pub events: Vec<Vec<u8>>,
+    /// The cells of the ledger's state that it changed, each its key (Lean
+    /// `cellKeyPreimage`) and its new value.
+    pub cells: Vec<Vec<u8>>,
 }
 
 /// The kernel's answer to an [`EventsRequest`].
@@ -700,15 +703,16 @@ impl Events {
             count,
             hash: hash(words.next()?)?,
         };
+        let list = |text: &str| -> Option<Vec<Vec<u8>>> {
+            let items = text.split(',').filter(|_| !text.is_empty());
+            items.map(|item| hex::decode(item).ok()).collect()
+        };
         let entry = |mut words: std::str::Split<'_, char>| {
             Some(LoggedEvents {
                 position: words.next()?.parse().ok()?,
                 hash: hash(words.next()?)?,
-                events: words
-                    .next()?
-                    .split(',')
-                    .map(|event| hex::decode(event).ok())
-                    .collect::<Option<_>>()?,
+                events: list(words.next()?)?,
+                cells: list(words.next()?)?,
             })
         };
         Some(Self {
@@ -970,13 +974,15 @@ mod tests {
             (3, 3272, 0)
         );
         assert_eq!(empty.end(), empty.behind);
-        let two = Events::parse(&format!("3 0 {zero}\n7 {one} 0a,0b0c\n9 {zero} ff")).unwrap();
+        let two = Events::parse(&format!("3 0 {zero}\n7 {one} 0a,0b0c 0d\n9 {zero}  ")).unwrap();
         let first = LoggedEvents {
             position: 7,
             hash: [1; 32],
             events: vec![vec![10], vec![11, 12]],
+            cells: vec![vec![13]],
         };
         assert_eq!(two.entries[0], first);
+        assert!(two.entries[1].events.is_empty() && two.entries[1].cells.is_empty());
         assert_eq!(
             two.end(),
             LogPoint {
@@ -990,7 +996,8 @@ mod tests {
             "3 0 00".to_owned(),
             format!("3 0 {zero}\n"),
             format!("3 0 {zero}\n7 {one}"),
-            format!("3 0 {zero}\n7 {one} 0"),
+            format!("3 0 {zero}\n7 {one} 0a"),
+            format!("3 0 {zero}\n7 {one} 0a 0"),
         ] {
             assert!(Events::parse(&text).is_err(), "{text}");
         }

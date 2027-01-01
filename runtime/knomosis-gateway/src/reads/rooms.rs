@@ -7,16 +7,15 @@
 
 //! `GET /v1/rooms/{room}` and `GET /v1/rooms/{room}/proposals/{proposal}`
 //! — a governed room's charter, rules and officers, and a proposal with
-//! its tally.  The indexer holds the kernel's own records
-//! (`knomosis_indexer::room_view`).
+//! its tally.  The index has the kernel's own records.
 //!
 //! A proposal says which turn it opened in and `turn` is the turn now, so
 //! a reader can tell whether its vote is open or its effect may be
 //! enacted.
 
-use knomosis_indexer::decoder::{decode_proposal, decode_room};
-use knomosis_indexer::room::{Outcome, TREASURY_BIT};
-use knomosis_indexer::room_view::{proposal_key, room_key};
+use crate::ledger::codec::{decode_proposal, decode_room};
+use crate::ledger::room::{Outcome, TREASURY_BIT};
+use knomosis_indexer::cells::{proposal_key, room_key};
 use serde_json::json;
 
 use crate::events::decode::{charter, effect, vote_rule};
@@ -75,12 +74,12 @@ pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
 mod tests {
     use super::{proposal_view, room_view};
     use crate::index::testing::until;
+    use crate::ledger::codec::{encode_proposal, encode_room};
+    use crate::ledger::room::{Charter, Effect, Outcome, Proposal, Room, VoteRule};
     use crate::mock_events::MockEvents;
     use crate::reads::testing::{body, index};
     use knomosis_amount::Amount;
-    use knomosis_indexer::decoder::{encode_proposal, encode_room};
-    use knomosis_indexer::room::{Charter, Effect, Outcome, Proposal, Room, VoteRule};
-    use knomosis_indexer::room_view::{proposal_key, room_key};
+    use knomosis_indexer::cells::{proposal_key, room_key};
     use serde_json::json;
     use std::sync::atomic::AtomicBool;
     use std::sync::Arc;

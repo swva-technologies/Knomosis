@@ -677,7 +677,7 @@ def eventsFrom (entries : Array LogEntry) (count final : Nat) : String :=
     let events := Events.extractEvents before after e.action
     let texts := events.map fun e => HexFormat.bytesHex ⟨(Encodable.encode e).toArray⟩
     let cells := (FaultProof.changedCells before after e.action).map fun (tag, value) =>
-      s!"{HexFormat.bytesHex (FaultProof.cellKeyPreimage tag)}={HexFormat.bytesHex value}"
+      HexFormat.bytesHex (FaultProof.cellKeyPreimage tag ++ value)
     s!"\n{e.position} {HexFormat.bytesHex e.hash} {",".intercalate texts} {",".intercalate cells}"
   let rest := (entries.extract count (count + eventEntries)).toList
   let lines := (List.range rest.length).zipWith (fun i e => line (count + i) e) rest

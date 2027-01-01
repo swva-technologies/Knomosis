@@ -13,8 +13,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-use knomosis_indexer::decoder::{decode_event, encode_event};
-use knomosis_indexer::event::Event;
+use knomosis_gateway::ledger::codec::{decode_event, encode_event};
+use knomosis_gateway::ledger::event::Event;
 
 /// Where `lake build event_decode_oracle` puts the program.
 pub(crate) fn oracle_path() -> PathBuf {

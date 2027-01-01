@@ -15,16 +15,30 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use crate::ledger::codec::encode_event;
+use crate::ledger::event::Event;
 use knomosis_event_stream::{Frame, Opening, StreamError};
-use knomosis_indexer::decoder::encode_event;
-use knomosis_indexer::event::Event;
 
 /// How often a quiet stream repeats its final mark.
 const HEARTBEAT: Duration = Duration::from_secs(1);
 
+/// An event, and the cells that changed with it, as the kernel sends them.
+pub type Change = (Event, Vec<Vec<u8>>);
+
+/// The bytes of an entry's events, and its cells.
+#[must_use]
+pub fn bytes_of(changes: &[Change]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    let events = changes.iter().map(|(event, _)| encode_event(event));
+    let cells = changes.iter().flat_map(|(_, cells)| cells.clone());
+    (events.collect(), cells.collect())
+}
+
+/// An entry's sequence number, its events and its cells.
+type Entry = (u64, (Vec<Vec<u8>>, Vec<Vec<u8>>));
+
 #[derive(Debug, Default)]
 struct Log {
-    entries: Vec<(u64, Vec<Vec<u8>>)>,
+    entries: Vec<Entry>,
     settled: u64,
     /// The open turn, and what an action costs in it.
     turn: Option<(u64, u64)>,
@@ -81,10 +95,11 @@ impl Shared {
                 at = log.settled;
                 frames.push(Frame::Back { seq: at });
             }
-            for (seq, events) in log.entries.iter().filter(|(seq, _)| at < *seq) {
+            for (seq, (events, cells)) in log.entries.iter().filter(|(seq, _)| at < *seq) {
                 frames.push(Frame::Entry {
                     seq: *seq,
                     events: events.clone(),
+                    cells: cells.clone(),
                 });
             }
             at = log.entries.last().map_or(at, |(seq, _)| at.max(*seq));
@@ -150,10 +165,10 @@ impl MockEvents {
         self.addr
     }
 
-    /// Append entry `seq` with its events.
-    pub fn entry(&self, seq: u64, events: &[Event]) -> &Self {
-        let events = events.iter().map(encode_event).collect();
-        self.shared.change(|log| log.entries.push((seq, events)));
+    /// Append entry `seq`.
+    pub fn entry(&self, seq: u64, changes: &[Change]) -> &Self {
+        let entry = (seq, bytes_of(changes));
+        self.shared.change(|log| log.entries.push(entry));
         self
     }
 
@@ -184,14 +199,14 @@ impl MockEvents {
     }
 
     /// Take back what is not final, and append `entries` instead.
-    pub fn replace(&self, entries: &[(u64, &[Event])]) -> &Self {
+    pub fn replace(&self, entries: &[(u64, &[Change])]) -> &Self {
         self.shared.change(|log| {
             log.entries.retain(|(seq, _)| *seq <= log.settled);
             log.backs += 1;
-            for (seq, events) in entries {
-                let events = events.iter().map(encode_event).collect();
-                log.entries.push((*seq, events));
-            }
+            let entries = entries
+                .iter()
+                .map(|(seq, changes)| (*seq, bytes_of(changes)));
+            log.entries.extend(entries);
         });
         self
     }
