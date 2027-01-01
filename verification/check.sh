@@ -23,7 +23,7 @@ lake env true
 # The part of Mathlib that the proofs import, compiled.
 lake exe cache get Knomosis.lean
 lake build
-for contract in KnomosisStepVMRoot KnomosisStepLaws; do
+for contract in KnomosisStepVMRoot KnomosisStepLaws KnomosisLawGate; do
     lake env lean --run PrintBytes.lean "$contract" > .lake/lift/proved.hex
     cmp .lake/lift/proved.hex ".lake/lift/$contract.hex"
     # The deployment script refuses any other bytes.

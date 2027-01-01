@@ -483,7 +483,6 @@ dependencies = [
  "arbitrary",
  "knomosis-gateway",
  "knomosis-host",
- "knomosis-indexer",
  "knomosis-l1",
  "libfuzzer-sys",
 ]
@@ -493,6 +492,7 @@ name = "knomosis-gateway"
 version = "0.14.74"
 dependencies = [
  "aws-lc-rs",
+ "k256",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-event-stream",
@@ -503,6 +503,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha3",
  "signal-hook",
  "subtle",
  "thiserror",
@@ -529,12 +530,10 @@ dependencies = [
 name = "knomosis-indexer"
 version = "0.14.74"
 dependencies = [
- "k256",
  "knomosis-amount",
  "knomosis-cli-common",
  "knomosis-event-stream",
  "knomosis-storage",
- "sha3",
  "thiserror",
  "tracing",
  "tracing-subscriber",
@@ -569,7 +568,6 @@ dependencies = [
 name = "knomosis-storage"
 version = "0.14.74"
 dependencies = [
- "knomosis-amount",
  "rusqlite",
  "thiserror",
  "tracing",
