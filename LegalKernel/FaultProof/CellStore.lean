@@ -180,16 +180,8 @@ inductive CellDatum where
   | round (r : Option Swaps.RoundRecord)
   /-- A swap order, if any. -/
   | order (o : Option Swaps.Order)
-  /-- A jury pool, if it exists. -/
-  | juryPool (p : Option Deals.JuryPool)
-  /-- A place in a pool, if somebody ever had it. -/
-  | juryPlace (p : Option Deals.Place)
-  /-- An account's count of deals, if it opened one. -/
-  | dealCount (n : Option UInt64)
-  /-- A deal, if it is open. -/
-  | deal (d : Option Deals.Deal)
-  /-- A ballot, if any. -/
-  | ballot (c : Option Deals.Side)
+  /-- A record, if there is one. -/
+  | record (k : RecordKey) (v : Option k.Value)
 
 /-- The bytes that encode a datum; an absent entry has none. -/
 def CellDatum.value : CellDatum → ByteArray
@@ -206,11 +198,7 @@ def CellDatum.value : CellDatum → ByteArray
   | .pool p        => entryCellValue p
   | .round r       => entryCellValue r
   | .order o       => entryCellValue o
-  | .juryPool p    => entryCellValue p
-  | .juryPlace p   => entryCellValue p
-  | .dealCount n   => entryCellValue n
-  | .deal d        => entryCellValue d
-  | .ballot c      => entryCellValue c
+  | .record _ v    => Records.bytes v
 
 /-- What a state holds at a cell. -/
 def cellDatum (es : ExtendedState) : CellTag → CellDatum
@@ -229,11 +217,7 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .swapPool                   => .pool es.swaps.pool
   | .swapRound n                => .round (es.swaps.round? n)
   | .swapOrder n r a            => .order (es.swaps.order? n r a)
-  | .juryPool p                 => .juryPool (es.deals.pool? p)
-  | .juryPlace p i              => .juryPlace (es.deals.place? p i)
-  | .dealCount a                => .dealCount (es.deals.count? a)
-  | .deal d                     => .deal (es.deals.deal? d)
-  | .ballot d a                 => .ballot (es.deals.ballot? d a)
+  | .record k                   => .record k (es.records.get k)
 
 /-- A cell's bytes encode what it holds. -/
 theorem getCellValue_eq_value (es : ExtendedState) (t : CellTag) :
@@ -289,11 +273,25 @@ set_option linter.unusedSimpArgs false in
 theorem cellDatum_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteArray)
     (h : t ≠ t₀) :
     cellDatum (setCell es t₀ v) t = cellDatum es t := by
+  -- A record leaves the other records alone, and everything else.
+  by_cases hr₀ : ∃ k, t₀ = .record k
+  · obtain ⟨k₀, rfl⟩ := hr₀
+    cases t with
+    | record k => exact congrArg _ (Records.get_write_ne _ _ fun he => h (congrArg _ he))
+    | _ => rfl
+  by_cases hr : ∃ k, t = .record k
+  · obtain ⟨k, rfl⟩ := hr
+    cases t₀ <;> first
+      | rfl
+      | exact absurd ⟨_, rfl⟩ hr₀
+      | (simp only [setCell]; repeat' first | rfl | split)
   by_cases hk : t₀.kindIndex = t.kindIndex
   · -- Same kind: the mismatched pairs die on the index, the singleton
     -- kinds on `h`, and the seven keyed kinds are the map lemmas.
     cases t <;> cases t₀ <;> simp only [CellTag.kindIndex] at hk <;>
       first
+        | exact absurd ⟨_, rfl⟩ hr₀
+        | exact absurd ⟨_, rfl⟩ hr
         | omega
         | exact absurd rfl h
         | skip
@@ -362,6 +360,8 @@ theorem cellDatum_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteAr
     -- different one, so each pair reduces.
     cases t <;> cases t₀ <;> simp only [CellTag.kindIndex] at hk <;>
       first
+        | exact absurd ⟨_, rfl⟩ hr₀
+        | exact absurd ⟨_, rfl⟩ hr
         | exact absurd trivial hk
         | rfl
         | (simp only [setCell]; split <;> first | rfl | (split <;> rfl))

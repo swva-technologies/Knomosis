@@ -130,16 +130,14 @@ private theorem swapCellTags_block (s : Swaps.SwapState) :
     (.ofMap s.orders (fun k => .swapOrder k.1.1 k.1.2 k.2) 21
       (by simp [Prod.ext_iff, and_assoc]) (fun _ => rfl)) (by decide)
 
-/-- The cells of a state's deals. -/
-private theorem dealCellTags_block (s : Deals.DealState) :
-    CellBlock ([22] ++ [23] ++ [24] ++ [25] ++ [26]) (dealCellTags s) :=
-  ((((CellBlock.ofMap s.pools CellTag.juryPool 22 (by simp) (fun _ => rfl)).append
-    (.ofMap s.places (fun k => .juryPlace k.1 k.2) 23 (by simp [Prod.ext_iff]) (fun _ => rfl))
-    (by decide)).append
-    (.ofMap s.counts CellTag.dealCount 24 (by simp) (fun _ => rfl)) (by decide)).append
-    (.ofMap s.deals CellTag.deal 25 (by simp) (fun _ => rfl)) (by decide)).append
-    (.ofMap s.ballots (fun k => .ballot k.1 k.2) 26 (by simp [Prod.ext_iff]) (fun _ => rfl))
-    (by decide)
+/-- The cells of a state's records. -/
+private theorem recordCellTags_block (s : Records) :
+    CellBlock (List.range' 22 234) (s.keys.map .record) where
+  nodup := List.Pairwise.map _ (fun _ _ h he => h (CellTag.record.inj he)) s.keys_nodup
+  kind t ht := by
+    obtain ⟨k, _, rfl⟩ := List.mem_map.mp ht
+    have := k.kind_range
+    exact List.mem_range'_1.mpr (by simpa [CellTag.kindIndex] using by omega)
 
 /-- The enumeration names no cell twice: each block comes from one map,
     and no two blocks share a kind. -/
@@ -173,7 +171,7 @@ theorem stateCellTags_nodup (es : ExtendedState) :
     (.ofMap es.budgets CellTag.budget 13 (by simp) (fun _ => rfl)) (by decide)).append
     (governanceCellTags_block es.governance) (by decide)).append
     (swapCellTags_block es.swaps) (by decide)).append
-    (dealCellTags_block es.deals) (by decide)).append
+    (recordCellTags_block es.records) (by decide)).append
     singletons (by decide)).nodup
 
 /-! ## Enumeration completeness for the keyed sub-states
@@ -237,10 +235,10 @@ private theorem swap_tag_enumerated {es : ExtendedState} {t : CellTag}
     (h : t ∈ swapCellTags es.swaps) : t ∈ stateCellTags es :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
 
-/-- A deal cell is enumerated. -/
-private theorem deal_tag_enumerated {es : ExtendedState} {t : CellTag}
-    (h : t ∈ dealCellTags es.deals) : t ∈ stateCellTags es :=
-  List.mem_append_left _ (List.mem_append_right _ h)
+/-- A record's cell is enumerated. -/
+private theorem record_tag_enumerated {es : ExtendedState} {k : RecordKey}
+    (h : k ∈ es.records.keys) : .record k ∈ stateCellTags es :=
+  List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem h))
 
 /-- A cell the enumeration omits reads as the canonical absent value.
 
@@ -252,16 +250,16 @@ private theorem deal_tag_enumerated {es : ExtendedState} {t : CellTag}
     absurd. -/
 theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     (h : t ∉ stateCellTags es) : getCellValue es t = canonicalAbsentValue t := by
-  -- A room's, a swap's or a deal's cell: an entry would have been enumerated.
+  -- A room's or a swap's cell: an entry would have been enumerated.
   have entry {α : Type} [Encodable α] {o : Option α}
       (hm : ∀ v, o = some v → t ∈ governanceCellTags es.governance ∨
-        t ∈ swapCellTags es.swaps ∨ t ∈ dealCellTags es.deals) :
+        t ∈ swapCellTags es.swaps) :
       entryCellValue o = .empty := by
     cases o with
     | none => rfl
     | some v =>
       exact absurd ((hm v rfl).elim governance_tag_enumerated
-        (·.elim swap_tag_enumerated deal_tag_enumerated)) h
+        swap_tag_enumerated) h
   cases t with
   | balance r a =>
     have h_zero : LegalKernel.getBalance es.base r a = 0 := by
@@ -312,14 +310,13 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
   | role r a => exact entry (fun v hv => .inl <| by simp [governanceCellTags]; exact ⟨v, hv⟩)
   | proposal r n => exact entry (fun v hv => .inl <| by simp [governanceCellTags]; exact ⟨v, hv⟩)
   | vote r n a => exact entry (fun v hv => .inl <| by simp [governanceCellTags]; exact ⟨r, n, a, ⟨v, hv⟩, rfl, rfl, rfl⟩)
-  | swapPool => exact entry (fun v hv => .inr <| .inl <| by simp [swapCellTags, hv])
-  | swapRound n => exact entry (fun v hv => .inr <| .inl <| by simp [swapCellTags]; exact ⟨v, hv⟩)
-  | swapOrder n r a => exact entry (fun v hv => .inr <| .inl <| by simp [swapCellTags]; exact ⟨n, r, a, ⟨v, hv⟩, rfl, rfl, rfl⟩)
-  | juryPool p => exact entry (fun v hv => .inr <| .inr <| by simp [dealCellTags]; exact ⟨v, hv⟩)
-  | juryPlace p i => exact entry (fun v hv => .inr <| .inr <| by simp [dealCellTags]; exact ⟨v, hv⟩)
-  | dealCount a => exact entry (fun v hv => .inr <| .inr <| by simp [dealCellTags]; exact ⟨v, hv⟩)
-  | deal d => exact entry (fun v hv => .inr <| .inr <| by simp [dealCellTags]; exact ⟨v, hv⟩)
-  | ballot d a => exact entry (fun v hv => .inr <| .inr <| by simp [dealCellTags]; exact ⟨v, hv⟩)
+  | swapPool => exact entry (fun v hv => .inr <| by simp [swapCellTags, hv])
+  | swapRound n => exact entry (fun v hv => .inr <| by simp [swapCellTags]; exact ⟨v, hv⟩)
+  | swapOrder n r a => exact entry (fun v hv => .inr <| by simp [swapCellTags]; exact ⟨n, r, a, ⟨v, hv⟩, rfl, rfl, rfl⟩)
+  | record k =>
+    cases hv : es.records.get k with
+    | none => simp only [getCellValue, hv, Records.bytes, Option.elim_none, canonicalAbsentValue]
+    | some v => exact absurd (record_tag_enumerated (es.records.mem_keys hv)) h
 
 /-- A cell that holds a value is enumerated. -/
 theorem mem_stateCellTags_of_live (es : ExtendedState) (t : CellTag)

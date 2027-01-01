@@ -23,6 +23,7 @@ This module is non-TCB.
 import LegalKernel.Authority.Nonce
 import LegalKernel.Bridge.State
 import LegalKernel.Encoding.State
+import LegalKernel.FaultProof.Records
 
 namespace LegalKernel
 namespace FaultProof
@@ -77,10 +78,8 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   swap_round : ∀ q ∈ es.swaps.rounds.toList, Round.fieldsBounded q.2.round
   /-- Each swap order's amount fits. -/
   swap_order : ∀ q ∈ es.swaps.orders.toList, q.2.amount < Swaps.sizeLimit
-  /-- Each jury pool's amounts fit. -/
-  jury_pool : ∀ q ∈ es.deals.pools.toList, JuryPool.fieldsBounded q.2
-  /-- Each deal's amounts fit. -/
-  deal_fits : ∀ q ∈ es.deals.deals.toList, Deal.fieldsBounded q.2
+  /-- Each record fits its encoding. -/
+  records_fit : es.records.Fit
 
 /-! ### Reading the bounds off a cell
 

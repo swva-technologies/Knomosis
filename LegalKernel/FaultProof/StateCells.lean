@@ -65,14 +65,6 @@ def swapCellTags (s : Swaps.SwapState) : List CellTag :=
   (s.rounds.toList.map (fun e => CellTag.swapRound e.1)) ++
   (s.orders.toList.map (fun e => CellTag.swapOrder e.1.1.1 e.1.1.2 e.1.2))
 
-/-- The cells of a state's deals: one per map entry. -/
-def dealCellTags (s : Deals.DealState) : List CellTag :=
-  (s.pools.toList.map (fun e => CellTag.juryPool e.1)) ++
-  (s.places.toList.map (fun e => CellTag.juryPlace e.1.1 e.1.2)) ++
-  (s.counts.toList.map (fun e => CellTag.dealCount e.1)) ++
-  (s.deals.toList.map (fun e => CellTag.deal e.1)) ++
-  (s.ballots.toList.map (fun e => CellTag.ballot e.1.1 e.1.2))
-
 /-- Every cell tag of a state: one per live map entry, plus the
     singletons.
 
@@ -92,7 +84,7 @@ def stateCellTags (es : ExtendedState) : List CellTag :=
   (es.budgets.toList.map (fun ab => CellTag.budget ab.1)) ++
   governanceCellTags es.governance ++
   swapCellTags es.swaps ++
-  dealCellTags es.deals ++
+  es.records.keys.map .record ++
   singletonCellTags
 
 /-- The `(smtKey, value)` entries the state's SMT root is built

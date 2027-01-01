@@ -39,6 +39,7 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Nonce
 import LegalKernel.Bridge.State
 import LegalKernel.Encoding.Encodable
+import LegalKernel.FaultProof.Records
 import LegalKernel.FaultProof.Smt
 
 namespace LegalKernel
@@ -117,17 +118,25 @@ inductive CellTag
   | swapRound (number : RoundId)
   /-- What an account paid into a round of one resource.  Tag 21. -/
   | swapOrder (number : RoundId) (fromResource : ResourceId) (actor : ActorId)
-  /-- A jury pool.  Tag 22. -/
-  | juryPool (pool : PoolId)
-  /-- A place in a jury pool.  Tag 23. -/
-  | juryPlace (pool : PoolId) (place : UInt64)
-  /-- How many deals an account has opened.  Tag 24. -/
-  | dealCount (payer : ActorId)
-  /-- An open deal.  Tag 25. -/
-  | deal (id : DealId)
-  /-- How a juror voted in a deal.  Tag 26. -/
-  | ballot (id : DealId) (juror : ActorId)
+  /-- A record of one of the laws, by its key.  The key says the tag
+      (`RecordKey.kind`). -/
+  | record (key : RecordKey)
   deriving Repr, DecidableEq
+
+namespace CellTag
+
+@[inherit_doc RecordKey.juryPool, match_pattern]
+abbrev juryPool (pool : PoolId) : CellTag := .record (.juryPool pool)
+@[inherit_doc RecordKey.juryPlace, match_pattern]
+abbrev juryPlace (pool : PoolId) (place : UInt64) : CellTag := .record (.juryPlace pool place)
+@[inherit_doc RecordKey.dealCount, match_pattern]
+abbrev dealCount (payer : ActorId) : CellTag := .record (.dealCount payer)
+@[inherit_doc RecordKey.deal, match_pattern]
+abbrev deal (id : DealId) : CellTag := .record (.deal id)
+@[inherit_doc RecordKey.ballot, match_pattern]
+abbrev ballot (id : DealId) (juror : ActorId) : CellTag := .record (.ballot id juror)
+
+end CellTag
 
 /-- Project a `CellTag` to its discriminator index, for canonical
     encoding and equality dispatch.  Aligns with the Solidity-side
@@ -162,11 +171,7 @@ def CellTag.kindIndex : CellTag → Nat
   | .swapPool                 => 19
   | .swapRound _              => 20
   | .swapOrder _ _ _          => 21
-  | .juryPool _               => 22
-  | .juryPlace _ _            => 23
-  | .dealCount _              => 24
-  | .deal _                   => 25
-  | .ballot _ _               => 26
+  | .record k                 => k.kind
 
 /-- The two key components of a `CellTag`.  Singleton cells (the
     bridge scalars) carry `(0, 0)`; the kind index is what
@@ -190,11 +195,7 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .swapRound n              => (n.toNat, 0)
   -- A round and a resource share a word in the same way.
   | .swapOrder n r a          => (n.toNat * 2 ^ 64 + r.toNat, a.toNat)
-  | .juryPool p               => (p.toNat, 0)
-  | .juryPlace p i            => (p.toNat * 2 ^ 64 + i.toNat, 0)
-  | .dealCount a              => (a.toNat, 0)
-  | .deal d                   => (d.1.toNat * 2 ^ 64 + d.2.toNat, 0)
-  | .ballot d a               => (d.1.toNat * 2 ^ 64 + d.2.toNat, a.toNat)
+  | .record k                 => k.parts
 
 /-- `(kindIndex, keyA, keyB)` — the canonical flat projection of a
     cell tag.
