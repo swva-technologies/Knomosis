@@ -19,6 +19,7 @@ namespace Knomosis.StepLaws
 
 open LegalKernel LegalKernel.Encoding LegalKernel.Swaps LegalKernel.Bridge LegalKernel.Governance LegalKernel.Runtime
 open Knomosis.StepVMRoot hiding prog code
+open Knomosis.Opened hiding Holds mapM_some
 
 /-- The pool that the contract starts from. -/
 def poolOf (o : Option Pool) : Pool := o.getD ⟨0, .zero, 0, 0⟩

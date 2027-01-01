@@ -226,4 +226,14 @@ theorem request_trade {room number : RoomId} {source : ResourceId} {paid least s
   · simp (disch := omega) only [wordAt_other, wordAt_extend, g.free.zero]
   · constructor <;> simp (disch := omega) only [wordAt_other, wordAt_same]
 
+/-- The fields of a trade are its encoding, and the ledger can hold them. -/
+theorem trade_readable {room number : RoomId} {source : ResourceId} {paid least : Nat} (hx : xs = Codec.agentAction.encodeFields (.trade room number source paid least))
+    (hp : paid < 2 ^ 256) (hl : least < 2 ^ 256) :
+    Fielded xs 0 (actionText 44) (tradeFields room number source paid least) ∧ Readable 44 xs True := by
+  have F : Fielded xs 0 (actionText 44) (tradeFields room number source paid least) := fielded_iff.2 ⟨rfl, by
+      simp only [tradeFields, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
+      exact ⟨UInt64.toNat_lt _, UInt64.toNat_lt _, UInt64.toNat_lt _, hp, hl⟩,
+    hx.trans (by simp only [tradeFields, List.flatMap_cons, List.flatMap_nil, List.append_nil]; rfl)⟩
+  exact ⟨F, by decide, ⟨0, by decide, fun h => absurd h (by decide), _, F⟩, fun h hQ => fits_else (by decide) (by decide) (by decide) h hQ fun h => absurd h (by decide)⟩
+
 end Knomosis.StepLaws

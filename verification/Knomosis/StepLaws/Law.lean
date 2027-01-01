@@ -429,14 +429,17 @@ theorem DealDrew.taken {i : Nat} (hi : i < n) {c : DealCells} (h : DealDrew cs n
 they make one. -/
 theorem state_of (O : Opens cs n read ts u) (hs : ∀ i < n, 15 ≤ (u i).kindIndex → (u i).kindIndex < 27 → Canon (u i) ⟨(cs i).2.toArray⟩) :
     ∃ es, (∀ es', openedState read ts = some es' → es' = es) ∧ (∀ t, Sound es t) ∧
-      ∀ i < n, 15 ≤ (u i).kindIndex → (u i).kindIndex < 27 → getCellValue es (u i) = ⟨(cs i).2.toArray⟩ := by
+      (∀ i < n, 15 ≤ (u i).kindIndex → (u i).kindIndex < 27 → getCellValue es (u i) = ⟨(cs i).2.toArray⟩) ∧
+        ∀ i < n, ∀ r x, u i = .balance r x → Canon (u i) ⟨(cs i).2.toArray⟩ → getCellValue es (u i) = ⟨(cs i).2.toArray⟩ := by
   classical
   by_cases he : ∃ es, openedState read ts = some es
   · obtain ⟨es, he⟩ := he
-    refine ⟨es, fun es' h => Option.some.inj (h.symm.trans he), opened_sound he, fun i hi h15 _ => ?_⟩
-    obtain ⟨v, h1, h2⟩ := opened_read he _ (O.mem i hi)
-    rw [O.value i hi] at h1
-    exact (h2 (isRead_of h15)).2.trans (Option.some.inj h1).symm
+    refine ⟨es, fun es' h => Option.some.inj (h.symm.trans he), opened_sound he, ?_⟩
+    have same {i : Nat} (hi : i < n) (hr : (u i).isRead = true) : getCellValue es (u i) = ⟨(cs i).2.toArray⟩ := by
+      obtain ⟨v, h1, h2⟩ := opened_read he _ (O.mem i hi)
+      rw [O.value i hi] at h1
+      exact (h2 hr).2.trans (Option.some.inj h1).symm
+    exact ⟨fun i hi h15 _ => same hi (isRead_of h15), fun i hi r x e _ => same hi (by rw [e]; rfl)⟩
   · -- The cells that hold no encoding are taken for empty ones.
     let read' : CellValueReader := fun t => (read t).map fun v => if Canon t v then v else getCellValue .empty t
     obtain ⟨es, he'⟩ : ∃ es, openedState read' ts = some es := opened_of fun t ht => by
@@ -446,11 +449,13 @@ theorem state_of (O : Opens cs n read ts u) (hs : ∀ i < n, 15 ≤ (u i).kindIn
       split
       · assumption
       · exact (sound_empty _).canon
-    refine ⟨es, fun es' h => absurd ⟨es', h⟩ he, opened_sound he', fun i hi h15 h27 => ?_⟩
-    obtain ⟨v, h1, h2⟩ := opened_read he' _ (O.mem i hi)
-    have e := (congrArg (Option.map _) (O.value i hi)).symm.trans h1
-    rw [Option.map_some, ite_eq_left (hs i hi h15 h27)] at e
-    exact (h2 (isRead_of h15)).2.trans (Option.some.inj e).symm
+    refine ⟨es, fun es' h => absurd ⟨es', h⟩ he, opened_sound he', ?_⟩
+    have same {i : Nat} (hi : i < n) (hr : (u i).isRead = true) (hc : Canon (u i) ⟨(cs i).2.toArray⟩) : getCellValue es (u i) = ⟨(cs i).2.toArray⟩ := by
+      obtain ⟨v, h1, h2⟩ := opened_read he' _ (O.mem i hi)
+      have e := (congrArg (Option.map _) (O.value i hi)).symm.trans h1
+      rw [Option.map_some, ite_eq_left hc] at e
+      exact (h2 hr).2.trans (Option.some.inj e).symm
+    exact ⟨fun i hi h15 h27 => same hi (isRead_of h15) (hs i hi h15 h27), fun i hi r x e hc => same hi (by rw [e]; rfl) hc⟩
 
 /-- There is no state if one of those cells holds no encoding. -/
 theorem no_state (O : Opens cs n read ts u) {i : Nat} (hi : i < n) (h15 : 15 ≤ (u i).kindIndex) (h : ¬ Canon (u i) ⟨(cs i).2.toArray⟩) :
@@ -544,7 +549,7 @@ theorem room_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
         obtain ⟨c1, c2, ht⟩ := hd.taken hi
         rw [O.kind hi] at ht
         exact (takes_canon (by omega) h27 _ c1).1 ⟨c2, ht⟩
-    obtain ⟨es, he, sound, hv⟩ := state_of O canon
+    obtain ⟨es, he, sound, hv, -⟩ := state_of O canon
     refine ⟨roomCellsOf es.governance es.deals st.signer (valuesOf cs n) a, funext fun m => ?_, room_fits sound _ _ ?_, fun h31 D hD => ?_, ?_⟩
     · by_cases hm : m < 4 ∨ m = 7 ∨ m = 10
       · exact O.values hv (fun t ht h h' => (room_values ha es _ t ht h h').2) (by omega) (room_unnamed ha _ _ _ hm)
@@ -677,11 +682,11 @@ theorem deal_answers {ctx : Env} {V B : Prop} [Decidable V] {st : LedgerAction} 
     obtain ⟨h22, h27⟩ : 22 ≤ (u i).kindIndex ∧ (u i).kindIndex < 27 := by
       refine ⟨Nat.le_of_not_lt fun h => ?_, Nat.lt_of_not_le fun h => ?_⟩ <;> exact hs c (by rw [DealTakes, ite_eq_left (by omega)])
     exact ⟨by rwa [ha], fun _ => no_state O hi (by omega) fun hc => let ⟨c', h⟩ := (takes_canon h22 h27 _ c).2 hc; hs c' h⟩
-  · obtain ⟨es, -, sound, hv⟩ := state_of O (canon hd)
+  · obtain ⟨es, -, sound, hv, -⟩ := state_of O (canon hd)
     obtain ⟨e, h⟩ := told hd sound hv
     rw [e, h]
   · intro hV c hd ok _ hok hl
-    obtain ⟨es, he, sound, hv⟩ := state_of O (canon hd)
+    obtain ⟨es, he, sound, hv, -⟩ := state_of O (canon hd)
     obtain ⟨rfl, -⟩ := told hd sound hv
     refine ⟨True, ok, inferInstance, inferInstance, _, rfl, hl, iff_of_true trivial (by rwa [ha]),
       fun _ hB => ⟨O.canon hb (canon hd) hB, fun es' he' => ?_⟩⟩

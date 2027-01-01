@@ -27,7 +27,7 @@ open Knomosis.StepVMRoot hiding prog code
 variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U256} {xs : List UInt8} {p k : Nat}
 
 /-- The kinds of a room action and of a deal action. -/
-def lawKinds : List Nat := [26, 27, 28, 29, 30, 31, 35, 36, 37, 38, 39, 40, 41, 42]
+def lawKinds : List Nat := [26, 27, 28, 29, 30, 31, 35, 36, 37, 38, 39, 40, 41, 42, 44]
 
 set_option maxRecDepth 8000 in
 /-- **`actionFields`** gives the letters of the kind. -/
@@ -40,7 +40,7 @@ theorem actionText_enter (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hk : k ∈ law
   have lit {cs : List UInt8} {n : Nat} {w : U256} :=
     Text.lit (m := m) (p := p) (cs := cs) (n := n) (w := w) hf (by omega)
   simp only [lawKinds, List.mem_cons, List.not_mem_nil, or_false] at hk
-  rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
     steps_mem [code 198, code 22, code 227, code 302, hf.ptr, hroom]
     try rw [ite_eq_left (by decide +kernel)]
