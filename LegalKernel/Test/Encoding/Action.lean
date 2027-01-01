@@ -262,7 +262,7 @@ def declareLocalPolicyDistinguishesPolicy : TestCase := {
     else pure ()
 }
 
-/-- The leading byte of `Action.encode .revokeLocalPolicy` matches
+/-- The leading byte of an encoded `.revokeLocalPolicy` matches
     the constructor index 16 (LP.4 frozen index).  Pins the
     `Action.tag_matches_encode_tag` agreement at the value level. -/
 def revokeLocalPolicyTagAgreement : TestCase := {
@@ -469,7 +469,7 @@ def actionSweepRoundtrips : TestCase := {
   body := do
     for a in sampleActions do
       let bytes := Encodable.encode (T := Action) a
-      match Action.decode bytes with
+      match Encodable.decode (T := Action) bytes with
       | .ok (a', rest) =>
         assertEq a a' s!"action {Action.tag a} round-trip value"
         assertEq ([] : Stream) rest s!"action {Action.tag a} round-trip tail"
@@ -485,7 +485,7 @@ def retiredTagsRefused : TestCase := {
     for t in retiredActionTags do
       -- Zero fields behind the tag, enough for any old layout.
       let bytes := Encodable.encode (T := Nat) t ++ List.replicate 64 0
-      match Action.decode bytes with
+      match Encodable.decode (T := Action) bytes with
       | .error (.invalidConstructorIndex n) => assertEq t n "retired tag value"
       | other => throw <| IO.userError s!"tag {t}: expected a refusal, got {repr other}"
 }

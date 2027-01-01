@@ -309,17 +309,17 @@ theorem cellDatum_setCell_getCellValue
     simp only [setCell, getCellValue_budget, cellDatum, nat (h_bounds.budget_val a),
       BudgetState.balance_insert, ite_true]
   | room r =>
-    exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _ Codec.room.ne_nil fun v hv =>
+    exact congrArg CellDatum.room (getElem?_writeEntry_self _ _ _ (Codec.room.ne_nil (by decide)) fun v hv =>
       Codec.room.decode_encode v (h_bounds.gov_room (r, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | role r a =>
     exact congrArg CellDatum.role (getElem?_writeEntry_self _ _ _
       (fun v => by cases v <;> simp [Encodable.encode, cborHeadEncode]) fun v _ => by
       simpa using uInt64_roundtrip v [])
   | proposal r n =>
-    exact congrArg CellDatum.proposal (getElem?_writeEntry_self _ _ _ Codec.proposal.ne_nil fun v hv =>
+    exact congrArg CellDatum.proposal (getElem?_writeEntry_self _ _ _ (Codec.proposal.ne_nil (by decide)) fun v hv =>
       Codec.proposal.decode_encode v (h_bounds.gov_effect ((r, n), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | vote r n a =>
-    exact congrArg CellDatum.vote (getElem?_writeEntry_self _ _ _ Codec.vote.ne_nil fun v _ =>
+    exact congrArg CellDatum.vote (getElem?_writeEntry_self _ _ _ (Codec.vote.ne_nil (by decide)) fun v _ =>
       Codec.vote.decode_encode v ⟨⟩)
   | swapPool =>
     refine congrArg CellDatum.pool ?_
@@ -330,13 +330,13 @@ theorem cellDatum_setCell_getCellValue
       have hd : Encodable.decode (Encodable.encode p) = .ok (p, []) :=
         Codec.pool.decode_encode p (h_bounds.swap_pool p h)
       have hn : ¬ (ByteArray.mk (Encodable.encode p).toArray).size = 0 :=
-        byteArray_mk_size_ne_zero _ (Codec.pool.ne_nil p)
+        byteArray_mk_size_ne_zero _ (Codec.pool.ne_nil (by decide) p)
       simp only [writeOption, entryCellValue, hn, ite_false, hd]
   | swapRound n =>
-    exact congrArg CellDatum.round (getElem?_writeEntry_self _ _ _ Codec.roundRecord.ne_nil fun v hv =>
+    exact congrArg CellDatum.round (getElem?_writeEntry_self _ _ _ (Codec.roundRecord.ne_nil (by decide)) fun v hv =>
       Codec.roundRecord.decode_encode v (h_bounds.swap_round (n, v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | swapOrder n r a =>
-    exact congrArg CellDatum.order (getElem?_writeEntry_self _ _ _ Codec.order.ne_nil fun v hv =>
+    exact congrArg CellDatum.order (getElem?_writeEntry_self _ _ _ (Codec.order.ne_nil (by decide)) fun v hv =>
       Codec.order.decode_encode v (h_bounds.swap_order (((n, r), a), v) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr hv)))
   | record k => exact congrArg _ (target.records.get_write_bytes _ h_bounds.records_fit.at)
 

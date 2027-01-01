@@ -14,7 +14,7 @@ LegalKernel.Test.Bridge.CrossCheck.SigningInput — the encoder corpus
 Writes `signing_input.json`: for signed actions of every live kind, the
 packed L1 field layout (`actionFieldsForL1`), the EIP-712 type
 (`Authority.typeString`), the canonical CBE action encoding
-(`Action.encode`), the message a wallet signs (`Authority.signingInput`)
+(`actionKinds.long`), the message a wallet signs (`Authority.signingInput`)
 and the CBE `SignedAction` the host accepts.
 The first rows are written by hand (one per constructor, plus corners);
 the rest are drawn by `Gen.wireSignedAction`, `rowsPerKind` of each kind,

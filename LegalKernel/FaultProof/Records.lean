@@ -271,7 +271,7 @@ theorem get_write_bytes (s : Records) {k : RecordKey} (v : Option k.Value)
   cases v with
   | none => exact get_set_self s k none
   | some x =>
-    have hn : ¬ (k.codec.encode x).length = 0 := by simpa using k.codec.ne_nil x
+    have hn : ¬ (k.codec.encode x).length = 0 := by simpa using k.codec.ne_nil (by cases k <;> exact Nat.le_of_ble_eq_true rfl) x
     simp only [write, bytes, Option.elim_some, ByteArray.size, List.size_toArray, hn, ite_false,
       k.codec.decode_encode x (h x rfl)]
     exact get_set_self s k (some x)
