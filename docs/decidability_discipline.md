@@ -151,12 +151,6 @@ layer.
 | Law                  | Module                                      | Precondition shape                                                     |
 |----------------------|---------------------------------------------|------------------------------------------------------------------------|
 | `transfer`           | `LegalKernel/Laws/Transfer.lean`            | `getBalance s r sender ≥ amount ∧ amount > 0 ∧ AmountBounded (setBalance …) r receiver amount` |
-| `mint`               | `LegalKernel/Laws/Mint.lean`                | `amount > 0 ∧ AmountBounded s r to amount`                             |
-| `burn`               | `LegalKernel/Laws/Burn.lean`                | `getBalance s r fromActor ≥ amount ∧ amount > 0`                       |
-| `freezeResource`     | `LegalKernel/Laws/Freeze.lean`              | `True`                                                                 |
-| `reward`             | `LegalKernel/Laws/Reward.lean`              | `amount > 0 ∧ AmountBounded s r to amount`                             |
-| `distributeOthers`   | `LegalKernel/Laws/DistributeOthers.lean`    | `amount > 0 ∧ BulkBounded s r excluded ∧ AmountBoundedAll s r (bulkRecipients s r excluded) (fun _ => amount)` |
-| `proportionalDilute` | `LegalKernel/Laws/ProportionalDilute.lean`  | `totalReward > 0 ∧ sumOthers s r excluded > 0 ∧ BulkBounded s r excluded ∧ AmountBoundedAll s r (bulkRecipients s r excluded) (fun kv => totalReward * kv.2 / sumOthers s r excluded)` |
 | `deposit`            | `LegalKernel/Laws/Deposit.lean`             | `AmountBounded s r recipient amount` (deposit-id uniqueness lives at the bridge admissibility layer) |
 | `withdraw`           | `LegalKernel/Laws/Withdraw.lean`            | `0 < amount ∧ getBalance s r sender ≥ amount`                          |
 | `replaceKey`         | `LegalKernel/Laws/ReplaceKey.lean`          | `True` (kernel-identity; registry mutation in `applyActionToRegistry`) |
@@ -167,8 +161,8 @@ layer.
 | `order`, `settle`    | `LegalKernel/Swaps/Action.lean`             | `transfer`, to and from the swap reserve (the round's own conditions are `SwapAction.apply`, evaluated by `Authority.nextSwaps`) |
 | `openDeal`, `offer`, `ballot`, `appeal`, `close` | `LegalKernel/Deals/Action.lean` | the payer has what is paid, and every credit is `AmountBounded` (`Laws.payOut`, into or out of the court; the deal's own conditions are `DealAction.apply`, evaluated by `Authority.nextDeals`) |
 
-The `AmountBounded` / `AmountBoundedAll` conjuncts are the shared
-credit ceiling (`LegalKernel/Laws/AmountBound.lean`); both are
+The `AmountBounded` conjunct is the shared
+credit ceiling (`LegalKernel/Laws/AmountBound.lean`); it is
 decidable by construction, and the elided `(setBalance …)` argument
 is the post-debit state the credit reads, so every `decPre` above
 stays `fun _ => inferInstance`.
@@ -178,9 +172,8 @@ Every law module that defines its own `Transition` ships an
 that fails at compile time if the underlying `Decidable` instance
 is ever lost.  The remaining tabled laws (`replaceKey`
 and the local-policy laws)
-compile to the identity `Transition` (`Laws.freezeResource 0`), so
-they have no per-module `Transition` to probe — the identity's own
-smoke-test in `Laws/Freeze.lean` covers them.
+compile to the identity `Transition` (`Laws.noop`), so
+they have no per-module `Transition` to probe.
 
 ## Cross-references
 

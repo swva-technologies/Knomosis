@@ -15,13 +15,11 @@ import LegalKernel.Test.Runtime.BridgeAdmission
 /-!
 # Tests for `Bridge.SupplyClass` and `Bridge.RuntimeAccounting` (plan CB.1, CB.3, CB.4)
 
-* CB.1: on a sample spanning every supply-moving kind, an action is
-  unbacked exactly when its tag is an unbacked mover, and bridge-backed
-  exactly when it is a `BridgeAction`; neutral actions leave both the
+* CB.1: on a sample, an action is bridge-backed exactly when it is a
+  `BridgeAction`; neutral actions leave both the
   bridge ledger and per-resource supply unchanged.
 * CB.3/CB.4: a runtime trace from an empty bridged genesis through a
-  deposit, a transfer, an unbacked mint on an unbridged resource, a
-  second transfer and a withdrawal keeps `totalWithdrawn + TotalSupply = totalDeposited`
+  deposit, two transfers and a withdrawal keeps `totalWithdrawn + TotalSupply = totalDeposited`
   and the escrow identity at the bridged resource after every step.
 * API pins with full type ascriptions for every theorem of both modules.
 -/
@@ -37,10 +35,9 @@ open LegalKernel.FaultProof
 open LegalKernel.Test
 open LegalKernel.Test.MockCrypto
 
-/-- Actions covering the three supply classes. -/
+/-- Actions covering both supply classes. -/
 def sampleActions : List Action :=
-  [ .transfer 0 1 2 5, .freezeResource 0, .mint 0 1 5, .burn 0 1 5, .reward 0 1 5
-  , .distributeOthers 0 1 5, .proportionalDilute 0 1 5, .deposit 0 1 5 0
+  [ .transfer 0 1 2 5, .revokeLocalPolicy, .sellBudget 5, .deposit 0 1 5 0
   , .depositWithFee 1 5 1 0 0, .withdraw 0 1 5 EthAddress.zero 2 ]
 
 /-- The bridge actions, as `Action`s. -/
@@ -54,15 +51,11 @@ def fundedState : State := setBalance genesisState 0 1 10
 
 /-- CB.1 value-level agreement. -/
 def supplyClassAgreement : TestCase := {
-  name := "CB.1: supply class agrees with unbackedMoverTags and BridgeAction"
+  name := "CB.1: supply class agrees with BridgeAction"
   body := do
     for a in sampleActions do
-      assertEq (expected := decide (a.tag ∈ unbackedMoverTags))
-        (actual := a.supplyClass == .unbacked) s!"unbacked iff mover tag: {repr a}"
       assertEq (expected := bridgeActions.contains a)
         (actual := a.supplyClass == .bridgeBacked) s!"bridge-backed iff BridgeAction: {repr a}"
-    assertThat ((sampleActions.filter (·.supplyClass == .unbacked)).length == 5)
-      "control: the sample holds all five unbacked kinds"
 }
 
 /-- A neutral action leaves the ledger and supply alone. -/
@@ -106,8 +99,7 @@ def runtimeTrace : TestCase := {
     let steps : List (ExtendedState → LedgerAction) :=
       [ fun _ => Runtime.BridgeAdmission.recorded (.deposit 1 10 5000 7)
       , signed (.transfer 1 10 ammReserveActor 2000)
-      , signed (.mint 3 10 3000)
-      , signed (.transfer 3 10 ammReserveActor 500)
+      , signed (.transfer 1 10 11 500)
       , signed (.withdraw 1 10 1000 rcp 2) ]
     assertThat (ledgerBalanced bridgedGenesis 1) "genesis is balanced"
     let mut es := bridgedGenesis
@@ -122,8 +114,6 @@ def runtimeTrace : TestCase := {
     assertEq (expected := 5000) (actual := totalDeposited es 1) "deposited"
     assertEq (expected := 1000) (actual := totalWithdrawn es 1) "withdrawn"
     assertEq (expected := 4000) (actual := TotalSupply es.base 1) "supply"
-    assertEq (expected := 3000) (actual := TotalSupply es.base 3)
-      "control: the mint moved supply off the bridged resource"
     assertEq (expected := 2000) (actual := getBalance es.base 1 ammReserveActor)
       "control: the transfer paid the reserve"
 }
@@ -132,8 +122,6 @@ def runtimeTrace : TestCase := {
 def apiPins : TestCase := {
   name := "CB.1/CB.3/CB.4: term-level API stability"
   body := do
-    let _ : ∀ (a : Action), a.supplyClass = .unbacked ↔ a.tag ∈ unbackedMoverTags :=
-      @supplyClass_unbacked_iff
     let _ : ∀ (t : Transition) [IsConservative t] (s : State) (r : ResourceId),
         TotalSupply (step_impl s t) r = TotalSupply s r :=
       @totalSupply_step_impl_of_conservative
@@ -159,46 +147,35 @@ def apiPins : TestCase := {
     let _ : ∀ (bs : BridgeState) (a : Action) (idx : Nat),
         a.supplyClass ≠ .bridgeBacked → applyActionToBridgeState bs a idx = bs :=
       @applyActionToBridgeState_of_not_bridgeBacked
-    let _ : ∀ (a : Action) (signer : ActorId) (s : State),
-        a.supplyClass = .unbacked →
-          ∃ ρ, a.resource? = some ρ ∧ ∀ r, ρ ≠ r →
-            TotalSupply (step_impl s (Action.toTransition a signer)) r = TotalSupply s r :=
-      @totalSupply_step_of_unbacked
-    let _ : ∀ (bridged : List ResourceId) (t : PolicyTable), BridgeBackedPolicy bridged t →
-        ∀ (verify : PublicKey → ByteArray → Signature → Bool) (d : ByteArray)
-          (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-          (h : BridgeAdmissibleWith verify t.toPolicy d es st),
-          BridgeGenesisOk bridged es →
-            BridgeGenesisOk bridged (apply_bridge_admissible_with verify t.toPolicy d es st idx h) :=
+    let _ : ∀ (bridged : List ResourceId) (verify : PublicKey → ByteArray → Signature → Bool)
+        (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
+        (h : BridgeAdmissibleWith verify P d es st), BridgeGenesisOk bridged es →
+          BridgeGenesisOk bridged (apply_bridge_admissible_with verify P d es st idx h) :=
       @bridgeGenesisOk_step
-    let _ : ∀ (bridged : List ResourceId) (t : PolicyTable), BridgeBackedPolicy bridged t →
-        ∀ (verify : PublicKey → ByteArray → Signature → Bool) (d : ByteArray)
-          {es es' : ExtendedState}, AdmissibleReachable verify t.toPolicy d es es' →
-            BridgeGenesisOk bridged es → BridgeGenesisOk bridged es' :=
+    let _ : ∀ (bridged : List ResourceId) (verify : PublicKey → ByteArray → Signature → Bool)
+        (P : AuthorityPolicy) (d : ByteArray) {es es' : ExtendedState},
+        AdmissibleReachable verify P d es es' →
+          BridgeGenesisOk bridged es → BridgeGenesisOk bridged es' :=
       @bridgeGenesisOk_of_admissibleReachable
-    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
-        cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
-          ∀ (p q : ReplayPoint), RuntimeReachable cfg p q →
-            BridgeGenesisOk bridged p.state → BridgeGenesisOk bridged q.state :=
+    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (p q : ReplayPoint),
+        RuntimeReachable cfg p q →
+          BridgeGenesisOk bridged p.state → BridgeGenesisOk bridged q.state :=
       @chain_conserves
-    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
-        cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
-          ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List (Nat × LedgerAction)), BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
+    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis : ExtendedState),
+        BridgeGenesisOk bridged genesis → ∀ (log : List (Nat × LedgerAction)),
+          BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
       @bridgeGenesisOk_runtimeReplay
-    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
-        cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
-          ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
-              totalWithdrawn (runtimeReplay cfg genesis log) r ≤
-                totalDeposited (runtimeReplay cfg genesis log) r :=
+    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis : ExtendedState),
+        BridgeGenesisOk bridged genesis →
+          ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
+            totalWithdrawn (runtimeReplay cfg genesis log) r ≤
+              totalDeposited (runtimeReplay cfg genesis log) r :=
       @chain_solvent
-    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (t : PolicyTable),
-        cfg.policy = t.toPolicy → BridgeBackedPolicy bridged t →
-          ∀ (genesis : ExtendedState), BridgeGenesisOk bridged genesis →
-            ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
-              let es := runtimeReplay cfg genesis log
-              totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r :=
+    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis : ExtendedState),
+        BridgeGenesisOk bridged genesis →
+          ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
+            let es := runtimeReplay cfg genesis log
+            totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r :=
       @chain_accounting_equation
     pure ()
 }

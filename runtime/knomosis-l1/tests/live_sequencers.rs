@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use host::{freeze, production_binary, replace_key, start, submit, Node, ACCOUNT};
+use host::{production_binary, replace_key, revoke, start, submit, Node, ACCOUNT};
 use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::peers::{Promise, PromisesRequest};
 use knomosis_kernel_process::wire::{
@@ -93,7 +93,7 @@ struct User {
 impl User {
     /// The action it signs next.
     fn action(&self) -> Vec<u8> {
-        freeze(&self.key, self.account, self.nonce.into(), &self.deployment)
+        revoke(&self.key, self.account, self.nonce.into(), &self.deployment)
     }
 }
 

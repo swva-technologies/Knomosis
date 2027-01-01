@@ -40,35 +40,24 @@ A handful of representative actions for the per-clause checks. -/
 /-- Transfer 50 from actor 1 to actor 2 at resource 1. -/
 def actTransfer : Action := .transfer 1 1 2 50
 
-/-- Mint 100 to actor 3 at resource 1. -/
-def actMint : Action := .mint 1 3 100
+/-- Drop the signer's own policy. -/
+def actRevoke : Action := .revokeLocalPolicy
 
-/-- Burn 10 from actor 1 at resource 1. -/
-def actBurn : Action := .burn 1 1 10
-
-/-- Freeze resource 1. -/
-def actFreeze : Action := .freezeResource 1
+/-- Withdraw 10 from actor 1 at resource 1. -/
+def actWithdraw : Action := .withdraw 1 1 10 Bridge.EthAddress.zero 0
 
 /-! ## LP.1 test cases -/
 
 /-- All LP.1 test cases. -/
 def tests : List TestCase :=
-  [ -- Action.tag agreement (4 cases, spot-checking the 15-constructor table).
+  [ -- Action.tag agreement (spot checks).
     { name := "Action.tag of transfer is 0"
     , body := do
         assertEq (expected := 0) (actual := Action.tag actTransfer)
     }
-  , { name := "Action.tag of mint is 1"
+  , { name := "Action.tag of revokeLocalPolicy is 16"
     , body := do
-        assertEq (expected := 1) (actual := Action.tag actMint)
-    }
-  , { name := "Action.tag of burn is 2"
-    , body := do
-        assertEq (expected := 2) (actual := Action.tag actBurn)
-    }
-  , { name := "Action.tag of freezeResource is 3"
-    , body := do
-        assertEq (expected := 3) (actual := Action.tag actFreeze)
+        assertEq (expected := 16) (actual := Action.tag actRevoke)
     }
   , -- denyTags positive cases.
     { name := "denyTags [0] denies transfer (tag 0)"
@@ -112,11 +101,11 @@ def tests : List TestCase :=
         if decide (c.permits 1 actTransfer) then pure ()
         else throw <| IO.userError "cross-resource isolation violated"
     }
-  , { name := "requireRecipientIn permits freezeResource (vacuously)"
+  , { name := "requireRecipientIn permits revokeLocalPolicy (vacuously)"
     , body := do
         let c : LocalPolicyClause := .requireRecipientIn 1 []
-        if decide (c.permits 1 actFreeze) then pure ()
-        else throw <| IO.userError "freezeResource was denied vacuously"
+        if decide (c.permits 1 actRevoke) then pure ()
+        else throw <| IO.userError "revokeLocalPolicy was denied vacuously"
     }
   , -- capAmount positive / negative / vacuous cases.
     { name := "capAmount permits transfer at boundary"
@@ -134,12 +123,12 @@ def tests : List TestCase :=
           throw <| IO.userError "over-cap transfer was permitted"
         else pure ()
     }
-  , { name := "capAmount permits proportionalDilute (vacuously)"
+  , { name := "capAmount permits replaceKey (vacuously)"
     , body := do
         let c : LocalPolicyClause := .capAmount 1 0
-        let act : Action := .proportionalDilute 1 1 1000
+        let act : Action := .replaceKey 1 ByteArray.empty
         if decide (c.permits 1 act) then pure ()
-        else throw <| IO.userError "proportionalDilute should be vacuously permitted"
+        else throw <| IO.userError "replaceKey should be vacuously permitted"
     }
   , -- LocalPolicy lifting.
     { name := "LocalPolicy.empty permits all"
@@ -150,12 +139,12 @@ def tests : List TestCase :=
   , { name := "LocalPolicy.permits is conjunctive (both clauses must permit)"
     , body := do
         let p : LocalPolicy :=
-          { clauses := [.denyTags [1], .capAmount 1 100] }
-        -- transfer (tag 0, amount 50): denyTags [1] permits, capAmount permits.
+          { clauses := [.denyTags [14], .capAmount 1 100] }
+        -- transfer (tag 0, amount 50): denyTags [14] permits, capAmount permits.
         if decide (p.permits 1 actTransfer) then pure ()
         else throw <| IO.userError "all-permit policy denied"
-        -- mint (tag 1): denyTags [1] denies.
-        if decide (p.permits 1 actMint) then
+        -- withdraw (tag 14): denyTags [14] denies.
+        if decide (p.permits 1 actWithdraw) then
           throw <| IO.userError "denyTags-blocked action was permitted"
         else pure ()
     }

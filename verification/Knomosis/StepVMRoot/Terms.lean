@@ -97,17 +97,17 @@ theorem lit_mul {c a : Nat} (hc : c ≠ 0) (h : c * a < 2 ^ 256) : c.toU256 * a.
 
 /-- Checked addition, of words whose sum is one. -/
 theorem sum_enter {a b : Nat} {ret : U256} (h : a + b < 2 ^ 256) :
-    Enter prog ctx 138 ⟨a.toU256 :: b.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(a + b).toU256 :: s, m⟩) := by
+    Enter prog ctx 132 ⟨a.toU256 :: b.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(a + b).toU256 :: s, m⟩) := by
   have h1 : a.toU256.gtCheck (a + b).toU256 = 0 :=
     U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word h]; omega)
-  steps [code 138, Nat.toU256_add_toU256, h1, ite_true]
+  steps [code 132, Nat.toU256_add_toU256, h1, ite_true]
 
 /-- **`DealSteps.opening`**: what the payer of these terms pays in, and of which resource. -/
 theorem opening_enter {d ret : U256} {xs : List UInt8} {res amount minPay : Nat} (h : BytesIn ctx d xs)
     (h1 : Has xs 41 (Encodable.encode (T := Nat) res)) (b1 : res < 2 ^ 64)
     (h2 : Has xs 86 (encodeAmount amount)) (b2 : amount < Swaps.sizeLimit)
     (h3 : Has xs 161 (encodeAmount minPay)) (b3 : minPay < Swaps.sizeLimit) :
-    Enter prog ctx 216 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 206 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(amount + 3 * max minPay (amount / 30)).toU256 :: res.toU256 :: s, m⟩) := by
   have b2' : amount < 2 ^ 112 := b2
   have b3' : minPay < 2 ^ 112 := b3
@@ -119,20 +119,20 @@ theorem opening_enter {d ret : U256} {xs : List UInt8} {res amount minPay : Nat}
   obtain ⟨r1, r2, r3, r4⟩ := h.amountAt l3
   have z6 : Nat.toU256 6 - Nat.toU256 6 = 0 := by decide +kernel
   have hlt : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +kernel
-  have loop1 {q : St} : Ends prog ctx t_5143_c216 q Q ↔ Enter prog ctx 282 q Q :=
-    (Enter.of (show prog[282]? = some t_5143_c216 from rfl)).symm
-  have loop2 {q : St} : Ends prog ctx t_517d_c282 q Q ↔ Enter prog ctx 281 q Q :=
-    (Enter.of (show prog[281]? = some t_517d_c282 from rfl)).symm
-  have loop3 {q : St} : Ends prog ctx t_51c5_c281 q Q ↔ Enter prog ctx 280 q Q :=
-    (Enter.of (show prog[280]? = some t_51c5_c281 from rfl)).symm
+  have loop1 {q : St} : Ends prog ctx t_4f2d_c206 q Q ↔ Enter prog ctx 267 q Q :=
+    (Enter.of (show prog[267]? = some t_4f2d_c206 from rfl)).symm
+  have loop2 {q : St} : Ends prog ctx t_4f67_c267 q Q ↔ Enter prog ctx 266 q Q :=
+    (Enter.of (show prog[266]? = some t_4f67_c267 from rfl)).symm
+  have loop3 {q : St} : Ends prog ctx t_4faf_c266 q Q ↔ Enter prog ctx 265 q Q :=
+    (Enter.of (show prog[265]? = some t_4faf_c266 from rfl)).symm
   simp only [Nat.reduceAdd] at p2 p4 q2 q4 r2 r4
-  steps [code 216, p1, q1, q2, q3, q4, t2, z6, ↓loop1, ite_true]
+  steps [code 206, p1, q1, q2, q3, q4, t2, z6, ↓loop1, ite_true]
   refine (gather278 32 0 rfl).trans ?_
-  steps [code 282, hlt, ↓reduceIte, p1, p2, p3, p4, t1, ↓loop2]
+  steps [code 267, hlt, ↓reduceIte, p1, p2, p3, p4, t1, ↓loop2]
   refine (gather277 8 0 rfl).trans ?_
-  steps [code 281, last_turn, ↓reduceIte, r1, r2, r3, r4, t3, z6, ↓loop3]
+  steps [code 266, last_turn, ↓reduceIte, r1, r2, r3, r4, t3, z6, ↓loop3]
   refine (gather276 32 0 rfl).trans ?_
-  steps [code 280, hlt, ↓reduceIte, g1, g2, g3]
+  steps [code 265, hlt, ↓reduceIte, g1, g2, g3]
   have sub {a : Nat} (ha : a < 2 ^ 112) :
       Nat.toU256 3 * a.toU256 / Nat.toU256 3 - a.toU256 = 0 := by
     obtain ⟨e1, e2⟩ := lit_mul (c := 3) (a := a) (by decide) (by omega)
@@ -150,15 +150,15 @@ theorem opening_enter {d ret : U256} {xs : List UInt8} {res amount minPay : Nat}
     have b4 : amount / 30 < 2 ^ 112 := by omega
     have e4 := sub b4
     rw [(lit_mul (c := 3) (a := amount / 30) (by decide) (by omega)).1] at e4
-    steps [code 109, e4, ↓reduceIte, (lit_mul (c := 3) (a := amount / 30) (by decide) (by omega)).1,
+    steps [code 102, e4, ↓reduceIte, (lit_mul (c := 3) (a := amount / 30) (by decide) (by omega)).1,
       sum_enter (show amount + 3 * (amount / 30) < 2 ^ 256 by omega)]
 /-- **`isPayment`** of an enactment looks at the effect's tag. -/
 theorem isPayment_enter {d ret : U256} {xs : List UInt8} {e : Nat} (h : BytesIn ctx d xs)
     (hx : Has xs 18 (Encodable.encode (T := Nat) e)) (he : e < 4) :
-    Enter prog ctx 231 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 221 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(if 2 ≤ e then 1 else 0).toU256 :: s, m⟩) := by
   have hz : (Nat.toU256 31).and (Nat.toU256 255) - Nat.toU256 31 = 0 := by decide +kernel
-  steps [code 231, hz, readUint18 h hx (by omega), low64 (show e < 2 ^ 64 by omega), ite_true]
+  steps [code 221, hz, readUint18 h hx (by omega), low64 (show e < 2 ^ 64 by omega), ite_true]
   have : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 := by omega
   rcases this with rfl | rfl | rfl | rfl <;> steps_lit [] <;> exact Iff.rfl
 
@@ -168,10 +168,16 @@ theorem payout_enter {d ret : U256} {xs : List UInt8} {r acc amt : Nat} (h : Byt
     (h0 : Has xs 27 (Encodable.encode (T := Nat) r)) (b0 : r < 2 ^ 64)
     (h1 : Has xs 36 (Encodable.encode (T := Nat) acc)) (b1 : acc < 2 ^ 64)
     (h2 : Has xs 45 (encodeAmount amt)) (b2 : amt < 2 ^ 256) :
-    Enter prog ctx 232 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 222 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨amt.toU256 :: acc.toU256 :: r.toU256 :: s, m⟩) := by
-  steps_lit [code 232, readUint18 h hx (by omega), low64 (show 2 < 2 ^ 64 by omega), readUint27 h h0 b0,
-    readUint_enter h h1 b1, readAmount_enter h h2 b2]
+  obtain ⟨g1, g2, g3⟩ := gather_uint h h0 b0
+  obtain ⟨r1, r2, r3, r4, r5⟩ := h.fitsAt g3
+  have at_loop {q : St} : Ends prog ctx t_53be_c222 q Q ↔ Enter prog ctx 269 q Q :=
+    (Enter.of (show prog[269]? = some t_53be_c222 from rfl)).symm
+  simp only [Nat.reduceAdd] at r2 r4 r5
+  steps_lit [code 222, readUint18 h hx (by omega), low64 (show 2 < 2 ^ 64 by omega), r1, r2, r3, r4, r5, g2, ↓at_loop]
+  refine (gather282 8 0 rfl).trans ?_
+  steps [code 269, last_turn, ↓reduceIte, g1, readUint_enter h h1 b1, readAmount_enter h h2 b2]
 
 /-- **`payment`** of a deal's opening pays the court. -/
 theorem dealPayment_enter {d ret : U256} {xs : List UInt8} {res amount minPay : Nat}
@@ -179,7 +185,7 @@ theorem dealPayment_enter {d ret : U256} {xs : List UInt8} {res amount minPay : 
     (h1 : Has xs 68 (Encodable.encode (T := Nat) res)) (b1 : res < 2 ^ 64)
     (h2 : Has xs 113 (encodeAmount amount)) (b2 : amount < Swaps.sizeLimit)
     (h3 : Has xs 188 (encodeAmount minPay)) (b3 : minPay < Swaps.sizeLimit) :
-    Enter prog ctx 232 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 222 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(amount + 3 * max minPay (amount / 30)).toU256 :: Nat.toU256 2 :: res.toU256 :: s, m⟩) := by
   have hs := h.short
   have hh := h.high
@@ -194,6 +200,6 @@ theorem dealPayment_enter {d ret : U256} {xs : List UInt8} {res amount minPay : 
   have ho {ret' : U256} {s' : List U256} {Q' : Res → Prop} :=
     opening_enter (ctx := ctx) (m := m) (ret := ret') (s := s') (Q := Q') (h.drop (o := 27) (by omega)) (Has.drop (o := 27) h1) b1
     (Has.drop (o := 27) h2) b2 (Has.drop (o := 27) h3) b3
-  steps_lit [code 232, readUint18 h hx (by omega), low64 (show 3 < 2 ^ 64 by omega), hg, hsub, hd, ho]
+  steps_lit [code 222, readUint18 h hx (by omega), low64 (show 3 < 2 ^ 64 by omega), hg, hsub, hd, ho]
 
 end Knomosis.StepVMRoot

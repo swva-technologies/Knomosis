@@ -28,14 +28,9 @@ theorem transfer_needs {r : ResourceId} {a b : ActorId} {v : Nat} (h : deriveTra
   unfold deriveTransferBalances at h
   cases h1 : read r a <;> cases h2 : read r b <;> simp_all
 
-/-- A credit looks at its balance. -/
-theorem credit_needs {r : ResourceId} {a : ActorId} {v : Nat} (h : deriveCreditBalance read r a v = some plan) : ∃ x, read r a = some x := by
-  unfold deriveCreditBalance at h
-  cases h1 : read r a <;> simp_all
-
-/-- So does a debit. -/
-theorem debit_needs {r : ResourceId} {a : ActorId} {v : Nat} (h : deriveBurnBalance read r a v = some plan) : ∃ x, read r a = some x := by
-  unfold deriveBurnBalance at h
+/-- A withdrawal looks at its balance. -/
+theorem withdraw_needs {r : ResourceId} {a : ActorId} {v : Nat} (h : deriveWithdrawBalance read r a v = some plan) : ∃ x, read r a = some x := by
+  unfold deriveWithdrawBalance at h
   cases h1 : read r a <;> simp_all
 
 /-- And a deposit. -/
@@ -94,7 +89,7 @@ theorem plan_needs {a : Action} {signer : ActorId} {id : Nat} {r : ResourceId} {
   | _ =>
     simp [Action.writeCells] at hm
     all_goals first
-      | (obtain ⟨rfl, rfl⟩ := hm; first | exact credit_needs h | exact debit_needs h | exact deposit_needs h)
+      | (obtain ⟨rfl, rfl⟩ := hm; first | exact withdraw_needs h | exact deposit_needs h)
       | (have h := transfer_needs h; rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> first | exact h.1 | exact h.2)
       | (have h := fee_needs h; rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> first | exact h.1 | exact h.2.1 | exact h.2.2)
 
@@ -199,14 +194,13 @@ theorem mapM_needs {α β : Type} {f : α → Option β} : ∀ {l : List α} {ys
 theorem accepted {H : ByteArray → ByteArray} {pre r : StateCommit} {position : Nat}
     (h : verifierPostRootMultiWith H pre st position b = some r)
     (hinj : KeyInjectiveOn H (verifierCells st (bundleNextWdId b))) :
-    FaultProofAdjudicable st.action = true ∧ bundleShapeOk H pre st b = true ∧
+    bundleShapeOk H pre st b = true ∧
     (bundleWidthGate st b = true → ∃ plan, plannedBalances (bundleBalanceReader b) st.action st.signer = some plan ∧
       ∀ t ∈ verifierWriteCells st (bundleNextWdId b), ∃ v, derivedCellValue (bundleValueAt b) st position plan t = some v) := by
   unfold verifierPostRootMultiWith at h
   split at h
   next hc =>
-    obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.1 hc
-    refine ⟨h1, h2, fun hg => ?_⟩
+    refine ⟨hc, fun hg => ?_⟩
     rw [hg] at h
     simp only [Bool.not_true, Bool.false_eq_true, ite_false, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨plan, h3, post, h4, -⟩ := h

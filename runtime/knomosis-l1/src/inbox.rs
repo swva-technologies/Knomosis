@@ -866,7 +866,7 @@ impl Inbox {
         for hash in transactions {
             match self.rpc.call("eth_getTransactionReceipt", &json!([hash])) {
                 Ok(_) => return Ok(true),
-                Err(L1Error::Nothing) => {}
+                Err(L1Error::Nothing(_)) => {}
                 Err(error) => return Err(error),
             }
         }

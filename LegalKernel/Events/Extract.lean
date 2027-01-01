@@ -21,19 +21,12 @@ two replays of the same log produce identical event streams
 or more events per action; the table shows the core ones.  **All balance-event emission is
 *delta-filtered*: events fire only when a probed balance actually
 changed.**  This means a self-transfer (sender = receiver,
-preserving the actor's balance) emits no balance events, and a
-`distributeOthers` with `amount = 0` emits no events at all.
+preserving the actor's balance) emits no balance events.
 
 | Action constructor      | Events emitted (when balance changed)                                          |
 |-------------------------|--------------------------------------------------------------------------------|
 | `transfer r s r' a`     | `balanceChanged r s` (if s changed) + `balanceChanged r r'` (if r' changed) |
-| `mint r to a`           | `balanceChanged r to` (if to's balance changed)                                |
-| `burn r fr a`           | `balanceChanged r fr` (if fr's balance changed)                                |
-| `freezeResource r`      | (no event — kernel-level no-op)                                                |
 | `replaceKey actor key`  | `identityRegistered actor key` (always, unconditionally)                       |
-| `reward r to a`         | `balanceChanged r to` (if to's balance changed) + `rewardIssued r to a` (always) |
-| `distributeOthers r e a`| one `balanceChanged` per affected actor whose balance changed                  |
-| `proportionalDilute …`  | one `balanceChanged` per affected actor whose balance changed                  |
 
 Plus a `nonceAdvanced signer old new` event for every signed action
 that was applied, whether or not any balance changed, so an indexer can
@@ -73,12 +66,7 @@ deterministic. -/
 
 /-- Iterate over a list, emitting one `balanceChanged` event per
     actor whose pre-balance differs from its post-balance at
-    resource `r`.  Used by the multi-actor laws
-    (`distributeOthers`, `proportionalDilute`).
-
-    The `actors` list is the set of actors potentially touched; we
-    filter to only those whose balance actually changed (so a
-    `distributeOthers` with `amount = 0` emits no events). -/
+    resource `r`. -/
 def balanceChangeEvents
     (preState postState : LegalKernel.State) (r : ResourceId)
     (actors : List ActorId) : List Event :=
@@ -86,38 +74,6 @@ def balanceChangeEvents
     let oldV := LegalKernel.getBalance preState  r a
     let newV := LegalKernel.getBalance postState r a
     if oldV != newV then some (.balanceChanged r a oldV newV) else none)
-
-/-- The actors a Phase-5 multi-actor law (`distributeOthers` /
-    `proportionalDilute`) affects: exactly the recipients the two laws
-    fold over.
-
-    **This reads `Laws.bulkRecipients` rather than re-deriving the
-    set.**  It used to spell its own filter —
-    `(bm.toList.map (·.1)).filter (· ≠ excluded)` — which was a fourth
-    independent copy of the recipient rule alongside both laws'
-    `apply_impl`s and the fault proof's `Action.stateWriteCells`.  The
-    events it produced stayed correct only because
-    `balanceChangeEvents` re-checks `oldV != newV` downstream and
-    silently dropped the surplus; a divergence would therefore have
-    been invisible here and shown up somewhere else.  Now the two
-    cannot diverge, and the downstream delta filter is a second line
-    rather than the only one.
-
-    **AR.13.5 / m-6 note.**  Returns *pre-state* recipients only.  If a
-    future law introduces new actors at a resource via
-    `distributeOthers` / `proportionalDilute` (i.e. credits an actor
-    with no live balance cell), those gained-only actors would NOT
-    surface here, and the corresponding `balanceChanged` events would
-    not be emitted.  No current law triggers this: both bulk laws fold
-    `Laws.bulkRecipients`, which is a sub-list of the pre-state's
-    entries.  The hazard stands for any new-actor-introducing law,
-    which would need a separate pass over the post-state actor set or
-    would have to make this helper consume both states and union the
-    sets. -/
-def affectedActors
-    (preState : LegalKernel.State) (r : ResourceId) (excluded : ActorId) :
-    List ActorId :=
-  (Laws.bulkRecipients preState r excluded).map (·.1)
 
 /-- The per-action event list, ignoring the nonce-advance event
     (which is uniformly emitted by `extractEvents`). -/
@@ -137,33 +93,8 @@ def actionEvents
     let evS := if s_old != s_new then [.balanceChanged r s s_old s_new] else []
     let evR := if r_old != r_new then [.balanceChanged r r' r_old r_new] else []
     evS ++ evR
-  | .mint r to _a =>
-    let oldV := LegalKernel.getBalance preState  r to
-    let newV := LegalKernel.getBalance postState r to
-    if oldV != newV then [.balanceChanged r to oldV newV] else []
-  | .burn r fr _a =>
-    let oldV := LegalKernel.getBalance preState  r fr
-    let newV := LegalKernel.getBalance postState r fr
-    if oldV != newV then [.balanceChanged r fr oldV newV] else []
-  | .freezeResource _r =>
-    []  -- kernel-level no-op; commitment to not mutate balances
   | .replaceKey actor newKey =>
     [.identityRegistered actor newKey]
-  | .reward r to amt =>
-    -- Phase-6 incentive-integration amendment: emit BOTH the
-    -- delta-filtered `balanceChanged` (kernel-level effect) AND
-    -- the unconditional `rewardIssued` (deployment-level
-    -- semantic).  Indexers can subscribe to either or both.
-    let oldV := LegalKernel.getBalance preState  r to
-    let newV := LegalKernel.getBalance postState r to
-    let balanceEv :=
-      if oldV != newV then [Event.balanceChanged r to oldV newV] else []
-    let rewardEv : List Event := [Event.rewardIssued r to amt]
-    balanceEv ++ rewardEv
-  | .distributeOthers r excluded _a =>
-    balanceChangeEvents preState postState r (affectedActors preState r excluded)
-  | .proportionalDilute r excluded _tr =>
-    balanceChangeEvents preState postState r (affectedActors preState r excluded)
   | .deposit r recipient _amount _d =>
     -- Workstream C.5: bridge L1 → L2 deposit credit.  The
     -- `balanceChanged` event is delta-filtered; the
@@ -185,7 +116,7 @@ def actionEvents
   | .declareLocalPolicy _ =>
     -- Workstream LP: actor-scoped local-policy declaration.  The
     -- kernel-level effect is identity (compiles to
-    -- `Laws.freezeResource 0`), so no `balanceChanged` event.
+    -- `Laws.noop`), so no `balanceChanged` event.
     -- The deployment-level semantic event (`localPolicyDeclared`)
     -- is emitted by `extractEvents` (LP.10) which has the signer
     -- and policy in scope.
@@ -236,11 +167,8 @@ def extractEvents
   let bridgeEvts : List Event :=
     -- Workstream C.5 semantic bridge events.  Emitted UNCONDITIONALLY
     -- (i.e. NOT delta-filtered): an `Action.deposit … 0 …` still
-    -- emits a `depositCredited … 0 …` event, mirroring the
-    -- `rewardIssued` convention from the Phase-6 incentive
-    -- amendment (the runtime-level effect is delta-filtered via
-    -- `balanceChanged`; the deployment-level intent is emitted
-    -- unconditionally).
+    -- emits a `depositCredited … 0 …` event (the ledger's own effect is
+    -- delta-filtered through `balanceChanged`).
     match st.action with
     | .deposit r recipient amount d =>
       [Event.depositCredited r recipient amount d]
@@ -256,7 +184,7 @@ def extractEvents
     | _ => []
   let lpEvts : List Event :=
     -- Workstream LP / LP.10 semantic local-policy events.  Emitted
-    -- UNCONDITIONALLY (mirroring `rewardIssued` / bridge events): an
+    -- UNCONDITIONALLY (mirroring the bridge events): an
     -- idempotent re-declaration still emits the event.  The events
     -- carry the *signer* as the actor since the LP actions are by
     -- construction signer-mutating only.
@@ -336,16 +264,6 @@ theorem extractEvents_nonempty
   have h_last := congrArg List.length h
   simp [List.length_append] at h_last
 
-/-- `freezeResource` at no cost emits exactly one event, the nonce advance.
-    One that is charged also emits `budgetConsumed`; see
-    `extractEvents_emits_budgetConsumed`. -/
-theorem extractEvents_freeze_only_nonce
-    (pre post : ExtendedState) (r : ResourceId)
-    (signer : ActorId) (nonce : Nonce) (sig : Signature) :
-    extractEvents pre post ⟨.freezeResource r, signer, .signed nonce sig⟩ =
-    [Event.nonceAdvanced signer (expectsNonce pre signer) (expectsNonce post signer)] := by
-  simp [extractEvents, actionEvents, LedgerAction.terms]
-
 /-- `replaceKey` emits the registration event, then the nonce event,
     at no cost. -/
 theorem extractEvents_replaceKey_emits_registration
@@ -362,9 +280,7 @@ The `deposit` and `withdraw` actions emit a delta-filtered
 `balanceChanged` event, then the unconditional bridge semantic
 event (`depositCredited` / `withdrawalRequested`), then the
 nonce event.  The semantic event is NOT delta-filtered, so a
-zero-amount deposit / withdrawal still emits the bridge event
-(matching the `rewardIssued` convention from the Phase-6
-incentive amendment). -/
+zero-amount deposit / withdrawal still emits the bridge event. -/
 
 /-- `deposit` always emits a `depositCredited` event in its
     output list (Workstream C.5).  Post-GP the output shape is
@@ -418,8 +334,7 @@ The `declareLocalPolicy` and `revokeLocalPolicy` actions emit a
 `localPolicyDeclared` or `localPolicyRevoked` event, then the
 nonce event.  The semantic event is NOT delta-filtered: an
 idempotent re-declaration (same policy as before) still emits
-the event, mirroring the `rewardIssued` / bridge-event
-convention. -/
+the event, mirroring the bridge-event convention. -/
 
 /-- LP.10: `declareLocalPolicy` always emits a `localPolicyDeclared`
     event in its output list.  The event carries the signer as the
@@ -463,9 +378,7 @@ The `depositWithFee` and `topUpActionBudget` actions emit their
 respective semantic events (`depositWithFeeCredited` /
 `actionBudgetTopUp`) in the `gasPoolEvts` segment of the output
 list.  Both events are emitted UNCONDITIONALLY: a zero-amount
-deposit or top-up still emits the corresponding semantic event
-(matching the `rewardIssued` / bridge / LP event
-convention). -/
+deposit or top-up still emits the corresponding semantic event. -/
 
 /-- `depositWithFee` always emits a `depositWithFeeCredited` event. -/
 theorem extractEvents_depositWithFee_emits_credited

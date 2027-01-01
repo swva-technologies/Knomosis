@@ -17,13 +17,13 @@
 //! | Tag | Constructor               | Fields                                     |
 //! |-----|---------------------------|--------------------------------------------|
 //! | 0   | `Transfer`                | `r, sender, receiver, amount`             |
-//! | 1   | `Mint`                    | `r, to, amount`                            |
-//! | 2   | `Burn`                    | `r, from_actor, amount`                    |
-//! | 3   | `FreezeResource`          | `r`                                        |
+//! | 1   | RETIRED | a permanent hole; never reuse |
+//! | 2   | RETIRED | a permanent hole; never reuse |
+//! | 3   | RETIRED | a permanent hole; never reuse |
 //! | 4   | `ReplaceKey`              | `actor, new_key`                           |
-//! | 5   | `Reward`                  | `r, to, amount`                            |
-//! | 6   | `DistributeOthers`        | `r, excluded, amount`                      |
-//! | 7   | `ProportionalDilute`      | `r, excluded, total_reward`                |
+//! | 5   | RETIRED | a permanent hole; never reuse |
+//! | 6   | RETIRED | a permanent hole; never reuse |
+//! | 7   | RETIRED | a permanent hole; never reuse |
 //! | 8   | RETIRED | a permanent hole; never reuse |
 //! | 9   | RETIRED | a permanent hole; never reuse |
 //! | 10  | RETIRED | a permanent hole; never reuse |
@@ -143,62 +143,12 @@ pub enum Action {
         /// The amount moved.
         amount: Amount,
     },
-    /// `mint(r, to, amount)`.  Tag 1.
-    Mint {
-        /// The resource id whose balance map is touched.
-        r: ResourceId,
-        /// The actor whose balance is credited.
-        to: ActorId,
-        /// The amount minted.
-        amount: Amount,
-    },
-    /// `burn(r, fromActor, amount)`.  Tag 2.
-    Burn {
-        /// The resource id whose balance map is touched.
-        r: ResourceId,
-        /// The actor whose balance is debited.
-        from_actor: ActorId,
-        /// The amount burned.
-        amount: Amount,
-    },
-    /// `freezeResource(r)`.  Tag 3.
-    FreezeResource {
-        /// The resource id to mark frozen.
-        r: ResourceId,
-    },
     /// `replaceKey(actor, newKey)`.  Tag 4.
     ReplaceKey {
         /// The actor whose key is being rotated.
         actor: ActorId,
         /// The new public key.
         new_key: PublicKey,
-    },
-    /// `reward(r, to, amount)`.  Tag 5.
-    Reward {
-        /// The resource id whose balance map is credited.
-        r: ResourceId,
-        /// The actor whose balance is credited.
-        to: ActorId,
-        /// The amount rewarded.
-        amount: Amount,
-    },
-    /// `distributeOthers(r, excluded, amount)`.  Tag 6.
-    DistributeOthers {
-        /// The resource id whose balance map is touched.
-        r: ResourceId,
-        /// The actor whose balance is unchanged.
-        excluded: ActorId,
-        /// The per-recipient amount.
-        amount: Amount,
-    },
-    /// `proportionalDilute(r, excluded, totalReward)`.  Tag 7.
-    ProportionalDilute {
-        /// The resource id whose balance map is touched.
-        r: ResourceId,
-        /// The actor whose balance is unchanged.
-        excluded: ActorId,
-        /// The total reward to distribute proportionally.
-        total_reward: Amount,
     },
     /// `deposit(r, recipient, amount, depositId)`.  Tag 13.
     /// L1's inbox records it for the bridge's account; nobody signs it.
@@ -265,13 +215,7 @@ impl Action {
     pub fn tag(&self) -> u64 {
         match self {
             Self::Transfer { .. } => 0,
-            Self::Mint { .. } => 1,
-            Self::Burn { .. } => 2,
-            Self::FreezeResource { .. } => 3,
             Self::ReplaceKey { .. } => 4,
-            Self::Reward { .. } => 5,
-            Self::DistributeOthers { .. } => 6,
-            Self::ProportionalDilute { .. } => 7,
             Self::Deposit { .. } => 13,
             Self::Withdraw { .. } => 14,
             Self::RevokeLocalPolicy => 16,
@@ -322,58 +266,12 @@ mod tests {
             0
         );
         assert_eq!(
-            Action::Mint {
-                r: 0,
-                to: 0,
-                amount: Amount::from_u64(0)
-            }
-            .tag(),
-            1
-        );
-        assert_eq!(
-            Action::Burn {
-                r: 0,
-                from_actor: 0,
-                amount: Amount::from_u64(0)
-            }
-            .tag(),
-            2
-        );
-        assert_eq!(Action::FreezeResource { r: 0 }.tag(), 3);
-        assert_eq!(
             Action::ReplaceKey {
                 actor: 0,
                 new_key: PublicKey::from_bytes(&[])
             }
             .tag(),
             4
-        );
-        assert_eq!(
-            Action::Reward {
-                r: 0,
-                to: 0,
-                amount: Amount::from_u64(0)
-            }
-            .tag(),
-            5
-        );
-        assert_eq!(
-            Action::DistributeOthers {
-                r: 0,
-                excluded: 0,
-                amount: Amount::from_u64(0)
-            }
-            .tag(),
-            6
-        );
-        assert_eq!(
-            Action::ProportionalDilute {
-                r: 0,
-                excluded: 0,
-                total_reward: Amount::from_u64(0)
-            }
-            .tag(),
-            7
         );
         assert_eq!(
             Action::Deposit {

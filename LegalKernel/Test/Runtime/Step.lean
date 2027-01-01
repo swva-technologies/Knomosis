@@ -218,43 +218,6 @@ def signedLimits : TestCase := {
     assertThat (runtimeStep cfg es0 lastSlot relayed).isOk "relayed"
 }
 
-/-- AD.5: a fault-proof-only deployment refuses a bulk action at
-    admission, and only the accepted submissions are logged. -/
-def faultProofOnlyExcludesBulk : TestCase := {
-  name := "AD.5: a fault-proof-only policy refuses bulk actions; the log holds only accepted ones"
-  body := do
-    let bulk := mkSignedAction (.distributeOthers 1 10 1) 10 es0
-    let xfer := mkSignedAction (.transfer 1 10 20 1) 10 es0
-    let fpCfg : RuntimeConfig := { cfg with policy := { policy with faultProofOnly := true } }
-    -- Negative control: without the flag the bulk action is admitted.
-    match runtimeStep cfg es0 0 bulk with
-    | .ok _ => pure ()
-    | .error e => throw <| IO.userError s!"control: bulk action rejected: {repr e}"
-    match runtimeStep fpCfg es0 0 bulk with
-    | .error .notAdmissible => pure ()
-    | .error e => throw <| IO.userError s!"expected notAdmissible, got {repr e}"
-    | .ok _ => throw <| IO.userError "BUG: a fault-proof-only policy admitted distributeOthers"
-    -- The bulk submission is skipped; the transfer (same nonce) is logged.
-    let submitted : List (Nat × LedgerAction) := [(0, bulk), (1, xfer)]
-    let logged := runtimeFoldLogged fpCfg ⟨0, es0⟩ submitted
-    assertEq 1 logged.length "one submission logged"
-    assertThat (logged.all (fun st => FaultProof.FaultProofAdjudicable st.action))
-      "every logged action is adjudicable"
-    -- Without the flag the bulk action is logged, which spends the
-    -- nonce, so the transfer behind it is stale and skipped.
-    assertEq [6] ((runtimeFoldLogged cfg ⟨0, es0⟩ submitted).map (·.action.tag))
-      "without the flag the bulk action is the logged one"
-    -- The binary's table: fault-proof-only and bridge-backed.
-    let binCfg : RuntimeConfig :=
-      { cfg with policy := Bridge.binaryTable.toPolicy }
-    match runtimeStep binCfg es0 0 bulk with
-    | .error .notAdmissible => pure ()
-    | _ => throw <| IO.userError "BUG: the binary's table admitted distributeOthers"
-    match runtimeStep binCfg es0 0 xfer with
-    | .ok _ => pure ()
-    | .error e => throw <| IO.userError s!"the default table rejected a transfer: {repr e}"
-}
-
 /-- Term-level API pins. -/
 def apiPins : TestCase := {
   name := "RX.1/RX.2: API stability"
@@ -315,7 +278,7 @@ def apiPins : TestCase := {
 
 /-- All tests in this suite. -/
 def tests : List TestCase :=
-  [ loopFoldReplayAgree, exportsMatchRuntime, rejectionsAreSkipped, rejectionKinds, signedLimits, faultProofOnlyExcludesBulk,
+  [ loopFoldReplayAgree, exportsMatchRuntime, rejectionsAreSkipped, rejectionKinds, signedLimits,
     apiPins ]
 
 end StepTests

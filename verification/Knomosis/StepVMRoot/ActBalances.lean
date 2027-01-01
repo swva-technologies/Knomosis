@@ -34,8 +34,7 @@ def movedBalances (a : Action) (signer : ActorId) (x y z : Nat) : Nat × Nat × 
   let one (t : Nat × Nat) := (t.1, t.2, y, z)
   match a with
   | .transfer _ snd rcv v => two (moved (snd.toNat = rcv.toNat) x y v)
-  | .mint _ _ v | .reward _ _ v => one (credited x v)
-  | .burn _ _ v | .withdraw _ _ v _ _ => one (debited x v)
+  | .withdraw _ _ v _ _ => one (debited x v)
   | .deposit _ _ v _ => one (deposited x v)
   | .depositWithFee acc user pool _ seed => shared acc.toNat x y z user pool seed
   | .topUpActionBudget _ units | .sellBudget units => two (moved (1 = signer.toNat) x y (1000000000 * units))
@@ -61,11 +60,11 @@ def newBalances (a : Action) (signer : ActorId) (b : Nat → Nat) : Nat × (Nat 
 theorem movedBalances_applies (a : Action) (signer : ActorId) (x y z : Nat) :
     (movedBalances a signer x y z).1 < 2 := by
   have h1 {p : Prop} [Decidable p] {x y v : Nat} : (moved p x y v).1 < 2 := by unfold moved; split <;> [split <;> [skip; split]; skip] <;> exact of_decide_eq_true rfl
-  have h2 {x v : Nat} : (credited x v).1 < 2 ∧ (debited x v).1 < 2 ∧ (deposited x v).1 < 2 := by
-    unfold credited debited deposited; refine ⟨?_, ?_, ?_⟩ <;> split <;> exact of_decide_eq_true rfl
+  have h2 {x v : Nat} : (debited x v).1 < 2 ∧ (deposited x v).1 < 2 := by
+    unfold debited deposited; refine ⟨?_, ?_⟩ <;> split <;> exact of_decide_eq_true rfl
   have h3 {a x y z u p s : Nat} : (shared a x y z u p s).1 < 2 := by unfold shared; extract_lets; split <;> exact of_decide_eq_true rfl
   unfold movedBalances
-  split <;> first | exact h1 | exact h2.1 | exact h2.2.1 | exact h2.2.2 | exact h3 | exact Nat.lt_succ_self 1
+  split <;> first | exact h1 | exact h2.1 | exact h2.2 | exact h3 | exact Nat.lt_succ_self 1
 
 /-- Whether it applies is a yes or a no. -/
 theorem newBalances_applies (a : Action) (signer : ActorId) (b : Nat → Nat) : (newBalances a signer b).1 < 2 := by
@@ -81,7 +80,7 @@ theorem balances_three {k len signer : Nat} {cells : List Raw} {F : (Nat → Nat
     (hk : ¬ IsDeal k) (h1 : ∀ b, (F b).1 < 2)
     (h : ∀ b, (∀ i < 4, b i < 2 ^ 256) → (F b).2 3 = b 3 ∧
       ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-        Enter prog ctx 206 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
+        Enter prog ctx 196 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
             (b 2).toU256 :: ret :: s, m⟩ Q ↔
           Q (.returned ⟨((F b).2 2).toU256 :: ((F b).2 1).toU256 :: ((F b).2 0).toU256 :: (F b).1.toU256 :: s, m⟩)) :
     BalancesAs ctx k d len signer cells F := ⟨h1, fun h => absurd h hk, fun _ => h⟩
@@ -91,7 +90,7 @@ theorem balances_two {k signer : Nat} {xs : List UInt8} {cells : List Raw} {F : 
     (hk : k < 256 ∧ k ≠ 19 ∧ ¬ IsDeal k) (h1 : ∀ b, (F b).1 < 2)
     (h : ∀ b, b 0 < 2 ^ 256 → b 1 < 2 ^ 256 → (F b).2 2 = b 2 ∧ (F b).2 3 = b 3 ∧
       ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-        Enter prog ctx 275 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 :: ret :: s, m⟩ Q ↔
+        Enter prog ctx 260 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 :: ret :: s, m⟩ Q ↔
           Q (.returned ⟨((F b).2 1).toU256 :: ((F b).2 0).toU256 :: (F b).1.toU256 :: s, m⟩)) :
     BalancesAs ctx k d xs.length signer cells F := balances_three hk.2.2 h1 fun b hb => by
   obtain ⟨e, e', he⟩ := h b (hb 0 (by omega)) (hb 1 (by omega))
@@ -126,29 +125,18 @@ theorem payees_in {m : Memory} {g C f : Nat} {c : Raw} {cells cs' : List Raw} {r
 
 /-- **The contract makes these balances.** -/
 theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more : List Raw} (h : BytesIn ctx d (fieldsOf a))
-    (ha : FaultProofAdjudicable a = true) (hw : InWords a) (hh : Holdable a) (hcd : ctx.calldata.length < 2 ^ 32) :
+    (hw : InWords a) (hh : Holdable a) (hcd : ctx.calldata.length < 2 ^ 32) :
     BalancesAs ctx (kindOf a) d (fieldsOf a).length signer.toNat (c :: ((tailCells a signer id).map rawOf ++ more))
       (newBalances a signer) := by
   have hs := signer.toNat_lt
   have h1 := newBalances_applies a signer
   cases a with
-  | distributeOthers => exact nomatch ha
-  | proportionalDilute => exact nomatch ha
   | transfer r x y v =>
     refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
     exact planned_transfer h (by has) (by has) (by has) hx hy hw.2.2.2 x.toNat_lt y.toNat_lt
-  | mint r x v =>
-    refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
-    exact planned_credit (.inl rfl) h (by has) hx hw.2.2
-  | reward r x v =>
-    refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
-    exact planned_credit (.inr rfl) h (by has) hx hw.2.2
-  | burn r x v =>
-    refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
-    exact planned_debit (.inl rfl) h (by has) hx hw.2.2
   | withdraw r x v =>
     refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
-    exact planned_debit (.inr rfl) h (by has) hx hw.2.2.1
+    exact planned_debit h (by has) hx hw.2.2.1
   | deposit r x v =>
     refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
     exact planned_deposit h (by has) hx hw.2.2.1
@@ -162,7 +150,7 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
     exact balances_three (of_decide_eq_true rfl) h1 fun b hb => ⟨rfl,
       planned_fee h (by has) x.toNat_lt (by has) hw.1 (by has) hw.2.1 (by has) hw.2.2.2
         (hb 0 (by omega)) (hb 1 (by omega)) (hb 2 (by omega))⟩
-  | freezeResource | replaceKey | declareLocalPolicy | revokeLocalPolicy =>
+  | replaceKey | declareLocalPolicy | revokeLocalPolicy =>
     exact balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl,
       planned_none (of_decide_eq_true rfl) (of_decide_eq_true rfl)⟩
   | swap a =>
@@ -216,7 +204,7 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
         rfl
       · simp only [newBalances, e] at hQ; exact hQ
     have none (e : a.payment? signer = none) (hk : a.tag = 35 ∨ a.tag = 36 ∨ a.tag = 38) :
-        Enter prog ctx 205 ⟨a.tag.toU256 :: d :: (fieldsOf (.deal a)).length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
+        Enter prog ctx 195 ⟨a.tag.toU256 :: d :: (fieldsOf (.deal a)).length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
       refine (payOut_none hk).2 ?_
       simp only [newBalances, e] at hQ
       exact hQ m f hf (by omega) (by omega) hb fun _ _ _ _ _ => .refl

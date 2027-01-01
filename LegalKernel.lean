@@ -10,104 +10,20 @@
 /-
 LegalKernel — umbrella module.
 
-Re-exports the trusted core (`Kernel.lean`), the §8.3 RBMap proof
-library (`RBMapLemmas.lean`, also TCB), the Phase-2 economic
-invariants framework (`Conservation.lean`, non-TCB), the deployed
-law set, and the Phase-3 authority layer (`Authority/*`).
+Re-exports the library.  From the bottom up:
 
-Phase status:
+  * `Kernel`, `RBMapLemmas`: the trusted core (Genesis Plan §4, §8.3).
+  * `Conservation`, `Laws.*`: supply, and the laws that move balances
+    (§5.3).
+  * `Authority.*`: who may sign what, and the one guarded step (§8).
+  * `Encoding.*`: the bytes of actions, state and blobs, with their
+    round-trip and injectivity proofs.
+  * `Events.*`, `Runtime.*`: what a step announces, the log, and the
+    theorems over whole runs.
+  * `Bridge.*`, `FaultProof.*`: the models of the L1 contracts, and the
+    proof that a false state root can always be shown to be false.
 
-  * Phase 0: shipped exactly one law (the canonical `transfer` of §4.11).
-  * Phase 1: added the §4.3 balance lemmas, the §4.9 multi-step /
-    law-set reachability extensions, and the §8.3 fold lemmas.
-  * Phase 2: added the `TotalSupply` quantity functional, the
-    `IsConservative` typeclass, `transfer_conserves` (with the
-    `IsConservative` instance), the `mint` / `burn` non-conservative
-    laws (with explicit non-conservation witnesses), the
-    `ConservativeLawSet` structure, the `total_supply_global`
-    theorem, and the `freezeResource` / `FrozenForResource`
-    immutability machinery.
-  * Phase 3: added the `Action` data layer with its one signer-aware
-    transition function `Action.toTransition` (the signer-free
-    `compileTransition` / `CompiledAction` pair was deleted by KR.2);
-    the `PublicKey` / `Signature` /
-    opaque `Verify` cryptographic interface; `Identity`,
-    `KeyRegistry`, and `AuthorityPolicy` with `empty` / `union` /
-    `intersect` / `singleton` operations; the `NonceState` and
-    `ExtendedState` extending kernel state with per-actor nonce
-    ledger and key registry; the §8.5 `expectsNonce_strict_mono`
-    lemma; the §8.2 five-condition `Admissible` predicate; the
-    single guarded `apply_admissible` entry point; and the
-    `replaceKey` authority-layer effect (WU 3.10).  Replay protection
-    is proved over runtime traces in `Runtime.ReplayProtection`.
-  * Phase 4 prelude (positive incentives): added the
-    `IsMonotonic` typeclass + `monotonic_of_conservative` auto-upgrade
-    and the `MonotonicLawSet` structure (the type-level firewall for
-    "no value destruction" deployments); the
-    `total_supply_globally_nondecreasing[_via_law_set]` headline
-    theorems; three new positive-incentive laws (`reward`,
-    `distributeOthers`, `proportionalDilute`) with full classification
-    (per-law `IsMonotonic` instances, `_not_conservative` negative
-    witnesses, locality + cross-resource lemmas, and for
-    `proportionalDilute` the dust bound
-    `_distributed_le_totalReward`); per-existing-law `IsMonotonic`
-    instances for `transfer` / `mint` and the missing
-    `freezeResource_isConservative` instance; the `burn_not_monotonic`
-    negative witness; and three new `Action` constructors (`reward`,
-    `distributeOthers`, `proportionalDilute`) with their compile
-    branches.
-  * Phase 4 (DSL and Serialization): added the `Encodable` typeclass +
-    CBE byte codec; per-type round-trip and injectivity proofs for
-    primitives and headline types (`Action`, `SignedAction`, `State`,
-    `ExtendedState`); the EIP-712 signing input (§8.8.5); the `law`
-    macro (`pre := ... ; impl := ...`).
-  * Phase 5: added the deterministic `Runtime.Hash` (FNV-1a-64
-    fallback for production BLAKE3); the Phase-5 `LogEntry` + framed
-    log-file format with crash-consistent truncation
-    (`Runtime.LogFile`); the standalone `replay` tool
-    (`Runtime.Replay`); state snapshots + incremental shipping
-    (`Runtime.Snapshot`); the `RuntimeState` + `processSignedAction`
-    main loop (`Runtime.Loop`); the `Event` inductive (§8.9.2) and
-    deterministic `extractEvents` (`Events.{Types, Extract}`); the
-    `knomosis` runtime CLI (with `process` / `replay` / `bootstrap` /
-    `snapshot` subcommands) and the focused `knomosis-replay` audit
-    binary.
-  * Ethereum Workstream A (cryptographic adaptors): three new
-    Lean-side modules (`Bridge/{VerifyAdaptor, HashAdaptor,
-    Eip712}`) capturing the contract for the production Rust
-    crypto bindings (ECDSA secp256k1 verify, keccak256 hash,
-    EIP-712 typed-data wrap).  All three are non-TCB; the
-    binding's correctness is a deployment-level trust assumption.
-  * Ethereum Workstream B (identity and authority):
-    two Lean-side modules (`Bridge/{AddressBook, BridgeActor}`) wiring Ethereum's address-based identity model into
-    Knomosis's `KeyRegistry`.  Adds the `EthAddress = Fin (2^160)`
-    type with BE-byte conversion; the `AddressBook` structure with
-    forward / reverse maps and `Consistent` invariant; the
-    `bridgeActor : ActorId := 0` reservation.  All Workstream-B
-    modules are non-TCB.
-  * Ethereum Workstream C (current; bridge laws): three new
-    Lean-side modules (`Bridge/{State, Admissible, Accounting}`)
-    plus two new laws (`Laws/{Deposit, Withdraw}`).  Embeds a
-    `bridge : BridgeState` field into `ExtendedState` with a
-    `BridgeState.empty` default, tracking consumed L1 deposit
-    receipts (with per-deposit `(resource, amount)` metadata)
-    and pending L2 withdrawals.  Adds `Action.deposit` (frozen
-    index 13) and `Action.withdraw` (frozen index 14)
-    constructors with full CBE encoding round-trip.  Adds two
-    new `Event` constructors: `withdrawalRequested` (frozen
-    index 9) and `depositCredited` (frozen index 10).  Defines
-    a strengthened `BridgeAdmissibleWith` predicate, under which
-    a deposit comes from L1's record and is credited once, and a
-    corresponding `apply_bridge_admissible_with` entry point
-    via the `applyActionToBridgeState` helper, with
-    pass-through preservation theorems
-    (`apply_admissible_with_preserves_bridge`) and the
-    `BridgeAdmissibleWith.toAdmissibleWith` projection.
-    Defines `totalDeposited` / `totalWithdrawn` quantity
-    functionals plus per-action accounting deltas covering
-    every kernel `Action` constructor (transfer, freeze,
-    replaceKey, mint / burn / reward / etc.,
-    deposit, withdraw).  All Workstream-C modules are non-TCB.
+Each module's own docstring says what it holds.
 
 Importing `LegalKernel` is the recommended entry point for downstream
 modules and tests; do *not* import `LegalKernel.Kernel` or
@@ -124,12 +40,7 @@ import LegalKernel.Kernel
 import LegalKernel.RBMapLemmas
 import LegalKernel.Conservation
 import LegalKernel.Laws.Transfer
-import LegalKernel.Laws.Mint
-import LegalKernel.Laws.Burn
-import LegalKernel.Laws.Freeze
-import LegalKernel.Laws.Reward
-import LegalKernel.Laws.DistributeOthers
-import LegalKernel.Laws.ProportionalDilute
+import LegalKernel.Laws.NoOp
 import LegalKernel.Laws.Deposit
 import LegalKernel.Laws.Withdraw
 import LegalKernel.Laws.DepositWithFee
@@ -148,7 +59,6 @@ import LegalKernel.Authority.SwapGate
 import LegalKernel.Authority.DealGate
 import LegalKernel.Authority.PolicyTable
 import LegalKernel.Encoding.LocalPolicy
-import LegalKernel.LocalPolicy.LawClassification
 import LegalKernel.Encoding.CBOR
 import LegalKernel.Encoding.Encodable
 import LegalKernel.Encoding.Action
@@ -254,9 +164,7 @@ import LegalKernel.FaultProof.SlotVerifier
 import LegalKernel.FaultProof.ClaimChainRefuter
 import LegalKernel.FaultProof.ClaimWatch
 import LegalKernel.FaultProof.Refutation
-import LegalKernel.FaultProof.PolicyTableAdjudicable
 import LegalKernel.FaultProof.Coherence
-import LegalKernel.FaultProof.AbsentCellCreation
 import LegalKernel.FaultProof.StepVMCoherence
 import LegalKernel.FaultProof.KeyDerivation
 import LegalKernel.FaultProof.StateCells
@@ -293,6 +201,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.72"
+def kernelVersion : String := "0.14.73"
 
 end LegalKernel

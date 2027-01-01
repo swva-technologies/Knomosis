@@ -52,8 +52,8 @@ variable {ctx : Env} {Q : Res → Prop} {m m' M : Memory} {s : List U256} {ret d
 
 /-- **The place of one of four.** -/
 theorem place4_enter {a i : Nat} (hi : i < 4) :
-    Enter prog ctx 209 ⟨a.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(a + 32 * i).toU256 :: s, m⟩) := by
-  steps_mem [code 209, yes_lt, yes_not, yes_eq_zero, hi, not_true_eq_false, not_not, word_shl]
+    Enter prog ctx 199 ⟨a.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(a + 32 * i).toU256 :: s, m⟩) := by
+  steps_mem [code 199, yes_lt, yes_not, yes_eq_zero, hi, not_true_eq_false, not_not, word_shl]
   rw [show 2 ^ 5 * i + a = a + 32 * i by omega]
 
 /-- **The cells of the payer and the receivers**, from the second place of the step's writes on. -/
@@ -95,25 +95,25 @@ theorem store_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ 
     ∀ (k i : Nat) (M : Memory), i + k = n + 1 → Free M (f + 384) → Four M (f + 128) p → Four M (f + 256) l →
       Four M g (fun j => if j < i then l (firstPlace acc j) else b j) →
       (∀ a k, 96 ≤ a → a + k ≤ f → a + k ≤ g ∨ g + 128 ≤ a → Same m M a k) →
-      Enter prog ctx 220 ⟨i.toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 :: n.toU256 :: ret :: s, M⟩ Q := by
+      Enter prog ctx 210 ⟨i.toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 :: n.toU256 :: ret :: s, M⟩ Q := by
   intro k
   induction k with
   | zero =>
     intro i M hi h1 h2 h3 h4 h5
     obtain rfl : i = n + 1 := by omega
-    rw [code 220]
+    rw [code 210]
     steps_mem [yes_gt, yes_not, yes_eq_zero, show ¬ ¬ n < n + 1 by omega]
     exact hQ M _ h1 (by omega) (by omega) (fun j hj => by
       rw [h4 j hj]; simp only [Nat.lt_succ_iff]) h5
   | succ k ih =>
     intro i M hi h1 h2 h3 h4 h5
     have hfi := firstPlace_le acc i
-    have at_loop {q : St} : Ends prog ctx t_33c4_c220 q Q ↔ Enter prog ctx 220 q Q :=
-      (Enter.of (show prog[220]? = some t_33c4_c220 from rfl)).symm
+    have at_loop {q : St} : Ends prog ctx t_3238_c210 q Q ↔ Enter prog ctx 210 q Q :=
+      (Enter.of (show prog[210]? = some t_3238_c210 from rfl)).symm
     have e1 := h2 i (by omega)
     rw [hp i (by omega)] at e1
     have e2 := h3 (firstPlace acc i) (by omega)
-    rw [code 220]
+    rw [code 210]
     steps_mem [yes_gt, yes_not, yes_eq_zero, show ¬ n < i by omega, not_not, not_false_eq_true, place4_enter, e1, e2,
       next_enter, ↓at_loop]
     refine ih (i + 1) _ (by omega) ⟨?_, by omega, by omega, ?_⟩ (fun j hj => ?_) (fun j hj => ?_) (fun j hj => ?_)
@@ -138,12 +138,12 @@ theorem firstPlace_eq {i a : Nat} (h1 : acc a = acc i) (h2 : ∀ j < a, acc j �
 theorem pass_place {i a : Nat} (hf : f + 384 < 2 ^ 64) (hi : i < 4) (ha : a < i)
     (h : Paying m M f (fun j => if j < i then firstPlace acc j else if j = i then a else 0) l)
     (hQ : ∀ M, Paying m M f (fun j => if j < i then firstPlace acc j else if j = i then a + 1 else 0) l →
-      Enter prog ctx 221 ⟨g.toU256 :: n.toU256 :: C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 ::
+      Enter prog ctx 211 ⟨g.toU256 :: n.toU256 :: C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 ::
         (f + 128).toU256 :: s, M⟩ Q) :
-    Enter prog ctx 209 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 13405 :: Nat.toU256 13411 :: g.toU256 :: n.toU256 ::
-      C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 :: (f + 128).toU256 :: s, M⟩ (Then prog ctx t_345d_c221 Q) := by
-  have at_find {q : St} : Ends prog ctx t_340c_c221 q Q ↔ Enter prog ctx 221 q Q :=
-    (Enter.of (show prog[221]? = some t_340c_c221 from rfl)).symm
+    Enter prog ctx 199 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 13009 :: Nat.toU256 13015 :: g.toU256 :: n.toU256 ::
+      C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 :: (f + 128).toU256 :: s, M⟩ (Then prog ctx t_32d1_c211 Q) := by
+  have at_find {q : St} : Ends prog ctx t_3280_c211 q Q ↔ Enter prog ctx 211 q Q :=
+    (Enter.of (show prog[211]? = some t_3280_c211 from rfl)).symm
   have e1 : M.wordAt (f + 128 + 32 * i) = a.toU256 := by
     rw [h.places i hi]; simp only [Nat.lt_irrefl, ↓reduceIte]
   steps_mem [place4_enter, e1, next_enter, ↓at_find]
@@ -164,11 +164,11 @@ theorem credit_place {i a : Nat} (hl : 128 ≤ f) (hf : f + 384 < 2 ^ 64) (hi : 
       Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (hQ : l (firstPlace acc i) + cr i < 2 ^ 256 → ∀ M, Paying m M f (fun j => if j ≤ i then firstPlace acc j else 0)
         (Function.update l (firstPlace acc i) (l (firstPlace acc i) + cr i)) →
-      Enter prog ctx 222 ⟨C.toU256 :: f.toU256 :: (i + 1).toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 ::
+      Enter prog ctx 212 ⟨C.toU256 :: f.toU256 :: (i + 1).toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 ::
         n.toU256 :: ret :: s, M⟩ Q) (he : acc i = acc a) (hj : ∀ j < a, acc j ≠ acc i)
     (h : Paying m M f (fun j => if j < i then firstPlace acc j else if j = i then a else 0) l) :
-    Enter prog ctx 209 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 13446 :: Nat.toU256 13453 :: i.toU256 :: f.toU256 ::
-      C.toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 :: n.toU256 :: ret :: s, M⟩ (Then prog ctx t_3486_c221 Q) := by
+    Enter prog ctx 199 ⟨(f + 128).toU256 :: i.toU256 :: Nat.toU256 13050 :: Nat.toU256 13057 :: i.toU256 :: f.toU256 ::
+      C.toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 :: n.toU256 :: ret :: s, M⟩ (Then prog ctx t_32fa_c211 Q) := by
   obtain rfl := firstPlace_eq he.symm hj
   have hp : (fun j => if j < i then firstPlace acc j else if j = i then firstPlace acc i else 0) =
       fun j => if j ≤ i then firstPlace acc j else 0 := by
@@ -207,8 +207,8 @@ theorem credit_place {i a : Nat} (hl : 128 ≤ f) (hf : f + 384 < 2 ^ 64) (hi : 
 set_option hygiene false in
 /-- A turn of the search: the two accounts are read, and compared. -/
 local macro "search_turn" : tactic => `(tactic| (
-  have at_find {q : St} : Ends prog ctx t_340c_c221 q Q ↔ Enter prog ctx 221 q Q :=
-    (Enter.of (show prog[221]? = some t_340c_c221 from rfl)).symm
+  have at_find {q : St} : Ends prog ctx t_3280_c211 q Q ↔ Enter prog ctx 211 q Q :=
+    (Enter.of (show prog[211]? = some t_3280_c211 from rfl)).symm
   obtain ⟨q1, a1, a2, a3, a4⟩ := hC.cell a (by omega)
   obtain ⟨q2, b1, b2, b3, b4⟩ := hC.cell i hi
   have w {j : Nat} (h2 : 96 ≤ j) (h3 : j + 32 ≤ f + 128) : M.wordAt j = m.wordAt j :=
@@ -220,7 +220,7 @@ local macro "search_turn" : tactic => `(tactic| (
   have wN : M.wordAt C = N.toU256 := (w (by omega) (by omega)).trans hN
   have s1 := hC.small a (by omega)
   have s2 := hC.small i hi
-  rw [code 221]
+  rw [code 211]
   steps_mem [place4_enter, e1, yes_gt, yes_not, yes_eq_zero, show ¬ a + 1 < a by omega, not_false_eq_true]
   rw [it (by rw [wordAt_extend, wN]) (by omega)]
   steps_mem [w, show C + 32 + 32 * (a + 1) = C + 64 + 32 * a by omega, a1, yes_gt, yes_eq_zero,
@@ -236,11 +236,11 @@ theorem credit_loop {i : Nat} (hf : f + 384 < 2 ^ 64) (hC : Payees m f C n acc) 
       Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (hQ : l (firstPlace acc i) + cr i < 2 ^ 256 → ∀ M, Paying m M f (fun j => if j ≤ i then firstPlace acc j else 0)
         (Function.update l (firstPlace acc i) (l (firstPlace acc i) + cr i)) →
-      Enter prog ctx 222 ⟨C.toU256 :: f.toU256 :: (i + 1).toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 ::
+      Enter prog ctx 212 ⟨C.toU256 :: f.toU256 :: (i + 1).toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 ::
         n.toU256 :: ret :: s, M⟩ Q) :
     ∀ (k a : Nat) (M : Memory), a + k = i → (∀ j < a, acc j ≠ acc i) →
       Paying m M f (fun j => if j < i then firstPlace acc j else if j = i then a else 0) l →
-      Enter prog ctx 221 ⟨g.toU256 :: n.toU256 :: C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 ::
+      Enter prog ctx 211 ⟨g.toU256 :: n.toU256 :: C.toU256 :: f.toU256 :: ret :: (f + 256).toU256 :: i.toU256 ::
         (f + 128).toU256 :: s, M⟩ Q := by
   obtain ⟨N, hN, hNn, hNf⟩ := hC.len
   have hC0 := hC.low
@@ -286,18 +286,18 @@ theorem receivers_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 
       (∀ l', creditsTo acc cr k i l = some l' →
         Paid m f g (fun i => if i ≤ n then l' (firstPlace acc i) else b i) Q 1 s) →
       (creditsTo acc cr k i l = none → Paid m f g b Q 0 s) →
-      Enter prog ctx 222 ⟨C.toU256 :: f.toU256 :: i.toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 ::
+      Enter prog ctx 212 ⟨C.toU256 :: f.toU256 :: i.toU256 :: (f + 128).toU256 :: (f + 256).toU256 :: g.toU256 ::
         n.toU256 :: ret :: s, M⟩ Q := by
-  have at_store {q : St} : Ends prog ctx t_33c4_c222 q Q ↔ Enter prog ctx 220 q Q :=
-    (Enter.of (show prog[220]? = some t_33c4_c222 from rfl)).symm
-  have at_find {q : St} : Ends prog ctx t_340c_c222 q Q ↔ Enter prog ctx 221 q Q :=
-    (Enter.of (show prog[221]? = some t_340c_c222 from rfl)).symm
+  have at_store {q : St} : Ends prog ctx t_3238_c212 q Q ↔ Enter prog ctx 210 q Q :=
+    (Enter.of (show prog[210]? = some t_3238_c212 from rfl)).symm
+  have at_find {q : St} : Ends prog ctx t_3280_c212 q Q ↔ Enter prog ctx 211 q Q :=
+    (Enter.of (show prog[211]? = some t_3280_c212 from rfl)).symm
   intro k
   induction k with
   | zero =>
     intro i l M hi h1 bl h hQ _
     obtain rfl : i = n + 1 := by omega
-    rw [code 222]
+    rw [code 212]
     steps_mem [yes_gt, yes_not, yes_eq_zero, show ¬ ¬ n < n + 1 by omega, ↓at_store]
     refine store_loop hf h288 hg hn (p := fun j => if j < n + 1 then firstPlace acc j else 0) (l := l)
       (fun i hi => by simp only [show i < n + 1 by omega, ↓reduceIte]) (hQ l rfl) (n + 1) 0 M (by omega) h.free h.places h.left
@@ -306,7 +306,7 @@ theorem receivers_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 
     exact (h.same.wordAt (by omega) (by omega)).trans (hb j hj)
   | succ k ih =>
     intro i l M hi h1 bl h hQ h0
-    rw [code 222]
+    rw [code 212]
     steps_mem [yes_gt, yes_not, yes_eq_zero, show ¬ n < i by omega, not_not, ↓at_find]
     have hp1 : (fun j => if j ≤ i then firstPlace acc j else 0) = fun j => if j < i + 1 then firstPlace acc j else 0 := by
       funext j; simp only [Nat.lt_succ_iff]
@@ -326,16 +326,16 @@ theorem debits_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤
     (hl : ctx.calldata.length < 2 ^ 256) (hQ : ∀ v, paidOut n acc cr b = v → Paid m f g v.2 Q v.1 s) :
     ∀ (k i rest : Nat) (M : Memory), i + k = n + 1 → 1 ≤ i → rest < 2 ^ 256 → Grown m M (f + 128) (f + 128) →
       debitsOf cr k i rest = debitsOf cr n 1 (b 0) →
-      Enter prog ctx 224 ⟨i.toU256 :: f.toU256 :: C.toU256 :: rest.toU256 :: Nat.toU256 128 :: g.toU256 :: n.toU256 ::
+      Enter prog ctx 214 ⟨i.toU256 :: f.toU256 :: C.toU256 :: rest.toU256 :: Nat.toU256 128 :: g.toU256 :: n.toU256 ::
         ret :: s, M⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_33b7_c224 q Q ↔ Enter prog ctx 222 q Q :=
-    (Enter.of (show prog[222]? = some t_33b7_c224 from rfl)).symm
+  have at_loop {q : St} : Ends prog ctx t_322b_c214 q Q ↔ Enter prog ctx 212 q Q :=
+    (Enter.of (show prog[212]? = some t_322b_c214 from rfl)).symm
   intro k
   induction k with
   | zero =>
     intro i rest M hi h1 br h he
     obtain rfl : i = n + 1 := by omega
-    rw [code 224]
+    rw [code 214]
     have ptr : M.wordAt 64 = (f + 128).toU256 := h.free.ptr
     have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
       room_enter (ctx := ctx) (m := M) (n := 128) (ret := r) (s := s') (Q := Q') (p := f + 128) (by omega)
@@ -370,7 +370,7 @@ theorem debits_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤
     intro i rest M hi h1 br h he
     have e : M.wordAt (f + 32 * i) = (cr i).toU256 := (h.same.wordAt (by omega) (by omega)).trans (hc _ (by omega))
     have c := bc i (by omega)
-    rw [code 224]
+    rw [code 214]
     steps_mem [yes_gt, yes_not, yes_eq_zero, show ¬ n < i by omega, not_not, place4_enter, e]
     rw [debitsOf] at he
     by_cases hs : rest < cr i
@@ -390,11 +390,11 @@ theorem pay_enter (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f
     (hn : n < 4) (hc : Four m f cr) (bc : ∀ i < 4, cr i < 2 ^ 256) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256)
     (hl : ctx.calldata.length < 2 ^ 256) (hF : Free m (f + 128))
     (hQ : Paid m f g (paidOut n acc cr b).2 Q (paidOut n acc cr b).1 s) :
-    Enter prog ctx 77 ⟨C.toU256 :: f.toU256 :: Nat.toU256 128 :: g.toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_335d_c77 q Q ↔ Enter prog ctx 224 q Q :=
-    (Enter.of (show prog[224]? = some t_335d_c77 from rfl)).symm
+    Enter prog ctx 73 ⟨C.toU256 :: f.toU256 :: Nat.toU256 128 :: g.toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_31d1_c73 q Q ↔ Enter prog ctx 214 q Q :=
+    (Enter.of (show prog[214]? = some t_31d1_c73 from rfl)).symm
   have g0 : m.wordAt g = (b 0).toU256 := hb 0 (by omega)
-  rw [code 77]
+  rw [code 73]
   steps_mem [g0, ↓at_loop]
   exact debits_loop hf h288 hg hC hn hc bc hb bb hl (fun v e => by subst e; exact hQ) n 1 (b 0) _ (by omega)
     (Nat.le_refl _) (bb 0 (by omega)) ⟨hF.extend.free, Nat.le_refl _, Same.extend⟩ rfl
@@ -407,7 +407,7 @@ theorem pay_from {cs : List Nat} (h1 : Grown m M f (f + 128)) (hf : f + 384 < 2 
     (hC : Payees m f C cs.length acc) (hn : cs.length < 4) (hc : Four M f (credits cs))
     (bc : ∀ c ∈ cs, c < 2 ^ 256) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut cs.length acc (credits cs) b).2 Q (paidOut cs.length acc (credits cs) b).1 s) :
-    Enter prog ctx 77 ⟨C.toU256 :: f.toU256 :: Nat.toU256 128 :: g.toU256 :: cs.length.toU256 :: ret :: s, M⟩ Q := by
+    Enter prog ctx 73 ⟨C.toU256 :: f.toU256 :: Nat.toU256 128 :: g.toU256 :: cs.length.toU256 :: ret :: s, M⟩ Q := by
   obtain ⟨N, a1, a2, a3⟩ := hC.len
   have a4 := hC.low
   have hC' : Payees M f C cs.length acc := by
@@ -428,9 +428,9 @@ theorem pay_from {cs : List Nat} (h1 : Grown m M f (f + 128)) (hf : f + 384 < 2 
 
 /-- **`openPool`, `setPlace` and `accept`** pay nobody. -/
 theorem payOut_none {k : Nat} (hk : k = 35 ∨ k = 36 ∨ k = 38) :
-    Enter prog ctx 205 ⟨k.toU256 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 195 ⟨k.toU256 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 1 :: s, m⟩) := by
-  rcases hk with rfl | rfl | rfl <;> steps_lit [code 205, code 75, code 76]
+  rcases hk with rfl | rfl | rfl <;> steps_lit [code 195, code 71, code 72]
 
 /-- Room for the four credits. -/
 theorem credits_new (hF : Free m f) (hf : f + 384 < 2 ^ 64) :
@@ -475,7 +475,7 @@ theorem payOut_one {k o : Nat} (hk : (k = 39 ∧ o = 101) ∨ (k = 40 ∧ o = 90
     (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f)
     (hC : Payees m f C 1 acc) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut 1 acc (credits [amt]) b).2 Q (paidOut 1 acc (credits [amt]) b).1 s) :
-    Enter prog ctx 205 ⟨k.toU256 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 195 ⟨k.toU256 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
   have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 128) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   obtain ⟨g1, c1⟩ := credits_new (ctx := ctx) hF hf
@@ -484,7 +484,7 @@ theorem payOut_one {k o : Nat} (hk : (k = 39 ∧ o = 101) ∨ (k = 40 ∧ o = 90
   have fin := pay_from (cs := [amt]) (ret := ret) g2 hf h288 hg hC (by simp only [List.length_cons, List.length_nil]; omega) c2 (by simpa using ha) hb bb hl hQ
   rcases hk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   all_goals
-    steps_mem [code 205, code 75, code 76, code 219, hF.ptr, hr, readAmount_enter h hx ha]
+    steps_mem [code 195, code 71, code 72, code 209, hF.ptr, hr, readAmount_enter h hx ha]
     exact fin
 
 /-- **A deal's opening**: the payer pays the court. -/
@@ -496,7 +496,7 @@ theorem payOut_open {res amount minPay : Nat} (h : BytesIn ctx d xs)
     (hC : Payees m f C 1 acc) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut 1 acc (credits [amount + 3 * max minPay (amount / 30)]) b).2 Q
       (paidOut 1 acc (credits [amount + 3 * max minPay (amount / 30)]) b).1 s) :
-    Enter prog ctx 205 ⟨Nat.toU256 37 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 195 ⟨Nat.toU256 37 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
   have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 128) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   obtain ⟨g1, c1⟩ := credits_new (ctx := ctx) hF hf
@@ -519,9 +519,9 @@ theorem payOut_open {res amount minPay : Nat} (h : BytesIn ctx d xs)
   have ho {M : Memory} {ret' : U256} {s' : List U256} {Q' : Res → Prop} :=
     opening_enter (ctx := ctx) (m := M) (ret := ret') (s := s') (Q := Q') (h.drop (o := 9) (by omega)) (Has.drop (o := 9) h1) b1
     (Has.drop (o := 9) h2) b2 (Has.drop (o := 9) h3) b3
-  have at_pay {q : St} : Ends prog ctx t_3357_c77 q Q ↔ Enter prog ctx 77 q Q :=
-    (Enter.of (show prog[77]? = some t_3357_c77 from rfl)).symm
-  steps_mem [code 205, code 75, code 76, hF.ptr, hr, hgt, hsub, hd, ho, ↓at_pay]
+  have at_pay {q : St} : Ends prog ctx t_31cb_c73 q Q ↔ Enter prog ctx 73 q Q :=
+    (Enter.of (show prog[73]? = some t_31cb_c73 from rfl)).symm
+  steps_mem [code 195, code 71, code 72, hF.ptr, hr, hgt, hsub, hd, ho, ↓at_pay]
   exact fin
 
 end One
@@ -532,7 +532,7 @@ theorem payOut_close {x y z : Nat} (h : BytesIn ctx d xs) (h1 : Has xs 45 (encod
     (hF : Free m f) (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f)
     (hC : Payees m f C 3 acc) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut 3 acc (credits [x, y, z]) b).2 Q (paidOut 3 acc (credits [x, y, z]) b).1 s) :
-    Enter prog ctx 205 ⟨Nat.toU256 42 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 195 ⟨Nat.toU256 42 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
   have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 128) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   obtain ⟨g1, c1⟩ := credits_new (ctx := ctx) hF hf
@@ -556,7 +556,7 @@ theorem payOut_close {x y z : Nat} (h : BytesIn ctx d xs) (h1 : Has xs 45 (encod
   have p0 : Nat.toU256 45 + Nat.toU256 33 * Nat.toU256 0 = Nat.toU256 45 := by decide +kernel
   have p1 : Nat.toU256 45 + Nat.toU256 33 * Nat.toU256 1 = Nat.toU256 78 := by decide +kernel
   have p2 : Nat.toU256 45 + Nat.toU256 33 * Nat.toU256 2 = Nat.toU256 111 := by decide +kernel
-  steps_mem [code 205, code 75, code 76, code 218, hF.ptr, hr, readAmount_enter h h1 b1, readAmount_enter h h2 b2,
+  steps_mem [code 195, code 71, code 72, code 208, hF.ptr, hr, readAmount_enter h h1 b1, readAmount_enter h h2 b2,
     readAmount_enter h h3 b3, place4_enter, z0, z1, z2, p0, p1, p2, lit_gt]
   exact fin
 

@@ -57,10 +57,10 @@ def Is (ctx : CallContext) (a : U256) (k x y : U256) (i : Nat) : Prop :=
   kindAt ctx a i = k ∧ keyAAt ctx a i = x ∧ keyBAt ctx a i = y
 
 /-- An index into the opened cells. -/
-abbrev cellFn : Nat := 179
+abbrev cellFn : Nat := 169
 
 /-- `uint8`, read from call data. -/
-abbrev kindFn : Nat := 122
+abbrev kindFn : Nat := 115
 
 /-- **The place of opened cell `i`**, which is in the call data. -/
 theorem cell_enter_at {i n : Nat} {ret : U256} (hn : n < 2 ^ 64) (hi : i < n)
@@ -115,10 +115,10 @@ theorem low_byte {w : U256} (hw : w.toNat < 256) : w.and (Nat.toU256 255) = w :=
       Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt hw])
 
 /-- `StepWrites.findOpened`. -/
-abbrev findFn : Nat := 170
+abbrev findFn : Nat := 160
 
 /-- Its loop. -/
-abbrev findLoop : Nat := 212
+abbrev findLoop : Nat := 202
 
 /-- **The loop** goes on from cell `i`, where none before is the one wanted. -/
 theorem find_loop {n : Nat} {k x y ret : U256} (hn : n < 2 ^ 64) (hk : k.toNat < 256)
@@ -158,11 +158,11 @@ theorem find_loop {n : Nat} {k x y ret : U256} (hn : n < 2 ^ 64) (hk : k.toNat <
     by_cases c1 : kindAt ctx a i = k
     · simp only [c1, ne_eq, not_true_eq_false, ite_false]
       refine cell_enter hn (by omega) (fun h => hbad h) ?_
-      steps [code 70, U256.eqCheck_eq_zero_iff, hsucc]
+      steps [code 66, U256.eqCheck_eq_zero_iff, hsucc]
       by_cases c2 : keyAAt ctx a i = x
       · simp only [c2, ne_eq, not_true_eq_false, ite_false]
         refine cell_enter hn (by omega) (fun h => hbad h) ?_
-        steps [code 71, U256.eqCheck_eq_zero_iff, hsucc]
+        steps [code 67, U256.eqCheck_eq_zero_iff, hsucc]
         by_cases c3 : keyBAt ctx a i = y
         · simp only [c3, ne_eq, not_true_eq_false, ite_false]
           exact h1 i (by omega) ⟨c1, c2, c3⟩ hj
@@ -180,8 +180,8 @@ theorem find_enter {n : Nat} {k x y ret : U256} (hn : n < 2 ^ 64) (hk : k.toNat 
       Q (.returned ⟨i.toU256 :: s, m⟩))
     (h0 : (∀ i < n, ¬ Is ctx a k x y i) → Q (.returned ⟨(~~~ Nat.toU256 0) :: s, m⟩)) :
     Enter prog ctx findFn ⟨a :: n.toU256 :: k :: x :: y :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_300c_c170 q Q ↔ Enter prog ctx findLoop q Q :=
-    (Enter.of (show prog[findLoop]? = some t_300c_c170 from rfl)).symm
+  have at_loop {q : St} : Ends prog ctx t_2e80_c160 q Q ↔ Enter prog ctx findLoop q Q :=
+    (Enter.of (show prog[findLoop]? = some t_2e80_c160 from rfl)).symm
   steps [code findFn, ↓at_loop]
   exact find_loop hn hk hr h1 h0 n 0 (by omega) fun j hj => absurd hj (by omega)
 
@@ -201,14 +201,14 @@ theorem value_enter {i : Nat} {ret : U256} (hr : ¬ Fine ctx a i → ∀ o, Q (.
     (h : InData ctx (cellAt ctx a i) (valueHead ctx a i) 0 →
       Q (.returned ⟨lenOf ctx (cellAt ctx a i) (valueHead ctx a i) ::
         dataOf ctx (cellAt ctx a i) (valueHead ctx a i) :: s, m⟩)) :
-    Enter prog ctx 123 ⟨cellAt ctx a i :: valueHead ctx a i :: ret :: s, m⟩ Q := by
+    Enter prog ctx 116 ⟨cellAt ctx a i :: valueHead ctx a i :: ret :: s, m⟩ Q := by
   rw [bytes_enter]
   split
   · next hc => exact h hc
   · next hc => exact hr (fun hf => hc hf.value) _
 
 /-- Bytes from the call data to memory. -/
-abbrev copyFn : Nat := 189
+abbrev copyFn : Nat := 179
 
 /-- **Bytes copied to memory** at `p`, where free memory began.  They are in the call data. -/
 theorem copy_enter_in {p : Nat} {d l ret : U256} (hf : Free m p)
@@ -235,7 +235,7 @@ theorem copy_enter_in {p : Nat} {d l ret : U256} (hf : Free m p)
   have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := (n + 31) / 32 * 32 + 32) (ret := r) (s := s') (Q := Q')
       (p := p) (by omega)
-  steps [code copyFn, code 202, hmask, ite_true, hf.ptr, hsize, hroom,
+  steps [code copyFn, code 192, hmask, ite_true, hf.ptr, hsize, hroom,
     toNat_word (show p < 2 ^ 256 by omega)]
   have hsum : (d + Nat.toU256 n).gtCheck ctx.calldata.length.toU256 = 0 ↔
       d.toNat + n ≤ ctx.calldata.length := by
@@ -284,7 +284,7 @@ def First (ctx : CallContext) (a : U256) (n : Nat) (k x y : U256) (i : Nat) : Pr
   i < n ∧ Is ctx a k x y i ∧ ∀ j < i, ¬ Is ctx a k x y j
 
 /-- `openedValue`, of a cell with one key. -/
-abbrev valueFn : Nat := 207
+abbrev valueFn : Nat := 197
 
 /-- What it does with the index it found. -/
 theorem opened_rest {n i : Nat} {k x y ret : U256} (hn : n < 2 ^ 63) (hi : First ctx a n k x y i)
@@ -292,7 +292,7 @@ theorem opened_rest {n i : Nat} {k x y ret : U256} (hn : n < 2 ^ 63) (hi : First
     (h : InData ctx (cellAt ctx a i) (valueHead ctx a i) 0 →
       Q (.returned ⟨lenOf ctx (cellAt ctx a i) (valueHead ctx a i) ::
         dataOf ctx (cellAt ctx a i) (valueHead ctx a i) :: s, m⟩)) :
-    Ends prog ctx t_35ed_c207 ⟨i.toU256 :: n.toU256 :: a :: ret :: s, m⟩ Q := by
+    Ends prog ctx t_3461_c197 ⟨i.toU256 :: n.toU256 :: a :: ret :: s, m⟩ Q := by
   have hbad : ¬ Fine ctx a i → ∀ o, Q (.reverted o) := fun h => hr fun hf => h (hf i hi.1)
   have hne : ¬ Nat.toU256 i = ~~~ Nat.toU256 0 := fun h => by
     have := congrArg U256.toNat h
@@ -337,10 +337,10 @@ theorem InData.value_le {i : Nat} (hcd : ctx.calldata.length < 2 ^ 32)
   · have := (h1 h0).2; omega
 
 /-- `StepWrites.openedNextWdId`. -/
-abbrev nextIdFn : Nat := 121
+abbrev nextIdFn : Nat := 114
 
 /-- Its loop. -/
-abbrev nextIdLoop : Nat := 239
+abbrev nextIdLoop : Nat := 224
 
 /-- **Its loop** goes on from cell `i`, where none before is the withdrawal counter. -/
 theorem nextId_loop {n p : Nat} {ret : U256} (hn : n < 2 ^ 63) (hf : Free m p)
@@ -409,8 +409,8 @@ theorem nextId_enter {n p : Nat} {ret : U256} (hn : n < 2 ^ 63) (hf : Free m p)
       decodeNatCellValue ⟨(valueAt ctx a i).toArray⟩ = some v →
       Q (.returned ⟨v.toU256 :: s, m'⟩)) :
     Enter prog ctx nextIdFn ⟨a :: n.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_257d_c121 q Q ↔ Enter prog ctx nextIdLoop q Q :=
-    (Enter.of (show prog[nextIdLoop]? = some t_257d_c121 from rfl)).symm
+  have at_loop {q : St} : Ends prog ctx t_2453_c114 q Q ↔ Enter prog ctx nextIdLoop q Q :=
+    (Enter.of (show prog[nextIdLoop]? = some t_2453_c114 from rfl)).symm
   steps [code nextIdFn, ↓at_loop]
   exact nextId_loop hn hf hcd hp hr h0 hz h1 n 0 (by omega) fun j hj => absurd hj (by omega)
 

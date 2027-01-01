@@ -59,7 +59,7 @@ def ReserveGuardedPolicy (P : AuthorityPolicy) : Prop :=
     signer is bound to its own balance, and a room pays from its treasury. -/
 @[api] theorem binaryTable_reserveGuarded : ReserveGuardedPolicy binaryTable.toPolicy := by
   intro signer act hauth
-  obtain ⟨_, _, hne, hu, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
+  obtain ⟨_, _, hne, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
   cases act with
   | swap a => trivial
   | room a =>
@@ -76,7 +76,7 @@ def ReserveGuardedPolicy (P : AuthorityPolicy) : Prop :=
     cases a <;> simp_all [Action.sparesReserve, Action.debits, Deals.DealAction.payment?]
   | _ =>
     simp_all [signerBinding, Action.sparesReserve, Action.debits, Action.principal?,
-      unbackedMoverTags, Action.tag, gasPoolActor, ammReserveActor]
+      gasPoolActor, ammReserveActor]
 
 /-- A deposit takes nothing from anybody. -/
 private theorem sparesReserve_of_deposit {st : LedgerAction} (h : st.depositId?.isSome = true) :

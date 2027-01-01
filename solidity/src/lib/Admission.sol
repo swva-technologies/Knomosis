@@ -41,10 +41,7 @@ library Admission {
         bool hasPrincipal;
         /// @dev The account it debits or gives a key.
         uint64 principal;
-        /// @dev Whether a second party gives or takes, and which.
-        bool hasCounterparty;
-        uint64 counterparty;
-        /// @dev Whether an account is credited on the one resource, and
+        /// @dev Whether another account is credited on the one resource, and
         ///      which.
         bool hasRecipient;
         uint64 recipient;
@@ -78,7 +75,6 @@ library Admission {
         StepWrites.OpenedCell[] calldata opened
     ) internal view returns (bool) {
         (uint8 kind, uint64 signer) = (action.kind, action.signer);
-        if (!StepWrites.isAdjudicable(kind)) return false;
         // The inbox keeps deposits, and nothing else, under the bridge's
         // account.  L1 took the money, so nobody has to agree to the credit.
         bool isDeposit = kind == 13 || kind == 19;
@@ -116,8 +112,7 @@ library Admission {
     /* The deployment's table                                     */
     /* ---------------------------------------------------------- */
 
-    /// @dev Mirrors `Authority.PolicyTable.permits`.  The two bulk kinds,
-    ///      which a table can refuse as such, are not adjudicable.
+    /// @dev Mirrors `Authority.PolicyTable.permits`.
     function _tablePermits(
         PolicyTableDecode.Table memory table,
         uint8 kind,
@@ -145,7 +140,7 @@ library Admission {
         }
         if (grant.selfBound && !(facts.hasPrincipal && facts.principal == signer)) return false;
         if (grant.hasCounterparties
-            && !(facts.hasCounterparty && _has(grant.counterparties, facts.counterparty))) {
+            && !(facts.hasRecipient && _has(grant.counterparties, facts.recipient))) {
             return false;
         }
         if (!facts.hasAmount) return true;
@@ -284,22 +279,15 @@ library Admission {
             (facts.hasPrincipal, facts.principal) = (true, _uint64(fields, 0));
             return facts;
         }
-        if (kind > 14) return facts;
-        // The rest name a resource first.
+        if (kind != 0 && kind != 14) return facts;
+        // transfer: resource @0, sender @8, receiver @16, amount @24;
+        // withdraw: resource @0, sender @8, amount @16.
         (facts.onResource, facts.resource) = (true, _uint64(fields, 0));
-        if (kind == 3) return facts;
-        // transfer: sender @8, receiver @16, amount @24; the others: an
-        // account @8, amount @16.
-        uint64 account = _uint64(fields, 8);
+        (facts.hasPrincipal, facts.principal) = (true, _uint64(fields, 8));
         facts.hasAmount = true;
         facts.amount = StepWrites.readFieldUint(fields, kind == 0 ? 24 : 16, 32);
-        if (kind == 0 || kind == 2 || kind == 14) {
-            (facts.hasPrincipal, facts.principal) = (true, account);
-            if (kind != 0) return facts;
-            account = _uint64(fields, 16);
-            (facts.hasCounterparty, facts.counterparty) = (true, account);
-        }
-        (facts.hasRecipient, facts.recipient) = (true, account);
+        if (kind == 14) return facts;
+        (facts.hasRecipient, facts.recipient) = (true, _uint64(fields, 16));
     }
 
     /// @dev The account or resource at `offset` in packed fields.

@@ -30,9 +30,9 @@ theorem canPay_enter {v : List UInt8} {ret : U256} (hf : Free m f) (hv : Held m 
     (hr : ¬ IsCounter v → ∀ o, Q (.reverted o))
     (h : ∀ m' c, Grown m m' f f → c < 2 ^ 64 → decodeNatCellValue ⟨v.toArray⟩ = some c →
       Q (.returned ⟨yes (charge ≤ c + if recipient = signer then units else 0) :: s, m'⟩)) :
-    Enter prog ctx 208 ⟨p.toU256 :: b.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 198 ⟨p.toU256 :: b.toU256 :: ret :: s, m⟩ Q := by
   have ht := hf.top
-  steps [code 208]
+  steps [code 198]
   refine decode_enter hf hv (fun hc z => ?_) fun M c g hc hd => ?_
   · steps [hr hc z]
   have w {i : Nat} (hi : i + 32 ≤ 192) : M.wordAt (b + i) = m.wordAt (b + i) :=
@@ -254,7 +254,7 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
     (h : Planned m M f p f' r bal 1 (if A then 1 else 0) recipient units signer charge poster pay rs len n.toU256 oo)
     (ht : f' + 2 ^ 33 < 2 ^ 64) (hn : n < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32)
     (hsig : ∀ {M : Memory} {ret : U256} {s : List U256} {Q : Res → Prop},
-      Enter prog ctx 124 ⟨(a + Nat.toU256 64) :: ret :: s, M⟩ Q ↔ Q (.returned ⟨signer.toU256 :: s, M⟩))
+      Enter prog ctx 117 ⟨(a + Nat.toU256 64) :: ret :: s, M⟩ Q ↔ Q (.returned ⟨signer.toU256 :: s, M⟩))
     (b1 : recipient < 2 ^ 64) (b2 : units < 2 ^ 64) (b3 : signer < 2 ^ 64) (b4 : charge < 2 ^ 256)
     (hr : (¬ ∀ i < n, Fine ctx oo i) → ∀ z, Q (.reverted z))
     (hz : A ∧ B → (∀ c, ¬ BudgetHeld ctx oo n signer c) → ∀ z, Q (.reverted z))
@@ -262,7 +262,7 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
       Planned m M' f p f'' r bal 1
         (if (A ∧ B) ∧ charge ≤ c + (if recipient = signer then units else 0) then 1 else 0)
         recipient units signer charge poster pay rs len n.toU256 oo → Q (.returned ⟨p.toU256 :: s, M'⟩)) :
-    Enter prog ctx 65 ⟨yes B :: a :: ret :: p.toU256 :: s, M⟩ Q := by
+    Enter prog ctx 61 ⟨yes B :: a :: ret :: p.toU256 :: s, M⟩ Q := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
@@ -276,7 +276,7 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
     refine hQ _ f' 0 (by omega) (fun h => absurd h hAB) ?_
     have := g1.applied (ap := 0)
     simpa only [yes, hAB, false_and, ite_false] using this
-  have pays (hAB : A ∧ B) (j : U256) : Ends prog ctx t_2ab5_c66 ⟨a :: j :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
+  have pays (hAB : A ∧ B) (j : U256) : Ends prog ctx t_294b_c62 ⟨a :: j :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
     have hz' := hz hAB
     have e3 := g1.aside.count
     have e4 := g1.aside.cells
@@ -300,23 +300,23 @@ theorem finish_plan {a ret : U256} {n : Nat} {A B : Prop} [Decidable A] [Decidab
     · steps [hz' (fun c ⟨j, hj, hv⟩ => by
         rw [first_same hj hi, decodeNat_none hc] at hv; cases hv) z]
     have g7 := g5.grow g6
-    steps_mem [code 67, yes_not, not_not]
+    steps_mem [code 63, yes_not, not_not]
     have := hQ _ f1 c hf1 (fun _ => ⟨i, hi, hd⟩) g7.applied
     simpa only [yes, hAB, true_and, and_self] using this
-  have at_61 {q' : St} : Ends prog ctx t_2aa7_c66 q' Q ↔ Enter prog ctx 66 q' Q :=
-    (Enter.of (show prog[66]? = some t_2aa7_c66 from rfl)).symm
+  have at_61 {q' : St} : Ends prog ctx t_293d_c62 q' Q ↔ Enter prog ctx 62 q' Q :=
+    (Enter.of (show prog[62]? = some t_293d_c62 from rfl)).symm
   have last {C : Prop} [Decidable C] (j : U256) (hC : C ↔ A ∧ B) :
-      Enter prog ctx 66 ⟨j :: a :: yes C :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
+      Enter prog ctx 62 ⟨j :: a :: yes C :: (p + 128).toU256 :: ret :: p.toU256 :: s, N⟩ Q := by
     by_cases hAB : C
     · have := pays (hC.1 hAB) (yes C)
       revert this
-      steps [code 66, yes_eq_zero, hAB, not_true_eq_false, ite_false]
+      steps [code 62, yes_eq_zero, hAB, not_true_eq_false, ite_false]
       exact id
     · have := none (fun h => hAB (hC.2 h))
       revert this
-      steps_mem [code 66, yes_eq_zero, hAB, not_false_eq_true, ite_true, yes_not, not_not, not_true_eq_false]
+      steps_mem [code 62, yes_eq_zero, hAB, not_false_eq_true, ite_true, yes_not, not_not, not_true_eq_false]
       exact id
-  steps_mem [code 65, d2, c3, yes_eq_zero, yes_not, not_not, ↓at_61, hN]
+  steps_mem [code 61, d2, c3, yes_eq_zero, yes_not, not_not, ↓at_61, hN]
   by_cases hA : A
   · rw [ite_eq_right (not_not.2 hA)]
     exact last _ (by simp only [hA, true_and])

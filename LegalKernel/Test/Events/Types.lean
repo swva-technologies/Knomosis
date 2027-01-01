@@ -104,50 +104,6 @@ def decEq : TestCase := {
     else pure ()
 }
 
-/-! ## Phase-6 incentive-integration: `Event.rewardIssued` -/
-
-/-- `rewardIssued` projects its actor field. -/
-def rewardIssuedActorProj : TestCase := {
-  name := "Event.rewardIssued.actor returns recipient"
-  body := do
-    let e : Event := .rewardIssued 1 5 100
-    assertEq (some (5 : ActorId)) e.actor "rewardIssued actor"
-}
-
-/-- `rewardIssued` projects its resource field. -/
-def rewardIssuedResourceProj : TestCase := {
-  name := "Event.rewardIssued.resource returns resource"
-  body := do
-    let e : Event := .rewardIssued 1 5 100
-    assertEq (some (1 : ResourceId)) e.resource "rewardIssued resource"
-}
-
-/-- `rewardIssued` is recognised by `Event.isRewardIssued`. -/
-def rewardIssuedDetected : TestCase := {
-  name := "Event.isRewardIssued = true on rewardIssued"
-  body := do
-    let e : Event := .rewardIssued 1 5 100
-    assertEq true e.isRewardIssued "isRewardIssued"
-}
-
-/-- Non-reward events return `false` for `isRewardIssued`. -/
-def nonRewardNotDetected : TestCase := {
-  name := "Event.isRewardIssued = false on non-reward events"
-  body := do
-    let e : Event := .balanceChanged 1 2 30 40
-    assertEq false e.isRewardIssued "balanceChanged not a rewardIssued"
-}
-
-/-- `rewardIssued` is NOT classified as a balance-change event
-    (it's a deployment-level semantic event, not a kernel-level
-    balance delta). -/
-def rewardIssuedNotBalanceChange : TestCase := {
-  name := "rewardIssued.isBalanceChange = false"
-  body := do
-    let e : Event := .rewardIssued 1 5 100
-    assertEq false e.isBalanceChange "rewardIssued isBalanceChange"
-}
-
 /-! ## Workstream LP / LP.10: local-policy events -/
 
 /-- `localPolicyDeclared` projects its actor field. -/
@@ -200,8 +156,6 @@ def nonLPNotLocalPolicyEvent : TestCase := {
   body := do
     let e : Event := .balanceChanged 1 2 30 40
     assertEq false e.isLocalPolicyEvent "balanceChanged not LP"
-    let e2 : Event := .rewardIssued 1 5 100
-    assertEq false e2.isLocalPolicyEvent "rewardIssued not LP"
 }
 
 /-- `localPolicyDeclared` is NOT classified as a balance-change. -/
@@ -243,7 +197,7 @@ these pins catch a transposition.
 
 Frozen indices: 0 — `balanceChanged`, 1 — `nonceAdvanced`,
 2 — `identityRegistered`, 3 — `identityRevoked`,
-4 — `timeRecorded`, 5 to 7 — retired, 8 — `rewardIssued`,
+4 — `timeRecorded`, 5 to 8 — retired,
 9 — `withdrawalRequested`, 10 — `depositCredited`,
 11 — `localPolicyDeclared`, 12 — `localPolicyRevoked`,
 13 to 15 — retired, 16 — `depositWithFeeCredited`
@@ -266,9 +220,6 @@ example (a : ActorId) :
 -- 4
 example (t : Nat) :
     Event.tag (.timeRecorded t) = 4 := rfl
--- 8
-example (r : ResourceId) (rec : ActorId) (am : Amount) :
-    Event.tag (.rewardIssued r rec am) = 8 := rfl
 -- 9
 example (r : ResourceId) (sender : ActorId) (am : Amount)
     (eth : LegalKernel.Bridge.EthAddress) (wid : LegalKernel.Bridge.WithdrawalId) :
@@ -309,8 +260,6 @@ example (r : ResourceId) (amt : Amount) (ra : ActorId) (d : Bridge.DepositId) :
 def tests : List TestCase :=
   [isBalanceChangeT, isBalanceChangeF, isRegistryChangeT, isRegistryChangeRevoked,
    actorProj, resourceProj, decEq,
-   rewardIssuedActorProj, rewardIssuedResourceProj,
-   rewardIssuedDetected, nonRewardNotDetected,
    -- LP.10:
    localPolicyDeclaredActorProj, localPolicyDeclaredResourceProj,
    localPolicyRevokedActorProj,

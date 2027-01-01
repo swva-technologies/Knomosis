@@ -111,7 +111,7 @@ theorem value_of {id pos f0 f p qc r fits applies len : Nat} {no oo : U256} {pla
     (hrec : 15 ≤ (tag i).kindIndex → derivedCellValue read st pos plan (tag i) = some ⟨(rs ((tag i).kindIndex - 15)).toArray⟩)
     (hsome : ∀ v, derivedCellValue read st pos plan (tag i) = some v → Gives Q m f s v.data.toList)
     (hnone : derivedCellValue read st pos plan (tag i) = none → ∀ z, Q (.reverted z)) :
-    Enter prog ctx 188 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 178 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
   have hf' := P.spilled.free
   have hfi : ¬ Fine ctx o i → ∀ z, Q (.reverted z) := fun h z => hr (fun h' => h (h' i hi)) z
   refine derive_kind (by omega) hi hfi hA fun _ => ?_
@@ -248,7 +248,7 @@ theorem last_nonce {pos p qc : Nat} {f : Nat} (O : Opening ctx o n tag read)
     (hs1 : Signed st → wordOf ctx (a + Nat.toU256 96).toNat = yes False)
     (hf' : Free m f) (hf : f + 2 ^ 35 < 2 ^ 64) (hn : n < 2 ^ 20) (hi : i < n) (hcd : ctx.calldata.length < 2 ^ 32)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z)) (hlast : ¬ NonceFits read st (tag i)) (hrev : ∀ z, Q (.reverted z)) :
-    Enter prog ctx 188 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 178 ⟨i.toU256 :: qc.toU256 :: o :: n.toU256 :: a :: pos.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
   have hfi : ¬ Fine ctx o i → ∀ z, Q (.reverted z) := fun h z => hr (fun h' => h (h' i hi)) z
   refine derive_kind (by omega) hi hfi hA fun _ => ?_
   unfold NonceFits at hlast

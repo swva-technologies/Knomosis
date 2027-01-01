@@ -104,39 +104,16 @@ def DealAction.readCells : Deals.DealAction → List CellTag
     every action advances the signer's nonce; the per-action
     additional writes are captured by the per-variant arms below.
 
-    **This list is deliberately incomplete**, for three variants, and
-    for one reason: their write sets are functions of the STATE, which
-    `(action, signer)` cannot name.  `Action.stateWriteCells` names
-    them and `LedgerAction.writeCellsAt` is the union — that is what the
-    fault proof consumes, and what `WriteSetComplete` is stated
-    against.
-
-      * **`withdraw`** — the new pending entry is keyed by the
-        deployment's current `nextWdId`.
-      * **`distributeOthers` / `proportionalDilute`** — one balance
-        cell per non-excluded actor at the resource, i.e.
-        `Laws.bulkRecipients`.
-
-    The bulk pair's set is bounded by the law's own precondition
-    (`Laws.BulkBounded`), above which the step is a no-op. -/
+    **This list is deliberately incomplete** for `withdraw`: the new
+    pending entry is keyed by the deployment's current `nextWdId`, which
+    `(action, signer)` cannot name.  `Action.stateWriteCells` names it and
+    `LedgerAction.writeCellsAt` is the union, which is what the fault proof
+    consumes and what `WriteSetComplete` is stated against. -/
 def Action.writeCells : Action → ActorId → List CellTag
   | .transfer r sender receiver _, signer =>
       [.balance r sender, .balance r receiver, .nonce signer, .budget signer]
-  | .mint r to _,                  signer =>
-      [.balance r to, .nonce signer, .budget signer]
-  | .burn r fromActor _,           signer =>
-      [.balance r fromActor, .nonce signer, .budget signer]
-  | .freezeResource _,             signer =>
-      [.nonce signer, .budget signer]
   | .replaceKey actor _,           signer =>
       [.registry actor, .nonce signer, .budget signer]
-  | .reward r to _,                signer =>
-      [.balance r to, .nonce signer, .budget signer]
-  -- The bulk pair's recipient cells are in `stateWriteCells`.
-  | .distributeOthers _ _ _,       signer =>
-      [.nonce signer, .budget signer]
-  | .proportionalDilute _ _ _,     signer =>
-      [.nonce signer, .budget signer]
   | .deposit r recipient _ d,      signer =>
       [.balance r recipient, .nonce signer, .budget signer, .bridgeConsumed d]
   -- Withdraw: action-level writes are the signer's balance, the
@@ -202,16 +179,6 @@ def Action.readCells (a : Action) (signer : ActorId) : List CellTag :=
     could not reproduce the post-root. -/
 def Action.stateWriteCells (es : ExtendedState) : Action → ActorId → List CellTag
   | .withdraw _ _ _ _ _, _ => [.bridgePending es.bridge.nextWdId]
-  -- The two bulk variants credit every non-excluded actor at `r`, so
-  -- their write set is the recipient list — a function of the state,
-  -- which is exactly what this projection is for.  `Laws.bulkRecipients`
-  -- is the SAME list both laws fold over, in the same `Std.TreeMap`
-  -- order, so the write set is the footprint rather than a
-  -- re-derivation of it.
-  | .distributeOthers r excluded _, _ =>
-      (Laws.bulkRecipients es.base r excluded).map (fun p => .balance r p.1)
-  | .proportionalDilute r excluded _, _ =>
-      (Laws.bulkRecipients es.base r excluded).map (fun p => .balance r p.1)
   | _,                 _ => []
 
 /-- **The complete cell set of a step**: the budget of whoever posted the

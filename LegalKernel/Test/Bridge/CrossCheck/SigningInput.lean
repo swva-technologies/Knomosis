@@ -118,13 +118,7 @@ def samplePk : ByteArray :=
     amount, an empty registry key, and the empty deployment id. -/
 def handWritten : List Json :=
   [ mkEntry "transfer:canonical" (.transfer 1 7 8 30) 7 3
-  , mkEntry "mint:canonical" (.mint 1 7 100) 0 0
-  , mkEntry "burn:canonical" (.burn 1 7 5) 7 1
-  , mkEntry "freezeResource:canonical" (.freezeResource 2) 4 9
   , mkEntry "replaceKey:canonical" (.replaceKey 7 (ByteArray.mk #[1, 2, 3])) 7 2
-  , mkEntry "reward:canonical" (.reward 1 8 12) 4 5
-  , mkEntry "distributeOthers:canonical" (.distributeOthers 1 7 9) 4 6
-  , mkEntry "proportionalDilute:canonical" (.proportionalDilute 1 7 21) 4 7
   , mkEntry "deposit:canonical" (.deposit 0 7 1000 42) 1 11
   , mkEntry "withdraw:canonical" (.withdraw 0 7 500 sampleRecipientL1 2) 7 12
   , mkEntry "declareLocalPolicy:canonical"

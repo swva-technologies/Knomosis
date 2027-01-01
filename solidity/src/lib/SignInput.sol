@@ -66,53 +66,10 @@ library SignInput {
                 hex"08080820"
             );
         }
-        if (kind == 1) {
-            return (
-                keccak256(
-                    "Mint(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"080820"
-            );
-        }
-        if (kind == 2) {
-            return (
-                keccak256(
-                    "Burn(uint64 resource,uint64 actor,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"080820"
-            );
-        }
-        if (kind == 3) {
-            return (keccak256("FreezeResource(uint64 resource,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"), hex"08");
-        }
         if (kind == 4) {
             return (
                 keccak256("ReplaceKey(uint64 actor,bytes newKey,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"),
                 hex"0800"
-            );
-        }
-        if (kind == 5) {
-            return (
-                keccak256(
-                    "Reward(uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"080820"
-            );
-        }
-        if (kind == 6) {
-            return (
-                keccak256(
-                    "DistributeOthers(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"080820"
-            );
-        }
-        if (kind == 7) {
-            return (
-                keccak256(
-                    "ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
-                ),
-                hex"080820"
             );
         }
         if (kind == 13) {

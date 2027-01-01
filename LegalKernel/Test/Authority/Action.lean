@@ -32,7 +32,7 @@ namespace LegalKernel.Test.Authority.ActionTests
 
 /-! ## AR.5 — Action constructor-tag regression pins
 
-22 elaboration-time pins (one per `Action` constructor), each asserting
+Elaboration-time pins, each asserting
 the `Action.tag` value via `rfl`.  Any future PR that reorders the
 `Action` constructors must update the matching `Action.tag` match arm
 in `LegalKernel/Authority/LocalPolicySemantics.lean` and these pins
@@ -43,9 +43,7 @@ The pins are `example` declarations (no name), so they live in the
 file's `#print axioms` surface as anonymous goals; elaboration failure
 is the failure mode.
 
-Frozen indices: 0 — `transfer`, 1 — `mint`, 2 — `burn`, 3 —
-`freezeResource`, 4 — `replaceKey`, 5 — `reward`, 6 —
-`distributeOthers`, 7 — `proportionalDilute`, 8 to 12 — retired,
+Frozen indices: 0 — `transfer`, 4 — `replaceKey`, 1 to 3 and 5 to 12 — retired,
 13 — `deposit`, 14 — `withdraw`, 15 —
 `declareLocalPolicy`, 16 — `revokeLocalPolicy`, 17 and 18 — retired, 19 —
 `depositWithFee`, 20 — `topUpActionBudget`, 21 to 25 — retired.
@@ -54,27 +52,9 @@ Frozen indices: 0 — `transfer`, 1 — `mint`, 2 — `burn`, 3 —
 -- 0
 example (r : ResourceId) (s r' : ActorId) (am : Amount) :
     Action.tag (.transfer r s r' am) = 0 := rfl
--- 1
-example (r : ResourceId) (to : ActorId) (am : Amount) :
-    Action.tag (.mint r to am) = 1 := rfl
--- 2
-example (r : ResourceId) (fr : ActorId) (am : Amount) :
-    Action.tag (.burn r fr am) = 2 := rfl
--- 3
-example (r : ResourceId) :
-    Action.tag (.freezeResource r) = 3 := rfl
 -- 4
 example (a : ActorId) (pk : PublicKey) :
     Action.tag (.replaceKey a pk) = 4 := rfl
--- 5
-example (r : ResourceId) (to : ActorId) (am : Amount) :
-    Action.tag (.reward r to am) = 5 := rfl
--- 6
-example (r : ResourceId) (ex : ActorId) (am : Amount) :
-    Action.tag (.distributeOthers r ex am) = 6 := rfl
--- 7
-example (r : ResourceId) (ex : ActorId) (tr : Amount) :
-    Action.tag (.proportionalDilute r ex tr) = 7 := rfl
 -- 13
 example (r : ResourceId) (to : ActorId) (am : Amount) (did : LegalKernel.Bridge.DepositId) :
     Action.tag (.deposit r to am did) = 13 := rfl
@@ -94,14 +74,14 @@ example (recipient : ActorId) (ua pa : Amount) (d : Bridge.DepositId) (sa : Amou
 example (recipient : ActorId) (units : Nat) :
     Action.tag (.topUpActionBudget recipient units) = 20 := rfl
 
--- 21 to 24 are retired: the neighbours' pins guard the hole.
+-- The neighbours' pins guard the holes.
 
 /-- Tests for the `Action` inductive and `Action.toTransition`. -/
 def tests : List TestCase :=
   [ -- WU 3.1: Action constructors are value-level distinguishable.
-    { name := "Action.transfer ≠ Action.mint (DecidableEq)"
+    { name := "Action.transfer ≠ Action.deposit (DecidableEq)"
     , body := do
-        assertThat (! decide (Action.transfer 1 2 3 4 = Action.mint 1 2 4))
+        assertThat (! decide (Action.transfer 1 2 3 4 = Action.deposit 1 2 4 3))
           "two distinct constructors should be unequal"
     }
   , { name := "Action.transfer with different params unequal"
@@ -124,26 +104,6 @@ def tests : List TestCase :=
         let s' := t.apply_impl s
         assertEq (expected := 70) (actual := getBalance s' 1 10) "sender after"
         assertEq (expected := 30) (actual := getBalance s' 1 20) "receiver after"
-    }
-  , { name := "toTransition: mint's apply_impl credits the actor"
-    , body := do
-        let t := Action.toTransition (.mint 1 10 30) 10
-        let s' := t.apply_impl emptyState
-        assertEq (expected := 30) (actual := getBalance s' 1 10) "minted"
-    }
-  , { name := "toTransition: burn's apply_impl debits the actor"
-    , body := do
-        let s := setBalance emptyState 1 10 100
-        let t := Action.toTransition (.burn 1 10 30) 10
-        let s' := t.apply_impl s
-        assertEq (expected := 70) (actual := getBalance s' 1 10) "burned"
-    }
-  , { name := "toTransition: freezeResource's apply_impl is identity on balances"
-    , body := do
-        let s := setBalance emptyState 1 10 100
-        let t := Action.toTransition (.freezeResource 1) 10
-        let s' := t.apply_impl s
-        assertEq (expected := 100) (actual := getBalance s' 1 10) "freeze noop"
     }
   , { name := "toTransition: replaceKey's apply_impl is identity on balances"
     , body := do
@@ -174,34 +134,6 @@ def tests : List TestCase :=
         let s' := (Action.toTransition a 10).apply_impl s
         assertEq (expected := 70) (actual := getBalance s' 1 10) "apply_impl"
     }
-  -- Phase-4-prelude WU R.18: positive-incentive constructor coverage.
-  , { name := "Action.reward constructor distinguishability"
-    , body := do
-        let a₁ : Action := .reward 1 5 10
-        let a₂ : Action := .reward 1 5 11
-        assertThat (decide (a₁ ≠ a₂)) "different amounts ⇒ distinct"
-    }
-  , { name := "Action.distributeOthers constructor distinguishability"
-    , body := do
-        let a₁ : Action := .distributeOthers 1 2 50
-        let a₂ : Action := .distributeOthers 1 3 50
-        assertThat (decide (a₁ ≠ a₂)) "different excluded ⇒ distinct"
-    }
-  , { name := "Action.proportionalDilute constructor distinguishability"
-    , body := do
-        let a₁ : Action := .proportionalDilute 1 2 10
-        let a₂ : Action := .proportionalDilute 1 2 11
-        assertThat (decide (a₁ ≠ a₂)) "different totalReward ⇒ distinct"
-    }
-  -- Critical: reward and mint share scalar shape but must remain
-  -- constructor-distinct so authority policies can grant them
-  -- independently.
-  , { name := "Action.reward vs Action.mint distinguishability (same scalars)"
-    , body := do
-        let a₁ : Action := .reward 1 5 10
-        let a₂ : Action := .mint 1 5 10
-        assertThat (decide (a₁ ≠ a₂)) "reward ≠ mint at the Action layer"
-    }
   -- Workstream LP / LP.4 — declareLocalPolicy / revokeLocalPolicy tests:
   , { name := "Action.declareLocalPolicy ≠ Action.revokeLocalPolicy (DecidableEq)"
     , body := do
@@ -222,13 +154,13 @@ def tests : List TestCase :=
         assertThat (! decide (Action.declareLocalPolicy p = Action.transfer 1 1 2 50))
           "different action ctors should be unequal"
     }
-  , { name := "declareLocalPolicy/revokeLocalPolicy run freezeResource 0"
+  , { name := "declareLocalPolicy/revokeLocalPolicy run the no-op"
     , body := do
         let p : LocalPolicy := { clauses := [.denyTags [0]] }
         let _proofD : Action.toTransition (.declareLocalPolicy p) 10 =
-                      Laws.freezeResource 0 := rfl
+                      Laws.noop := rfl
         let _proofR : Action.toTransition .revokeLocalPolicy 10 =
-                      Laws.freezeResource 0 := rfl
+                      Laws.noop := rfl
         pure ()
     }
   -- KR.2: admission checks the precondition of the law the step runs,

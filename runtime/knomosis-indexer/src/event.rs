@@ -24,7 +24,7 @@
 //! | 5   | RETIRED | a permanent hole; never reuse |
 //! | 6   | RETIRED | a permanent hole; never reuse |
 //! | 7   | RETIRED | a permanent hole; never reuse |
-//! | 8   | `RewardIssued`                 | `r, a, amount`                                                    |
+//! | 8   | RETIRED | a permanent hole; never reuse |
 //! | 9   | `WithdrawalRequested`          | `r, a, amount, recipient_l1, withdrawal_id`                       |
 //! | 10  | `DepositCredited`              | `r, a, amount, deposit_id`                                        |
 //! | 11  | `LocalPolicyDeclared`          | `a, policy_bytes`                                                 |
@@ -151,15 +151,6 @@ pub enum Event {
     TimeRecorded {
         /// Recorded timestamp.
         time: u64,
-    },
-    /// A reward was issued.  Tag 8.
-    RewardIssued {
-        /// Reward resource.
-        resource: ResourceId,
-        /// Recipient actor.
-        recipient: ActorId,
-        /// Reward amount.
-        amount: Amount,
     },
     /// A withdrawal was requested (L2 → L1).  Tag 9.
     WithdrawalRequested {
@@ -309,7 +300,6 @@ impl Event {
             Self::IdentityRegistered { .. } => 2,
             Self::IdentityRevoked { .. } => 3,
             Self::TimeRecorded { .. } => 4,
-            Self::RewardIssued { .. } => 8,
             Self::WithdrawalRequested { .. } => 9,
             Self::DepositCredited { .. } => 10,
             Self::LocalPolicyDeclared { .. } => 11,
@@ -347,11 +337,9 @@ impl Event {
             | Self::LocalPolicyDeclared { actor, .. }
             | Self::LocalPolicyRevoked { actor }
             | Self::BudgetConsumed { actor, .. } => Some(*actor),
-            // Tags 8 (RewardIssued), 10 (DepositCredited),
-            // 16 (DepositWithFeeCredited), 17 (ActionBudgetTopUp):
+            // Tags 10 (DepositCredited), 16 (DepositWithFeeCredited), 17 (ActionBudgetTopUp):
             // all project `recipient` to the primary actor.
-            Self::RewardIssued { recipient, .. }
-            | Self::DepositCredited { recipient, .. }
+            Self::DepositCredited { recipient, .. }
             | Self::DepositWithFeeCredited { recipient, .. }
             | Self::ActionBudgetTopUp { recipient, .. } => Some(*recipient),
             Self::WithdrawalRequested { sender, .. } => Some(*sender),
@@ -371,7 +359,6 @@ impl Event {
     pub const fn resource(&self) -> Option<ResourceId> {
         match self {
             Self::BalanceChanged { resource, .. }
-            | Self::RewardIssued { resource, .. }
             | Self::WithdrawalRequested { resource, .. }
             | Self::DepositCredited { resource, .. }
             | Self::ReserveSeeded { resource, .. } => Some(*resource),
@@ -431,15 +418,6 @@ mod tests {
         );
         assert_eq!(Event::IdentityRevoked { actor: 0 }.tag(), 3);
         assert_eq!(Event::TimeRecorded { time: 0 }.tag(), 4);
-        assert_eq!(
-            Event::RewardIssued {
-                resource: 0,
-                recipient: 0,
-                amount: Amount::from_u64(0)
-            }
-            .tag(),
-            8
-        );
         assert_eq!(
             Event::WithdrawalRequested {
                 resource: 0,

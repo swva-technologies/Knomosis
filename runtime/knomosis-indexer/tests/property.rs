@@ -54,11 +54,6 @@ fn event_strategy() -> impl Strategy<Value = Event> {
             actor: u64::from(a),
         }),
         any::<u64>().prop_map(|t| Event::TimeRecorded { time: t }),
-        (any::<u8>(), any::<u8>(), 0u64..=1_000).prop_map(|(r, a, amt)| Event::RewardIssued {
-            resource: u64::from(r),
-            recipient: u64::from(a),
-            amount: Amount::from(amt),
-        }),
         (
             any::<u8>(),
             any::<u8>(),
@@ -107,13 +102,8 @@ fn balance_event_strategy() -> impl Strategy<Value = Event> {
                 old_value: Amount::from_u64(0), // ignored by dispatch
                 new_value: Amount::from(v),
             }),
-        // Credit: RewardIssued (capped at 100 so credits don't
-        // pile up close to u128::MAX in long event streams)
-        (0u64..=10, 0u64..=10, 0u128..=100).prop_map(|(r, a, amt)| Event::RewardIssued {
-            resource: r,
-            recipient: a,
-            amount: Amount::from(amt),
-        }),
+        // Capped at 100 so credits don't pile up close to u128::MAX
+        // in long event streams.
         // Credit: DepositCredited
         (0u64..=10, 0u64..=10, 0u128..=100, any::<u64>()).prop_map(|(r, a, amt, did)| {
             Event::DepositCredited {
@@ -142,12 +132,7 @@ fn apply_to_reference(
         } => {
             reference.insert((*actor, *resource), *new_value);
         }
-        Event::RewardIssued {
-            resource,
-            recipient,
-            amount,
-        }
-        | Event::DepositCredited {
+        Event::DepositCredited {
             resource,
             recipient,
             amount,
@@ -189,11 +174,6 @@ fn adversarial_balance_event_strategy() -> impl Strategy<Value = Event> {
             actor: a,
             old_value: Amount::from_u64(0),
             new_value: Amount::from(v),
-        }),
-        (0u64..=4, 0u64..=4, any::<u128>()).prop_map(|(r, a, amt)| Event::RewardIssued {
-            resource: r,
-            recipient: a,
-            amount: Amount::from(amt),
         }),
         (0u64..=4, 0u64..=4, any::<u128>(), any::<u64>()).prop_map(|(r, a, amt, did)| {
             Event::DepositCredited {

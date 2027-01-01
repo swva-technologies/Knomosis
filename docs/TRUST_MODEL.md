@@ -114,13 +114,9 @@ leaves the state unchanged (`impl_noop_if_not_pre`), invariants are
 preserved inductively (`invariant_preservation`), execution is
 deterministic, and no signed action or L1 deposit is applied twice along
 a runtime trace (`nonce_never_reused`, `deposit_never_reapplied`).  Bridge accounting holds over every runtime trace
-(`chain_conserves`, `chain_solvent`, `chain_accounting_equation`) under
-one deployment obligation, `BridgeBackedPolicy`: the policy table
-authorises no unbacked supply mover (mint, burn, reward, the bulk pair)
-on a bridged resource.  The `knomosis` binary's table meets it for ETH
-and BOLD by proof (`Bridge.binaryTable_bridgeBacked`); a deployment
-that ratifies any other table must show the same, and
-`decide (BridgeBackedPolicy bridged t)` checks it.
+(`chain_conserves`, `chain_solvent`, `chain_accounting_equation`),
+whatever the policy table says: no action but a deposit or a withdrawal
+changes the supply of an asset.
 
 No law binds an action's principal (a transfer's sender, a
 withdrawal's sender, a key replacement's actor)

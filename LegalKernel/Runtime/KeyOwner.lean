@@ -32,7 +32,7 @@ def KeysOwnerBound (P : AuthorityPolicy) : Prop :=
 /-- The binary's table is such a policy. -/
 @[api] theorem keysOwnerBound_binaryTable : KeysOwnerBound binaryTable.toPolicy := by
   intro signer actor key h
-  have := ((binaryTable_authorized_iff ..).mp h).2.2.2.2
+  have := ((binaryTable_authorized_iff ..).mp h).2.2.2
   exact (beq_iff_eq.mp (this : (actor == signer) = true)).symm
 
 /-- **An account's key changes only by its owner's will.**  If a step

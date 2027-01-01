@@ -72,7 +72,6 @@ def eventKind : Event → String
   | .identityRegistered ..         => "identityRegistered"
   | .identityRevoked ..            => "identityRevoked"
   | .timeRecorded ..               => "timeRecorded"
-  | .rewardIssued ..               => "rewardIssued"
   | .withdrawalRequested ..        => "withdrawalRequested"
   | .depositCredited ..            => "depositCredited"
   | .localPolicyDeclared ..        => "localPolicyDeclared"
@@ -125,7 +124,6 @@ def canonicalEvents : List Event :=
   , .identityRegistered 1 (ByteArray.mk #[0xab, 0xcd, 0xef])
   , .identityRevoked 12
   , .timeRecorded 1700000000
-  , .rewardIssued 2 5 1000000
   , .withdrawalRequested 4 7 50000 sampleAddr 42
   , .depositCredited 4 7 100000 42
   , .localPolicyDeclared 9 { clauses := [] }

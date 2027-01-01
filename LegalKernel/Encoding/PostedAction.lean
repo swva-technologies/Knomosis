@@ -371,15 +371,7 @@ theorem encodeShortDeal_length_le (a : Deals.DealAction) (h : DealAction.fieldsB
 def encodeShortAction : Action → Stream
   | .transfer r s r' a => 0 :: (encodeShort r.toNat ++ (encodeShort s.toNat ++
       (encodeShort r'.toNat ++ encodeShort a)))
-  | .mint r to a => 1 :: (encodeShort r.toNat ++ (encodeShort to.toNat ++ encodeShort a))
-  | .burn r fr a => 2 :: (encodeShort r.toNat ++ (encodeShort fr.toNat ++ encodeShort a))
-  | .freezeResource r => 3 :: encodeShort r.toNat
   | .replaceKey actor key => 4 :: (encodeShort actor.toNat ++ encodeKey key)
-  | .reward r to a => 5 :: (encodeShort r.toNat ++ (encodeShort to.toNat ++ encodeShort a))
-  | .distributeOthers r e a =>
-      6 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
-  | .proportionalDilute r e a =>
-      7 :: (encodeShort r.toNat ++ (encodeShort e.toNat ++ encodeShort a))
   | .deposit r recipient a d => 13 :: (encodeShort r.toNat ++ (encodeShort recipient.toNat ++
       (encodeShort a ++ encodeShort d)))
   | .withdraw r sender a rcp maxFee => 14 :: (encodeShort r.toNat ++ (encodeShort sender.toNat ++
@@ -398,14 +390,6 @@ def encodeShortAction : Action → Stream
   | .swap (.settle number r account out) => 34 :: (encodeShort number.toNat ++
       (encodeShort r.toNat ++ (encodeShort account.toNat ++ encodeShort out)))
 
-/-- Read a resource, an account and an amount, the fields of six kinds. -/
-def readMove (mk : ResourceId → ActorId → Amount → Action) (s : Stream) :
-    Option (Action × Stream) := do
-  let (r, s) ← readId s
-  let (x, s) ← readId s
-  let (a, s) ← readAmount s
-  return (mk r x a, s)
-
 /-- Read an account and a key. -/
 def readKeyed (mk : ActorId → PublicKey → Action) (s : Stream) : Option (Action × Stream) := do
   let (actor, s) ← readId s
@@ -423,15 +407,7 @@ def readShortAction : Stream → Option (Action × Stream)
       let (y, s) ← readId s
       let (a, s) ← readAmount s
       return (.transfer r x y a, s)
-    | 1 => readMove .mint s
-    | 2 => readMove .burn s
-    | 3 => do
-      let (r, s) ← readId s
-      return (.freezeResource r, s)
     | 4 => readKeyed .replaceKey s
-    | 5 => readMove .reward s
-    | 6 => readMove .distributeOthers s
-    | 7 => readMove .proportionalDilute s
     | 13 => do
       let (r, s) ← readId s
       let (x, s) ← readId s
@@ -524,7 +500,7 @@ theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsB
       simp [encodeShortAction, readShortAction, readId_encodeShort, readAmount_encodeShort, hb]
   | _ =>
     simp only [Action.fieldsBounded] at hb
-    simp [encodeShortAction, readShortAction, readMove, readId_encodeShort,
+    simp [encodeShortAction, readShortAction, readId_encodeShort,
       readAmount_encodeShort, readShort_encodeShort, hb]
 
 /-- An action's short form is at most its kind and a full-size policy. -/
@@ -570,10 +546,6 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega
   | revokeLocalPolicy => decide
-  | freezeResource r =>
-    have := hid r
-    simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
-    omega
   | sellBudget units =>
     have := encodeShort_length_le units 8 hb
     simp only [encodeShortAction, List.length_cons, LocalPolicy.MAX_POLICY_ENCODE_BYTES]
@@ -610,13 +582,6 @@ theorem encodeShortAction_length_le (a : Action) (hb : Action.fieldsBounded a)
   | transfer r x y a =>
     have := hid r; have := hid x; have := hid y
     have := encodeShort_length_le a 32 hb.2.2.2
-    simp only [encodeShortAction, List.length_cons, List.length_append,
-      LocalPolicy.MAX_POLICY_ENCODE_BYTES]
-    omega
-  | mint r x a | burn r x a | reward r x a | distributeOthers r x a
-  | proportionalDilute r x a =>
-    have := hid r; have := hid x
-    have := encodeShort_length_le a 32 hb.2.2
     simp only [encodeShortAction, List.length_cons, List.length_append,
       LocalPolicy.MAX_POLICY_ENCODE_BYTES]
     omega

@@ -142,8 +142,6 @@ structure Sound (H : ByteArray → ByteArray) (shown : SegmentId → List (List 
   hash : Hash32 H
   /-- L1 has the deployment's policy. -/
   policy : S.cfg.policy = S.table.toPolicy
-  /-- It lets in only what a dispute can settle. -/
-  provable : S.table.faultProofOnly = true
   /-- The chain starts at the ledger's genesis. -/
   genesis : c.genesis = element H S.genesis
   /-- Every segment can be judged. -/
@@ -178,12 +176,12 @@ theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.S
     ne_eq, Option.some.injEq]
   constructor
   · rintro ⟨bundles, h_b, h_ref⟩
-    exact (refute_sound h.hash S.cfg S.table h.policy h.provable S.record _ _ _ bundles
+    exact (refute_sound h.hash S.cfg S.table h.policy S.record _ _ _ bundles
       (h.ready s h_s) (h.collisionFree s h_s bundles h_b)
       (fun h_bad => nomatch h_ref.symm.trans h_bad)).mp h_ref
   · intro h_ne
     refine ⟨_, h.honest s h_s, ?_⟩
-    exact (refute_complete h.hash S.cfg S.table h.policy h.provable S.record _ _ _
+    exact (refute_complete h.hash S.cfg S.table h.policy S.record _ _ _
       (h.ready s h_s) (h.fits s h_s) (h.keys s h_s)).trans (ite_eq_right h_ne)
 
 end Setting

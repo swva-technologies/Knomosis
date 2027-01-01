@@ -70,9 +70,8 @@ example (r : ResourceId) (sender : ActorId) (amount : Amount)
 
 /-! ## Effect on `TotalSupply` (negative change) -/
 
-/-- Pure-arithmetic kernel of `totalSupply_after_withdraw`.  Same
-    omega workaround as in `Laws/Burn.lean`: lift the deeply nested
-    `TotalSupply` and `getBalance` sub-terms to plain `Nat`
+/-- Pure-arithmetic kernel of `totalSupply_after_withdraw`.  It
+    lifts the deeply nested `TotalSupply` and `getBalance` sub-terms to plain `Nat`
     parameters so that omega's atom discovery succeeds. -/
 private theorem withdraw_arithmetic
     (T0 T1 B amount : Nat)
@@ -168,7 +167,7 @@ theorem withdraw_other_actor_untouched
 /-- §7.3 / WU C.3: `withdraw` is *not* `IsMonotonic`.  Witness: a
     state where `sender` has at least `amount` balance — the post-
     withdrawal supply is strictly less than the pre-withdrawal
-    supply.  Mirrors `burn_not_monotonic` in proof shape. -/
+    supply. -/
 theorem withdraw_not_monotonic
     (r : ResourceId) (sender : ActorId) (amount : Amount)
     (recipientL1 : Bridge.EthAddress) (hpos : amount > 0) :

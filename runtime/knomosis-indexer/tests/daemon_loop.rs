@@ -52,14 +52,15 @@ fn entry(seq: u64, balance: u64) -> Frame {
         new_value: Amount::from_u64(balance),
     };
     // The kernel reports the cause of a change after the change.
-    let reward = Event::RewardIssued {
+    let deposit = Event::DepositCredited {
         resource: 0,
         recipient: 1,
         amount: Amount::from_u64(balance),
+        deposit_id: seq,
     };
     Frame::Entry {
         seq,
-        events: vec![encode_event(&changed), encode_event(&reward)],
+        events: vec![encode_event(&changed), encode_event(&deposit)],
     }
 }
 

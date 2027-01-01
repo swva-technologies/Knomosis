@@ -72,7 +72,7 @@ macro "steps_lit" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
     OfNat.zero_ne_ofNat, OfNat.ofNat_ne_one, OfNat.one_ne_ofNat, zero_ne_one, $ls,*])
 
 /-- `StepWrites.canonicalAbsentValue`. -/
-abbrev absentFn : Nat := 273
+abbrev absentFn : Nat := 258
 
 /-- **`canonicalAbsentValue`** is the specification's, for every kind of cell. -/
 theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : f + 160 < 2 ^ 64)
@@ -84,8 +84,8 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
     room_enter (ctx := ctx) (m := M) (n := 32) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   have hempty (hz : ∀ m' f' p, Grown m m' f f' → f' ≤ f + 96 →
       Held m' f' p [] → Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-      Enter prog ctx reserveFn ⟨m.wordAt 64 :: Nat.toU256 32 :: Nat.toU256 14644 ::
-        m.wordAt 64 :: ret :: s, m.extend 64 32⟩ (Then prog ctx t_3934_c120 Q) := by
+      Enter prog ctx reserveFn ⟨m.wordAt 64 :: Nat.toU256 32 :: Nat.toU256 14248 ::
+        m.wordAt 64 :: ret :: s, m.extend 64 32⟩ (Then prog ctx t_37a8_c113 Q) := by
     steps [hf.ptr, hroom, toNat_word (show f < 2 ^ 256 by omega)]
     refine hz _ (f + 32) _ (hf.grow (by omega) (by omega) (by read_word) ?_) (by omega)
       ⟨⟨by read_word; rfl, by simp⟩, by omega, by simp⟩
@@ -106,7 +106,7 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
     have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
       room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
     simp only [CellTag.kindIndex]
-    steps_lit [code absentFn, code 117, code 118]
+    steps_lit [code absentFn, code 110, code 111]
     refine head_enter (fun h => absurd h (by decide +kernel)) fun hx => ?_
     steps [hf.ptr, hroom, Nat.toU256_add_toU256, toNat_word (show f < 2 ^ 256 by omega),
       toNat_word (show f + 32 < 2 ^ 256 by omega), toNat_word (show f + 33 < 2 ^ 256 by omega),
@@ -117,7 +117,7 @@ theorem absent_enter {f : Nat} (t : CellTag) {ret : U256} (hf : Free m f) (hp : 
     rw [headWord_getD _ hi, natToBytesLE_getD _ _ _ hi, toNat_word (by omega)]
   all_goals
     simp only [CellTag.kindIndex]
-    steps_lit [code absentFn, code 117, code 118, code 119, code 120]
+    steps_lit [code absentFn, code 110, code 111, code 112, code 113]
     exact hempty h
 
 /-! ### Leaves -/
@@ -135,7 +135,7 @@ theorem read_extend (m : Memory) (a n i k : Nat) : ((m.extend a n).read i k).1 =
   Memory.read_eq_of_agreeOn fun _ _ _ => Memory.byteAt_extend ..
 
 /-- `StepWrites.cellLeaf`. -/
-abbrev leafFn : Nat := 191
+abbrev leafFn : Nat := 181
 
 /-- What `cellLeaf` makes of a cell's key and value: zero where the value's digest is the absent
 value's. -/
@@ -166,7 +166,7 @@ theorem leaf_enter {f p : Nat} {v : List UInt8} (t : CellTag) {key ret : U256} (
   steps [toNat_word (show q < 2 ^ 256 by omega), hq.str.1, Nat.toU256_add_toU256,
     toNat_word (show q + 32 < 2 ^ 256 by omega), read_extend, hq.str.read,
     toNat_word (show (canonicalAbsentValue t).data.toList.length < 2 ^ 256 by omega),
-    U256.eqCheck_eq_zero_iff, code 274, toNat_word (show p < 2 ^ 256 by omega), hv3.str.1,
+    U256.eqCheck_eq_zero_iff, code 259, toNat_word (show p < 2 ^ 256 by omega), hv3.str.1,
     toNat_word (show p + 32 < 2 ^ 256 by omega), toNat_word (show v.length < 2 ^ 256 by omega),
     hv3.str.read, keccak_scratch]
   by_cases he : keccakBytes v = keccakBytes (canonicalAbsentValue t).data.toList

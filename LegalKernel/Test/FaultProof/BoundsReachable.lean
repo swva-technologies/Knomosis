@@ -56,17 +56,14 @@ def tests : List TestCase :=
         assertThat (!decide (getBalance (stateAt Laws.maxAmount) 1 10 < Laws.maxAmount))
           "AT the ceiling is NOT bounded — so the predicate constrains"
     }
-  , { name := "a mint that would cross the ceiling is refused"
+  , { name := "a deposit that would cross the ceiling is refused"
     , body := do
         let s := stateAt nearMax
         -- Crediting 1 lands exactly on the ceiling, where `encodeAmount`
         -- would truncate to the canonically-absent value.  The
         -- precondition must reject it.
-        assertThat (!decide ((Laws.mint 1 10 1).pre s))
-          "mint over the ceiling fails its precondition"
-        assertThat (decide ((Laws.mint 1 10 0 |>.pre s) = False) ||
-                !decide ((Laws.mint 1 10 0).pre s))
-          "a zero mint is refused for the separate positivity reason"
+        assertThat (!decide ((Laws.deposit 1 10 1 0).pre s))
+          "deposit over the ceiling fails its precondition"
     }
   , { name := "...and the refusal is a no-op, not a truncated write"
     , body := do
@@ -74,28 +71,28 @@ def tests : List TestCase :=
         -- `step_impl` is `if pre then apply_impl else id`, so the
         -- balance is untouched rather than wrapped.
         assertEq (expected := nearMax)
-                 (actual := getBalance (step_impl s (Laws.mint 1 10 1)) 1 10)
+                 (actual := getBalance (step_impl s (Laws.deposit 1 10 1 0)) 1 10)
                  "the balance is exactly what it was"
     }
-  , { name := "a mint that stays under the ceiling still applies"
+  , { name := "a deposit that stays under the ceiling still applies"
     , body := do
         -- The negative control for the two cases above: the conjunct
         -- refuses over-ceiling credits WITHOUT refusing ordinary ones.
         let s := stateAt 100
-        assertThat (decide ((Laws.mint 1 10 50).pre s)) "an ordinary mint is admitted"
+        assertThat (decide ((Laws.deposit 1 10 50 0).pre s)) "an ordinary deposit is admitted"
         assertEq (expected := 150)
-                 (actual := getBalance (step_impl s (Laws.mint 1 10 50)) 1 10)
+                 (actual := getBalance (step_impl s (Laws.deposit 1 10 50 0)) 1 10)
                  "and it lands"
     }
   , { name := "a debit needs no ceiling conjunct"
     , body := do
-        -- `burn` carries none, because `Nat` subtraction only shrinks.
+        -- `withdraw` carries none, because `Nat` subtraction only shrinks.
         -- Exercised at the largest legal balance, where a credit would
         -- fail.
         let s := stateAt nearMax
-        assertThat (decide ((Laws.burn 1 10 5).pre s)) "burn at the ceiling is admitted"
+        assertThat (decide ((Laws.withdraw 1 10 5 Bridge.EthAddress.zero).pre s)) "a withdrawal at the ceiling is admitted"
         assertEq (expected := nearMax - 5)
-                 (actual := getBalance (step_impl s (Laws.burn 1 10 5)) 1 10)
+                 (actual := getBalance (step_impl s (Laws.withdraw 1 10 5 Bridge.EthAddress.zero)) 1 10)
                  "and it debits"
     }
   , { name := "a self-transfer is bounded by the balance, not by twice it"

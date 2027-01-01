@@ -117,7 +117,7 @@ abstract contract SegmentCases is SlotSigner {
         private
         returns (bool)
     {
-        if (kind != 40) return StepWrites.isAdjudicable(kind);
+        if (kind != 40) return true;
         (uint256 period, uint64 random) = StepWrites.namedDraw(fields);
         for (uint256 i = 0; i < c.draws.length; ++i) {
             if (c.draws[i].period == period && c.draws[i].random == random) {

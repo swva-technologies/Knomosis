@@ -25,9 +25,6 @@ the rule looks at the cells `admissionCells` names and at nothing else.
 the step's cells against the pre-root, whoever built it, gets the
 runtime's own verdict.
 
-The two bulk actions are outside: their preconditions read every balance
-of a resource, and `FaultProofAdjudicable` excludes them.
-
 This module is **not** part of the trusted computing base.
 -/
 
@@ -57,13 +54,10 @@ private theorem getBalance_setBalance (s : State) (r r' : ResourceId) (a a' : Ac
 
 /-- A law's precondition reads only the balances the action writes. -/
 private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorId}
-    (h_adj : FaultProofAdjudicable a = true)
     (h : ∀ r x, CellTag.balance r x ∈ a.writeCells signer →
       getBalance es.base r x = getBalance es'.base r x) :
     (a.toTransition signer).pre es.base ↔ (a.toTransition signer).pre es'.base := by
   cases a with
-  | distributeOthers => cases h_adj
-  | proportionalDilute => cases h_adj
   | swap a =>
     simp only [Action.toTransition, Laws.transfer, Laws.AmountBounded, getBalance_setBalance,
       h (a.payment signer).1 (a.payment signer).2.1
@@ -93,8 +87,7 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
       forall_eq] at h
     first
       | exact Iff.rfl
-      | simp only [Action.toTransition, Laws.transfer, Laws.mint, Laws.burn, Laws.reward,
-          Laws.deposit, Laws.withdraw, Laws.depositWithFee, Laws.AmountBounded, getBalance_setBalance, h]
+      | simp only [Action.toTransition, Laws.transfer, Laws.deposit, Laws.withdraw, Laws.depositWithFee, Laws.AmountBounded, getBalance_setBalance, h]
 
 /-- Every action writes its signer's nonce and budget. -/
 theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
@@ -106,7 +99,7 @@ theorem signer_mem_writeCells (a : Action) (signer : ActorId) :
     same budget gates. -/
 theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray} {es es' : ExtendedState} {st : LedgerAction}
-    {idx : Nat} (h_adj : FaultProofAdjudicable st.action = true)
+    {idx : Nat}
     (h : ∀ t ∈ admissionCells st, cellDatum es t = cellDatum es' t) :
     (BridgeAdmissibleWith verify P d es st ↔ BridgeAdmissibleWith verify P d es' st) ∧
       stepGatesAdmit es st idx = stepGatesAdmit es' st idx := by
@@ -136,8 +129,8 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
   · have h_auth : Authentic verify d es st ↔ Authentic verify d es' st := by
       unfold Authentic; rw [h_nonce, h_key]
     unfold BridgeAdmissibleWith AdmissibleWith localPolicyPermits
-    rw [h_auth, h_policy, pre_congr h_adj fun r x hx => CellDatum.amount.inj (written hx)]
-    refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr ?_ Iff.rfl))
+    rw [h_auth, h_policy, pre_congr fun r x hx => CellDatum.amount.inj (written hx)]
+    refine and_congr Iff.rfl (and_congr Iff.rfl ?_)
     refine forall_congr' fun id => forall_congr' fun h_id => ?_
     rw [consumed (i := id)]
     unfold LedgerAction.depositId? at h_id
@@ -186,7 +179,7 @@ def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool)
     (d : ByteArray) (read : CellValueReader) (st : LedgerAction) (position : Nat) : Bool :=
   match openedState read (admissionCells st) with
   | none    => false
-  | some es => FaultProofAdjudicable st.action &&
+  | some es =>
       decide (BridgeAdmissibleWith verify T.toPolicy d es st) && stepGatesAdmit es st position
 
 /-- **On cells read from a state, the verifier's check is the runtime's
@@ -194,16 +187,16 @@ def verifierAdmissible (verify : PublicKey → ByteArray → Signature → Bool)
 theorem verifierAdmissible_of_reads
     (verify : PublicKey → ByteArray → Signature → Bool) (T : PolicyTable) (d : ByteArray)
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) (read : CellValueReader)
-    (h_adj : FaultProofAdjudicable st.action = true) (h_bounds : ExtendedState.CanonicalBounds es)
+    (h_bounds : ExtendedState.CanonicalBounds es)
     (h_read : ∀ t ∈ admissionCells st, read t = some (getCellValue es t)) :
     verifierAdmissible verify T d read st idx
       = decide (BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true) := by
   obtain ⟨es', h_opened, h_cells⟩ := openedState_of_reads es h_bounds read _ h_read
-  obtain ⟨h_adm, h_gate⟩ := admission_congr (verify := verify) (P := T.toPolicy) (d := d) h_adj
+  obtain ⟨h_adm, h_gate⟩ := admission_congr (verify := verify) (P := T.toPolicy) (d := d)
     (idx := idx) h_cells
   unfold verifierAdmissible
   rw [h_opened]
-  simp only [h_adj, Bool.true_and, h_gate, decide_eq_decide.mpr h_adm]
+  simp only [h_gate, decide_eq_decide.mpr h_adm]
   simp [Bool.decide_and]
 
 /-- An action the width gate refuses is admitted on neither side. -/
@@ -224,7 +217,6 @@ theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) (b : MultiBundle)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (verifierPreimages H es st b) (cutHash H))
-    (h_adj : FaultProofAdjudicable st.action = true)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b = true) :
     verifierAdmissible verify T d (bundleValueAt b) st idx = true ↔
       BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true := by
@@ -237,7 +229,7 @@ theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
   have h_inj := (stepCells_keyInjective es st _ h_wf h_action (bundleNextWdId_lt b)
     (collisionFreeOn_stepCells h_cf)).mono fun _ => List.mem_append_left _
   rw [h_src] at h_inj
-  rw [verifierAdmissible_of_reads verify T d es st idx _ h_adj h_bounds fun t ht =>
+  rw [verifierAdmissible_of_reads verify T d es st idx _ h_bounds fun t ht =>
     h_read t (mem_multiFrontierOf_of_admissionCells es st h_inj t ht), decide_eq_true_iff]
 
 end FaultProof

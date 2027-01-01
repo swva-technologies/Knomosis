@@ -52,7 +52,7 @@ open LegalKernel.Test.Property
 
       * `Laws.transfer 0 0 0 0`           — kernel transfer
       * `Laws.deposit 0 0 0 0`             — bridge L1 → L2 credit
-      * `Laws.freezeResource 0`            — covers `replaceKey`,
+      * `Laws.noop`            — covers `replaceKey`,
                                              which compiles to this
                                              Transition.
 
@@ -67,7 +67,7 @@ open LegalKernel.Test.Property
 def bridgeLaws : List Transition :=
   [ Laws.transfer 0 0 0 0
   , Laws.deposit 0 0 0 0
-  , Laws.freezeResource 0
+  , Laws.noop
   ]
 
 /-- Per-element monotonicity proof for `bridgeLaws`.  Each entry
@@ -79,7 +79,7 @@ theorem bridgeLaws_isMonotonic : ∀ t ∈ bridgeLaws, IsMonotonic t := by
   rcases ht with h | h | h
   · subst h; exact transfer_isMonotonic 0 0 0 0
   · subst h; exact deposit_isMonotonic 0 0 0 0
-  · subst h; exact freezeResource_isMonotonic 0
+  · subst h; exact monotonic_of_conservative
 
 /-- The bridge `MonotonicLawSet`.  Adding `Laws.withdraw` (not
     monotonic) here would fail typeclass resolution at elaboration
@@ -146,13 +146,13 @@ def prop_deposit_then_withdraw_roundtrip : TestCase := {
 
     Per integration plan §10.4 + §21.9, the property quantifies over
     `bridgeLawSet : MonotonicLawSet` of §12.13 (`{transfer, deposit,
-    freezeResource}`).  `Laws.withdraw` is deliberately excluded
+    noop}`).  `Laws.withdraw` is deliberately excluded
     (typeclass-level forward-protection — `withdraw_not_monotonic`
     rules out an `IsMonotonic` instance, so attempting to add it
     would fail elaboration).
 
     This audit-pass strengthens the previous degenerate single-step
-    check into a multi-step trace: a deposit + transfer + freeze
+    check into a multi-step trace: a deposit + transfer + no-op
     sequence drives the monotone state forward, and the property
     asserts non-decrease at the probed resource at every
     intermediate state.  This actually exercises the typeclass-
@@ -173,13 +173,13 @@ def prop_bridge_account_invariant_holds : TestCase := {
       -- 4-step trace exercising every constructor in the law set:
       --   1. deposit (positive, monotonic)
       --   2. transfer (conservative ⇒ monotonic)
-      --   3. freezeResource (no-op identity, trivially monotonic)
+      --   3. noop (the identity, trivially monotonic)
       --   4. another deposit
       let actorA : ActorId := 1
       let actorB : ActorId := 2
       let s1 := step_impl s0 (Laws.deposit rid actorA amount 0)
       let s2 := step_impl s1 (Laws.transfer rid actorA actorB (amount / 3))
-      let s3 := step_impl s2 (Laws.freezeResource rid)
+      let s3 := step_impl s2 Laws.noop
       let s4 := step_impl s3 (Laws.deposit rid actorB (amount + 1) 1)
       -- Non-decrease at every step.
       decide (TotalSupply s0 rid ≤ TotalSupply s1 rid

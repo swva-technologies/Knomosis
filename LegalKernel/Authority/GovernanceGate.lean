@@ -32,15 +32,14 @@ open LegalKernel.Governance
 /-- The accounts an action takes money from, each with the resource. -/
 def Action.debits (action : Action) (signer : ActorId) : List (ResourceId × ActorId) :=
   match action with
-  | .transfer r sender _ _ | .withdraw r sender _ _ _ | .burn r sender _ => [(r, sender)]
+  | .transfer r sender _ _ | .withdraw r sender _ _ _ => [(r, sender)]
   | .topUpActionBudget _ _ => [(0, signer)]
   | .sellBudget _ => [(0, Bridge.gasPoolActor)]
   | .room a => (a.payment?.map fun (r, treasury, _, _) => (r, treasury)).toList
   | .swap a => [((a.payment signer).1, (a.payment signer).2.1)]
   | .deal a => ((a.payment? signer).map fun (r, payer, _) => (r, payer)).toList
   -- Every other constructor, by name: a new `Action` must decide.
-  | .mint .. | .reward .. | .distributeOthers .. | .proportionalDilute .. | .deposit ..
-  | .depositWithFee .. | .freezeResource .. | .replaceKey ..
+  | .deposit .. | .depositWithFee .. | .replaceKey ..
   | .declareLocalPolicy .. | .revokeLocalPolicy => []
 
 /-- The accounts an action takes money from, or writes the key of. -/

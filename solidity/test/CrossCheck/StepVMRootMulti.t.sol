@@ -271,7 +271,6 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         view
         returns (bytes memory)
     {
-        if (!StepWrites.isAdjudicable(kind)) return new bytes(65);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(OUR_SECRET, SignInput.signingDigest(
             kind, fields, signer, nonce, limits, abi.encodePacked(OUR_DEPLOYMENT)));
         return abi.encodePacked(r, s, v);
@@ -476,53 +475,19 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         this.probe(input);
     }
 
-    /// @notice **The two bulk variants are not adjudicable here either.**
-    ///
-    /// @dev    A multiproof does not make an unenumerable write set
-    ///         enumerable: the bulk pair's cells are the actor set at a
-    ///         resource, and `smtCellKey` hashes the cell identity, so
-    ///         no subtree argument reaches them from a root.  The
-    ///         exclusion is a property of the write set, not of the
-    ///         opening scheme, so both entry points refuse the same
-    ///         kinds.
-    function test_bulk_variants_are_refused() public {
+    /// @notice A kind that does not exist is refused.
+    function test_unknown_kinds_are_refused() public {
         StepWrites.OpenedCell[] memory none_ =
             new StepWrites.OpenedCell[](0);
         SmtMultiVerifier.Proof memory unread;
-        uint8[3] memory kinds = [uint8(6), uint8(7), uint8(43)];
+        uint8[2] memory kinds = [uint8(6), uint8(43)];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(
-                    StepWrites.ActionNotAdjudicable.selector, kinds[i])
+                    StepWrites.UnknownActionKind.selector, kinds[i])
             );
             vmRoot.executeStepToRootMulti(
                 bytes32(0), LedgerAction(kinds[i], "", 7, false, 0, 0, 0, false), 0, none_, unread);
-        }
-    }
-
-    /// @notice The adjudicability predicate is false on exactly the
-    ///         bulk pair and unknown kinds.
-    ///
-    /// @dev    Mirrors `FaultProof.faultProofAdjudicable_eq_false_iff`.
-    ///         Stated over the whole frozen range so ADDING a variant
-    ///         without deciding its adjudicability fails here.
-    ///
-    ///         Inherited from the retired chained suite: the exclusion
-    ///         is a property of the write set, not of the opening
-    ///         scheme, so it outlives the entry point that first
-    ///         asserted it.
-    function test_isAdjudicable_excludes_exactly_the_bulk_pair_and_the_holes() public {
-        for (uint8 k = 0; k <= 48; k++) {
-            beginEntry(string.concat("#", vm.toString(k)));
-            // The bulk pair (6, 7) by the write-set decision, the rest as
-            // retired kinds: permanent holes refused like never-assigned
-            // ones.
-            bool expected = k <= 42 && !(k >= 6 && k <= 12)
-                && k != 17 && k != 18 && !(k >= 21 && k <= 25);
-            checkEq(
-                StepWrites.isAdjudicable(k), expected,
-                string.concat("adjudicability at kind ", vm.toString(k))
-            );
         }
     }
 
@@ -637,8 +602,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         if (s == CBEEncode.CBEValueTooWide.selector) {
             return _withArgs("CBEValueTooWide", err);
         }
-        if (s == StepWrites.ActionNotAdjudicable.selector) {
-            return _withArgs("ActionNotAdjudicable", err);
+        if (s == StepWrites.UnknownActionKind.selector) {
+            return _withArgs("UnknownActionKind", err);
+        }
+        if (s == StepWrites.UnknownCellKind.selector) {
+            return _withArgs("UnknownCellKind", err);
         }
         if (s == StepWrites.ActionFieldsTooShort.selector) {
             return _withArgs("ActionFieldsTooShort", err);

@@ -143,11 +143,6 @@ theorem action_place {k : Nat} : Nat.toU256 4 + act + Nat.toU256 k = act + Nat.t
   rw [U256.toNat_add, U256.toNat_add, U256.toNat_add, U256.toNat_toU256, U256.toNat_toU256, U256.toNat_toU256]
   simp only [Nat.lowBits_eq]; omega
 
-/-- L1 does not judge the two bulk actions. -/
-theorem bulk_enter {k : Nat} {signer poster l i : U256} (hk : k = 6 ∨ k = 7) (h : ∀ z, Q (.reverted z)) :
-    Ends prog ctx t_0f6d_c287 ⟨poster :: k.toU256 :: d :: signer :: i :: l :: x :: act :: a :: s, m⟩ Q := by
-  rcases hk with rfl | rfl <;> steps_lit [lit_sub, code 18, code 19, code 54, code 163, code 163, code 134, code 52, code 53, code 56] <;> exact h _
-
 /-- The action, where the first half of the contract looks for it. -/
 theorem Asked.at (A : Asked ctx x act pf d n st position queued relayed) :
     ActionAt ctx act (kindOf st.action) d (fieldsOf st.action) st.signer.toNat := by
@@ -177,7 +172,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
       verifierPostRootMultiWith keccak (wordBytes pre) st position (bundleOf ctx (x + Nat.toU256 36) pf n tag) = some (wordBytes r) →
       ap < 2 → (ap = 1 ↔ stepApplies (bundleOf ctx (x + Nat.toU256 36) pf n tag) st position) →
       Q (.finished (r.toBytes ++ ap.toU256.toBytes))) :
-    Ends prog ctx t_0f24_c287 ⟨x :: act :: a :: s, m⟩ Q' := by
+    Ends prog ctx t_0ea7_c276 ⟨x :: act :: a :: s, m⟩ Q' := by
   have hn := A.few
   have hd := A.data
   have hrev' (h : ∀ tag, Called ctx x act pf d n tag st position queued relayed →
@@ -187,62 +182,59 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
   -- Once the counter is known, the rest is the same for all.
   have key (m' : Memory) (f' id : Nat) (hm' : Free m' f') (hlow : 288 ≤ f') (hf' : f' ≤ 2 ^ 35) (hid : id < 2 ^ 64)
       (h : Counter ctx (x + Nat.toU256 36) n id) :
-      Enter prog ctx 122 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xf41 :: act :: x :: id.toU256 :: a :: s, m'⟩
-        (Then prog ctx t_0f41_c287 Q') := by
+      Enter prog ctx 115 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xec4 :: act :: x :: id.toU256 :: a :: s, m'⟩
+        (Then prog ctx t_0ec4_c276 Q') := by
     have hA := A.at
     rw [hA.kind_enter, then_returned]
     steps [hA.fields_enter, hA.signer_enter A.action.signer_lt]
     rw [show act + Nat.toU256 164 = Nat.toU256 4 + act + Nat.toU256 160 from action_place.symm, A.action.poster_enter, then_returned]
     have hw := A.words
     have hbig := hlow
-    by_cases hj : FaultProofAdjudicable st.action = true
-    · have hcells := cells_bounded hw hid
-      refine writes_of (id := id) ⟨hm', by omega, A.action.fields, A.action.signer_lt⟩ hj (inWords_of_bounded hw) fun m1 p f1 k1 hf1 => ?_
-      refine first_place hm' k1 (by have := k1.grown.le; omega) hA A.action.signer_lt A.action.poster_lt fun m2 k2 => ?_
-      refine reads_of ⟨k2.grown.free, by have := k2.grown.le; omega, A.action.fields, A.action.signer_lt⟩ hj (inWords_of_bounded hw) fun m3 rp f3 k3 hf3 => ?_
-      have hcs : (some (raw 13 st.terms.poster.toNat 0) :: (tailCells st.action st.signer id).map fun t => some (rawOf t)) =
-          ((verifierWriteCells st id).map rawOf).map some := by
-        rw [write_cells, List.map_map]; rfl
-      have hlen := few_cells (st := st) (id := id)
-      rw [verifierCells, List.length_append] at hlen
-      refine merge (ws := (verifierWriteCells st id).map rawOf) (rs := (st.action.readCells st.signer).map rawOf) k3.grown.free
-        (hcs ▸ k2.cells.grown k3.grown) k3.cells (by rw [List.length_map, List.length_map]; omega) fun m4 q k4 => ?_
-      have hlist : ListAt m4 _ q ((verifierCells st id).map rawOf) := ⟨k4.grown.free, by
-        rw [verifierCells, List.map_append]; exact k4.cells, fun c hc => by
-        obtain ⟨t, -, rfl⟩ := List.mem_map.1 hc
-        have := kindIndex_small t
-        show t.kindIndex.toU256.toNat < 256
-        rw [toNat_word (by omega)]; exact this⟩
-      have hback (tag : Nat → CellTag) (C : Called ctx x act pf d n tag st position queued relayed) :
-          bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag) = id := nextId_of (fun i hi => (C.raw i hi).2) C.nodup h
-      refine shape_enter hlist hs A.length (by omega) hfine (fun ho => hrev' fun tag C _ => ho ?_) fun m5 g5 ho => ?_
-      · have h1 := C.raw
-        have h2 := C.all
-        rw [frontierCells, hback tag C] at h2
-        exact opens_of_frontier (fun i hi => (h1 i hi).2) hcells (A.keys id h) h2
-      obtain ⟨tag, h1, h2, h3⟩ := frontier_of_opens ho hcells (A.keys id h)
-      have hb := nextId_of (pf := pf) (fun i hi => (h1 i hi).2) h2 h
-      have C : Called ctx x act pf d n tag st position queued relayed :=
-        ⟨A.data, A.few, A.length, A.proof, by rw [frontierCells, hb]; exact h1, h2, by rw [frontierCells, hb]; exact h3,
-          by rw [frontierCells, hb]; exact hcells, by rw [frontierCells, hb]; exact A.keys id h, hj, inWords_of_bounded hw,
-          A.action, A.flags, A.signed, A.cost, A.place, A.index, A.distinct tag fun i hi => (h1 i hi).2⟩
-      have := whole_enter (pre := pre) (s := q.toU256 :: ((st.action.readCells st.signer).map rawOf).length.toU256 :: act :: rp.toU256 ::
-          (verifierWriteCells st id).length.toU256 :: x :: q.toU256 :: a :: s) hQ hQ' ?_ C
-        (by rw [frontierCells, hb]; exact hlist.grown g5) hpre (hlaws tag C)
-        (fun hno => hrev fun tag' C' hyes => ?_) (hfin tag C)
-      · rw [hb] at this
-        rw [List.length_map]; exact this
-      · rw [List.length_map, List.length_map]; omega
-      · have e : bundleOf ctx (x + Nat.toU256 36) pf n tag' = bundleOf ctx (x + Nat.toU256 36) pf n tag := by
-          unfold bundleOf
-          congr 1
-          refine List.map_congr_left fun i hi => ?_
-          have hi := List.mem_range.1 hi
-          rw [rawOf_inj (C'.bounded _ (C'.raw i hi).1) (C.bounded _ (C.raw i hi).1) ((C'.raw i hi).2.symm.trans (C.raw i hi).2)]
-        rw [e] at hyes
-        exact hno hyes
-    · refine bulk_enter ?_ fun z => hQ' _ (hrev (fun tag C => absurd C.judged hj) z)
-      cases e : st.action <;> rw [e] at hj <;> first | exact absurd rfl hj | exact .inl rfl | exact .inr rfl
+    have hcells := cells_bounded hw hid
+    refine writes_of (id := id) ⟨hm', by omega, A.action.fields, A.action.signer_lt⟩ (inWords_of_bounded hw) fun m1 p f1 k1 hf1 => ?_
+    refine first_place hm' k1 (by have := k1.grown.le; omega) hA A.action.signer_lt A.action.poster_lt fun m2 k2 => ?_
+    refine reads_of ⟨k2.grown.free, by have := k2.grown.le; omega, A.action.fields, A.action.signer_lt⟩ (inWords_of_bounded hw) fun m3 rp f3 k3 hf3 => ?_
+    have hcs : (some (raw 13 st.terms.poster.toNat 0) :: (tailCells st.action st.signer id).map fun t => some (rawOf t)) =
+        ((verifierWriteCells st id).map rawOf).map some := by
+      rw [write_cells, List.map_map]; rfl
+    have hlen := few_cells (st := st) (id := id)
+    rw [verifierCells, List.length_append] at hlen
+    refine merge (ws := (verifierWriteCells st id).map rawOf) (rs := (st.action.readCells st.signer).map rawOf) k3.grown.free
+      (hcs ▸ k2.cells.grown k3.grown) k3.cells (by rw [List.length_map, List.length_map]; omega) fun m4 q k4 => ?_
+    have hlist : ListAt m4 _ q ((verifierCells st id).map rawOf) := ⟨k4.grown.free, by
+      rw [verifierCells, List.map_append]; exact k4.cells, fun c hc => by
+      obtain ⟨t, -, rfl⟩ := List.mem_map.1 hc
+      have := kindIndex_small t
+      show t.kindIndex.toU256.toNat < 256
+      rw [toNat_word (by omega)]; exact this⟩
+    have hback (tag : Nat → CellTag) (C : Called ctx x act pf d n tag st position queued relayed) :
+        bundleNextWdId (bundleOf ctx (x + Nat.toU256 36) pf n tag) = id := nextId_of (fun i hi => (C.raw i hi).2) C.nodup h
+    refine shape_enter hlist hs A.length (by omega) hfine (fun ho => hrev' fun tag C _ => ho ?_) fun m5 g5 ho => ?_
+    · have h1 := C.raw
+      have h2 := C.all
+      rw [frontierCells, hback tag C] at h2
+      exact opens_of_frontier (fun i hi => (h1 i hi).2) hcells (A.keys id h) h2
+    obtain ⟨tag, h1, h2, h3⟩ := frontier_of_opens ho hcells (A.keys id h)
+    have hb := nextId_of (pf := pf) (fun i hi => (h1 i hi).2) h2 h
+    have C : Called ctx x act pf d n tag st position queued relayed :=
+      ⟨A.data, A.few, A.length, A.proof, by rw [frontierCells, hb]; exact h1, h2, by rw [frontierCells, hb]; exact h3,
+        by rw [frontierCells, hb]; exact hcells, by rw [frontierCells, hb]; exact A.keys id h, inWords_of_bounded hw,
+        A.action, A.flags, A.signed, A.cost, A.place, A.index, A.distinct tag fun i hi => (h1 i hi).2⟩
+    have := whole_enter (pre := pre) (s := q.toU256 :: ((st.action.readCells st.signer).map rawOf).length.toU256 :: act :: rp.toU256 ::
+        (verifierWriteCells st id).length.toU256 :: x :: q.toU256 :: a :: s) hQ hQ' ?_ C
+      (by rw [frontierCells, hb]; exact hlist.grown g5) hpre (hlaws tag C)
+      (fun hno => hrev fun tag' C' hyes => ?_) (hfin tag C)
+    · rw [hb] at this
+      rw [List.length_map]; exact this
+    · rw [List.length_map, List.length_map]; omega
+    · have e : bundleOf ctx (x + Nat.toU256 36) pf n tag' = bundleOf ctx (x + Nat.toU256 36) pf n tag := by
+        unfold bundleOf
+        congr 1
+        refine List.map_congr_left fun i hi => ?_
+        have hi := List.mem_range.1 hi
+        rw [rawOf_inj (C'.bounded _ (C'.raw i hi).1) (C.bounded _ (C.raw i hi).1) ((C'.raw i hi).2.symm.trans (C.raw i hi).2)]
+      rw [e] at hyes
+      exact hno hyes
   steps [A.length]
   refine nextId_enter (by omega) hm hd (by omega) hfine (fun h0 => ?_) (fun i hi h1 _ h2 => ?_) fun i hi h1 _ m' f' v g hf' hv h2 => ?_
   · steps []

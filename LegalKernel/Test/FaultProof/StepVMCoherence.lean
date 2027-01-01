@@ -46,44 +46,11 @@ def tests : List TestCase :=
           (actual := actionKindByte (.transfer 0 0 0 0))
           "Action.transfer's dispatcher index is 0"
     }
-  , { name := "actionKindByte: mint is 1"
-    , body := do
-        assertEq (expected := (1 : UInt8))
-          (actual := actionKindByte (.mint 0 0 0))
-          "Action.mint's dispatcher index is 1"
-    }
-  , { name := "actionKindByte: burn is 2"
-    , body := do
-        assertEq (expected := (2 : UInt8))
-          (actual := actionKindByte (.burn 0 0 0)) "burn"
-    }
-  , { name := "actionKindByte: freezeResource is 3"
-    , body := do
-        assertEq (expected := (3 : UInt8))
-          (actual := actionKindByte (.freezeResource 0)) "freezeResource"
-    }
   , { name := "actionKindByte: replaceKey is 4"
     , body := do
         assertEq (expected := (4 : UInt8))
           (actual := actionKindByte (.replaceKey 0 ByteArray.empty))
           "replaceKey"
-    }
-  , { name := "actionKindByte: reward is 5"
-    , body := do
-        assertEq (expected := (5 : UInt8))
-          (actual := actionKindByte (.reward 0 0 0)) "reward"
-    }
-  , { name := "actionKindByte: distributeOthers is 6"
-    , body := do
-        assertEq (expected := (6 : UInt8))
-          (actual := actionKindByte (.distributeOthers 0 0 0))
-          "distributeOthers"
-    }
-  , { name := "actionKindByte: proportionalDilute is 7"
-    , body := do
-        assertEq (expected := (7 : UInt8))
-          (actual := actionKindByte (.proportionalDilute 0 0 0))
-          "proportionalDilute"
     }
   , { name := "actionKindByte: deposit is 13"
     , body := do
@@ -125,49 +92,12 @@ def tests : List TestCase :=
             (.topUpActionBudget 0 0))
           "topUpActionBudget"
     }
-  -- Kinds 21 to 24 are retired; the neighbouring pins guard the hole.
     -- ## actionFieldsForL1: byte-shape pinning
   , { name := "actionFieldsForL1: transfer produces 56 bytes"
     , body := do
         let bytes := actionFieldsForL1 (.transfer 0 0 0 0)
         assertEq (expected := 56) (actual := bytes.size)
           "transfer fields = 3 × uint64BE + 1 × uint256BE = 56 bytes"
-    }
-  , { name := "actionFieldsForL1: mint produces 48 bytes"
-    , body := do
-        let bytes := actionFieldsForL1 (.mint 0 0 0)
-        assertEq (expected := 48) (actual := bytes.size)
-          "mint fields = 2 × uint64BE + 1 × uint256BE = 48 bytes"
-    }
-  , { name := "actionFieldsForL1: burn produces 48 bytes"
-    , body := do
-        let bytes := actionFieldsForL1 (.burn 0 0 0)
-        assertEq (expected := 48) (actual := bytes.size)
-          "burn fields = 2 × uint64BE + 1 × uint256BE = 48 bytes"
-    }
-  , { name := "actionFieldsForL1: freezeResource produces 8 bytes"
-    , body := do
-        let bytes := actionFieldsForL1 (.freezeResource 0)
-        assertEq (expected := 8) (actual := bytes.size)
-          "freezeResource fields = 1 × uint64BE = 8 bytes"
-    }
-  , { name := "actionFieldsForL1: reward produces 48 bytes"
-    , body := do
-        let bytes := actionFieldsForL1 (.reward 0 0 0)
-        assertEq (expected := 48) (actual := bytes.size)
-          "reward fields = 2 × uint64BE + 1 × uint256BE = 48 bytes"
-    }
-  , { name := "actionFieldsForL1: distributeOthers produces 48 bytes"
-    , body := do
-        let bytes := actionFieldsForL1 (.distributeOthers 0 0 0)
-        assertEq (expected := 48) (actual := bytes.size)
-          "distributeOthers fields = 2 × uint64BE + 1 × uint256BE = 48 bytes"
-    }
-  , { name := "actionFieldsForL1: proportionalDilute produces 48 bytes"
-    , body := do
-        let bytes := actionFieldsForL1 (.proportionalDilute 0 0 0)
-        assertEq (expected := 48) (actual := bytes.size)
-          "proportionalDilute fields = 2 × uint64BE + 1 × uint256BE = 48 bytes"
     }
   , { name := "actionFieldsForL1: deposit produces 56 bytes"
     , body := do
@@ -233,14 +163,6 @@ def tests : List TestCase :=
         assertEq (expected := 30) (actual := rcv) "receiver = 30"
         assertEq (expected := 40) (actual := amt) "amount = 40"
     }
-  , { name := "cross-stack: mint field layout matches Solidity decoder"
-    , body := do
-        let bytes := actionFieldsForL1
-          (.mint (100 : UInt64) (200 : UInt64) (300 : Nat))
-        assertEq (expected := 100) (actual := bigEndian bytes 0 8) "r"
-        assertEq (expected := 200) (actual := bigEndian bytes 8 8) "to"
-        assertEq (expected := 300) (actual := bigEndian bytes 16 32) "amount"
-    }
   , { name := "cross-stack: deposit field layout matches Solidity decoder"
     , body := do
         let bytes := actionFieldsForL1
@@ -273,9 +195,7 @@ def tests : List TestCase :=
     , body := do
         let signer : ActorId := 7
         let actions : List Action :=
-          [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
-          , .replaceKey 7 (ByteArray.mk #[1]), .reward 1 8 5
-          , .distributeOthers 1 2 5, .proportionalDilute 1 2 5
+          [ .transfer 1 7 8 5, .replaceKey 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
           , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]
@@ -293,9 +213,7 @@ def tests : List TestCase :=
         assertThat ((Action.writeCells action signer).contains (.budget signer))
           "writeCells declares the budget write"
         let actions : List Action :=
-          [ .transfer 1 7 8 5, .mint 1 8 5, .burn 1 8 5, .freezeResource 1
-          , .replaceKey 7 (ByteArray.mk #[1]), .reward 1 8 5
-          , .distributeOthers 1 2 5, .proportionalDilute 1 2 5
+          [ .transfer 1 7 8 5, .replaceKey 7 (ByteArray.mk #[1])
           , .deposit 1 8 5 3, .withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2
           , .declareLocalPolicy Authority.LocalPolicy.empty, .revokeLocalPolicy
           , .depositWithFee 8 5 1 3 1, .topUpActionBudget 8 1 ]

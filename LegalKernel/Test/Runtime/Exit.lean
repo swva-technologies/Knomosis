@@ -162,10 +162,10 @@ def apiPins : TestCase := {
             es.bridge.pending[p.wd.wdId]? = some p.wd ∧ p.to = b.withdrawals.ownerOf p.wd) ∧
           ∀ p ∈ b.paid, p.1.payment book record es now = some p.2 :=
       @ExitBook.exit_paid_once
-    let _ : ∀ {H : ByteArray → ByteArray} {cfg : RuntimeConfig} {T : PolicyTable}
+    let _ : ∀ {H : ByteArray → ByteArray} {cfg : RuntimeConfig}
         {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
         {list : List (Nat × ListEntry)},
-        DepositsFromL1 cfg T bridged genesis → BridgeAccepts bridged record →
+        DepositsFromL1 bridged genesis → BridgeAccepts bridged record →
         PoolGuardedPolicy cfg.policy → ReserveGuardedPolicy cfg.policy →
         CourtGuardedPolicy cfg.policy →
         weiPerBudgetUnit * genesis.budgets.total ≤ getBalance genesis.base 0 gasPoolActor →

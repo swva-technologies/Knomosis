@@ -380,7 +380,7 @@ theorem shape_ok {st : Authority.LedgerAction} {pf c : U256} {new : Nat → List
 /-- **The specification's root after the step**, where it accepts the bundle: the contract's, if it has the same
 new values. -/
 theorem verifier_post {st : Authority.LedgerAction} {pf c : U256} {new : Nat → List UInt8} {position : Nat}
-    (hcd : ctx.calldata.length < 2 ^ 63) (hadj : FaultProofAdjudicable st.action = true)
+    (hcd : ctx.calldata.length < 2 ^ 63)
     (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5)
     (hnd : ((List.range n).map tag).Nodup)
     (hf : pathSort keccak ((List.range n).map tag) = frontierOf keccak (frontierCells ctx o pf n tag st))
@@ -394,8 +394,8 @@ theorem verifier_post {st : Authority.LedgerAction} {pf c : U256} {new : Nat →
     verifierPostRootMultiWith keccak (wordBytes c) st position (bundleOf ctx o pf n tag) =
       (proofAt ctx pf).root keccak false (((List.range n).map (openedOf ctx o tag new)).map (·.2.1)) := by
   unfold verifierPostRootMultiWith
-  rw [hadj, (shape_ok (st := st) (new := new) hcd hpf hm hs hnd hf hok).2 hroot]
-  simp only [Bool.and_self, ite_true]
+  rw [(shape_ok (st := st) (new := new) hcd hpf hm hs hnd hf hok).2 hroot]
+  simp only [ite_true]
   cases hg : bundleWidthGate st (bundleOf ctx o pf n tag) with
   | false =>
     have e : ((List.range n).map (openedOf ctx o tag new)).map (·.2.1) = ((List.range n).map (openedOf ctx o tag new)).map (·.1) := by

@@ -345,8 +345,7 @@ def tests : List TestCase :=
             -- What a damaged cell leads to depends on the damage.
             if a.shape = .damagedCell then continue
             let wanted := match a.shape with
-              | .honest | .permuted => if FaultProofAdjudicable c.st.action then some published
-                                       else none
+              | .honest | .permuted => some published
               | _ => none
             assertThat (a.verdict == wanted) s!"kind {k}, {reprStr a.shape}: \
               verdict {a.verdict.map hexFromBytes}, wanted {wanted.map hexFromBytes}"

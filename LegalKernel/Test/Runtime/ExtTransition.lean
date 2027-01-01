@@ -14,7 +14,7 @@ import LegalKernel.Meta.Witnesses
 /-!
 # Tests for `LegalKernel.Runtime.ExtTransition` (remediation plan KR.6)
 
-* The runtime's transition admits actor `7`'s first freeze and refuses
+* The runtime's transition admits actor `7`'s first action and refuses
   a replay of it; a refused step leaves the state alone, and an admitted
   one equals `runtimeStep`'s result on the fields it writes.
 * API pins with full type ascriptions.
@@ -28,7 +28,7 @@ open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.Runtime
 open LegalKernel.Test
-open LegalKernel.Meta.Witnesses (acceptAllCfg nonceWitnessGenesis freezeAt)
+open LegalKernel.Meta.Witnesses (acceptAllCfg nonceWitnessGenesis revokeAt)
 
 /-- Whether `t`'s precondition holds at `es`, by its own decision
     procedure. -/
@@ -39,18 +39,18 @@ def admits (t : ExtTransition) (es : ExtendedState) : Bool :=
 def guarded : TestCase := {
   name := "KR.6: the runtime transition admits a fresh action and refuses its replay"
   body := do
-    let t := runtimeTransition acceptAllCfg 0 (freezeAt 0)
-    assertThat (admits t nonceWitnessGenesis) "the first freeze is admitted"
+    let t := runtimeTransition acceptAllCfg 0 (revokeAt 0)
+    assertThat (admits t nonceWitnessGenesis) "the first action is admitted"
     let es1 := ext_step_impl nonceWitnessGenesis t
     assertEq (1 : Nat) (expectsNonce es1 7) "the step advanced actor 7's nonce"
-    assertThat (!admits (runtimeTransition acceptAllCfg 1 (freezeAt 0)) es1)
+    assertThat (!admits (runtimeTransition acceptAllCfg 1 (revokeAt 0)) es1)
       "the replay is refused"
-    let es2 := ext_step_impl es1 (runtimeTransition acceptAllCfg 1 (freezeAt 0))
+    let es2 := ext_step_impl es1 (runtimeTransition acceptAllCfg 1 (revokeAt 0))
     assertEq (1 : Nat) (expectsNonce es2 7) "a refused step changes nothing"
-    match runtimeStep acceptAllCfg nonceWitnessGenesis 0 (freezeAt 0) with
+    match runtimeStep acceptAllCfg nonceWitnessGenesis 0 (revokeAt 0) with
     | .ok es' =>
       assertEq (expectsNonce es' 7) (expectsNonce es1 7) "the nonce agrees with runtimeStep"
-    | .error _ => assertThat false "runtimeStep accepts the first freeze"
+    | .error _ => assertThat false "runtimeStep accepts the first action"
 }
 
 /-- Term-level API pins. -/

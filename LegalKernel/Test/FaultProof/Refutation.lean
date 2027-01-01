@@ -66,8 +66,7 @@ def tests : List TestCase :=
         let mut tried := 0
         for g in genSegments 12 80 do
           for ((_, e), i) in g.seg.zipIdx do
-            -- A kind no dispute settles is refused before any cell is read.
-            if (e.action? g.record g.es).any (FaultProofAdjudicable ·.action) then
+            if (e.action? g.record g.es).isSome then
               let b := g.bundles.getD i emptyBundle
               let bad := g.bundles.set i { b with cells := b.cells.drop 1 }
               tried := tried + 1
@@ -91,7 +90,7 @@ def tests : List TestCase :=
   , { name := "API stability: the theorems about a segment"
     , body := do
         let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (cfg : RuntimeConfig)
-            (T : PolicyTable), cfg.policy = T.toPolicy → T.faultProofOnly = true →
+            (T : PolicyTable), cfg.policy = T.toPolicy →
             ∀ (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
             (post : ByteArray) (bundles : List MultiBundle), SegmentReady es seg →
             CollisionFreeOn (segmentPreimages H cfg record es seg bundles) (cutHash H) →
@@ -102,7 +101,7 @@ def tests : List TestCase :=
               post ≠ l1Root (commitExtendedStateWith H (runList cfg record es seg))) :=
           refute_sound
         let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (cfg : RuntimeConfig)
-            (T : PolicyTable), cfg.policy = T.toPolicy → T.faultProofOnly = true →
+            (T : PolicyTable), cfg.policy = T.toPolicy →
             ∀ (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
             (post : ByteArray), SegmentReady es seg → (∀ e ∈ seg, e.2.Fits record) →
             CollisionFreeOn (segmentKeyPreimages cfg record es seg) H →

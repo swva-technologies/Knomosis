@@ -147,20 +147,6 @@ fn render_event(event: &Event) -> Rendered {
             resource: None,
             payload: json!({ "time": time.to_string() }),
         },
-        Event::RewardIssued {
-            resource,
-            recipient,
-            amount,
-        } => Rendered {
-            name: "rewardIssued",
-            actor: Some(recipient.to_string()),
-            resource: Some(resource.to_string()),
-            payload: json!({
-                "resource": resource.to_string(),
-                "recipient": recipient.to_string(),
-                "amount": amount.to_string(),
-            }),
-        },
         Event::WithdrawalRequested {
             resource,
             sender,
@@ -606,10 +592,11 @@ mod tests {
         // browser).
         let big: u128 = u128::from(u64::MAX); // 18_446_744_073_709_551_615
         assert!(big > (1u128 << 53), "exercises a beyond-2^53 magnitude");
-        let json = render(&Event::RewardIssued {
+        let json = render(&Event::DepositCredited {
             resource: 1,
             recipient: 7,
             amount: Amount::from(big),
+            deposit_id: 0,
         });
         assert_eq!(json.payload["amount"], big.to_string());
         assert!(
@@ -706,11 +693,6 @@ mod tests {
             (Some("1"), None, json!({"actor":"1","key":"0x010203"})),
             (Some("1"), None, json!({"actor":"1"})),
             (None, None, json!({"time":"99"})),
-            (
-                Some("1"),
-                Some("0"),
-                json!({"resource":"0","recipient":"1","amount":"5"}),
-            ),
             (
                 Some("1"),
                 Some("0"),
@@ -856,11 +838,6 @@ mod tests {
             },
             Event::IdentityRevoked { actor: 1 },
             Event::TimeRecorded { time: 99 },
-            Event::RewardIssued {
-                resource: 0,
-                recipient: 1,
-                amount: Amount::from_u64(5),
-            },
             Event::WithdrawalRequested {
                 resource: 0,
                 sender: 1,

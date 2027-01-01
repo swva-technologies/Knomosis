@@ -23,9 +23,7 @@ Suite history:
   and §4.9 multi-step / law-set reachability (WU 1.7 – 1.8).
 * Phase 2 — added the `ConservationTests` suite for `TotalSupply`,
   `IsConservative`, `ConservativeLawSet`, and `total_supply_global`;
-  plus per-law suites for `mint`, `burn`, and `freezeResource` (with
-  the `FrozenForResource` invariant).  Extended the existing
-  `TransferTests` suite with `transfer_conserves` and the
+  plus the `TransferTests` suite with `transfer_conserves` and the
   `IsConservative` instance check.
 * Phase 3 — added the `Authority.{Action, Identity, Nonce, SignedAction}`
   suites covering the §4.13 Action layer, the §8.2
@@ -44,12 +42,6 @@ import LegalKernel.Test.RBMapLemmasTests
 import LegalKernel.Test.Umbrella
 import LegalKernel.Test.ConservationTests
 import LegalKernel.Test.Laws.Transfer
-import LegalKernel.Test.Laws.Mint
-import LegalKernel.Test.Laws.Burn
-import LegalKernel.Test.Laws.Freeze
-import LegalKernel.Test.Laws.Reward
-import LegalKernel.Test.Laws.DistributeOthers
-import LegalKernel.Test.Laws.ProportionalDilute
 import LegalKernel.Test.Laws.Deposit
 import LegalKernel.Test.Laws.Withdraw
 import LegalKernel.Test.Laws.DepositWithFee
@@ -78,7 +70,6 @@ import LegalKernel.Test.Encoding.State
 import LegalKernel.Test.Encoding.LocalPolicy
 import LegalKernel.Test.AxiomFootprint
 import LegalKernel.Test.Encoding.Injectivity
-import LegalKernel.Test.LocalPolicy.LawClassification
 import LegalKernel.Test.Meta.RegistryFixture
 import LegalKernel.Test.Meta.VacuityFixture
 import LegalKernel.Test.Meta.Registry
@@ -172,7 +163,6 @@ import LegalKernel.Test.FaultProof.SlotVerifier
 import LegalKernel.Test.FaultProof.Refutation
 import LegalKernel.Test.FaultProof.ClaimChainControls
 import LegalKernel.Test.FaultProof.BoundsReachable
-import LegalKernel.Test.FaultProof.AbsentCellCreation
 import LegalKernel.Test.FaultProof.Coherence
 import LegalKernel.Test.Bridge.CrossCheck.StepVM
 import LegalKernel.Test.Bridge.CrossCheck.CellKey
@@ -251,12 +241,6 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "umbrella"           Umbrella.tests)
   failed := failed + (← runAll "conservation"       ConservationTests.tests)
   failed := failed + (← runAll "transfer"           Laws.TransferTests.tests)
-  failed := failed + (← runAll "mint"               Laws.MintTests.tests)
-  failed := failed + (← runAll "burn"               Laws.BurnTests.tests)
-  failed := failed + (← runAll "freeze"             Laws.FreezeTests.tests)
-  failed := failed + (← runAll "reward"              Laws.RewardTests.tests)
-  failed := failed + (← runAll "distributeOthers"    Laws.DistributeOthersTests.tests)
-  failed := failed + (← runAll "proportionalDilute"  Laws.ProportionalDiluteTests.tests)
   failed := failed + (← runAll "deposit"             Laws.DepositTests.tests)
   failed := failed + (← runAll "withdraw"            Laws.WithdrawTests.tests)
   failed := failed + (← runAll "authority-action"   Authority.ActionTests.tests)
@@ -286,8 +270,6 @@ def runSuites : IO UInt32 := do
                                     AxiomFootprint.tests)
   failed := failed + (← runAll "encoding-injectivity"
                                     Encoding.InjectivityTests.tests)
-  failed := failed + (← runAll "localpolicy-lawclass"
-                                    LocalPolicy.LawClassificationTests.tests)
   failed := failed + (← runAll "tools-audit-binaries"
                                     LegalKernel.Test.Tools.AuditBinaries.tests)
   failed := failed + (← runAll "replay-cli-flags"
@@ -392,8 +374,6 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.FaultProof.ClaimChainControls.tests)
   failed := failed + (← runAll "faultproof-bounds-reachable"
                                     LegalKernel.Test.FaultProof.BoundsReachable.tests)
-  failed := failed + (← runAll "faultproof-absent-cell-creation"
-                                    LegalKernel.Test.FaultProof.AbsentCellCreation.tests)
   failed := failed + (← runAll "faultproof-coherence"
                                     LegalKernel.Test.FaultProof.Coherence.tests)
   -- AR.23 — end-to-end integration regression suite.

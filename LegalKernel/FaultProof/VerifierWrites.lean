@@ -38,7 +38,7 @@ it is the largest remaining piece of the state-root swap.
     leaves every budget as it was.
 
   * **The balances**, for every variant that writes one — transfer,
-    mint, reward, burn, deposit, withdraw, depositWithFee,
+    deposit, withdraw, depositWithFee,
     topUpActionBudget, sellBudget.  This is the per-variant part, and
     the only part the L1 handlers already compute; what they do NOT do
     is either of the two things every derivation here does:
@@ -427,113 +427,12 @@ theorem deriveTransferBalances_correct
       rw [getBalance_setBalance_other _ r r sender receiver _ (Or.inr h_self)]
   · rw [ite_eq_right h_pre, ite_eq_right (fun h => h_pre (h_iff.mpr h))]
 
-/-- **`mint` / `reward`'s balance write.**
-
-    Both laws are `setBalance r to (pre + amount)` under `amount > 0`,
-    so they share a derivation.  Kept as one function with the variant
-    named at the call site rather than two identical copies — a second
-    spelling is a second place for the credit arithmetic to drift, and
-    the two laws differ in classification (`IsMonotonic` vs
-    conservation tier), not in cell effect. -/
-def deriveCreditBalance (read : BalanceReader)
-    (r : ResourceId) (to : ActorId) (amount : Amount) :
-    Option (List ((ResourceId × ActorId) × Nat)) :=
-  match read r to with
-  | some bal =>
-    if amount > 0 ∧ bal + amount < Laws.maxAmount then some [((r, to), bal + amount)]
-    else some [((r, to), bal)]
-  | none => none
-
-/-- **`burn`'s balance write** — a debit under a sufficiency check. -/
-def deriveBurnBalance (read : BalanceReader)
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount) :
-    Option (List ((ResourceId × ActorId) × Nat)) :=
-  match read r fromActor with
-  | some bal =>
-    if amount > 0 ∧ amount ≤ bal then some [((r, fromActor), bal - amount)]
-    else some [((r, fromActor), bal)]
-  | none => none
-
-/-- The verifier's `mint` balance is the sequencer's. -/
-theorem deriveCreditBalance_correct_mint
-    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (r : ResourceId) (to : ActorId) (amount : Amount)
-    (h_act : st.action = .mint r to amount) :
-    deriveCreditBalance (stateBalanceReader es) r to amount
-      = some [((r, to), LegalKernel.getBalance
-                (productionApplyBudget es st idx).base r to)] := by
-  rw [productionApplyBudget_base, h_act]
-  show (if amount > 0 ∧ LegalKernel.getBalance es.base r to + amount < Laws.maxAmount then
-          some [((r, to), LegalKernel.getBalance es.base r to + amount)]
-        else some [((r, to), LegalKernel.getBalance es.base r to)]) = _
-  unfold step_impl
-  by_cases h : amount > 0 ∧ LegalKernel.getBalance es.base r to + amount < Laws.maxAmount
-  · rw [ite_eq_left h, ite_eq_left (show (Action.toTransition (.mint r to amount) st.signer).pre es.base from h)]
-    show _ = some [((r, to), LegalKernel.getBalance
-                      ((Laws.mint r to amount).apply_impl es.base) r to)]
-    simp only [Laws.mint]
-    rw [getBalance_setBalance_same]
-  · rw [ite_eq_right h, ite_eq_right (show ¬ (Action.toTransition (.mint r to amount) st.signer).pre es.base from h)]
-
-/-- ...and the verifier's `reward` balance likewise.  Stated separately
-    because the two are different `Action` constructors even though the
-    transitions coincide; a shared statement would hide a future
-    divergence rather than prevent one. -/
-theorem deriveCreditBalance_correct_reward
-    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (r : ResourceId) (to : ActorId) (amount : Amount)
-    (h_act : st.action = .reward r to amount) :
-    deriveCreditBalance (stateBalanceReader es) r to amount
-      = some [((r, to), LegalKernel.getBalance
-                (productionApplyBudget es st idx).base r to)] := by
-  rw [productionApplyBudget_base, h_act]
-  show (if amount > 0 ∧ LegalKernel.getBalance es.base r to + amount < Laws.maxAmount then
-          some [((r, to), LegalKernel.getBalance es.base r to + amount)]
-        else some [((r, to), LegalKernel.getBalance es.base r to)]) = _
-  unfold step_impl
-  by_cases h : amount > 0 ∧ LegalKernel.getBalance es.base r to + amount < Laws.maxAmount
-  · rw [ite_eq_left h,
-      ite_eq_left (show (Action.toTransition (.reward r to amount) st.signer).pre es.base from h)]
-    show _ = some [((r, to), LegalKernel.getBalance
-                      ((Laws.reward r to amount).apply_impl es.base) r to)]
-    simp only [Laws.reward]
-    rw [getBalance_setBalance_same]
-  · rw [ite_eq_right h,
-      ite_eq_right (show ¬ (Action.toTransition (.reward r to amount) st.signer).pre es.base from h)]
-
-/-- The verifier's `burn` balance is the sequencer's. -/
-theorem deriveBurnBalance_correct
-    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount)
-    (h_act : st.action = .burn r fromActor amount) :
-    deriveBurnBalance (stateBalanceReader es) r fromActor amount
-      = some [((r, fromActor), LegalKernel.getBalance
-                (productionApplyBudget es st idx).base r fromActor)] := by
-  rw [productionApplyBudget_base, h_act]
-  show (if amount > 0 ∧ amount ≤ LegalKernel.getBalance es.base r fromActor then
-          some [((r, fromActor), LegalKernel.getBalance es.base r fromActor - amount)]
-        else some [((r, fromActor), LegalKernel.getBalance es.base r fromActor)]) = _
-  have h_iff : (amount > 0 ∧ amount ≤ LegalKernel.getBalance es.base r fromActor)
-      ↔ (Action.toTransition (.burn r fromActor amount) st.signer).pre es.base :=
-    ⟨fun h => ⟨h.2, h.1⟩, fun h => ⟨h.2, h.1⟩⟩
-  unfold step_impl
-  by_cases h : amount > 0 ∧ amount ≤ LegalKernel.getBalance es.base r fromActor
-  · rw [ite_eq_left h, ite_eq_left (h_iff.mp h)]
-    show _ = some [((r, fromActor), LegalKernel.getBalance
-                      ((Laws.burn r fromActor amount).apply_impl es.base) r fromActor)]
-    simp only [Laws.burn]
-    rw [getBalance_setBalance_same]
-  · rw [ite_eq_right h, ite_eq_right (fun hc => h (h_iff.mpr hc))]
-
 /-- **`deposit`'s balance write** — an UNCONDITIONAL credit.
 
     `Laws.deposit.pre` is `True`: a bridge deposit's admissibility is
     settled by the bridge gate (the consumed-deposit cell, the attested
     receipt), not by the kernel transition, so there is no branch here
-    and a zero-amount deposit credits zero rather than being refused.
-    Separate from `deriveCreditBalance` for exactly that reason —
-    reusing the `amount > 0` guarded one would silently no-op a
-    legitimate zero deposit. -/
+    and a zero-amount deposit credits zero rather than being refused. -/
 def deriveDepositBalance (read : BalanceReader)
     (r : ResourceId) (recipient : ActorId) (amount : Amount) :
     Option (List ((ResourceId × ActorId) × Nat)) :=
@@ -544,7 +443,7 @@ def deriveDepositBalance (read : BalanceReader)
   | none     => none
 
 /-- **`withdraw`'s balance write** — a debit under a sufficiency
-    check, the `burn` shape with the conjuncts in the other order. -/
+    check. -/
 def deriveWithdrawBalance (read : BalanceReader)
     (r : ResourceId) (sender : ActorId) (amount : Amount) :
     Option (List ((ResourceId × ActorId) × Nat)) :=
@@ -1058,67 +957,6 @@ theorem deriveCounterCellValue_correct_nextWdId
   rw [decodeNatCellValue_natCellValue _ h_bound, productionApplyBudget_bridge, h_act]
   rfl
 
-/-! ## Which steps a fault proof can adjudicate
-
-Deriving each cell's VALUE is only half of what a verifier needs.  It
-must also derive the write SET — which cells the step touches — because
-a bundle that omits one folds successfully onto a root where that cell
-never moved.
-
-For every other variant the set is a function of `(action, signer)`
-plus cells the bundle itself proves: `withdraw`'s pending cell is keyed
-by the proven `.bridgeNextWdId`, and everything else is static.  A
-verifier re-derives the list and rejects a bundle that does not match
-it.
-
-The two bulk variants are not.  Their write set is the actor set at a
-resource, `smtCellKey` is a HASH of the cell's identity, so balance
-cells at one resource share no key prefix and no subtree argument
-enumerates them — a verifier holding only the pre-root cannot tell a
-complete recipient list from one missing an entry.
-
-**The decision recorded here is to exclude them.**  A deployment
-leaning on the fault proof must not authorise `distributeOthers` /
-`proportionalDilute`, which its `AuthorityPolicy` already expresses —
-the two laws remain available to deployments using the
-adjudicator-quorum backstop.  Chosen over the two alternatives (a
-per-resource actor-set cell, which would widen nearly every variant's
-write set; or moving the recipient list into the action's fields, which
-would change frozen `Action` indices 6/7 and their encoders) because it
-costs nothing and is reversible: either alternative can be adopted
-later without undoing this.
-
-`FaultProofAdjudicable` makes that a checkable predicate rather than a
-sentence in a runbook.
--/
-
-/-- Whether a fault proof can adjudicate a step over this action.
-
-    `false` exactly on the two bulk variants, whose write set a
-    verifier cannot re-derive from the pre-root. -/
-def FaultProofAdjudicable : Action → Bool
-  | .distributeOthers _ _ _   => false
-  | .proportionalDilute _ _ _ => false
-  | _                         => true
-
-/-- The two bulk variants are the ONLY inadjudicable ones.
-
-    Stated as an iff so the predicate cannot quietly widen: adding a
-    variant to `FaultProofAdjudicable`'s `false` list without a reason
-    would break this, and so would a new `Action` constructor whose
-    write set is state-keyed in a way a verifier cannot re-derive. -/
-theorem faultProofAdjudicable_eq_false_iff (a : Action) :
-    FaultProofAdjudicable a = false ↔
-      ((∃ r e amt, a = .distributeOthers r e amt) ∨
-       (∃ r e amt, a = .proportionalDilute r e amt)) := by
-  constructor
-  · intro h
-    cases a with
-    | distributeOthers r e amt => exact Or.inl ⟨r, e, amt, rfl⟩
-    | proportionalDilute r e amt => exact Or.inr ⟨r, e, amt, rfl⟩
-    | _ => exact absurd h (by simp [FaultProofAdjudicable])
-  · rintro (⟨r, e, amt, rfl⟩ | ⟨r, e, amt, rfl⟩) <;> rfl
-
 /-! ## Alias consistency
 
 A plan may name the same balance cell twice — every aliasable variant
@@ -1358,43 +1196,6 @@ theorem deriveDepositWithFeeBalances_alias_consistent (read : BalanceReader)
           rw [hq, hs] at hcall
           exact Option.some.inj hcall
 
-/-- The four single-cell derivations are alias-consistent: one entry
-    cannot alias anything. -/
-theorem deriveCreditBalance_alias_consistent (read : BalanceReader)
-    (r : ResourceId) (to : ActorId) (amount : Amount)
-    (plan : List ((ResourceId × ActorId) × Nat))
-    (h : deriveCreditBalance read r to amount = some plan) :
-    aliasConsistent plan = true := by
-  unfold deriveCreditBalance at h
-  cases hb : read r to with
-  | none => rw [hb] at h; simp at h
-  | some bal =>
-    rw [hb] at h
-    simp only [] at h
-    by_cases hpos : amount > 0 ∧ bal + amount < Laws.maxAmount
-    · rw [ite_eq_left hpos] at h; simp only [Option.some.injEq] at h; subst h
-      exact aliasConsistent_singleton _ _
-    · rw [ite_eq_right hpos] at h; simp only [Option.some.injEq] at h; subst h
-      exact aliasConsistent_singleton _ _
-
-/-- `deriveBurnBalance` writes one cell. -/
-theorem deriveBurnBalance_alias_consistent (read : BalanceReader)
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount)
-    (plan : List ((ResourceId × ActorId) × Nat))
-    (h : deriveBurnBalance read r fromActor amount = some plan) :
-    aliasConsistent plan = true := by
-  unfold deriveBurnBalance at h
-  cases hb : read r fromActor with
-  | none => rw [hb] at h; simp at h
-  | some bal =>
-    rw [hb] at h
-    simp only [] at h
-    by_cases hpre : amount > 0 ∧ amount ≤ bal
-    · rw [ite_eq_left hpre] at h; simp only [Option.some.injEq] at h; subst h
-      exact aliasConsistent_singleton _ _
-    · rw [ite_eq_right hpre] at h; simp only [Option.some.injEq] at h; subst h
-      exact aliasConsistent_singleton _ _
-
 /-- `deriveDepositBalance` writes one cell. -/
 theorem deriveDepositBalance_alias_consistent (read : BalanceReader)
     (r : ResourceId) (recipient : ActorId) (amount : Amount)
@@ -1477,21 +1278,6 @@ theorem derivePayOutBalances_congr (read₁ read₂ : BalanceReader) (r : Resour
   unfold derivePayOutBalances
   dsimp only
   rw [h_all, h_state _ h]
-
-/-- `mint` / `reward` read the credited cell. -/
-theorem deriveCreditBalance_congr (read₁ read₂ : BalanceReader)
-    (r : ResourceId) (to : ActorId) (amount : Amount)
-    (h : read₁ r to = read₂ r to) :
-    deriveCreditBalance read₁ r to amount = deriveCreditBalance read₂ r to amount := by
-  unfold deriveCreditBalance; rw [h]
-
-/-- `burn` reads the debited cell. -/
-theorem deriveBurnBalance_congr (read₁ read₂ : BalanceReader)
-    (r : ResourceId) (fromActor : ActorId) (amount : Amount)
-    (h : read₁ r fromActor = read₂ r fromActor) :
-    deriveBurnBalance read₁ r fromActor amount
-      = deriveBurnBalance read₂ r fromActor amount := by
-  unfold deriveBurnBalance; rw [h]
 
 /-- `deposit` reads the recipient's cell. -/
 theorem deriveDepositBalance_congr (read₁ read₂ : BalanceReader)

@@ -199,9 +199,3 @@ second `--buy` gives the terms for another resource.
   `cast send "$TOKEN" 'approve(address,uint256)' "$BRIDGE" "$MOST"`.
 - **The risk** is that the period never settles, because a false claim did or
   because the chain was closed (§7).  Run the watcher of §6 as well.
-
-## 9. Bulk laws
-
-`distributeOthers` and `proportionalDilute` cannot be re-run on L1
-([`fault_proof_design.md`](fault_proof_design.md) §2).  The policy table of a
-deployment is fault-proof-only and so refuses them.

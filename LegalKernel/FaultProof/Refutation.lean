@@ -289,7 +289,7 @@ def _root_.LegalKernel.Runtime.ListEntry.Fits (record : List L1Deposit) : ListEn
 
 /-- A root returned for an entry is the root of what the ledger does. -/
 private theorem entryPostRoot_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (es : ExtendedState) (idx : Nat) (e : ListEntry) (b : MultiBundle)
     (r : StateCommit) (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (((e.action? record es).map (verifierPreimages H es · b)).getD [])
@@ -299,22 +299,22 @@ private theorem entryPostRoot_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
     r = commitExtendedStateWith H (e.run cfg record es idx) := by
   cases e with
   | posted rates slots =>
-    refine osp_adjudicates_runtimeStep hH cfg T h_policy h_only es idx rates slots b r h_wf h_bounds ?_ h
+    refine osp_adjudicates_runtimeStep hH cfg T h_policy es idx rates slots b r h_wf h_bounds ?_ h
     simp only [ListEntry.action?, slotPreimages] at h_cf ⊢
     cases h_slot : headResult postedCodec slots <;> simpa [h_slot] using h_cf
   | queued account action =>
-    exact actionPostRoot_sound hH cfg T h_policy h_only es idx _ b r h_wf h_bounds h_cf h
+    exact actionPostRoot_sound hH cfg T h_policy es idx _ b r h_wf h_bounds h_cf h
   | deposit id =>
     simp only [ListEntry.action?, entryPostRoot, ListEntry.run] at h_cf h ⊢
     cases h_rec : record[id]? with
     | none => rw [h_rec] at h; exact (Option.some.inj h).symm
     | some deposit =>
       rw [h_rec] at h h_cf
-      exact actionPostRoot_sound hH cfg T h_policy h_only es idx _ b r h_wf h_bounds h_cf h
+      exact actionPostRoot_sound hH cfg T h_policy es idx _ b r h_wf h_bounds h_cf h
 
 /-- A root `advance` returns is the root of what the ledger does. -/
 @[api] theorem advance_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (seg : List (Nat × ListEntry)) :
     ∀ (es : ExtendedState) (bundles : List MultiBundle) (r : StateCommit),
       SegmentReady es seg →
@@ -327,7 +327,7 @@ private theorem entryPostRoot_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
   | cons e seg ih =>
     intro es bundles r h_ready h_cf h
     obtain ⟨next, h_next, h_rest⟩ := Option.bind_eq_some_iff.mp h
-    have := entryPostRoot_sound hH cfg T h_policy h_only record es e.1 e.2 _ next h_ready.cells
+    have := entryPostRoot_sound hH cfg T h_policy record es e.1 e.2 _ next h_ready.cells
       h_ready.bounds (h_cf.mono fun _ hx => List.mem_append_left _ hx) h_next
     rw [this] at h_rest
     exact ih _ _ r (h_ready.step cfg record)
@@ -339,7 +339,7 @@ private theorem entryPostRoot_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
     the ledger after the segment.  So a true claim is never refuted. -/
 @[headline "RF" "An answer about a claimed root is right"]
 theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
     (post : ByteArray) (bundles : List MultiBundle) (h_ready : SegmentReady es seg)
     (h_cf : CollisionFreeOn (segmentPreimages H cfg record es seg bundles) (cutHash H))
@@ -362,7 +362,7 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
     split at h
     · exact absurd rfl h
     · next r h_run =>
-      obtain rfl := advance_sound hH cfg T h_policy h_only record seg es bundles r h_ready
+      obtain rfl := advance_sound hH cfg T h_policy record seg es bundles r h_ready
         h_cf h_run
       split
       · next h_eq => exact iff_of_false (by decide) (not_not_intro h_eq.symm)
@@ -372,7 +372,7 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
 
 /-- The honest bundle for an entry gets the root of what the ledger does. -/
 private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (es : ExtendedState) (idx : Nat) (e : ListEntry)
     (h_fits : e.Fits record) (h_wf : StateCellsWellFormed es)
     (h_bounds : ExtendedState.CanonicalBounds es)
@@ -386,23 +386,23 @@ private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T 
       simp only [entryBundle, ListEntry.action?, slotBundle]
       cases headResult postedCodec slots <;> rfl
     rw [h_bundle]
-    refine slot_step_total hH cfg T h_policy h_only es idx rates slots h_wf h_bounds ?_
+    refine slot_step_total hH cfg T h_policy es idx rates slots h_wf h_bounds ?_
     simp only [ListEntry.action?, slotKeyPreimages] at h_cf ⊢
     cases h_slot : headResult postedCodec slots <;> simpa [h_slot] using h_cf
   | queued account action =>
-    exact actionPostRoot_complete hH cfg T h_policy h_only es idx _ h_wf h_bounds h_fits h_cf
+    exact actionPostRoot_complete hH cfg T h_policy es idx _ h_wf h_bounds h_fits h_cf
   | deposit id =>
     simp only [ListEntry.action?, entryPostRoot, ListEntry.run, entryBundle] at h_cf ⊢
     cases h_rec : record[id]? with
     | none => rfl
     | some deposit =>
       rw [h_rec] at h_cf
-      exact actionPostRoot_complete hH cfg T h_policy h_only es idx (deposit.ledgerAction id) h_wf
+      exact actionPostRoot_complete hH cfg T h_policy es idx (deposit.ledgerAction id) h_wf
         h_bounds (h_fits deposit h_rec) h_cf
 
 /-- The honest bundles take `advance` to the end of the segment. -/
 @[api] theorem advance_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (seg : List (Nat × ListEntry)) :
     ∀ es : ExtendedState, SegmentReady es seg → (∀ e ∈ seg, e.2.Fits record) →
       CollisionFreeOn (segmentKeyPreimages cfg record es seg) H →
@@ -413,7 +413,7 @@ private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T 
   | nil => exact fun _ _ _ _ => rfl
   | cons e seg ih =>
     intro es h_ready h_fits h_cf
-    refine Option.bind_eq_some_iff.mpr ⟨_, entryPostRoot_complete hH cfg T h_policy h_only record
+    refine Option.bind_eq_some_iff.mpr ⟨_, entryPostRoot_complete hH cfg T h_policy record
       es e.1 e.2 (h_fits e List.mem_cons_self) h_ready.cells h_ready.bounds
       (h_cf.mono fun _ hx => List.mem_append_left _ hx), ?_⟩
     exact ih _ (h_ready.step cfg record) (fun x hx => h_fits x (List.mem_cons_of_mem _ hx))
@@ -425,7 +425,7 @@ private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T 
     has no answer for. -/
 @[headline "RF" "Every false root can be refuted"]
 theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
-    (h_policy : cfg.policy = T.toPolicy) (h_only : T.faultProofOnly = true)
+    (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
     (post : ByteArray) (h_ready : SegmentReady es seg) (h_fits : ∀ e ∈ seg, e.2.Fits record)
     (h_cf : CollisionFreeOn (segmentKeyPreimages cfg record es seg) H) :
@@ -435,7 +435,7 @@ theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
       else .refuted := by
   have h_whole := wholeRoot_l1Root (commit_size hH es)
   unfold refuteSegment refuteFrom
-  rw [h_whole, advance_complete hH cfg T h_policy h_only record seg es h_ready h_fits h_cf]
+  rw [h_whole, advance_complete hH cfg T h_policy record seg es h_ready h_fits h_cf]
   by_cases h_eq : post = l1Root (commitExtendedStateWith H (runList cfg record es seg))
   · rw [ite_eq_left h_eq, h_eq, ite_eq_right (by rw [isL1Root_l1Root (commit_size hH _)]; decide)]
     exact ite_eq_left rfl

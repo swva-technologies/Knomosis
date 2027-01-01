@@ -232,7 +232,7 @@ def forgedDepositRejected : TestCase := {
 def onlyDepositsRecorded : TestCase := {
   name := "RB.3: an action that is no deposit is rejected as one"
   body := do
-    for action in [Action.mint 1 10 5, .replaceKey 10 (mockPubKey 999)] do
+    for action in [Action.transfer 1 10 0 5, .replaceKey 10 (mockPubKey 999)] do
       assertThat (step es0 0 (recorded action) matches .error .notAdmissible) s!"kind {action.tag}"
 }
 
@@ -260,25 +260,6 @@ def transferUnaffectedByBridgeWiring : TestCase := {
         "bridge.consumed unchanged by transfer"
     | .error e =>
       throw <| IO.userError s!"transfer unexpectedly rejected: {repr e}"
-    safeRemoveFile (System.FilePath.mk tmp)
-}
-
-/-- A `mint` action (non-bridge) is unaffected by the RB.3 wiring
-    change. -/
-def mintUnaffectedByBridgeWiring : TestCase := {
-  name := "RB.3: non-bridge mint still works (regression guard)"
-  body := do
-    let tmp := s!"/tmp/knomosis-rb3-mint-{(← IO.monoNanosNow)}.log"
-    let rs := mkRuntimeState (System.FilePath.mk tmp)
-    let st := mkSignedAction (.mint 1 10 30) 10 es0
-    match (← processSignedActionWith mockVerify testDeploymentId rs st) with
-    | .ok pr =>
-      assertEq (expected := 130) (actual := getBalance pr.state.state.base 1 10)
-        "mint credited"
-      assertEq (expected := 0) (actual := pr.state.state.bridge.nextWdId)
-        "bridge.nextWdId unchanged by mint"
-    | .error e =>
-      throw <| IO.userError s!"mint unexpectedly rejected: {repr e}"
     safeRemoveFile (System.FilePath.mk tmp)
 }
 
@@ -341,7 +322,7 @@ def tests : List TestCase :=
   , forgedDepositRejected
   , onlyDepositsRecorded
   , transferUnaffectedByBridgeWiring
-  , mintUnaffectedByBridgeWiring
+  
   , multiStepBridgeChain
   , applyBridgeAdmissibleWithBudgetAPI
   , bridgeAdmissibleDecidableAPI

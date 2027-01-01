@@ -244,7 +244,12 @@ fn every_slot_does_what_it_may() {
     }
     // The nodes would show the block that draws a turn after it.
     let first_turn = 2 * PERIOD_TURNS;
-    let draws = (first_turn - PERIOD_TURNS) * TURN_BLOCKS + DRAW_BLOCK;
+    let second = (first_turn - PERIOD_TURNS) * TURN_BLOCKS;
+    let draws = second + DRAW_BLOCK;
+    // A transaction of theirs mines a block too, and could take the number.  The
+    // only one that they have to send until then is the draw before this one.
+    l1.mine_to(second - TURN_BLOCKS);
+    wait_for("nobody drew", || inbox.draw(1).unwrap() != [0; 32]);
     l1.mine_to(draws - 1);
     l1.tell("anvil_setNextBlockPrevRandao", &json!([hex(&word(DRAW))]));
     l1.mine_to(draws);
@@ -369,19 +374,20 @@ fn every_slot_does_what_it_may() {
 
     // The third sequencer posts what it likes.  Its first slots differ in one
     // byte from the good one, which is the last but one.
-    let freeze = Action::FreezeResource { r: 0 };
-    let frozen = |user: &User, nonce| user.slot(&freeze, &[3, 0], nonce);
-    let good = frozen(&seller, 3);
-    assert_eq!(good[KIND], 3);
+    let revoke = Action::RevokeLocalPolicy;
+    let revoked = |user: &User, nonce| user.slot(&revoke, &[16], nonce);
+    let good = revoked(&seller, 3);
+    assert_eq!(good[KIND], 16);
     let changed = |at: usize, byte: u8| {
         assert_ne!(good[at], byte);
         let mut slot = good.clone();
         slot[at] = byte;
         slot
     };
-    let mint = Action::Mint {
+    let theft = Action::Transfer {
         r: 0,
-        to: seller.account,
+        sender: poor.account,
+        receiver: seller.account,
         amount: Amount::from_u64(9),
     };
     let elsewhere = User {
@@ -399,8 +405,15 @@ fn every_slot_does_what_it_may() {
         // A retired kind, and no kind.
         changed(KIND, 23),
         changed(KIND, 0xC8),
-        // A resource of more bytes than there are.
-        changed(KIND + 1, 0xFF),
+        // A number of more bytes than there are.
+        seller.slot(
+            &Action::TopUpActionBudget {
+                recipient: 0,
+                units: 0,
+            },
+            &[32, 0xFF],
+            3,
+        ),
         // Another signature, and bytes behind it.
         changed(40, good[40] ^ 1),
         changed(127, 1),
@@ -408,13 +421,22 @@ fn every_slot_does_what_it_may() {
         elements(&[]),
         // The next nonce, one that is spent, another deployment, somebody
         // who has paid for nothing, and what the policy refuses.
-        frozen(&seller, 4),
-        frozen(&seller, 2),
-        frozen(&elsewhere, 3),
-        frozen(&poor, 0),
+        revoked(&seller, 4),
+        revoked(&seller, 2),
+        revoked(&elsewhere, 3),
+        revoked(&poor, 0),
         seller.slot(
-            &mint,
-            &[1, 0, 1, u8::try_from(seller.account).unwrap(), 1, 9],
+            &theft,
+            &[
+                0,
+                0,
+                1,
+                u8::try_from(poor.account).unwrap(),
+                1,
+                u8::try_from(seller.account).unwrap(),
+                1,
+                9,
+            ],
             3,
         ),
     ];

@@ -38,10 +38,6 @@ So `KnomosisStepVMRoot` runs an action as a whole.
   the action with its budget, the bridge's cells included.
 - A new law needs its write set and its writes in `StepWrites.sol`, and
   rows in the cross-stack corpora.
-- `distributeOthers` and `proportionalDilute` write a cell for each
-  recipient, and nobody can show L1 that a recipient was left out.  The
-  step contract refuses them, and a deployment whose policy table admits
-  them is refused (`faultProofOnly`).
 
 ## 3. Why a compressed tree and one proof format?
 

@@ -49,7 +49,6 @@ struct TableEntry {
     name: String,
     rows: Vec<RowEntry>,
     default: RuleEntry,
-    fault_proof_only: bool,
     encoding_hex: String,
     hash_hex: String,
 }
@@ -159,7 +158,6 @@ fn table(e: &TableEntry) -> PolicyTable {
             })
             .collect(),
         default: rule(&e.default),
-        fault_proof_only: e.fault_proof_only,
     }
 }
 

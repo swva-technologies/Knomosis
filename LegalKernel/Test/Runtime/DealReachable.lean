@@ -142,7 +142,7 @@ def courtClosed : TestCase := {
     let after := { after with registry := after.registry.register courtActor ⟨#[1]⟩ }
     for signer in [7, courtActor] do
       for action in [Action.transfer 1 courtActor 7 1,
-          .withdraw 1 courtActor 1 EthAddress.zero 0, .burn 1 courtActor 1,
+          .withdraw 1 courtActor 1 EthAddress.zero 0,
           .deal (.openDeal 0 { terms with payer := courtActor, agent := courtActor })] do
         let st : LedgerAction := ⟨action, signer, .signed (expectsNonce after signer) default⟩
         assertThat (runtimeStep dealCfg after (7001 * slotsPerTurn) st matches .error _)

@@ -142,15 +142,7 @@ def dealTypeHead : DealAction → String
 def typeHead : Action → String
   | .transfer .. => "Transfer(uint64 resource,uint64 sender,uint64 recipient,\
       uint256 amount,"
-  | .mint .. => "Mint(uint64 resource,uint64 recipient,uint256 amount,"
-  | .burn .. => "Burn(uint64 resource,uint64 actor,uint256 amount,"
-  | .freezeResource .. => "FreezeResource(uint64 resource,"
   | .replaceKey .. => "ReplaceKey(uint64 actor,bytes newKey,"
-  | .reward .. => "Reward(uint64 resource,uint64 recipient,uint256 amount,"
-  | .distributeOthers .. => "DistributeOthers(uint64 resource,uint64 excluded,\
-      uint256 amount,"
-  | .proportionalDilute .. => "ProportionalDilute(uint64 resource,uint64 excluded,\
-      uint256 amount,"
   | .deposit .. => "Deposit(uint64 resource,uint64 recipient,uint256 amount,\
       uint64 depositId,"
   | .withdraw .. => "Withdraw(uint64 resource,uint64 sender,uint256 amount,\
@@ -242,10 +234,6 @@ def dealTypedFields : DealAction → List TypedField
 /-- An action's own members, in the order its type names them. -/
 def typedFields : Action → List TypedField
   | .transfer r s r' a => [.word r.toNat, .word s.toNat, .word r'.toNat, .word a]
-  | .mint r to a | .burn r to a | .reward r to a
-  | .distributeOthers r to a | .proportionalDilute r to a =>
-      [.word r.toNat, .word to.toNat, .word a]
-  | .freezeResource r => [.word r.toNat]
   | .replaceKey actor pk => [.word actor.toNat, .blob pk]
   | .deposit r to a d => [.word r.toNat, .word to.toNat, .word a, .word d]
   | .withdraw r s a l1 maxFee => [.word r.toNat, .word s.toNat, .word a, .word l1.val, .word maxFee]

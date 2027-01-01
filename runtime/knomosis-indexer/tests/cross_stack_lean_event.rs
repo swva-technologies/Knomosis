@@ -159,8 +159,8 @@ fn lean_event_bytes_round_trip_through_indexer() {
     // Sanity: the corpus exercised both the pre-GP family
     // (tags 0..=15) and the extended family (tags 16..=42).
     assert!(
-        known_seen >= 10,
-        "expected the ten live tags of 0..=15, saw {known_seen}"
+        known_seen >= 9,
+        "expected the nine live tags of 0..=15, saw {known_seen}"
     );
     assert!(
         gp_seen >= 6,

@@ -87,10 +87,10 @@ def cellsAbi (b : MultiBundle) : Abi :=
 /-- A bundle as L1's `KnomosisRefuter.Step`. -/
 def stepAbi (b : MultiBundle) : Abi := .struct [cellsAbi b, proofAbi b.proof]
 
-/-- Whether the refuter asks for the cells of an action: a dispute can settle
-    it, and its fields are ones an action can have. -/
+/-- Whether the refuter asks for the cells of an action: its fields are ones an
+    action can have. -/
 def isAsked (a : Action) : Bool :=
-  FaultProofAdjudicable a && decide (Action.fieldsBounded a) && registeredKeyFits a
+  decide (Action.fieldsBounded a) && registeredKeyFits a
 
 end FaultProof
 end LegalKernel

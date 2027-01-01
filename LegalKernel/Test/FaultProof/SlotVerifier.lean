@@ -87,7 +87,7 @@ def tests : List TestCase :=
     }
   , { name := "a bundle that leaves a cell out gets no verdict"
     , body := do
-        for c in (genCases 7 60).filter (FaultProofAdjudicable ·.st.action) do
+        for c in genCases 7 60 do
           let p := postedOf c
           let slots := toSlots p.encode
           if (headResult postedCodec slots).isSome then
@@ -98,7 +98,7 @@ def tests : List TestCase :=
   , { name := "API stability: the two theorems about a slot"
     , body := do
         let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (cfg : RuntimeConfig)
-            (T : PolicyTable), cfg.policy = T.toPolicy → T.faultProofOnly = true →
+            (T : PolicyTable), cfg.policy = T.toPolicy →
             ∀ (es : ExtendedState) (idx : Nat) (rates : SlotRates) (slots : List Stream)
             (b : MultiBundle) (r : StateCommit), StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             CollisionFreeOn (slotPreimages H es rates slots b) (cutHash H) →
@@ -107,7 +107,7 @@ def tests : List TestCase :=
             r = commitExtendedStateWith H (slotStep cfg es idx rates slots) :=
           osp_adjudicates_runtimeStep
         let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (cfg : RuntimeConfig)
-            (T : PolicyTable), cfg.policy = T.toPolicy → T.faultProofOnly = true →
+            (T : PolicyTable), cfg.policy = T.toPolicy →
             ∀ (es : ExtendedState) (idx : Nat) (rates : SlotRates) (slots : List Stream),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             CollisionFreeOn (slotKeyPreimages es rates slots) H →

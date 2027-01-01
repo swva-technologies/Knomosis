@@ -50,7 +50,7 @@ theorem ListAt.item {i : Nat} (h : ListAt m f q cells) (hi : i < cells.length) :
       m.wordAt (c + 64) = cells[i].2.2 ∧
       ∀ {ctx : Env} {M : Memory} {r : U256} {s : List U256} {Q : Res → Prop},
         (∀ a, M.wordAt a = m.wordAt a) →
-        (Enter prog ctx 144 ⟨q.toU256 :: i.toU256 :: r :: s, M⟩ Q ↔
+        (Enter prog ctx 138 ⟨q.toU256 :: i.toU256 :: r :: s, M⟩ Q ↔
           Q (.returned ⟨(q + 32 + 32 * i).toU256 :: s, M.extend q 32⟩)) := by
   have ht := h.free.top
   have hh := h.array.high
@@ -78,12 +78,12 @@ theorem Grown.extend {a n : Nat} (h : Grown m m' f f) : Grown m (m'.extend a n) 
 
 /-- One more, as the compiler does. -/
 theorem next_enter {i : Nat} {ret : U256} (h : i + 1 < 2 ^ 256) :
-    Enter prog ctx 169 ⟨i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(i + 1).toU256 :: s, m⟩) := by
+    Enter prog ctx 159 ⟨i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(i + 1).toU256 :: s, m⟩) := by
   have hn : i.toU256.eqCheck (~~~ Nat.toU256 0) = 0 := U256.eqCheck_eq_zero_iff.mpr fun e => by
     have e := congrArg U256.toNat e
     rw [toNat_word (by omega), show (~~~ Nat.toU256 0).toNat = 2 ^ 256 - 1 by decide +kernel] at e
     omega
-  steps [code 169, hn, ite_true, Nat.toU256_add_toU256, Nat.add_comm 1 i]
+  steps [code 159, hn, ite_true, Nat.toU256_add_toU256, Nat.add_comm 1 i]
 
 /-- The place it is. -/
 theorem firstAt_eq {n i : Nat} {c : Raw} (hn : i < n) (hi : i < cells.length) (e : cells[i] = c)
@@ -107,7 +107,7 @@ theorem firstIndex_loop {n : Nat} {c : Raw} {ret : U256} (h : ListAt m f q cells
     (hn : n ≤ cells.length) (hc : c.1.toNat < 256)
     (hQ : ∀ m', Grown m m' f f → Q (.returned ⟨(firstAt cells n c).toU256 :: s, m'⟩)) :
     ∀ (k i : Nat) (m' : Memory), i + k = n → Grown m m' f f → (∀ j (hj : j < cells.length), j < i → cells[j] ≠ c) →
-      Enter prog ctx 225 ⟨i.toU256 :: n.toU256 :: c.2.2 :: c.2.1 :: c.1 :: ret :: q.toU256 :: s,
+      Enter prog ctx 215 ⟨i.toU256 :: n.toU256 :: c.2.2 :: c.2.1 :: c.1 :: ret :: q.toU256 :: s,
         m'⟩ Q := by
   have ht := h.free.top
   have hh := h.array.high
@@ -125,7 +125,7 @@ theorem firstIndex_loop {n : Nat} {c : Raw} {ret : U256} (h : ListAt m f q cells
       exact hno j (by omega) (by omega) e
     have := hQ m' g
     rw [hf] at this
-    steps_lit [code 225, lt_len (show i < 2 ^ 256 by omega) (show i < 2 ^ 256 by omega) (Nat.le_refl _)]
+    steps_lit [code 215, lt_len (show i < 2 ^ 256 by omega) (show i < 2 ^ 256 by omega) (Nat.le_refl _)]
     exact this
   | succ k ih =>
     intro i m' hi g hno
@@ -134,10 +134,10 @@ theorem firstIndex_loop {n : Nat} {c : Raw} {ret : U256} (h : ListAt m f q cells
       rw [toNat_word (by omega), toNat_word (by omega)]; omega)
     obtain ⟨p, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := (h.grown g).item hi'
     have hs := kind_word (h.small _ (List.getElem_mem hi'))
-    steps [code 225, code 79, hlt, ↓reduceIte, h10, implies_true, h2, wordAt_extend, h3, h4, h7, hs, kind_word hc,
+    steps [code 215, code 75, hlt, ↓reduceIte, h10, implies_true, h2, wordAt_extend, h3, h4, h7, hs, kind_word hc,
       Nat.toU256_add_toU256, h5, h6, h8, h9]
     have go {M : Memory} {w : U256} (g' : Grown m M f f) (hw : w = 0 ↔ cells[i] = c) :
-        Enter prog ctx 78 ⟨w :: i.toU256 :: n.toU256 :: c.2.2 :: c.2.1 :: c.1 :: ret ::
+        Enter prog ctx 74 ⟨w :: i.toU256 :: n.toU256 :: c.2.2 :: c.2.1 :: c.1 :: ret ::
           q.toU256 :: s, M⟩ Q := by
       by_cases hw0 : w = 0
       · subst hw0
@@ -145,10 +145,10 @@ theorem firstIndex_loop {n : Nat} {c : Raw} {ret : U256} (h : ListAt m f q cells
         have hf : firstAt cells n c = i := firstAt_eq (by omega) hi' (hw.1 rfl) hno
         have := hQ M g'
         rw [hf] at this
-        steps [code 78, hz, ↓reduceIte]
+        steps [code 74, hz, ↓reduceIte]
         exact this
       · have hz : w.eqCheck 0 = 0 := U256.eqCheck_eq_zero_iff.mpr hw0
-        steps [code 78, hz, ite_true, next_enter (show i + 1 < 2 ^ 256 by omega)]
+        steps [code 74, hz, ite_true, next_enter (show i + 1 < 2 ^ 256 by omega)]
         refine ih (i + 1) M (by omega) g' fun j hj hji => ?_
         by_cases e : j = i
         · subst e; exact fun e => hw0 (hw.2 e)
@@ -165,10 +165,10 @@ theorem firstIndex_loop {n : Nat} {c : Raw} {ret : U256} (h : ListAt m f q cells
 theorem firstIndex_enter {n : Nat} {c : Raw} {ret : U256} (h : ListAt m₀ f q cells)
     (hn : n ≤ cells.length) (hc : c.1.toNat < 256) (g : Grown m₀ m f f)
     (hQ : ∀ m', Grown m₀ m' f f → Q (.returned ⟨(firstAt cells n c).toU256 :: s, m'⟩)) :
-    Enter prog ctx 168 ⟨q.toU256 :: n.toU256 :: c.1 :: c.2.1 :: c.2.2 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_366b_c168 q Q ↔ Enter prog ctx 225 q Q :=
-    (Enter.of (show prog[225]? = some t_366b_c168 from rfl)).symm
-  steps [code 168, ↓at_loop]
+    Enter prog ctx 158 ⟨q.toU256 :: n.toU256 :: c.1 :: c.2.1 :: c.2.2 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_34df_c158 q Q ↔ Enter prog ctx 215 q Q :=
+    (Enter.of (show prog[215]? = some t_34df_c158 from rfl)).symm
+  steps [code 158, ↓at_loop]
   exact firstIndex_loop h hn hc hQ n 0 m (by omega) g
     fun j _ hj => absurd hj (by omega)
 
@@ -179,17 +179,17 @@ theorem firstAt_new {n : Nat} {c : Raw} (hn : n ≤ cells.length) :
 
 set_option maxRecDepth 4000 in
 /-- Where the search for each cell begins. -/
-theorem at_find {q : St} : Ends prog ctx t_1242_c181 q Q ↔ Enter prog ctx 171 q Q :=
-  (Enter.of (show prog[171]? = some t_1242_c181 from rfl)).symm
+theorem at_find {q : St} : Ends prog ctx t_11c5_c171 q Q ↔ Enter prog ctx 161 q Q :=
+  (Enter.of (show prog[161]? = some t_11c5_c171 from rfl)).symm
 
 /-- The loop of `_frontierSize`: how many of the cells are different. -/
 theorem count_loop {x64 w act : U256} {n : Nat}
     (h : ListAt m f q cells) (hn : wordOf ctx (Nat.toU256 4 + x64).toNat = n.toU256)
     (hn' : n < 2 ^ 64) (hr : cells.toFinset.card ≠ n → ∀ o, Q (.reverted o))
     (hQ : ∀ m', Grown m m' f f → cells.toFinset.card = n →
-      Enter prog ctx 171 ⟨Nat.toU256 0 :: act :: x64 :: q.toU256 :: w :: q.toU256 :: s, m'⟩ Q) :
+      Enter prog ctx 161 ⟨Nat.toU256 0 :: act :: x64 :: q.toU256 :: w :: q.toU256 :: s, m'⟩ Q) :
     ∀ (k i : Nat) (m' : Memory), i + k = cells.length → Grown m m' f f →
-      Enter prog ctx 181 ⟨i.toU256 :: x64 :: w :: ((cells.take i).toFinset.card).toU256 :: act ::
+      Enter prog ctx 171 ⟨i.toU256 :: x64 :: w :: ((cells.take i).toFinset.card).toU256 :: act ::
         q.toU256 :: s, m'⟩ Q := by
   have ht := h.free.top
   have hh := h.array.high
@@ -212,7 +212,7 @@ theorem count_loop {x64 w act : U256} {n : Nat}
       rw [toNat_word (by omega), toNat_word (by omega)] at e
       exact e.symm
     rw [List.take_length]
-    steps [code 181, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ↓reduceIte, hn, hd, ↓at_find]
+    steps [code 171, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ↓reduceIte, hn, hd, ↓at_find]
     split
     · next e => exact hQ _ g.extend e
     · next e => exact hr e _
@@ -226,7 +226,7 @@ theorem count_loop {x64 w act : U256} {n : Nat}
         rw [toNat_word (by omega), toNat_word (by omega)]; omega))
     obtain ⟨p, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := (h.grown g).item hi'
     have hs := h.small _ (List.getElem_mem hi')
-    steps [code 181, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ite_true, h10, implies_true, h2,
+    steps [code 171, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ite_true, h10, implies_true, h2,
       wordAt_extend, h3, h4, h7, kind_word hs, Nat.toU256_add_toU256, h5, h6, h8, h9]
     refine firstIndex_enter h (by omega) hs ?_ fun m2 g2 => ?_
     · repeat refine Grown.extend ?_
@@ -249,14 +249,14 @@ theorem count_loop {x64 w act : U256} {n : Nat}
           have e := congrArg U256.toNat e
           rwa [toNat_word (by omega), toNat_word (by omega)] at e)
       rw [ite_eq_left hm] at hcard
-      steps [he, ite_true, code 32, Nat.toU256_add_toU256, Nat.add_comm 1 i]
+      steps [he, ite_true, code 30, Nat.toU256_add_toU256, Nat.add_comm 1 i]
       rw [← hcard]
       exact ih (i + 1) m2 (by omega) g2
     · have hne : firstAt cells i cells[i] = i := (firstAt_new (by omega)).2 hm
       have he : ¬ i.toU256.eqCheck i.toU256 = 0 := fun e => U256.eqCheck_eq_zero_iff.1 e rfl
       rw [ite_eq_right hm] at hcard
       rw [hne]
-      steps [he, ↓reduceIte, code 32, Nat.toU256_add_toU256, Nat.add_comm 1 i,
+      steps [he, ↓reduceIte, code 30, Nat.toU256_add_toU256, Nat.add_comm 1 i,
         next_enter (show (cells.take i).toFinset.card + 1 < 2 ^ 256 by omega)]
       rw [← hcard]
       exact ih (i + 1) m2 (by omega) g2
@@ -275,8 +275,8 @@ def lawsWord (ctx : Env) : U256 := (ctx.slots (Nat.toU256 0)).getD 0
 /-- **What comes next**: the plan of the step. -/
 def AtPlan (ctx : Env) (Q : Res → Prop) (m : Memory) (q n : Nat) (act' o : U256)
     (s : List U256) : Prop :=
-  Enter prog ctx 172 ⟨(lawsWord ctx).and (Nat.toU256 1 <<< 160 - Nat.toU256 1) :: act' :: wordOf ctx 0x44 ::
-    q.toU256 :: o :: n.toU256 :: Nat.toU256 0x12d5 :: s, m⟩ (Then prog ctx t_12d5_c171 Q)
+  Enter prog ctx 162 ⟨(lawsWord ctx).and (Nat.toU256 1 <<< 160 - Nat.toU256 1) :: act' :: wordOf ctx 0x44 ::
+    q.toU256 :: o :: n.toU256 :: Nat.toU256 0x1258 :: s, m⟩ (Then prog ctx t_1258_c161 Q)
 
 /-- The loop of `_requireFrontier`: each cell is among the opened ones. -/
 theorem require_loop {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs : (ctx.slots (Nat.toU256 0)).isSome)
@@ -288,7 +288,7 @@ theorem require_loop {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs :
       (Nat.toU256 4 + act) (x64 + Nat.toU256 36) (x64 :: act :: w :: q.toU256 :: q.toU256 :: s)) :
     ∀ (k i : Nat) (m' : Memory), i + k = cells.length → Grown m m' f f →
       (∀ c ∈ cells.take i, ∃ i < n, Is ctx (x64 + Nat.toU256 36) c.1 c.2.1 c.2.2 i) →
-      Enter prog ctx 171 ⟨i.toU256 :: act :: x64 :: q.toU256 :: w :: q.toU256 :: s, m'⟩ Q := by
+      Enter prog ctx 161 ⟨i.toU256 :: act :: x64 :: q.toU256 :: w :: q.toU256 :: s, m'⟩ Q := by
   have ht := h.free.top
   have hh := h.array.high
   rw [List.length_map] at hh
@@ -307,7 +307,7 @@ theorem require_loop {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs :
     rw [List.take_length] at hsofar
     have := hQ _ (g.extend (a := q) (n := 32)) ⟨hcount, hsofar⟩
     rw [AtPlan] at this
-    steps [code 171, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ↓reduceIte, hn, ends_sload hkept]
+    steps [code 161, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ↓reduceIte, hn, ends_sload hkept]
     exact this
   | succ k ih =>
     intro i m' hi g hsofar
@@ -319,7 +319,7 @@ theorem require_loop {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs :
         rw [toNat_word (by omega), toNat_word (by omega)]; omega))
     obtain ⟨p, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := (h.grown g).item hi'
     have hs := h.small _ (List.getElem_mem hi')
-    steps [code 171, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ite_true, h10, implies_true, h2,
+    steps [code 161, toNat_word (show q < 2 ^ 256 by omega), hl, hz, ite_true, h10, implies_true, h2,
       wordAt_extend, h3, h4, h7, kind_word hs, Nat.toU256_add_toU256, h5, h6, h8, h9, hn]
     refine find_enter hn' hs (fun hf => ?_) (fun j hj his _ => ?_) (fun hno => ?_)
     · steps []; exact hf' hf
@@ -349,7 +349,7 @@ theorem shape_enter {x64 w act : U256} {n : Nat} (h : ListAt m f q cells) (hs : 
     (hr : ¬ Opens ctx (x64 + Nat.toU256 36) n cells → ∀ o, Q (.reverted o))
     (hQ : ∀ m', Grown m m' f f → Opens ctx (x64 + Nat.toU256 36) n cells → AtPlan ctx Q m' q n
       (Nat.toU256 4 + act) (x64 + Nat.toU256 36) (x64 :: act :: w :: q.toU256 :: q.toU256 :: s)) :
-    Enter prog ctx 181 ⟨Nat.toU256 0 :: x64 :: w :: Nat.toU256 0 :: act :: q.toU256 :: s, m⟩ Q :=
+    Enter prog ctx 171 ⟨Nat.toU256 0 :: x64 :: w :: Nat.toU256 0 :: act :: q.toU256 :: s, m⟩ Q :=
   count_loop h hn hn' (fun e => hr fun ho => e ho.count)
     (fun m1 g1 hc => require_loop h hs hn hn' hc hf' hr hQ cells.length 0 m1 (by omega) g1
       fun c hc => absurd hc (by simp))

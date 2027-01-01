@@ -35,8 +35,8 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Debug, thiserror::Error)]
 pub enum L1Error {
     /// It has nothing of the kind.
-    #[error("the L1 node has no such thing")]
-    Nothing,
+    #[error("the L1 node has no answer to {0}")]
+    Nothing(&'static str),
     /// The URL is not `http://host[:port][/path]`.
     #[error("not an http:// URL: {0}")]
     Url(String),
@@ -66,7 +66,7 @@ impl L1Error {
         match self {
             Self::Answer(_) | Self::Refused { .. } => true,
             Self::Http(status) => status.split(' ').nth(1) != Some("429"),
-            Self::Nothing | Self::Url(_) | Self::Io(_) => false,
+            Self::Nothing(_) | Self::Url(_) | Self::Io(_) => false,
         }
     }
 }
@@ -174,7 +174,7 @@ impl Rpc {
             serde_json::from_slice(&self.0.send("POST", "", &request.to_string())?)
                 .map_err(|_| L1Error::Answer("JSON"))?;
         match (answer["error"].take(), answer["result"].take()) {
-            (Value::Null, Value::Null) => Err(L1Error::Nothing),
+            (Value::Null, Value::Null) => Err(L1Error::Nothing(method)),
             (Value::Null, result) => Ok(result),
             (error, _) => Err(L1Error::Refused { method, error }),
         }
@@ -394,7 +394,7 @@ mod tests {
         ] {
             assert!(matches!(
                 answered(answer),
-                Err(L1Error::Nothing | L1Error::Answer(_))
+                Err(L1Error::Nothing("eth_test") | L1Error::Answer(_))
             ));
         }
         for answer in ["HTTP/1.1 429 Too Many Requests\r\n\r\n", "", "junk"] {

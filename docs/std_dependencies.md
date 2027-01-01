@@ -200,29 +200,6 @@ a `Std` dependency; it is deployment-supplied and the kernel makes no
 assumption about its implementation beyond determinism (which is automatic for `opaque`
 declarations).
 
-## Phase-4 prelude deltas (informational)
-
-The Phase-4-prelude positive-incentive modules
-(`LegalKernel/Laws/Reward.lean`,
-`LegalKernel/Laws/DistributeOthers.lean`,
-`LegalKernel/Laws/ProportionalDilute.lean`) and the monotonicity-tier
-extensions to `LegalKernel/Conservation.lean` are **non-TCB**.  Their
-`Std` dependencies are recorded here for reviewer convenience.
-
-| Std symbol                       | Module                         | Used in                                                |
-|----------------------------------|--------------------------------|--------------------------------------------------------|
-| `Std.TreeMap.foldl`              | `Std.Data.TreeMap`             | `sumOthers`                                            |
-| `Std.TreeMap.toList`             | `Std.Data.TreeMap`             | `Laws.bulkRecipients` (which both bulk `apply_impl`s fold), filter-sum infrastructure |
-| `Std.TreeMap.distinct_keys_toList` | `Std.Data.TreeMap.Lemmas`    | `state_filter_sum_eq_sumOthers` (R.14 dust-bound), `bulkRecipients_keys_pairwise_ne` |
-| `List.filter`                    | `Init.Data.List.Basic`         | `Laws.bulkRecipients` — excluded-actor and zero-balance exclusion |
-| `Nat.div`                        | `Init.Data.Nat.Basic`          | `proportionalDilute` (floor division)                  |
-| `Nat.mul_div_le`                 | `Init.Data.Nat.Basic`          | `proportionalDilute_distributed_le_totalReward`        |
-| `Nat.add_le_add`                 | `Init.Data.Nat.Basic`          | monotonicity-instance proofs                           |
-
-No new `tcb_allowlist.txt` entries are introduced by the Phase-4
-prelude; the new laws stay strictly within the deployment-facing
-infrastructure layer.
-
 ## Later phases (informational)
 
 Phases 4 (CBE encoding), 5 (runtime + log + replay + snapshot),

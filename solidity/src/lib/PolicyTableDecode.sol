@@ -24,7 +24,7 @@ import {CBEDecode} from "./CBEDecode.sol";
 ///
 ///         Layout (fixed-width CBE heads):
 ///
-///             table := array(rows) ++ rule default ++ bool faultProofOnly
+///             table := array(rows) ++ rule default
 ///             row   := uint signer ++ rule
 ///             rule  := array(grants) ++ bool otherKinds
 ///             grant := uint kind ++ option(array(uint resource))
@@ -74,7 +74,6 @@ library PolicyTableDecode {
     struct Table {
         Row[] rows;
         Rule defaultRule;
-        bool faultProofOnly;
     }
 
     /// A boolean head carried a value other than 0 or 1.
@@ -106,7 +105,6 @@ library PolicyTableDecode {
             (t.rows[i].rule, off) = _rule(buf, off);
         }
         (t.defaultRule, off) = _rule(buf, off);
-        (t.faultProofOnly, off) = _bool(buf, off);
         CBEDecode.assertFullyConsumed(buf, off);
     }
 

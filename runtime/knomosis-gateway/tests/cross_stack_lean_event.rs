@@ -163,7 +163,7 @@ fn gateway_renders_every_frozen_lean_event_type() {
         tags_seen.insert(e.tag);
     }
     // Every live frozen tag is exercised.
-    assert_eq!(tags_seen.len(), 32);
+    assert_eq!(tags_seen.len(), 31);
     assert_eq!(
         tags_seen.iter().max().map(|tag| tag + 1),
         Some(fx.header.known_tag_count)

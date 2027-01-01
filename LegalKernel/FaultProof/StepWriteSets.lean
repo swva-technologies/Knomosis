@@ -28,14 +28,6 @@ The work splits in two, and only the second half is per-variant:
     actors within a resource, not resources alone: a transfer moves two
     actors at one resource, and the cell space is keyed by the pair.
 
-All variants are in scope, bulk included.  The two bulk
-actions were once out of scope on the grounds that they touch every
-non-excluded actor's balance and so have no finite write set.  They do
-have one — `Laws.bulkRecipients`, capped by the law's own
-`BulkBounded` precondition — and it is a function of the STATE, which
-is what `Action.stateWriteCells` is for.  The obstacle was never the
-size of the set but the arity of `Action.writeCells`.
-
 `docs/dev_history/state_root_merkleisation_plan.md` §4A.
 -/
 
@@ -256,43 +248,6 @@ theorem getBalance_setBalance_of_ne (s : State) (r₀ : ResourceId) (a₀ : Acto
       · exact Or.inr (fun ha => h (by rw [hr, ha]))
       · exact Or.inl hr)
 
-
-/-- **The bulk fold is local too.**
-
-    Both bulk laws credit their recipients by folding `setBalance` over
-    `Laws.bulkRecipients`, differing only in the amount each recipient
-    gets — so the locality argument is one induction over the list,
-    parameterised by the credit function, rather than two copies.
-
-    The hypothesis is per-element rather than "`a` is not a recipient"
-    because that is the shape the caller has: it holds a
-    `CellTag.balance r a ∉ (recipients).map (.balance r' ·.1)`, which
-    unfolds to exactly this. -/
-theorem getBalance_foldl_setBalance_of_all_ne
-    (r' : ResourceId) (r : ResourceId) (a : ActorId)
-    (credit : State → ActorId × Amount → Amount)
-    (l : List (ActorId × Amount))
-    (h : ∀ kv ∈ l, (r', kv.1) ≠ (r, a)) (s : State) :
-    getBalance (l.foldl (fun s' kv => setBalance s' r' kv.1 (credit s' kv)) s) r a
-      = getBalance s r a := by
-  induction l generalizing s with
-  | nil => rfl
-  | cons kv rest ih =>
-    show getBalance (rest.foldl _ (setBalance s r' kv.1 (credit s kv))) r a = _
-    rw [ih (fun x hx => h x (List.mem_cons_of_mem _ hx))]
-    exact getBalance_setBalance_of_ne s r' kv.1 _ r a (h kv (List.mem_cons_self ..))
-
-/-- The caller's form: not naming a cell in the recipient-keyed write
-    list means differing from every recipient pair. -/
-theorem bulk_pair_ne_of_not_mem
-    {r r' : ResourceId} {a : ActorId} {l : List (ActorId × Amount)}
-    (h : CellTag.balance r a ∉ l.map (fun p => CellTag.balance r' p.1)) :
-    ∀ kv ∈ l, (r', kv.1) ≠ (r, a) := by
-  intro kv hkv he
-  have h1 : r' = r := congrArg Prod.fst he
-  have h2 : kv.1 = a := congrArg Prod.snd he
-  exact h (List.mem_map.2 ⟨kv, hkv, by rw [h1, h2]⟩)
-
 /-- A `CellTag` disequality read as a `(resource, actor)` pair
     disequality, which is the form `getBalance_setBalance_of_ne`
     consumes. -/
@@ -305,27 +260,19 @@ private theorem balance_pair_ne {r r' : ResourceId} {a a' : ActorId}
   exact h rfl
 
 set_option linter.unusedSimpArgs false in
-/-- **The balance footprint of every non-bulk variant.**
+/-- **The balance footprint of every variant.**
 
     The advance moves no balance cell the write set omits.  This is the
     per-variant half of `WriteSetComplete`, and the only half that is
     genuinely per-variant: the other six fields were settled above,
     action-independently.
 
-    **Including the two bulk actions.**  They were excluded by
-    hypothesis while their footprint was thought to be unnameable — the
-    whole non-excluded actor set at a resource.  It is nameable: it is
-    `Laws.bulkRecipients`, a function of the state, and
-    `Action.stateWriteCells` is where a state-keyed write set goes.
-    What made the exclusion look necessary was `Action.writeCells`
-    taking only `(action, signer)`; `writeCellsAt` takes the state, so
-    the same split that let `withdraw` name its `nextWdId`-keyed
-    pending cell lets these name their recipients.
+    `Action.stateWriteCells` is where a state-keyed write set goes, such
+    as `withdraw`'s pending cell.
 
     The linter option is scoped to this proof and is about the shared
-    automation: one `simp only` list serves all twenty-six arms, and
-    only three have a non-empty state-keyed write list, so the
-    append-elimination lemma is idle in the other twenty-three. -/
+    automation: one `simp only` list serves every arm, and
+    only `withdraw` has a state-keyed write list. -/
 theorem productionApplyBudget_getBalance_of_not_written
     (es : ExtendedState) (st : LedgerAction) (idx : Nat)
     (r : ResourceId) (a : ActorId)
@@ -349,30 +296,6 @@ theorem productionApplyBudget_getBalance_of_not_written
     rw [getBalance_setBalance_of_ne _ r' receiver _ r a
       (balance_pair_ne h.2.1)]
     exact getBalance_setBalance_of_ne _ r' sender _ r a
-      (balance_pair_ne h.1)
-  | mint r' to amount =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
-      List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance ((Laws.mint r' to amount).apply_impl es.base) r a = _
-    simp only [Laws.mint]
-    exact getBalance_setBalance_of_ne _ r' to _ r a
-      (balance_pair_ne h.1)
-  | burn r' fromActor amount =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
-      List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance ((Laws.burn r' fromActor amount).apply_impl es.base) r a = _
-    simp only [Laws.burn]
-    exact getBalance_setBalance_of_ne _ r' fromActor _ r a
-      (balance_pair_ne h.1)
-  | reward r' to amount =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.append_nil,
-      List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance ((Laws.reward r' to amount).apply_impl es.base) r a = _
-    simp only [Laws.reward]
-    exact getBalance_setBalance_of_ne _ r' to _ r a
       (balance_pair_ne h.1)
   | deposit r' recipient amount d =>
     rw [hact] at h
@@ -474,35 +397,8 @@ theorem productionApplyBudget_getBalance_of_not_written
     simp only [Laws.transfer]
     rw [getBalance_setBalance_of_ne _ 0 st.signer _ r a (balance_pair_ne h.2.1)]
     exact getBalance_setBalance_of_ne _ 0 Bridge.gasPoolActor _ r a (balance_pair_ne h.1)
-  -- The two bulk variants.  Their write set is state-keyed
-  -- (`Action.stateWriteCells` enumerates `Laws.bulkRecipients`), so
-  -- membership unfolds to a per-recipient pair disequality and the
-  -- fold's locality follows by induction over the SAME list both laws
-  -- fold.
-  | distributeOthers r' excluded amount =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.mem_append,
-      List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance
-      ((Laws.distributeOthers r' excluded amount).apply_impl es.base) r a = _
-    simp only [Laws.distributeOthers]
-    exact getBalance_foldl_setBalance_of_all_ne r' r a
-      (fun s' kv => LegalKernel.getBalance s' r' kv.1 + amount) _
-      (bulk_pair_ne_of_not_mem h.2) es.base
-  | proportionalDilute r' excluded totalReward =>
-    rw [hact] at h
-    simp only [Action.writeCells, Action.stateWriteCells, List.mem_append,
-      List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    show LegalKernel.getBalance
-      ((Laws.proportionalDilute r' excluded totalReward).apply_impl es.base) r a = _
-    simp only [Laws.proportionalDilute]
-    exact getBalance_foldl_setBalance_of_all_ne r' r a
-      (fun s' kv => LegalKernel.getBalance s' r' kv.1 +
-        totalReward * kv.2 / LegalKernel.sumOthers es.base r' excluded) _
-      (bulk_pair_ne_of_not_mem h.2) es.base
   -- The kernel-identity family: `apply_impl` is `fun s => s`, so the
   -- footprint is empty and every balance cell survives.
-  | freezeResource _ => rfl
   | replaceKey _ _ => rfl
   | declareLocalPolicy _ => rfl
   | revokeLocalPolicy => rfl
@@ -556,10 +452,7 @@ theorem mem_writeCells_budget_credited
     `verifierPostRootMulti_complete`, it says the L1's fold of a
     step's proven writes lands on exactly the root an honest sequencer
     publishes — the property the fault-proof game has never had and
-    cannot adjudicate without.
-
-    All of them, bulk included: `Action.stateWriteCells` names the
-    bulk recipient set, so there is nothing left to exclude. -/
+    cannot adjudicate without. -/
 @[headline "B-3" "A step's write set is complete"]
 theorem writeSetComplete_stepFunction
     (es : ExtendedState) (st : LedgerAction) (idx : Nat) :

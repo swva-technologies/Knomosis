@@ -26,8 +26,7 @@ semantics layer (this file) imports both.
 
 Coverage map:
 
-  * `Action.tag` — constructor-index projection (15 indices, 0..14
-    pre-LP-4; LP.4 will append indices 15..16 for the new ctors).
+  * `Action.tag` — constructor-index projection.
   * `LocalPolicyClause.permits` — per-clause semantic predicate.
   * `LocalPolicy.permits` — whole-policy lifting (every clause
     must permit).
@@ -62,13 +61,7 @@ mechanically. -/
     is in the deny list. -/
 def Action.tag : Action → Nat
   | .transfer            _ _ _ _ =>  0
-  | .mint                _ _ _   =>  1
-  | .burn                _ _ _   =>  2
-  | .freezeResource      _       =>  3
   | .replaceKey          _ _     =>  4
-  | .reward              _ _ _   =>  5
-  | .distributeOthers    _ _ _   =>  6
-  | .proportionalDilute  _ _ _   =>  7
   | .deposit             _ _ _ _ => 13
   | .withdraw            _ _ _ _ _ => 14
   | .declareLocalPolicy  _       => 15
@@ -88,8 +81,7 @@ decidable comparisons, so `Decidable` follows from `inferInstance`.
 
 Vacuity: clauses that don't apply to a particular action variant
 are vacuously permissive.  E.g. `requireRecipientIn` has no opinion
-on `freezeResource` (no recipient field), so it permits any
-freeze; `capAmount` has no opinion on actions without an amount
+on `replaceKey` (no recipient field), so it permits any key change; `capAmount` has no opinion on actions without an amount
 field. -/
 
 namespace LocalPolicyClause
@@ -112,17 +104,11 @@ def permits
   | .requireRecipientIn r a =>
       match action with
       | .transfer  r' _ recipient _      => r' ≠ r ∨ recipient ∈ a
-      | .mint      r' to _               => r' ≠ r ∨ to ∈ a
-      | .reward    r' to _               => r' ≠ r ∨ to ∈ a
       | .deposit   r' recipient _ _      => r' ≠ r ∨ recipient ∈ a
       | _                                => True
   | .capAmount r max        =>
       match action with
       | .transfer            r' _ _ amt    => r' ≠ r ∨ amt ≤ max
-      | .mint                r' _ amt      => r' ≠ r ∨ amt ≤ max
-      | .burn                r' _ amt      => r' ≠ r ∨ amt ≤ max
-      | .reward              r' _ amt      => r' ≠ r ∨ amt ≤ max
-      | .distributeOthers    r' _ amt      => r' ≠ r ∨ amt ≤ max
       | .deposit             r' _ amt _    => r' ≠ r ∨ amt ≤ max
       | .withdraw            r' _ amt _ _    => r' ≠ r ∨ amt ≤ max
       | _                                  => True
@@ -170,32 +156,6 @@ theorem denyTags_permits_iff
     (signer : ActorId) (action : Action) (tags : List Nat) :
     (LocalPolicyClause.denyTags tags).permits signer action ↔
     Action.tag action ∉ tags := Iff.rfl
-
-/-- The `requireRecipientIn` clause permits a `freezeResource`
-    vacuously (no recipient field). -/
-theorem requireRecipientIn_permits_freezeResource
-    (signer : ActorId)
-    (r : ResourceId) (allowed : List ActorId) (r' : ResourceId) :
-    (LocalPolicyClause.requireRecipientIn r allowed).permits
-        signer (.freezeResource r') ↔ True := Iff.rfl
-
-/-- The `capAmount` clause permits a `freezeResource` vacuously
-    (no amount field). -/
-theorem capAmount_permits_freezeResource
-    (signer : ActorId)
-    (r : ResourceId) (max : Amount) (r' : ResourceId) :
-    (LocalPolicyClause.capAmount r max).permits
-        signer (.freezeResource r') ↔ True := Iff.rfl
-
-/-- The `capAmount` clause permits a `proportionalDilute`
-    vacuously (the `totalReward` is a *pool*, not an individual
-    amount; capping the pool requires a separate clause variant). -/
-theorem capAmount_permits_proportionalDilute
-    (signer : ActorId)
-    (r : ResourceId) (max : Amount)
-    (r' : ResourceId) (excluded : ActorId) (totalReward : Amount) :
-    (LocalPolicyClause.capAmount r max).permits
-        signer (.proportionalDilute r' excluded totalReward) ↔ True := Iff.rfl
 
 /-- GP.3.4: the positive `allowTopUpFrom` clause is vacuously
     permissive in the signer-scoped restrictive predicate (its

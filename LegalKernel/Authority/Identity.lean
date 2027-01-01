@@ -160,13 +160,6 @@ structure AuthorityPolicy where
   /-- A per-input decidability witness for `authorized`.  The kernel
       consults this to compute admissibility without classical logic. -/
   decAuth    : (a : ActorId) → (act : Action) → Decidable (authorized a act)
-  /-- Whether the deployment settles every step by the one-step fault
-      proof (remediation plan AD.5).  When set, bridge-aware admission
-      (`Bridge.BridgeAdmissibleWith`, conjunct 11) refuses every bulk
-      action (`distributeOthers`, `proportionalDilute`), whose write set
-      grows with the state and which the fault proof cannot adjudicate,
-      whatever `authorized` says. -/
-  faultProofOnly : Bool := false
 
 /-- Re-export `decAuth` as a typeclass instance so that
     `decide (P.authorized a act)` elaborates without explicit
@@ -208,19 +201,16 @@ def AuthorityPolicy.union (P₁ P₂ : AuthorityPolicy) : AuthorityPolicy where
   authorized := fun a act => P₁.authorized a act ∨ P₂.authorized a act
   decAuth    := fun a act =>
     @instDecidableOr _ _ (P₁.decAuth a act) (P₂.decAuth a act)
-  faultProofOnly := P₁.faultProofOnly || P₂.faultProofOnly
 
 /-- Pointwise intersection of two authorisation predicates: an action
     is authorised under `intersect P₁ P₂` iff it's authorised under
     *both* `P₁` and `P₂`.  Less commonly used than `union`; provided
     for completeness so deployments can construct policies of the
-    form "the treasury policy AND the time-of-day policy".
-    `faultProofOnly` is kept if either side sets it, as for `union`. -/
+    form "the treasury policy AND the time-of-day policy". -/
 def AuthorityPolicy.intersect (P₁ P₂ : AuthorityPolicy) : AuthorityPolicy where
   authorized := fun a act => P₁.authorized a act ∧ P₂.authorized a act
   decAuth    := fun a act =>
     @instDecidableAnd _ _ (P₁.decAuth a act) (P₂.decAuth a act)
-  faultProofOnly := P₁.faultProofOnly || P₂.faultProofOnly
 
 /-- A policy that authorises a specific `(actor, action)` pair via
     decidable equality.  Useful for "single permit" sub-policies that
@@ -305,13 +295,13 @@ example : (AuthorityPolicy.unrestricted).authorized 0 (.transfer 1 2 3 4) ↔ Tr
 
 example :
     (AuthorityPolicy.union AuthorityPolicy.empty AuthorityPolicy.unrestricted).authorized
-      0 (.mint 1 2 3) ↔ True := by
+      0 (.transfer 1 2 3 4) ↔ True := by
   unfold AuthorityPolicy.union AuthorityPolicy.empty AuthorityPolicy.unrestricted
   simp
 
 example :
     (AuthorityPolicy.intersect AuthorityPolicy.empty AuthorityPolicy.unrestricted).authorized
-      0 (.mint 1 2 3) ↔ False := by
+      0 (.transfer 1 2 3 4) ↔ False := by
   unfold AuthorityPolicy.intersect AuthorityPolicy.empty AuthorityPolicy.unrestricted
   simp
 

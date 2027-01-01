@@ -375,7 +375,7 @@ theorem oneTransfer_keyInjective :
 theorem incrementalRoot_eq_commitExtendedState_witness :
     witness_type% incrementalRoot_eq_commitExtendedState :=
   ⟨checksumHash, checksumHash_size, oneHolder, oneTransfer, 0,
-   verifierWriteCells_eq_writeCellsAt oneHolder oneTransfer rfl ▸
+   verifierWriteCells_eq_writeCellsAt oneHolder oneTransfer ▸
      oneTransfer_keyInjective.mono fun _ h => (List.mem_append.mp h).elim
        (fun h => List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _),
    trivial⟩
@@ -395,10 +395,10 @@ theorem multiFold_eq_commit_pre_witness : witness_type% multiFold_eq_commit_pre 
 theorem multiFold_eq_commit_post_witness : witness_type% multiFold_eq_commit_post :=
   have h_writes := oneTransfer_keyInjective.mono fun _ =>
     List.mem_append_left (stateCellTags oneHolder)
-  have h_live := mem_stepCells_of_live oneHolder oneTransfer 0 rfl h_writes
+  have h_live := mem_stepCells_of_live oneHolder oneTransfer 0 h_writes
   ⟨checksumHash, checksumHash_size, oneHolder, stepFunction oneHolder oneTransfer 0,
    oneTransferCells, frontierOf_cons_ne_nil _ _,
-   stepFunction_off_frontier oneHolder oneTransfer 0 rfl h_writes,
+   stepFunction_off_frontier oneHolder oneTransfer 0 h_writes,
    stateCellEntries_distinct checksumHash_size oneTransfer_keyInjective,
    stateCellEntries_bitsDistinct_of_live checksumHash_size _ fun t u ht hu =>
      oneTransfer_keyInjective t (h_live t ht) u (h_live u hu),
@@ -466,8 +466,6 @@ builds. -/
 /-- A step the verifier theorems apply to: its state fits its heads, and
     no two strings a verdict on the honest bundle depends on collide. -/
 structure HonestStep (es : ExtendedState) (st : SignedAction) : Prop where
-  /-- The game can settle it. -/
-  adjudicable : FaultProofAdjudicable st.action = true
   /-- Every cell key fits its word. -/
   wellFormed : StateCellsWellFormed es
   /-- Every field of the state fits its head. -/
@@ -486,8 +484,7 @@ namespace HonestStep
 variable {es : ExtendedState} {st : SignedAction}
 
 /-- An honest step, from what the kernel can check of it. -/
-theorem of_checks (adjudicable : FaultProofAdjudicable st.action = true)
-    (wellFormed : StateCellsWellFormed es) (canonical : ExtendedState.CanonicalBounds es)
+theorem of_checks (wellFormed : StateCellsWellFormed es) (canonical : ExtendedState.CanonicalBounds es)
     (action : Action.fieldsBounded st.action)
     (keys : CollisionFreeOn ((stepCells es st es.bridge.nextWdId).map cellKeyPreimage) checksumHash)
     (h_n : bundleNextWdId (stepMultiBundleWith checksumHash es st) = es.bridge.nextWdId)
@@ -497,7 +494,6 @@ theorem of_checks (adjudicable : FaultProofAdjudicable st.action = true)
         (stepCells es st es.bridge.nextWdId).map cellKeyPreimage ++
           (multiFrontierOf checksumHash st es.bridge.nextWdId).map
             (getCellValue es)) = true) : HonestStep es st where
-  adjudicable := adjudicable
   wellFormed := wellFormed
   canonical := canonical
   action := action
@@ -510,14 +506,14 @@ include idx h
 
 /-- The honest bundle, and the root it proves. -/
 theorem complete : witness_type% verifierPostRootMulti_complete :=
-  ⟨checksumHash, checksumHash_size, es, st, idx, h.adjudicable, h.wellFormed, h.canonical, h.action,
+  ⟨checksumHash, checksumHash_size, es, st, idx, h.wellFormed, h.canonical, h.action,
    h.keys, trivial⟩
 
 /-- The honest bundle, accepted. -/
 theorem sound : witness_type% verifierPostRootMulti_sound :=
   ⟨checksumHash, checksumHash_size, es, st, idx, stepMultiBundleWith checksumHash es st, _,
    h.wellFormed, h.canonical, h.collisionFree,
-   verifierPostRootMulti_complete checksumHash_size es st idx h.adjudicable h.wellFormed h.canonical
+   verifierPostRootMulti_complete checksumHash_size es st idx h.wellFormed h.canonical
      h.action h.keys, trivial⟩
 
 /-- The honest bundle, not refused. -/
@@ -531,19 +527,19 @@ theorem admits : witness_type% verifierAdmissible_iff :=
       (stepMultiBundleWith checksumHash es st) = true := by
     refine (Bool.eq_false_or_eq_true _).resolve_right fun h_shape => ?_
     have := (verifierPostRootMulti_eq_none_iff checksumHash_size es st idx _ h.wellFormed h.canonical
-      h.action h.collisionFree).mpr (.inr h_shape)
-    rw [verifierPostRootMulti_complete checksumHash_size es st idx h.adjudicable h.wellFormed
+      h.action h.collisionFree).mpr h_shape
+    rw [verifierPostRootMulti_complete checksumHash_size es st idx h.wellFormed
       h.canonical h.action h.keys] at this
     cases this
   ⟨checksumHash, checksumHash_size, (fun _ _ _ => true), unrestrictedTable, ByteArray.empty, es, st,
    idx, stepMultiBundleWith checksumHash es st, h.wellFormed, h.canonical, h.collisionFree,
-   h.adjudicable, h_ok, trivial⟩
+   h_ok, trivial⟩
 
 end HonestStep
 
 /-- The transfer. -/
 theorem oneTransfer_honest : HonestStep oneHolder oneTransfer :=
-  .of_checks rfl oneHolder_wellFormed.1 oneHolder_canonical (by decide)
+  .of_checks oneHolder_wellFormed.1 oneHolder_canonical (by decide)
     oneTransfer_keys (by decide +kernel) (by decide +kernel)
 
 /-- Room 1 has one member, account 7, who opened proposal 0 a turn after
@@ -602,13 +598,13 @@ theorem oneRoom_wellFormed {approve : UInt64} (h : approve = 0 ∨ approve = 1) 
 
 /-- The vote. -/
 theorem oneVote_honest : HonestStep (oneRoom 0) oneVote :=
-  .of_checks rfl (oneRoom_wellFormed (.inl rfl))
+  .of_checks (oneRoom_wellFormed (.inl rfl))
     (oneRoom_canonical (.inl rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
     (by decide +kernel) (by decide +kernel)
 
 /-- The payout. -/
 theorem onePayout_honest : HonestStep (oneRoom 1) onePayout :=
-  .of_checks rfl (oneRoom_wellFormed (.inr rfl))
+  .of_checks (oneRoom_wellFormed (.inr rfl))
     (oneRoom_canonical (.inr rfl)) (by decide) (collisionFreeOn_of_cutHash separate)
     (by decide +kernel) (by decide +kernel)
 
@@ -693,17 +689,14 @@ theorem transferSlots_read : headResult postedCodec transferSlots =
     ⟨oneTransfer_honest.action, rfl, rfl⟩) []
   rwa [List.append_nil] at h
 
-/-- A deployment that takes every action a dispute can settle. -/
-def provableTable : PolicyTable := { unrestrictedTable with faultProofOnly := true }
-
-/-- Its runtime. -/
-def provableConfig : RuntimeConfig :=
-  { verify := fun _ _ _ => true, policy := provableTable.toPolicy, deploymentId := ByteArray.empty }
+/-- The runtime of a deployment that takes every action. -/
+def openConfig : RuntimeConfig :=
+  { verify := fun _ _ _ => true, policy := unrestrictedTable.toPolicy, deploymentId := ByteArray.empty }
 
 /-- The transfer's slot, with the bundle of an honest poster. -/
 @[witness_for slot_step_total]
 theorem slot_step_total_witness : witness_type% slot_step_total :=
-  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, oneHolder, 0,
+  ⟨checksumHash, checksumHash_size, openConfig, unrestrictedTable, rfl, oneHolder, 0,
    {}, transferSlots, oneTransfer_honest.wellFormed, oneTransfer_honest.canonical,
    by simp only [slotKeyPreimages, transferSlots_read]; exact oneTransfer_honest.keys, trivial⟩
 
@@ -711,12 +704,12 @@ theorem slot_step_total_witness : witness_type% slot_step_total :=
     ran the transfer. -/
 @[witness_for osp_adjudicates_runtimeStep]
 theorem osp_adjudicates_runtimeStep_witness : witness_type% osp_adjudicates_runtimeStep :=
-  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, oneHolder, 0,
+  ⟨checksumHash, checksumHash_size, openConfig, unrestrictedTable, rfl, oneHolder, 0,
    {}, transferSlots, slotBundle checksumHash oneHolder {} transferSlots, _,
    oneTransfer_honest.wellFormed, oneTransfer_honest.canonical,
    by simp only [slotPreimages, slotBundle, transferSlots_read]
       exact oneTransfer_honest.collisionFree,
-   slot_step_total checksumHash_size provableConfig provableTable rfl rfl oneHolder 0
+   slot_step_total checksumHash_size openConfig unrestrictedTable rfl oneHolder 0
      {} transferSlots oneTransfer_honest.wellFormed oneTransfer_honest.canonical
      (by simp only [slotKeyPreimages, transferSlots_read]; exact oneTransfer_honest.keys),
    trivial⟩
@@ -740,7 +733,7 @@ theorem transferSegment_ready : SegmentReady oneHolder transferSegment where
 
 /-- The transfer's cell keys do not collide. -/
 theorem transferSegment_keys : CollisionFreeOn
-    (segmentKeyPreimages provableConfig [] oneHolder transferSegment) checksumHash :=
+    (segmentKeyPreimages openConfig [] oneHolder transferSegment) checksumHash :=
   oneTransfer_honest.keys.mono fun x hx => by
     simp only [segmentKeyPreimages, transferSegment, ListEntry.action?, transferSlots_read,
       Option.map_some, Option.getD_some, List.append_nil] at hx
@@ -749,14 +742,14 @@ theorem transferSegment_keys : CollisionFreeOn
 /-- The transfer runs; the empty string, which is no root, is refuted. -/
 @[witness_for refute_complete]
 theorem refute_complete_witness : witness_type% refute_complete :=
-  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, [], oneHolder,
+  ⟨checksumHash, checksumHash_size, openConfig, unrestrictedTable, rfl, [], oneHolder,
    transferSegment, .empty, transferSegment_ready, by simp [transferSegment, ListEntry.Fits],
    transferSegment_keys, trivial⟩
 
 /-- No strings of the transfer's honest bundles collide. -/
 theorem transferSegment_collisionFree :
-    CollisionFreeOn (segmentPreimages checksumHash provableConfig [] oneHolder transferSegment
-        (segmentBundles checksumHash provableConfig [] oneHolder transferSegment))
+    CollisionFreeOn (segmentPreimages checksumHash openConfig [] oneHolder transferSegment
+        (segmentBundles checksumHash openConfig [] oneHolder transferSegment))
       (cutHash checksumHash) :=
   oneTransfer_honest.collisionFree.mono fun x hx => by
     simp only [segmentPreimages, transferSegment, ListEntry.action?, transferSlots_read,
@@ -767,13 +760,13 @@ theorem transferSegment_collisionFree :
 /-- The honest bundles for the transfer, and the root it leaves. -/
 @[witness_for refute_sound]
 theorem refute_sound_witness : witness_type% refute_sound :=
-  ⟨checksumHash, checksumHash_size, provableConfig, provableTable, rfl, rfl, [], oneHolder,
+  ⟨checksumHash, checksumHash_size, openConfig, unrestrictedTable, rfl, [], oneHolder,
    transferSegment,
-   l1Root (commitExtendedStateWith checksumHash (runList provableConfig [] oneHolder transferSegment)),
-   segmentBundles checksumHash provableConfig [] oneHolder transferSegment, transferSegment_ready,
+   l1Root (commitExtendedStateWith checksumHash (runList openConfig [] oneHolder transferSegment)),
+   segmentBundles checksumHash openConfig [] oneHolder transferSegment, transferSegment_ready,
    transferSegment_collisionFree,
    by
-     rw [refute_complete checksumHash_size provableConfig provableTable rfl rfl [] oneHolder
+     rw [refute_complete checksumHash_size openConfig unrestrictedTable rfl [] oneHolder
        transferSegment _ transferSegment_ready (by simp [transferSegment, ListEntry.Fits])
        transferSegment_keys, ite_eq_left rfl]
      decide,

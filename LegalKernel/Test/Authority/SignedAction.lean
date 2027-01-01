@@ -230,43 +230,6 @@ def applyTests : List TestCase :=
         let kr' := applyActionToRegistry kr (.transfer 1 2 3 4)
         assertThat (kr'.lookup 1 = some k1) "transfer doesn't touch registry"
     }
-  , { name := "applyActionToRegistry: mint is identity"
-    , body := do
-        let kr := KeyRegistry.empty.register 1 k1
-        let kr' := applyActionToRegistry kr (.mint 1 2 3)
-        assertThat (kr'.lookup 1 = some k1) "mint doesn't touch registry"
-    }
-  , { name := "applyActionToRegistry: burn is identity"
-    , body := do
-        let kr := KeyRegistry.empty.register 1 k1
-        let kr' := applyActionToRegistry kr (.burn 1 2 3)
-        assertThat (kr'.lookup 1 = some k1) "burn doesn't touch registry"
-    }
-  , { name := "applyActionToRegistry: freezeResource is identity"
-    , body := do
-        let kr := KeyRegistry.empty.register 1 k1
-        let kr' := applyActionToRegistry kr (.freezeResource 5)
-        assertThat (kr'.lookup 1 = some k1) "freeze doesn't touch registry"
-    }
-  , { name := "applyActionToRegistry: reward is identity"
-    , body := do
-        let kr := KeyRegistry.empty.register 1 k1
-        let kr' := applyActionToRegistry kr (.reward 1 2 3)
-        assertThat (kr'.lookup 1 = some k1) "reward doesn't touch registry"
-    }
-  , { name := "applyActionToRegistry: distributeOthers is identity"
-    , body := do
-        let kr := KeyRegistry.empty.register 1 k1
-        let kr' := applyActionToRegistry kr (.distributeOthers 1 99 5)
-        assertThat (kr'.lookup 1 = some k1) "distributeOthers doesn't touch registry"
-    }
-  , { name := "applyActionToRegistry: proportionalDilute is identity"
-    , body := do
-        let kr := KeyRegistry.empty.register 1 k1
-        let kr' := applyActionToRegistry kr (.proportionalDilute 1 99 10)
-        assertThat (kr'.lookup 1 = some k1) "proportionalDilute doesn't touch registry"
-    }
-
   -- Field extractor term-level checks.
   , { name := "admissible_authorized: term-level check"
     , body := do
@@ -319,7 +282,7 @@ def replayProtectionTests : List TestCase :=
         -- apply.
         let st₁ : SignedAction := { action := .transfer 1 10 20 30
                                   , signer := 10, nonce := 0, sig := sig0, limits := {} }
-        let st₂ : SignedAction := { action := .mint 1 10 30
+        let st₂ : SignedAction := { action := .sellBudget 30
                                   , signer := 10, nonce := 0, sig := sig0, limits := {} }
         assertEq (expected := st₁.nonce) (actual := st₂.nonce) "same nonce by ctor"
         let _p : st₁.signer = st₂.signer := rfl
@@ -533,8 +496,7 @@ def localPolicyMutationTests : List TestCase :=
           "revokeLocalPolicy is meta"
         -- Every other action is not meta.
         assertEq false (isMetaPolicyAction (.transfer 1 1 2 50)) "transfer not meta"
-        assertEq false (isMetaPolicyAction (.mint 1 1 50)) "mint not meta"
-        assertEq false (isMetaPolicyAction (.freezeResource 1)) "freeze not meta"
+        assertEq false (isMetaPolicyAction (.sellBudget 50)) "sellBudget not meta"
     }
   ]
 

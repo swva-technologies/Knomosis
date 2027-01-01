@@ -169,12 +169,12 @@ def tests : List TestCase :=
   , { name := "an INCOMPLETE write set does not reproduce the post-state"
     , body := do
         -- The negative control the theorem's `WriteSetComplete`
-        -- hypothesis exists for.  `mint` declares no cell for actor 8,
+        -- hypothesis exists for.  `deposit` declares no cell for actor 8,
         -- so a post-state that moved actor 8's balance is one its
         -- write list cannot express — the rebuild misses it and the
         -- roots differ.  Without this, "the write set is complete"
         -- would be a hypothesis nothing ever exercised.
-        let action := step (.mint 1 7 5)
+        let action := step (.deposit 1 7 5 0)
         let post := applyCellWrites base [(.balance 1 8, amountCellValue 999)]
         let rebuilt := applyCellWrites base (stepCellWrites base post action)
         assertThat ((getCellValue rebuilt (.balance 1 8)).toList
@@ -202,7 +202,7 @@ def tests : List TestCase :=
         assertEq (expected := static.length + 2) (actual := complete.length)
           "and adds it and the poster's budget"
         -- Every OTHER variant adds the poster's budget alone.
-        for a in [Authority.Action.transfer 1 7 8 5, .mint 1 7 5, .freezeResource 1,
+        for a in [Authority.Action.transfer 1 7 8 5, .revokeLocalPolicy,
                   .deposit 1 7 5 3] do
           assertEq (expected := (CellTag.budget 8 :: Authority.Action.writeCells a 7).map
               (fun t => repr t |>.pretty))

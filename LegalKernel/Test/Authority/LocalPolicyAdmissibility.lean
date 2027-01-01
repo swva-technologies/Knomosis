@@ -323,27 +323,27 @@ def scenario9_multiClause : TestCase := {
   name := "scenario 9: multi-clause policy is conjunctive"
   body := do
     let es0 := setupES
-    -- Alice declares: deny mints + cap transfers at 100.
-    let p : LocalPolicy := { clauses := [.denyTags [1], .capAmount 1 100] }
+    -- Alice declares: deny withdrawals + cap transfers at 100.
+    let p : LocalPolicy := { clauses := [.denyTags [14], .capAmount 1 100] }
     let st1 := mkSignedAction (.declareLocalPolicy p) 1 es0
     let h1 : Decidable (AdmissibleWith mockVerify policy testDeploymentId es0 st1) :=
       inferInstance
     let es1 ← match h1 with
       | .isTrue h => pure (apply_admissible_with mockVerify policy testDeploymentId es0 st1 h)
       | .isFalse _ => throw <| IO.userError "declare rejected"
-    -- Transfer 50 (under cap, not a mint): should succeed.
+    -- Transfer 50 (under cap, not a withdrawal): should succeed.
     let st2 := mkSignedAction (.transfer 1 1 2 50) 1 es1
     let h2 : Decidable (AdmissibleWith mockVerify policy testDeploymentId es1 st2) :=
       inferInstance
     match h2 with
       | .isTrue _ => pure ()
       | .isFalse _ => throw <| IO.userError "permitted transfer rejected"
-    -- Mint 50 (denied by denyTags): should fail.
-    let st3 := mkSignedAction (.mint 1 1 50) 1 es1
+    -- Withdrawal of 50 (denied by denyTags): should fail.
+    let st3 := mkSignedAction (.withdraw 1 1 50 Bridge.EthAddress.zero 0) 1 es1
     let h3 : Decidable (AdmissibleWith mockVerify policy testDeploymentId es1 st3) :=
       inferInstance
     match h3 with
-      | .isTrue _ => throw <| IO.userError "mint permitted despite denyTags"
+      | .isTrue _ => throw <| IO.userError "withdrawal permitted despite denyTags"
       | .isFalse _ => pure ()
     -- Transfer 200 (over cap): should fail.
     let st4 := mkSignedAction (.transfer 1 1 2 200) 1 es1
@@ -359,8 +359,8 @@ def scenario10_overwrite : TestCase := {
   name := "scenario 10: re-declaration overwrites prior policy"
   body := do
     let es0 := setupES
-    -- Alice declares deny-mints.
-    let p1 : LocalPolicy := { clauses := [.denyTags [1]] }
+    -- Alice declares deny-withdrawals.
+    let p1 : LocalPolicy := { clauses := [.denyTags [14]] }
     let st1 := mkSignedAction (.declareLocalPolicy p1) 1 es0
     let h1 : Decidable (AdmissibleWith mockVerify policy testDeploymentId es0 st1) :=
       inferInstance
@@ -369,8 +369,8 @@ def scenario10_overwrite : TestCase := {
       | .isFalse _ => throw <| IO.userError "declare 1 rejected"
     assertEq (expected := p1) (actual := es1.localPolicies.lookup 1)
       "policy 1 active"
-    -- Alice re-declares with deny-burns.
-    let p2 : LocalPolicy := { clauses := [.denyTags [2]] }
+    -- Alice re-declares with deny-transfers.
+    let p2 : LocalPolicy := { clauses := [.denyTags [0]] }
     let st2 := mkSignedAction (.declareLocalPolicy p2) 1 es1
     let h2 : Decidable (AdmissibleWith mockVerify policy testDeploymentId es1 st2) :=
       inferInstance
@@ -379,20 +379,20 @@ def scenario10_overwrite : TestCase := {
       | .isFalse _ => throw <| IO.userError "declare 2 rejected"
     assertEq (expected := p2) (actual := es2.localPolicies.lookup 1)
       "policy 2 overwrote"
-    -- Mint should NOW succeed (p1 banned, p2 doesn't).
-    let st3 := mkSignedAction (.mint 1 1 50) 1 es2
+    -- The withdrawal should NOW succeed (p1 banned, p2 doesn't).
+    let st3 := mkSignedAction (.withdraw 1 1 50 Bridge.EthAddress.zero 0) 1 es2
     let h3 : Decidable (AdmissibleWith mockVerify policy testDeploymentId es2 st3) :=
       inferInstance
     match h3 with
       | .isTrue _ => pure ()
       | .isFalse _ =>
-        throw <| IO.userError "mint rejected despite p2 not banning it"
-    -- Burn should now FAIL (p2 bans).
-    let st4 := mkSignedAction (.burn 1 1 50) 1 es2
+        throw <| IO.userError "withdrawal rejected despite p2 not banning it"
+    -- A transfer should now FAIL (p2 bans).
+    let st4 := mkSignedAction (.transfer 1 1 2 50) 1 es2
     let h4 : Decidable (AdmissibleWith mockVerify policy testDeploymentId es2 st4) :=
       inferInstance
     match h4 with
-      | .isTrue _ => throw <| IO.userError "burn permitted despite p2 banning it"
+      | .isTrue _ => throw <| IO.userError "transfer permitted despite p2 banning it"
       | .isFalse _ => pure ()
 }
 

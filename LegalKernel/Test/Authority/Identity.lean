@@ -96,17 +96,17 @@ def tests : List TestCase :=
   , { name := "AuthorityPolicy.union: empty ∪ unrestricted permits"
     , body := do
         let P := AuthorityPolicy.union AuthorityPolicy.empty AuthorityPolicy.unrestricted
-        assertThat (decide (P.authorized 0 (.mint 1 2 3))) "union permits via right"
+        assertThat (decide (P.authorized 0 (.sellBudget 3))) "union permits via right"
     }
   , { name := "AuthorityPolicy.intersect: empty ∩ unrestricted rejects"
     , body := do
         let P := AuthorityPolicy.intersect AuthorityPolicy.empty AuthorityPolicy.unrestricted
-        assertThat (! decide (P.authorized 0 (.mint 1 2 3))) "intersect rejects via empty"
+        assertThat (! decide (P.authorized 0 (.sellBudget 3))) "intersect rejects via empty"
     }
   , { name := "AuthorityPolicy.intersect: unrestricted ∩ unrestricted permits"
     , body := do
         let P := AuthorityPolicy.intersect AuthorityPolicy.unrestricted AuthorityPolicy.unrestricted
-        assertThat (decide (P.authorized 0 (.mint 1 2 3))) "both unrestricted permits"
+        assertThat (decide (P.authorized 0 (.sellBudget 3))) "both unrestricted permits"
     }
   , { name := "AuthorityPolicy.singleton permits the matching pair only"
     , body := do
@@ -114,12 +114,12 @@ def tests : List TestCase :=
         let P := AuthorityPolicy.singleton 5 target
         assertThat (decide (P.authorized 5 target)) "matching pair permitted"
         assertThat (! decide (P.authorized 6 target)) "wrong actor rejected"
-        assertThat (! decide (P.authorized 5 (.mint 1 10 30))) "wrong action rejected"
+        assertThat (! decide (P.authorized 5 (.sellBudget 30))) "wrong action rejected"
     }
   , { name := "AuthorityPolicy.union of two singletons covers both"
     , body := do
         let act1 : Action := .transfer 1 10 20 30
-        let act2 : Action := .mint 1 10 30
+        let act2 : Action := .sellBudget 30
         let P := AuthorityPolicy.union
                   (AuthorityPolicy.singleton 5 act1)
                   (AuthorityPolicy.singleton 7 act2)

@@ -185,13 +185,8 @@ def runList (cfg : RuntimeConfig) (record : List L1Deposit) (genesis : ExtendedS
     (list : List (Nat × ListEntry)) : ExtendedState :=
   list.foldl (fun es e => e.2.run cfg record es e.1) genesis
 
-/-- What the deployment fixes so that its books are L1's. -/
-structure DepositsFromL1 (cfg : RuntimeConfig) (T : PolicyTable) (bridged : List ResourceId)
-    (genesis : ExtendedState) : Prop where
-  /-- The policy is the table. -/
-  policy : cfg.policy = T.toPolicy
-  /-- Nothing but the bridge makes or destroys a bridged asset. -/
-  backed : BridgeBackedPolicy bridged T
+/-- What a genesis is like so that the ledger's books are L1's. -/
+structure DepositsFromL1 (bridged : List ResourceId) (genesis : ExtendedState) : Prop where
   /-- The books agree at genesis. -/
   books : BridgeGenesisOk bridged genesis
   /-- Nothing was credited yet. -/
@@ -222,18 +217,16 @@ private structure Credited (bridged : List ResourceId) (record : List L1Deposit)
     id ∈ done ∧ record[id]?.map L1Deposit.entry = some e
 
 /-- Books stay in agreement over one accepted step. -/
-private theorem books_step {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List ResourceId}
-    (h_policy : cfg.policy = T.toPolicy) (h_backed : BridgeBackedPolicy bridged T)
+private theorem books_step {cfg : RuntimeConfig} {bridged : List ResourceId}
     {es es' : ExtendedState} {idx : Nat} {st : LedgerAction}
     (hok : runtimeStep cfg es idx st = .ok es') (h : BridgeGenesisOk bridged es) :
     BridgeGenesisOk bridged es' :=
-  chain_conserves cfg bridged T h_policy h_backed ⟨idx, es⟩ ⟨idx + 1, es'⟩
+  chain_conserves cfg bridged ⟨idx, es⟩ ⟨idx + 1, es'⟩
     (.step idx st es' (Nat.le_refl _) hok (.refl _)) h
 
 /-- What is not from L1's record of deposits credits none. -/
-private theorem credited_other {cfg : RuntimeConfig} {T : PolicyTable}
-    {bridged : List ResourceId} {genesis : ExtendedState}
-    (hd : DepositsFromL1 cfg T bridged genesis) {record : List L1Deposit}
+private theorem credited_other {cfg : RuntimeConfig}
+    {bridged : List ResourceId} {record : List L1Deposit}
     {done : List DepositId} {es : ExtendedState} (h : Credited bridged record done es)
     (idx : Nat) (st : LedgerAction) (h_origin : st.origin ≠ .deposited) :
     Credited bridged record done (runOrSkip cfg es idx st) := by
@@ -248,7 +241,7 @@ private theorem credited_other {cfg : RuntimeConfig} {T : PolicyTable}
       unfold LedgerAction.depositId? at h_none
       cases h_a : st.action <;> rw [h_a] at h_none <;>
         first | rfl | exact absurd rfl h_none
-    refine ⟨books_step hd.policy hd.backed hok h.books, fun r => ?_, fun id e => ?_⟩
+    refine ⟨books_step hok h.books, fun r => ?_, fun id e => ?_⟩
     · have := h.total r
       unfold totalDeposited at this ⊢; rwa [h_consumed]
     · rw [h_consumed]; exact h.consumed id e
@@ -263,9 +256,8 @@ private theorem deposit_bridge (d : L1Deposit) (id : DepositId) (b : BridgeState
   · next h => simp [applyActionToBridgeState, h_fee h]
 
 /-- A recorded deposit that is credited is credited as recorded. -/
-private theorem credited_deposit {cfg : RuntimeConfig} {T : PolicyTable}
-    {bridged : List ResourceId} {genesis : ExtendedState}
-    (hd : DepositsFromL1 cfg T bridged genesis) {record : List L1Deposit}
+private theorem credited_deposit {cfg : RuntimeConfig}
+    {bridged : List ResourceId} {record : List L1Deposit}
     (h_acc : BridgeAccepts bridged record)
     {done : List DepositId} {es : ExtendedState} (h : Credited bridged record done es)
     (idx : Nat) {id : DepositId} {d : L1Deposit} (h_rec : record[id]? = some d) :
@@ -283,7 +275,7 @@ private theorem credited_deposit {cfg : RuntimeConfig} {T : PolicyTable}
       ((runtimeStep_ok_iff ..).mp hok).1.depositIdFresh (d.depositId?_ledgerAction id)
     rw [show (d.ledgerAction id).action = d.action id from rfl,
       deposit_bridge d id _ _ fun hp => (h_acc.fee d h_mem hp).1] at h_bridge
-    refine ⟨books_step hd.policy hd.backed hok h.books, fun r => ?_, fun id' e => ?_⟩
+    refine ⟨books_step hok h.books, fun r => ?_, fun id' e => ?_⟩
     · have h_total := h.total r
       unfold totalDeposited at h_total ⊢
       rw [h_bridge]
@@ -310,9 +302,8 @@ def depositIds (list : List (Nat × ListEntry)) : List DepositId :=
   list.filterMap fun e => e.2.depositId?
 
 /-- A list keeps it. -/
-private theorem credited_runList {cfg : RuntimeConfig} {T : PolicyTable}
-    {bridged : List ResourceId} {genesis : ExtendedState}
-    (hd : DepositsFromL1 cfg T bridged genesis) {record : List L1Deposit}
+private theorem credited_runList {cfg : RuntimeConfig}
+    {bridged : List ResourceId} {record : List L1Deposit}
     (h_acc : BridgeAccepts bridged record) :
     ∀ (list : List (Nat × ListEntry)) (done : List DepositId) (es : ExtendedState),
       Credited bridged record done es →
@@ -331,9 +322,9 @@ private theorem credited_runList {cfg : RuntimeConfig} {T : PolicyTable}
       simp only [ListEntry.run, slotStep]
       split
       · exact h
-      · exact credited_other hd h idx _ nofun
+      · exact credited_other h idx _ nofun
     | queued account action =>
-      exact ih done _ (credited_other hd h idx _ nofun)
+      exact ih done _ (credited_other h idx _ nofun)
     | deposit id =>
       have h_ids : (depositIds ((idx, ListEntry.deposit id) :: list)).reverse ++ done =
           (depositIds list).reverse ++ (id :: done) := by
@@ -342,15 +333,14 @@ private theorem credited_runList {cfg : RuntimeConfig} {T : PolicyTable}
       refine ih (id :: done) _ ?_
       simp only [ListEntry.run]
       split
-      · next d h_rec => exact credited_deposit hd h_acc h idx h_rec
+      · next d h_rec => exact credited_deposit h_acc h idx h_rec
       · exact ⟨h.books, fun r => Nat.le_trans (h.total r) (by simp),
           fun id' e he =>
             ⟨List.mem_cons_of_mem _ (h.consumed id' e he).1, (h.consumed id' e he).2⟩⟩
 
 /-- Genesis has it. -/
-private theorem credited_genesis {cfg : RuntimeConfig} {T : PolicyTable}
-    {bridged : List ResourceId} {genesis : ExtendedState}
-    (hd : DepositsFromL1 cfg T bridged genesis) (record : List L1Deposit) :
+private theorem credited_genesis {bridged : List ResourceId} {genesis : ExtendedState}
+    (hd : DepositsFromL1 bridged genesis) (record : List L1Deposit) :
     Credited bridged record [] genesis := by
   refine ⟨hd.books, fun r => ?_, fun id e h => ?_⟩
   · unfold totalDeposited; rw [hd.fresh]; exact Nat.le_refl 0
@@ -398,12 +388,12 @@ theorem credits_le_record (record : List L1Deposit) (r : ResourceId) :
           omega) (Nat.le_add_right _ _)
 
 /-- The books agree after any list. -/
-theorem books_runList {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List ResourceId}
+theorem books_runList {cfg : RuntimeConfig} {bridged : List ResourceId}
     {genesis : ExtendedState} {record : List L1Deposit} (list : List (Nat × ListEntry))
-    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_deployment : DepositsFromL1 bridged genesis)
     (h_record : BridgeAccepts bridged record) :
     BridgeGenesisOk bridged (runList cfg record genesis list) :=
-  (credited_runList h_deployment h_record list [] genesis
+  (credited_runList h_record list [] genesis
     (credited_genesis h_deployment record)).books
 
 /-- **Nothing is credited but what L1 recorded.**  Whatever a list holds,
@@ -411,15 +401,15 @@ theorem books_runList {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List Re
     by its id, with the resource and the amount the bridge wrote down.  A
     deposit that somebody signed or queued does nothing. -/
 @[headline "AD" "Only a deposit made on L1 is credited"]
-theorem only_recorded_deposits_credited {cfg : RuntimeConfig} {T : PolicyTable}
+theorem only_recorded_deposits_credited {cfg : RuntimeConfig}
     {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
     {list : List (Nat × ListEntry)}
-    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_deployment : DepositsFromL1 bridged genesis)
     (h_record : BridgeAccepts bridged record) :
     ∀ id entry, (runList cfg record genesis list).bridge.consumed[id]? = some entry →
       id ∈ depositIds list ∧ record[id]?.map L1Deposit.entry = some entry := by
   intro id entry h
-  have := (credited_runList h_deployment h_record list []
+  have := (credited_runList h_record list []
     genesis (credited_genesis h_deployment record)).consumed id entry h
   simpa using this
 
@@ -464,10 +454,10 @@ private theorem deposit_pre {bridged : List ResourceId} {es : ExtendedState} {d 
     account already has leaves room for what the deposit buys, below 2^64
     units of one gwei. -/
 @[headline "AD" "A deposit the bridge took is always credited"]
-theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
+theorem deposit_always_applies {cfg : RuntimeConfig}
     {bridged : List ResourceId} {genesis : ExtendedState} {record : List L1Deposit}
     {list : List (Nat × ListEntry)}
-    (h_deployment : DepositsFromL1 cfg T bridged genesis)
+    (h_deployment : DepositsFromL1 bridged genesis)
     (h_record : BridgeAccepts bridged record)
     (h_once : (depositIds list).Nodup)
     (before after : List (Nat × ListEntry)) (idx : Nat) (id : DepositId) (d : L1Deposit)
@@ -478,7 +468,7 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
       .ok es' := by
   subst h_list
   have h_mem := List.mem_of_getElem? h_taken
-  have h := credited_runList h_deployment h_record before []
+  have h := credited_runList (cfg := cfg) h_record before []
     genesis (credited_genesis h_deployment record)
   rw [List.append_nil] at h
   generalize runList cfg record genesis before = es at h h_budget ⊢
@@ -508,10 +498,8 @@ theorem deposit_always_applies {cfg : RuntimeConfig} {T : PolicyTable}
     have h_ne : (d.ledgerAction id).depositId? = some id := d.depositId?_ledgerAction id
     refine ⟨⟨fun h => absurd rfl h, trivial,
       deposit_pre h.books (h_record.bridged d h_mem) h_fee h_room, fun h => absurd rfl h⟩,
-      ⟨fun _ => by rw [h_ne]; rfl, fun _ => rfl⟩, fun id' h_id => ?_, fun _ => ?_⟩
-    · rw [h_ne] at h_id; cases h_id; exact h_unused
-    · unfold L1Deposit.ledgerAction L1Deposit.action
-      split <;> simp [Action.tag, bulkTags]
+      ⟨fun _ => by rw [h_ne]; rfl, fun _ => rfl⟩, fun id' h_id => ?_⟩
+    rw [h_ne] at h_id; cases h_id; exact h_unused
   have h_id : id < 256 ^ 8 :=
     Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h_taken).1 h_record.ids
   have h_width : widthGate (d.ledgerAction id) es = true := by

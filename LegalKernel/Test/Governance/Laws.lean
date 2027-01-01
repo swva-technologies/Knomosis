@@ -194,7 +194,7 @@ def tests : List TestCase :=
     , body := do
         let treasury := treasuryOf 1
         for a in [Action.transfer 1 treasury 9 5, .withdraw 1 treasury 5 exitAddress 2,
-            .burn 1 treasury 5, .replaceKey treasury (ByteArray.mk #[1])] do
+            .replaceKey treasury (ByteArray.mk #[1])] do
           assertThat (nextGovernance 0 a 9 .empty).isNone s!"{repr a} was accepted"
         assertThat (nextGovernance 0 (.topUpActionBudget 9 1) treasury .empty).isNone "a top-up"
         assertThat (nextGovernance 0 (.transfer 1 9 treasury 5) 9 .empty).isSome "paying one in"

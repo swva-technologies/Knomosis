@@ -23,8 +23,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {base n : Nat}
 
 /-- The head of `placeLoop`, where `sortLoop` runs into it. -/
-theorem at_place {q : St} : Ends prog ctx t_165a_c35 q Q ↔ Enter prog ctx placeLoop q Q :=
-  (Enter.of (show prog[placeLoop]? = some t_165a_c35 from rfl)).symm
+theorem at_place {q : St} : Ends prog ctx t_15dd_c33 q Q ↔ Enter prog ctx placeLoop q Q :=
+  (Enter.of (show prog[placeLoop]? = some t_15dd_c33 from rfl)).symm
 
 /-- **An opened cell's turn**: the code takes the one that the array `lv` names. -/
 theorem openedCount_enter {lv o i q top : Nat} {wn ap wp : U256} {s : List U256}
@@ -95,7 +95,7 @@ theorem witness_enter {lv o i top wat : Nat} {ap wp : U256} {s : List U256}
       (show top + 96 + 96 < 2 ^ 64 by omega)
   steps [toNat_word (show lv < 2 ^ 256 by omega), hlv1, U256.eqCheck_eq_zero_iff, ne_eq, hlo, hlk,
     not_true_eq_false, not_false_eq_true, ite_true, ite_false, wordAt_extend, hsub,
-    keccak_scratch, code 178, path_enter, a1, a2, hf, al, code 35, ↓at_place, Nat.toU256_add_toU256,
+    keccak_scratch, code 168, path_enter, a1, a2, hf, al, code 33, ↓at_place, Nat.toU256_add_toU256,
     toNat_word (show top + 96 < 2 ^ 256 by omega),
     toNat_word (show top + 96 + 32 < 2 ^ 256 by omega),
     toNat_word (show top + 96 + 64 < 2 ^ 256 by omega)]
@@ -138,10 +138,10 @@ structure Sorting (lv base n F : Nat) (os : List Placed) (m₀ m : Memory) (top 
   rest : ∀ a, 96 ≤ a → a < F → (a < base + 32 ∨ base + 32 + 32 * n ≤ a) → m.byteAt a = m₀.byteAt a
 
 /-- What follows the sort. -/
-def Ready (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1368_c187 q Q
+def Ready (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_12eb_c177 q Q
 
 /-- That part, by its name. -/
-theorem at_ready {q : St} : Ends prog ctx t_1368_c187 q Q ↔ Ready ctx q Q := Iff.rfl
+theorem at_ready {q : St} : Ends prog ctx t_12eb_c177 q Q ↔ Ready ctx q Q := Iff.rfl
 
 /-- **The loop sorts** the opened cells and the witnesses, or reverts when two have one path. -/
 theorem sort_loop {lv F wat : Nat} {os : List Placed} {m₀ : Memory} {ap wp : U256}

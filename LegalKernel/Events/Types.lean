@@ -94,22 +94,6 @@ inductive Event
       deployments that track an external time oracle; Phase 5's
       core action set does not currently emit this event. -/
   | timeRecorded     (t : Nat)
-  /-- A reward of `amount` units of `resource` was issued to
-      `recipient` (Phase-6 incentive-integration amendment).
-      Emitted IN ADDITION to `balanceChanged` so indexers can
-      distinguish "reward-class transfer" (intended payout from
-      a deployment-supplied reward policy) from "regular
-      transfer" without re-deriving the action's intent.
-      Frozen index 8.
-
-      Unlike `balanceChanged`, this event is NOT delta-filtered:
-      a `reward _ _ 0` action emits `rewardIssued _ _ 0` even
-      when the recipient's balance does not change.  Indexers
-      that want the kernel-level effect should subscribe to
-      `balanceChanged`; indexers that want the policy-level
-      intent should subscribe to `rewardIssued`. -/
-  | rewardIssued     (resource : ResourceId) (recipient : ActorId)
-                     (amount : Amount)
   /-- A bridge L2 → L1 withdrawal was scheduled for L1 redemption
       (Workstream C.5 / §7.5).  Carries the L2 sender, amount,
       destination L1 address, and the assigned `WithdrawalId`
@@ -130,8 +114,8 @@ inductive Event
       this event to maintain a per-actor "currently declared
       policy" view.  Frozen index 11.
 
-      Emitted UNCONDITIONALLY on a successful `declareLocalPolicy`
-      (mirroring the `rewardIssued` convention): an idempotent
+      Emitted UNCONDITIONALLY on a successful `declareLocalPolicy`:
+      an idempotent
       re-declaration of the same policy still emits the event, so
       indexers see a faithful audit trail of every policy state
       change attempt. -/
@@ -203,7 +187,7 @@ above):
   5  — RETIRED (`disputeFiled`; never reuse)
   6  — RETIRED (`disputeWithdrawn`; never reuse)
   7  — RETIRED (`verdictApplied`; never reuse)
-  8  — `rewardIssued`
+  8  — RETIRED (`rewardIssued`; never reuse)
   9  — `withdrawalRequested`
   10 — `depositCredited`
   11 — `localPolicyDeclared`
@@ -238,7 +222,6 @@ def Event.tag : Event → Nat
   | .identityRegistered   _ _         =>  2
   | .identityRevoked      _           =>  3
   | .timeRecorded         _           =>  4
-  | .rewardIssued         _ _ _       =>  8
   | .withdrawalRequested  _ _ _ _ _   =>  9
   | .depositCredited      _ _ _ _     => 10
   | .localPolicyDeclared  _ _         => 11
@@ -276,7 +259,6 @@ def Event.actor : Event → Option ActorId
   | .identityRegistered a _       => some a
   | .identityRevoked a            => some a
   | .timeRecorded _               => none
-  | .rewardIssued _ a _           => some a
   | .withdrawalRequested _ a _ _ _ => some a
   | .depositCredited _ a _ _      => some a
   | .localPolicyDeclared a _      => some a
@@ -293,7 +275,6 @@ def Event.actor : Event → Option ActorId
 /-- The resource that this event affects, if any. -/
 def Event.resource : Event → Option ResourceId
   | .balanceChanged r _ _ _        => some r
-  | .rewardIssued r _ _            => some r
   | .withdrawalRequested r _ _ _ _ => some r
   | .depositCredited r _ _ _       => some r
   | .depositWithFeeCredited _ _ _ _ _ => some 0
@@ -303,16 +284,6 @@ def Event.resource : Event → Option ResourceId
   | .deal signer a                 => (a.payment? signer).map (·.1)
   | .reserveSeeded r _ _ _         => some r
   | _                              => none
-
-/-- True iff `e` is a `rewardIssued` event.  Used by indexers that
-    subscribe specifically to deployment-level reward semantics
-    (e.g. for bug-bounty leaderboards).  `balanceChanged` events
-    on reward actions are still emitted; this projection
-    distinguishes the SEMANTIC observable from the kernel-level
-    balance delta. -/
-def Event.isRewardIssued : Event → Bool
-  | .rewardIssued _ _ _ => true
-  | _                   => false
 
 /-- True iff `e` is a bridge-pipeline event (`withdrawalRequested`
     or `depositCredited`).  Used by indexers that maintain a
