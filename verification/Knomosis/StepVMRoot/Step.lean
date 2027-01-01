@@ -205,7 +205,7 @@ theorem plan_start {laws gate a pos ret : U256} {k acc sold : Nat} {d : U256} {x
   refine plan_new hf h0 (by omega) hA hb hacc hsold hsum (by omega) fun M1 g1 hp1 hrec hm1 => ?_
   have P1 : Planned m M1 f f (f + 1184) (f + 480) (fun _ => 0) 0 0 acc units signer (charge + sold) poster pay
       (fun _ => []) :=
-    ⟨g1, h0, Nat.le_refl _, Nat.le_refl _, hp1, hm1, Nat.le_refl _, by omega, fun i hi =>
+    ⟨g1, h0, Nat.le_refl _, Nat.le_refl _, hp1, hm1, .inl rfl, by omega, fun i hi =>
       ⟨96, hrec i hi, g1.free.empty, .inl ⟨rfl, rfl⟩⟩⟩
   refine hW P1.spilled.free (by omega) (fun hc z => ?_) (fun hc z => ?_) fun hnr M2 f2 g2 hf2 => ?_
   · steps [hr hc z]

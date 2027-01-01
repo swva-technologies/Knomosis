@@ -64,14 +64,15 @@ theorem canPay_enter {v : List UInt8} {ret : U256} (hf : Free m f) (hv : Held m 
 def BudgetHeld (ctx : CallContext) (o : U256) (n a c : Nat) : Prop :=
   ∃ i, First ctx o n (Nat.toU256 13) a.toU256 0 i ∧ decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some c
 
-/-- **The records of a plan** at `r`: sixteen byte strings, none of them below `lo`. -/
+/-- **The records of a plan** at `r`: sixteen byte strings, each past their places or the empty one.  The
+places are at `lo`, in the plan itself, or past the plan. -/
 structure RecordsAt (m : Memory) (lo f r : Nat) (rs : Nat → List UInt8) : Prop where
-  /-- It is past the plan. -/
-  low : lo ≤ r
+  /-- Where they are. -/
+  low : r = lo ∨ lo + 704 ≤ r
   /-- It is in use. -/
   high : r + 512 ≤ f
   /-- Each record, or the empty one. -/
-  item : ∀ i < 16, ∃ t, m.wordAt (r + 32 * i) = Nat.toU256 t ∧ Held m f t (rs i) ∧ (t = 96 ∧ rs i = [] ∨ lo ≤ t)
+  item : ∀ i < 16, ∃ t, m.wordAt (r + 32 * i) = Nat.toU256 t ∧ Held m f t (rs i) ∧ (t = 96 ∧ rs i = [] ∨ r + 512 ≤ t)
 
 /-- **A plan in the making** at `p`: memory `M` holds it, `f` was free before it and `f'` is now. -/
 structure Planned (m M : Memory) (f p f' r : Nat) (bal : Nat → Nat) (fits applies : Nat)
