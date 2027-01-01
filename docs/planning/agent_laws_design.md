@@ -45,8 +45,8 @@ vote opened gets one equal share, once.
 
 ## 3. State
 
-A new part of the state, `agents`, with four kinds of cells.  A room that
-has no agent has no cell, so no existing root changes.
+Four new kinds of cells, in the one map that all new laws share (section 9).
+A room that has no agent has no cell, so no existing root changes.
 
 ```lean
 /-- Who acts for a room. -/
@@ -73,8 +73,9 @@ structure Allowance where
   number     : UInt64           -- the period `spent` is about
   spent      : Amount
 
-/-- A payment to all members. -/
+/-- A payment to all members.  A room has one at a time. -/
 structure Shares where
+  number   : UInt64             -- the proposal's
   resource : ResourceId
   each     : Amount
   opened   : Turn               -- the proposal's
@@ -86,8 +87,8 @@ structure Shares where
 |---|---|---|
 | `agent room` | 27 | `(room, 0)` |
 | `allowance room n` | 28 | `(room · 2^64 + n, 0)` |
-| `shares room n` | 29 | `(room · 2^64 + n, 0)` |
-| `shareTaken room n member` | 30 | `(room · 2^64 + n, member)` |
+| `shares room` | 29 | `(room, 0)` |
+| `lastShare room member` | 30 | `(room, member)`: the number of the last payment the member had its share of |
 
 Money that is set aside for members lies in a second account of the room,
 `2^63 + 2^62 + room`.  Nobody has its key, as with the treasury.  Room
@@ -102,7 +103,7 @@ the steward can cancel them.
 |---|---|
 | `agent account limits` | Names the agent and its trade limits, or that it may not trade. A pause stays |
 | `allowance n terms` | Writes budget `n`, replacing one with that number; without terms, deletes it |
-| `shares resource each count window` | Moves `each · count` out of the treasury and writes the shares. `count` has to be the number of members when the proposal opens |
+| `shares resource each count window` | Moves `each · count` out of the treasury and writes the shares. The room has no other payment open. `count` has to be the number of members when the proposal opens |
 
 And there are five actions.
 
@@ -111,8 +112,8 @@ And there are five actions.
 | `spend room n resource recipient amount` | 43 | the agent | not paused; the budget has not ended; same resource; the recipient is allowed; the amount is within the limit for one payment; with it, the period's payments are within the limit for a period | The treasury pays; the budget counts it |
 | `trade room round fromResource amount minOut` | 44 | the agent | not paused; it may trade; the amount is within the limit; the interval has passed; the treasury keeps the least amount; the swap round takes the order (§8.12) | An order of the treasury in the round |
 | `pauseAgent room paused` | 45 | the steward | it changes something | The agent stops, or may go on |
-| `payShare room n member resource amount` | 46 | anyone | the member's role was written before the proposal opened, and it still has it; no share taken yet; `now ≤ until`; the amount is `each` | The member gets its share |
-| `returnShares room n resource amount` | 47 | anyone | `now > until`; the amount is `each · left` | What nobody took goes back to the treasury |
+| `payShare room member resource amount` | 46 | anyone | the member's role was written before the proposal opened, and it still has it; no share of this payment taken yet; `now ≤ until`; the amount is `each` | The member gets its share; the last share closes the payment |
+| `returnShares room resource amount` | 47 | anyone | `now > until`; the amount is `each · left` | What nobody took goes back to the treasury, and the payment is closed |
 
 An order of a treasury is paid like any other, by `settle`, which anyone may
 sign and which pays only the account that ordered: the treasury.
@@ -157,6 +158,10 @@ once per interval, as what they can lose, down to the amounts kept.
 - **Nobody has to ask.**  Anyone may submit the payment, so Licio can pay
   all members out.  Each takes one slot.
 - **It creates no money** and each step writes a fixed number of cells.
+- **One at a time.**  A room's next payment waits until the open one is paid
+  out or its time is over.  So one cell for each member is enough for all
+  payments ever.  With payments side by side, each would leave a cell for
+  each member in the state for good.
 - **If the chain ever closes**, what is still set aside goes to the room's
   L1 address from its charter, with the treasury.
 - **Counsel reads this with TM.0**: it pays members for being members, not
@@ -171,7 +176,7 @@ Besides the nonce, two action budgets, the key and the policy:
 | `spend` | two balances, allowance | agent |
 | `trade` | two balances, swap pool, round, order, agent | the reserve's other balance |
 | `pauseAgent` | agent | room |
-| `payShare` | two balances, shares, share taken | the member's role |
+| `payShare` | two balances, shares, last share | the member's role |
 | `returnShares` | two balances, shares | |
 | `enact` of an agent or a budget | proposal, agent or allowance | |
 | `enact` of shares | two balances, proposal, shares | |
@@ -200,7 +205,8 @@ proof, as with every packet.
 
 `verifierPostRootMulti_sound`, `verifierPostRootMulti_complete` and
 `verifierAdmissible_iff` keep their text over the longer list of actions.
-Three older headlines that spell out the state name the new field.
+Three older headlines that spell out the state name the new field, for the
+last time (section 9).
 
 ## 9. One interface for all laws
 
@@ -214,8 +220,15 @@ with deals.
 
 | Part | Content |
 |---|---|
-| Records | The type of each cell's content, its key and kind, its encoding, and how to read and write one |
+| Records | Its keys and kinds, the type of what lies at each, and the encoding |
 | Laws | For each action: kind, encoding and signed form; the cells it writes and reads; the payment it makes; the rule itself, an ordinary Lean function; the named checks; its events |
+
+**One map for all of them.**  The records of every new family lie in one map
+of the state, Lean's own `DTreeMap`, in which the type of a value follows
+from its key.  So a new family defines no state and no way to read or write
+it, and proves nothing about that: the library has it.  Listing the cells for
+the root, checking that they are well formed and the theorem that two states
+with equal cells are equal are written once too.
 
 The ledger holds the list of families.  Admission, the step verifier, the
 cells of a state, the encodings and the proofs about them are written once,
@@ -226,19 +239,21 @@ that holds the declared cells and nothing else, and only the declared
 writes are kept.  Two facts that every family proves by hand today follow
 for all laws at once: a step leaves undeclared cells alone, and a verifier
 that opened the declared cells decides as the ledger does.  I have tried
-this part in Lean: both are proved, in 90 lines, and the payment of section
-4 is written on top of them.
+this part in Lean, over the library's map too: both are proved, in under 90
+lines, and the payment of section 4 is written on top of them.
 
 | A new family adds | Today | With the interface |
 |---|---|---|
-| Its state, rules and theorems | yes | yes |
+| Its rules and theorems | yes | yes |
+| A state of its own, and proofs about reading and writing it | yes | none |
 | The proofs that it keeps to its cells | about 150 to 270 lines | none |
-| Cases in files about the whole ledger | nearly 60 files | its line in the list, and one field of the state |
+| Cases in files about the whole ledger | nearly 60 files | its line in the list |
 | Solidity and Rust | yes | yes: the interface is Lean only |
 
 **Existing laws.**  Rooms, swaps and deals keep their rules and their
-theorems and move behind the interface with the proofs they have.  No
-approved statement changes, no encoding and no root.  This is not the trial
+theorems and move behind the interface with the proofs they have.  Their
+states stay as they are and are read through the same interface.  No approved
+statement changes, no encoding and no root.  This is not the trial
 of 2026-12-28, which wrote laws as tables for an interpreter and was
 rejected: a rule stays a Lean function.
 
@@ -246,7 +261,17 @@ What is not certain yet is how much of the 1,600 lines goes.  The first unit
 moves deals alone and counts.  If less than half goes, the owner hears
 before the others move.
 
-## 10. Order of work
+## 10. What else was considered
+
+| Alternative | Why not |
+|---|---|
+| The vote pays the agent's own account a sum each period, and the agent spends it with the actions there are. One new action instead of three | A stolen key takes all that the account holds, and what a trade buys. Here a trade can only pay the treasury, and a budget can name its one recipient |
+| A budget that refills steadily, instead of periods | It lets through twice the limit in a short time as well, and is harder to explain |
+| Limits on trades in per cent | Section 5 |
+| Shares paid straight from the treasury, without an account of their own | Every other way money leaves a treasury would have to leave the shares alone, in rules and proofs that are done |
+| All three old families in the new map too | Their proofs, about 2,400 lines, speak about their own maps. Reading them through the interface gives what we want without that |
+
+## 11. Order of work
 
 | Unit | Content |
 |---|---|
@@ -263,7 +288,7 @@ change: SQ.9, SQ.10, DG.10, BF.9, BF.10, RX.11a, RX.11b, LI.9 and, for the
 indexer, CK.8.  Then the bytecode proofs, a test of the Sepolia steps, and
 the deployment (OP.4).
 
-## 11. For Licio (TM.0)
+## 12. For Licio (TM.0)
 
 | Question of TM.0 | Answer here |
 |---|---|
@@ -273,7 +298,7 @@ the deployment (OP.4).
 | Categories | One budget for each, named in Licio, numbered on the ledger |
 | Reports | The gateway shows each budget, what is left of its period, and the last trade |
 
-## 12. Amendment text for `GENESIS_PLAN.md`
+## 13. Amendment text for `GENESIS_PLAN.md`
 
 Added with GL.9b:
 
