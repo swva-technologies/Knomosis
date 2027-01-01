@@ -40,9 +40,14 @@ variable {off p : Nat} {d ret : U256} {xs : List UInt8} {c : UInt8}
 def FieldAt (xs : List UInt8) (off : Nat) (c : UInt8) (fld : Field) : Prop :=
   fld.letter = c ∧ fld.Ok ∧ Has xs off fld.bytes
 
-/-- What is left once the field `fld` has been read. -/
+/-- The number that a field is, if it is one. -/
+def _root_.Knomosis.StepLaws.Field.value : Field → Option Nat
+  | .num n | .amount n | .small n | .flag n => some n
+  | _ => none
+
+/-- What is left once the field `fld` has been read: its word is the number that it is. -/
 def Worded (m : Memory) (p off : Nat) (s : List U256) (Q : Res → Prop) (fld : Field) : Prop :=
-  ∀ m' p' w, Grown m m' p p' → p' ≤ p + 64 → Q (.returned ⟨(off + fld.bytes.length).toU256 :: w :: s, m'⟩)
+  ∀ m' p' w, Grown m m' p p' → p' ≤ p + 64 → (∀ n, fld.value = some n → w = n.toU256) → Q (.returned ⟨(off + fld.bytes.length).toU256 :: w :: s, m'⟩)
 
 set_option hygiene false in
 /-- The letter is known, so the tests on it are. -/
@@ -76,7 +81,7 @@ theorem grown_same (hf : Free m p) : Grown m m p p := ⟨hf, by omega, Same.refl
 set_option hygiene false in
 /-- A hashed word takes two words of memory. -/
 local macro "word_hashed" : tactic => `(tactic| (
-  refine hQ _ (p + 64) _ ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩ (by omega)
+  refine hQ _ (p + 64) _ ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩ (by omega) nofun
   · simp (disch := omega) only [wordAt_other, wordAt_same, wordAt_extend]
   · omega
   · omega
@@ -95,7 +100,7 @@ theorem word_amount (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 6
     refine no fun ⟨fld, h1, h2, h3⟩ => hc ?_
     cases fld <;> first | exact ⟨_, h2, h3⟩ | simp [Field.letter] at h1
   steps_mem []
-  exact yes_ (.amount n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega)
+  exact yes_ (.amount n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega) (by rintro _ ⟨⟩; rfl)
 
 /-- **`RoomFields._word`** of the letter 0x6c: the field is there, or no answer. -/
 theorem word_small (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hx : off ≤ xs.length)
@@ -108,7 +113,7 @@ theorem word_small (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64
     refine no fun ⟨fld, h1, h2, h3⟩ => hc ?_
     cases fld <;> first | exact ⟨_, h2, h3⟩ | simp [Field.letter] at h1
   steps_mem []
-  exact yes_ (.small n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega)
+  exact yes_ (.small n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega) (by rintro _ ⟨⟩; rfl)
 
 set_option hygiene false in
 /-- The number that is read. -/
@@ -132,7 +137,7 @@ theorem word_num (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64) 
     Enter prog ctx 325 ⟨d :: xs.length.toU256 :: off.toU256 :: Nat.toU256 0x75 <<< 248 :: ret :: s, m⟩ Q := by
   word_start 0x75
   number_word
-  exact yes_ (.num n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega)
+  exact yes_ (.num n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega) (by rintro _ ⟨⟩; rfl)
 
 /-- **`RoomFields._word`** of the letter 0x74: the field is there, or no answer. -/
 theorem word_tag (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hx : off ≤ xs.length)
@@ -141,7 +146,7 @@ theorem word_tag (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64) 
     Enter prog ctx 325 ⟨d :: xs.length.toU256 :: off.toU256 :: Nat.toU256 0x74 <<< 248 :: ret :: s, m⟩ Q := by
   word_start 0x74
   number_word
-  exact yes_ (.tag n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega)
+  exact yes_ (.tag n) ⟨rfl, hn.1, hn.2⟩ _ p _ (grown_same hf) (by omega) nofun
 
 /-- **`RoomFields._word`** of the letter 0x63: the field is there, or no answer. -/
 theorem word_third (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hx : off ≤ xs.length)
@@ -194,7 +199,7 @@ theorem word_flag (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64)
       | (have : n = _ := hn.inj ⟨Nat.lt_trans h2 (by decide), h3⟩
          have h2 : _ < 2 := h2
          omega)
-  exact yes_ (.flag n) ⟨rfl, show n < 2 by omega, hn.2⟩ _ p _ (grown_same hf) (by omega)
+  exact yes_ (.flag n) ⟨rfl, show n < 2 by omega, hn.2⟩ _ p _ (grown_same hf) (by omega) (by rintro _ ⟨⟩; rfl)
 
 /-- What a turn needs of a head. -/
 theorem head_field {n k : Nat} (hk : k < 2 ^ 64) (hn : Tagged xs off 2 8 n)
@@ -264,6 +269,6 @@ theorem word_address (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 
   rw [Worded, show (Field.address ((xs.drop (off + 9)).take 20)).bytes.length = 29 by
     simp only [Field.bytes, List.length_append, h3]; rfl] at hQ
   rw [ite_eq_left ((gt_zero (by omega) (by omega)).2 (by omega))]
-  exact hQ _ p _ (grown_same hf) (by omega)
+  exact hQ _ p _ (grown_same hf) (by omega) nofun
 
 end Knomosis.StepLaws

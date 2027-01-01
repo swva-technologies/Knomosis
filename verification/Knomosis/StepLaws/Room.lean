@@ -30,15 +30,15 @@ theorem read_run (h : Question ctx k xs signed pos cs n room) (hv : ctx.value = 
     (hj : ∀ i < n, ∃ j < 31, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (no : room ∧ E → ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
     (unfit : ¬ (room ∧ E) → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
-    (hQ : room ∧ E → (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → ∀ M f P q, f ≤ 2 ^ 33 →
+    (hQ : room ∧ E → (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → ∀ M f P q, f ≤ 2 ^ 33 → TradeWords k xs M q f →
       Table M f 128 P (valuesOf cs n) →
       Enter prog ctx 222 ⟨n.toU256 :: asked xs.length n pos q (Nat.toU256 180) (yes True) [], M⟩ (Then prog ctx t_00b4_c0 Q)) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
-  refine entry_enter h hv hk R hE fun M f q w hf t => ?_
+  refine entry_enter h hv hk R hE fun M f q w hf W t => ?_
   by_cases hr : room ∧ E
   · rw [yes_iff (iff_true_intro hr)]
     refine first_enter ?_
-    refine cells_enter (Q := Then prog ctx t_00b4_c0 Q) h hn hj hlen (fun i hi h1 h2 h3 z => no hr i hi h1 h2 h3 z) (fun st M f P => hQ hr st M f P q) n 0 f _ M rfl (by omega) t (fun _ h => absurd h (Nat.not_lt_zero _))
+    refine cells_enter (Q := Then prog ctx t_00b4_c0 Q) h hn hj hlen (fun i hi h1 h2 h3 z => no hr i hi h1 h2 h3 z) (fun st M f P => hQ hr st M f P q) n 0 f _ M rfl (by omega) W t (fun _ h => absurd h (Nat.not_lt_zero _))
   · rw [yes_iff (iff_false_intro hr)]
     exact unfit_enter (answer_enter t (by omega) (fun _ _ => by simp) (unfit hr))
 
@@ -107,7 +107,7 @@ theorem room_run {a : RoomAction} (h : Question ctx a.tag xs signer.toNat pos cs
   have hk : 26 ≤ a.tag ∧ a.tag ≤ 31 := by cases a <;> simp [RoomAction.tag]
   have hsw : ¬ (a.tag = 33 ∨ a.tag = 34) := by omega
   refine read_run h hv (by omega) hn (fun _ => room_readable hx ha) (fun h => absurd h hsw) hj hlen (fun hr => no hr.1)
-    (fun hr => unfit fun h => hr ⟨h, trivial⟩) fun hr st M f P q hf t => ?_
+    (fun hr => unfit fun h => hr ⟨h, trivial⟩) fun hr st M f P q hf _ t => ?_
   replace hr := hr.1
   refine law_enter h (by omega) hpos signer.toNat_lt (fun hl r tail Q' gone back => ?_) (fun hl => absurd hl (by omega))
   refine rooms_enter t hx ha h.bytes (by omega) h (fun i hi => ?_) once ?_ fun hd => ?_
@@ -135,7 +135,7 @@ theorem deal_run {a : DealAction} (h : Question ctx a.tag xs signer.toNat pos cs
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   have hk : 35 ≤ a.tag ∧ a.tag < 43 := by cases a <;> simp [DealAction.tag]
   have hsw : ¬ (a.tag = 33 ∨ a.tag = 34) := by omega
-  refine read_run h hv (by omega) hn (fun _ => deal_readable hx ha) (fun h => absurd h hsw) hj hlen no unfit fun hr st M f P q hf t => ?_
+  refine read_run h hv (by omega) hn (fun _ => deal_readable hx ha) (fun h => absurd h hsw) hj hlen no unfit fun hr st M f P q hf _ t => ?_
   refine law_enter h (by omega) hpos signer.toNat_lt (fun hl => absurd hl (by omega)) (fun hl r tail Q' gone back => ?_)
   refine deals_enter a t h rfl (fun i hi => ?_) once (by omega) h.bytes hx (hb hr.2) hh hc ?_ fun c hd M' f'' P' t' hf'' => ?_
   · obtain ⟨j, h1, h2⟩ := hj i hi

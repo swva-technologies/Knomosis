@@ -72,10 +72,18 @@ theorem deal_readable {a : DealAction} (hx : xs = Codec.dealAction.encodeFields 
 def asked (l n pos q : Nat) (ret E : U256) (s : List U256) : List U256 :=
   pos.toU256 :: q.toU256 :: (cellsAt l).toU256 :: n.toU256 :: Nat.toU256 132 :: Nat.toU256 128 :: ret :: E :: s
 
+/-- **The words of a trade's fields** are at `q`, below `f`. -/
+def TradeWords (k : Nat) (xs : Bytes) (M : Memory) (q f : Nat) : Prop :=
+  k = 44 → ∃ fs, Fielded xs 0 (actionText 44) fs ∧ Listed M q fs ∧ 640 ≤ q ∧ q + 32 + 32 * fs.length ≤ f
+
+/-- They stay when memory does. -/
+theorem TradeWords.same {M : Memory} (h : TradeWords k xs m q f) {f' : Nat} (hs : Same m M 640 (f - 640)) (hf : f ≤ f') : TradeWords k xs M q f' :=
+  fun e => let ⟨fs, h1, h2, h3, h4⟩ := h e; ⟨fs, h1, h2.same hs (by omega) (by omega), h3, by omega⟩
+
 set_option maxRecDepth 8000 in
 /-- **The fields are read**, once, and it is known whether everything fits. -/
-theorem read_enter {p : Nat} {v : U256} (h : Question ctx k xs signer pos cs n room) (R : Readable k xs E) (hf : Free m p) (hp : p + 2 ^ 14 < 2 ^ 64)
-    (hQ : ∀ M f' q w, Grown m M p f' → f' ≤ p + 2 ^ 13 → Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked xs.length n pos q ret (yes (room ∧ E)) s, M⟩ Q) :
+theorem read_enter {p : Nat} {v : U256} (h : Question ctx k xs signer pos cs n room) (R : Readable k xs E) (hf : Free m p) (hp0 : 640 ≤ p) (hp : p + 2 ^ 14 < 2 ^ 64)
+    (hQ : ∀ M f' q w, Grown m M p f' → f' ≤ p + 2 ^ 13 → TradeWords k xs M q f' → Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked xs.length n pos q ret (yes (room ∧ E)) s, M⟩ Q) :
     Enter prog ctx 1 ⟨v :: yes False :: yes room :: Nat.toU256 128 :: pos.toU256 :: Nat.toU256 96 :: (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 132 ::
       Nat.toU256 128 :: ret :: yes room :: s, m⟩ Q := by
   have hk : k < 256 := by
@@ -99,16 +107,25 @@ theorem read_enter {p : Nat} {v : U256} (h : Question ctx k xs signer pos cs n r
         (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 132 :: Nat.toU256 128 :: ret :: Nat.toU256 128 :: s, M⟩ Q := by
     steps_mem [code 10, asked]
     refine words_enter h.bytes g.free hL hLp (by omega) (by omega) T.len
-      (fun i hi => (T.byte i hi).trans (List.getD_eq_getElem _ _ hi)) inl (fun hn => absurd ⟨fs, hfs⟩ hn) fun _ M2 p2 g2 hp2 => ?_
+      (fun i hi => (T.byte i hi).trans (List.getD_eq_getElem _ _ hi)) inl (fun hn => absurd ⟨fs, hfs⟩ hn) fun fs' hfs' M2 p2 g2 hp3 hp2 hl => ?_
     have G := g.trans hf g2
+    have W : TradeWords k xs M2 p1 p2 := fun hk => by
+      subst hk
+      rw [show restText 44 e = [] from rfl, List.append_nil] at hfs' hfs len hp3
+      have hn : tagless fs' = fs' := List.filter_eq_self.2 fun x hx => by
+        have : x.letter ∈ actionText 44 := hfs'.1 ▸ List.mem_map_of_mem hx
+        have all : ∀ c ∈ actionText 44, decide (c ≠ 0x74) = true := by decide
+        exact all _ this
+      have hlen : fs'.length = (actionText 44).length := by rw [← hfs'.1, List.length_map]
+      exact ⟨fs', hfs', hn ▸ hl, by have := g.le; omega, by omega⟩
     by_cases hr : room
     · steps_mem [yes_is hr, ↓at8, byte_enter h.kind (by decide) hk, fields]
       refine R.fits h.bytes ?_
       steps_mem [code 11, ↓at1]
       rw [yes_iff (show E ↔ room ∧ E from ⟨fun h => ⟨hr, h⟩, And.right⟩)]
-      exact hQ _ _ _ _ G (by omega)
+      exact hQ _ _ _ _ G (by omega) W
     · steps_mem [yes_isnt hr, ↓at8, code 11, ↓at1]
-      have := hQ M2 p2 p1 (Nat.toU256 0) G (by omega)
+      have := hQ M2 p2 p1 (Nat.toU256 0) G (by omega) W
       rw [yes_isnt (fun h : room ∧ E => hr h.1)] at this
       exact this
   steps_mem [code 1, yes_isnt (not_false : ¬ False), byte_enter h.kind (by decide) hk, Nat.toU256_add_toU256, Nat.reduceAdd, fields]
@@ -139,7 +156,7 @@ theorem read_enter {p : Nat} {v : U256} (h : Question ctx k xs signer pos cs n r
 set_option maxRecDepth 8000 in
 /-- The rest of the sixteen places filled, and the action's fields read. -/
 theorem fill_enter (h : Question ctx k xs signer pos cs n room) (hk : k < 256) (R : ¬ (k = 33 ∨ k = 34) → Readable k xs E) (hE : k = 33 ∨ k = 34 → E)
-    (hQ : ∀ M f' q w, f' ≤ 640 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
+    (hQ : ∀ M f' q w, f' ≤ 640 + 2 ^ 13 → TradeWords k xs M q f' → Table M f' 128 (fun _ => 96) (fun _ => []) →
       Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked xs.length n pos q ret (yes (room ∧ E)) s, M⟩ Q) :
     ∀ (r j : Nat) (M : Memory), r + j = 16 → Free M 640 → (∀ i < j, M.wordAt (128 + 32 * i) = Nat.toU256 96) →
       Enter prog ctx 301 ⟨(32 * j).toU256 :: Nat.toU256 512 :: yes room :: (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 132 :: pos.toU256 :: ret :: Nat.toU256 128 :: s, M⟩ Q := by
@@ -157,9 +174,9 @@ theorem fill_enter (h : Question ctx k xs signer pos cs n room) (hk : k < 256) (
       by_cases hs : p
       · steps_mem [code 1, yes_is hs, ↓at1]
         rw [yes_iff (show room ↔ room ∧ E from ⟨fun h => ⟨h, hE (hp hs)⟩, And.left⟩)]
-        exact hQ _ _ _ _ (by omega) t
+        exact hQ _ _ _ _ (by omega) (fun e => by have := hp hs; omega) t
       · rw [yes_iff (show p ↔ False from ⟨hs, False.elim⟩)]
-        exact read_enter h (R (hp' hs)) hf (by omega) fun M' f' q w g hf' => hQ M' f' q w hf' (t.grown g)
+        exact read_enter h (R (hp' hs)) hf (by omega) (by omega) fun M' f' q w g hf' W => hQ M' f' q w hf' W (t.grown g)
     have e : k &&& 255 = k := by rw [Nat.and_two_pow_sub_one_eq_mod k 8]; exact Nat.mod_eq_of_lt hk
     steps_mem [code 301, byte_enter h.kind (by decide) hk, e, yes_eq (show k < 2 ^ 256 by omega) (show 33 < 2 ^ 256 by omega),
       yes_eq (show k < 2 ^ 256 by omega) (show 34 < 2 ^ 256 by omega), yes_not, yes_eq_zero, not_not, ↓at2]
@@ -183,7 +200,7 @@ set_option maxRecDepth 8000 in
 /-- **The entry**: the call is understood, sixteen empty values stand in memory, and it is known whether everything fits. -/
 theorem entry_enter (h : Question ctx k xs signer pos cs n room) (hv : ctx.value = 0) (hk : k < 256)
     (R : ¬ (k = 33 ∨ k = 34) → Readable k xs E) (hE : k = 33 ∨ k = 34 → E)
-    (hQ : ∀ M f' q w, f' ≤ 640 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
+    (hQ : ∀ M f' q w, f' ≤ 640 + 2 ^ 13 → TradeWords k xs M q f' → Table M f' 128 (fun _ => 96) (fun _ => []) →
       Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked xs.length n pos q (Nat.toU256 180) (yes (room ∧ E)) [], M⟩ (Then prog ctx t_00b4_c0 Q)) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   have hs := h.short
@@ -234,7 +251,7 @@ theorem cell_enter {i f : Nat} {P : Nat → Nat} {ew : U256} (h : Question ctx k
     {j : Nat} (hj : (cs i).1.1 = j.toU256) (hj' : j < 31) (hlen : (cs i).2.length < 2 ^ 25) (hff : f + 2 ^ 26 < 2 ^ 63)
     (t : Table m f 128 P (valuesOf cs i))
     (no : 15 ≤ j → j < 19 → ¬ Stored j (cs i).2 → ∀ z, Q (.reverted z))
-    (hQ : (15 ≤ j → j < 19 → Stored j (cs i).2) → ∀ M f' P', f' ≤ f + 2 ^ 26 → Table M f' 128 P' (valuesOf cs (i + 1)) →
+    (hQ : (15 ≤ j → j < 19 → Stored j (cs i).2) → ∀ M f' P', f ≤ f' → f' ≤ f + 2 ^ 26 → Same m M 640 (f - 640) → Table M f' 128 P' (valuesOf cs (i + 1)) →
       Enter prog ctx 222 ⟨(i + 1).toU256 :: asked xs.length n pos q ret ew s, M⟩ Q) :
     Enter prog ctx 222 ⟨i.toU256 :: asked xs.length n pos q ret ew s, m⟩ Q := by
   have hs := h.short
@@ -253,9 +270,11 @@ theorem cell_enter {i f : Nat} {P : Nat → Nat} {ew : U256} (h : Question ctx k
   have e : j.toU256.and (Nat.toU256 255) = j.toU256 := kind_byte' (show j < 256 by omega)
   have e' : (Nat.toU256 255).and j.toU256 = j.toU256 := kind_byte (show j < 256 by omega)
   -- The cell is copied to its place.
-  have copy {M : Memory} {f1 : Nat} {w : U256} (h15 : 15 ≤ j) (t1 : Table M f1 128 P (valuesOf cs i)) (hf1 : f1 ≤ f + 4096)
+  have copy {M : Memory} {f1 : Nat} {w : U256} (h15 : 15 ≤ j) (t1 : Table M f1 128 P (valuesOf cs i)) (hf0 : f ≤ f1) (hf1 : f1 ≤ f + 4096) (hs1 : Same m M 640 (f - 640))
       (hst : 15 ≤ j → j < 19 → Stored j (cs i).2) :
       Enter prog ctx 8 ⟨w :: i.toU256 :: j.toU256 :: asked xs.length n pos q ret ew s, M⟩ Q := by
+    have high := t1.high
+    have high' := t.high
     steps [code 8, asked, h.opened hi, Nat.toU256_add_toU256, h.string hi]
     rw [lit_sub' (show 14 < j by omega) (by omega), ite_eq_left ((gt_zero (by omega) (by omega)).2 (by omega))]
     refine copy_enter t1.free (by omega) (by omega) (e := ctx.calldata.length) (by omega) (by omega) fun M2 g2 h2 => ?_
@@ -266,7 +285,8 @@ theorem cell_enter {i f : Nat} {P : Nat → Nat} {ew : U256} (h : Question ctx k
       slot_enter (ctx := ctx) (m := M) (a := 128) (ret := r) (s := s') (Q := Q') (i := j - 15) (by omega)
     steps [d8, d8', slot]
     rw [Nat.toU256_add_toU256, toNat_word (by omega)]
-    refine hQ hst _ (f1 + 32 + ((cs i).2.length + 31) / 32 * 32) (fun l => if l = j - 15 then f1 else P l) (by omega) ?_
+    refine hQ hst _ (f1 + 32 + ((cs i).2.length + 31) / 32 * 32) (fun l => if l = j - 15 then f1 else P l) (by omega) (by omega)
+      ((hs1.trans (g2.same.part (by omega) (by omega))).trans (by untouched)) ?_
     rw [valuesOf, ite_eq_left (by rw [hj, toNat_word (by omega)]; exact h15), hj, toNat_word (by omega)]
     exact t1.set (by omega) g2 h2 (.inl (Nat.le_refl _))
   steps [h.opened hi, kind, ↓at4, ↓at5, e]
@@ -277,13 +297,13 @@ theorem cell_enter {i f : Nat} {P : Nat → Nat} {ew : U256} (h : Question ctx k
       steps [Nat.toU256_add_toU256, h.string hi]
       refine cellWords_enter h15 (by omega) (h.held i hi) t.free (by omega) (no h15 h19) fun st M' p' g hp' _ => ?_
       steps [↓at4]
-      exact copy h15 (t.grown g) (by omega) fun _ _ => st
+      exact copy h15 (t.grown g) g.le (by omega) (g.same.part (by omega) (by have := t.high; omega)) fun _ _ => st
     · rw [ite_eq_left ((lt_zero (by omega) (by omega)).2 (by omega))]
-      exact copy h15 t (by omega) fun _ h => absurd h h19
+      exact copy h15 t (Nat.le_refl _) (by omega) Same.refl fun _ h => absurd h h19
   · rw [ite_eq_right (by rw [lt_zero (by omega) (by omega)]; exact h15)]
     refine (code 9).2 ?_
     steps [Nat.toU256_add_toU256]
-    refine hQ (fun h => absurd h h15) _ f P (by omega) ?_
+    refine hQ (fun h => absurd h h15) _ f P (Nat.le_refl _) (by omega) Same.refl ?_
     rw [valuesOf, ite_eq_right (by rw [hj, toNat_word (by omega)]; exact h15)]
     exact t
 
@@ -309,25 +329,25 @@ set_option maxRecDepth 8000 in
 theorem cells_enter {ew : U256} (h : Question ctx k xs signer pos cs n room) (hn : n ≤ 64)
     (hj : ∀ i < n, ∃ j < 31, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (no : ∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → ¬ Stored (cs i).1.1.toNat (cs i).2 → ∀ z, Q (.reverted z))
-    (hQ : (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → ∀ M f P, f ≤ 2 ^ 33 → Table M f 128 P (valuesOf cs n) →
+    (hQ : (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → ∀ M f P, f ≤ 2 ^ 33 → TradeWords k xs M q f → Table M f 128 P (valuesOf cs n) →
       Enter prog ctx 222 ⟨n.toU256 :: asked xs.length n pos q ret ew s, M⟩ Q) :
-    ∀ (r i f : Nat) (P : Nat → Nat) (M : Memory), r + i = n → f ≤ 2 ^ 14 + 2 ^ 26 * i → Table M f 128 P (valuesOf cs i) →
+    ∀ (r i f : Nat) (P : Nat → Nat) (M : Memory), r + i = n → f ≤ 2 ^ 14 + 2 ^ 26 * i → TradeWords k xs M q f → Table M f 128 P (valuesOf cs i) →
       (∀ l < i, 15 ≤ (cs l).1.1.toNat → (cs l).1.1.toNat < 19 → Stored (cs l).1.1.toNat (cs l).2) →
       Enter prog ctx 222 ⟨i.toU256 :: asked xs.length n pos q ret ew s, M⟩ Q := by
   intro r
   induction r with
   | zero =>
-    intro i f P M hi hf t hs
+    intro i f P M hi hf W t hs
     obtain rfl : i = n := by omega
-    exact hQ hs M f P (by omega) t
+    exact hQ hs M f P (by omega) W t
   | succ r ih =>
-    intro i f P M hi hf t hs
+    intro i f P M hi hf W t hs
     obtain ⟨j, hj1, hj3⟩ := hj i (by omega)
     have e : (cs i).1.1.toNat = j := by rw [hj3, toNat_word (by omega)]
     have no := no i (by omega)
     rw [e] at no
-    refine cell_enter h (by omega) hj3 hj1 (hlen i (by omega)) (by omega) t no fun st M' f' P' hf' t' => ?_
-    refine ih (i + 1) f' P' M' (by omega) (by rw [Nat.mul_succ, ← Nat.add_assoc]; exact Nat.le_trans hf' (Nat.add_le_add_right hf _)) t' fun l hl => ?_
+    refine cell_enter h (by omega) hj3 hj1 (hlen i (by omega)) (by omega) t no fun st M' f' P' hf0 hf' hs' t' => ?_
+    refine ih (i + 1) f' P' M' (by omega) (by rw [Nat.mul_succ, ← Nat.add_assoc]; exact Nat.le_trans hf' (Nat.add_le_add_right hf _)) (W.same hs' hf0) t' fun l hl => ?_
     by_cases el : l = i
     · subst el; rw [e]; exact st
     · exact hs l (by omega)
