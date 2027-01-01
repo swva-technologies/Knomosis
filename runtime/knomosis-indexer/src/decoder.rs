@@ -763,11 +763,6 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
         4 => Event::TimeRecorded {
             time: cursor.read_uint()?,
         },
-        8 => Event::RewardIssued {
-            resource: cursor.read_uint()?,
-            recipient: cursor.read_uint()?,
-            amount: cursor.read_amount()?,
-        },
         9 => Event::WithdrawalRequested {
             resource: cursor.read_uint()?,
             sender: cursor.read_uint()?,
@@ -1284,15 +1279,6 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
         Event::TimeRecorded { time } => {
             write_uint(&mut out, *time);
         }
-        Event::RewardIssued {
-            resource,
-            recipient,
-            amount,
-        } => {
-            write_uint(&mut out, *resource);
-            write_uint(&mut out, *recipient);
-            write_amount(&mut out, *amount);
-        }
         Event::WithdrawalRequested {
             resource,
             sender,
@@ -1475,17 +1461,6 @@ mod tests {
     fn round_trip_time_recorded() {
         let e = Event::TimeRecorded {
             time: 1_700_000_000,
-        };
-        let bytes = encode_event(&e);
-        assert_eq!(decode_event(&bytes).unwrap(), e);
-    }
-
-    #[test]
-    fn round_trip_reward_issued() {
-        let e = Event::RewardIssued {
-            resource: 2,
-            recipient: 5,
-            amount: Amount::from_u64(1_000_000),
         };
         let bytes = encode_event(&e);
         assert_eq!(decode_event(&bytes).unwrap(), e);

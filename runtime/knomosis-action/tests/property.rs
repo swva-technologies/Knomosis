@@ -63,7 +63,7 @@ proptest! {
         d2 in proptest::collection::vec(any::<u8>(), 1..32),
     ) {
         prop_assume!(d1 != d2);
-        let action = Action::FreezeResource { r: 0 };
+        let action = Action::TopUpActionBudget { recipient: 0, units: 0 };
         let s1 = signing_input(&action, signer, nonce, Limits::NONE, &d1).unwrap();
         let s2 = signing_input(&action, signer, nonce, Limits::NONE, &d2).unwrap();
         prop_assert_ne!(s1, s2);
@@ -80,7 +80,7 @@ proptest! {
         deployment in proptest::collection::vec(any::<u8>(), 0..32),
     ) {
         prop_assume!(n1 != n2);
-        let action = Action::FreezeResource { r: 0 };
+        let action = Action::TopUpActionBudget { recipient: 0, units: 0 };
         let s1 = signing_input(&action, signer, n1, Limits::NONE, &deployment).unwrap();
         let s2 = signing_input(&action, signer, n2, Limits::NONE, &deployment).unwrap();
         prop_assert_ne!(s1, s2);

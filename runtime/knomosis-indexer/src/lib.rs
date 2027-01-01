@@ -66,7 +66,7 @@
 //! budgets, accounts, rooms, swap rounds and deals.  A gas pool has no view of its own: its balance is its
 //! ledger cell, like any other actor's.
 //!
-//! **Balance view (tags 0/8/9/10):**
+//! **Balance view (tags 0/9/10):**
 //!
 //!   * `balanceChanged(r, a, _, newV)` (tag 0) → set
 //!     `balance[(a, r)] = newV`.
@@ -74,8 +74,6 @@
 //!     `balance[(a, r)] += amount`.
 //!   * `withdrawalRequested(r, a, amount, _, _)` (tag 9) →
 //!     decrement `balance[(a, r)] -= amount`.
-//!   * `rewardIssued(r, a, amount)` (tag 8) → increment
-//!     `balance[(a, r)] += amount`.
 //!
 //! **Budget view (tags 16/17/20):** see [`budget_view`].
 //!

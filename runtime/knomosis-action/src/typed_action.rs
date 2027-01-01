@@ -57,45 +57,9 @@ fn typed_fields(action: &Action) -> (&'static str, Vec<Word>) {
             "Transfer(uint64 resource,uint64 sender,uint64 recipient,uint256 amount",
             vec![id(*r), id(*sender), id(*receiver), amount(*a)],
         ),
-        Action::Mint { r, to, amount: a } => (
-            "Mint(uint64 resource,uint64 recipient,uint256 amount",
-            vec![id(*r), id(*to), amount(*a)],
-        ),
-        Action::Burn {
-            r,
-            from_actor,
-            amount: a,
-        } => (
-            "Burn(uint64 resource,uint64 actor,uint256 amount",
-            vec![id(*r), id(*from_actor), amount(*a)],
-        ),
-        Action::FreezeResource { r } => (
-            "FreezeResource(uint64 resource",
-            vec![id(*r)],
-        ),
         Action::ReplaceKey { actor, new_key } => (
             "ReplaceKey(uint64 actor,bytes newKey",
             vec![id(*actor), keccak(new_key.as_bytes())],
-        ),
-        Action::Reward { r, to, amount: a } => (
-            "Reward(uint64 resource,uint64 recipient,uint256 amount",
-            vec![id(*r), id(*to), amount(*a)],
-        ),
-        Action::DistributeOthers {
-            r,
-            excluded,
-            amount: a,
-        } => (
-            "DistributeOthers(uint64 resource,uint64 excluded,uint256 amount",
-            vec![id(*r), id(*excluded), amount(*a)],
-        ),
-        Action::ProportionalDilute {
-            r,
-            excluded,
-            total_reward,
-        } => (
-            "ProportionalDilute(uint64 resource,uint64 excluded,uint256 amount",
-            vec![id(*r), id(*excluded), amount(*total_reward)],
         ),
         Action::Deposit {
             r,
@@ -192,16 +156,76 @@ mod tests {
     /// The action, signer, nonce, limits and deployment each change the message.
     #[test]
     fn every_argument_is_bound() {
-        let base =
-            signing_input(&Action::FreezeResource { r: 0 }, 1, 1, Limits::NONE, b"d").unwrap();
-        let with =
-            |limits| signing_input(&Action::FreezeResource { r: 0 }, 1, 1, limits, b"d").unwrap();
+        let base = signing_input(
+            &Action::TopUpActionBudget {
+                recipient: 0,
+                units: 0,
+            },
+            1,
+            1,
+            Limits::NONE,
+            b"d",
+        )
+        .unwrap();
+        let with = |limits| {
+            signing_input(
+                &Action::TopUpActionBudget {
+                    recipient: 0,
+                    units: 0,
+                },
+                1,
+                1,
+                limits,
+                b"d",
+            )
+            .unwrap()
+        };
         let others = [
-            signing_input(&Action::FreezeResource { r: 1 }, 1, 1, Limits::NONE, b"d").unwrap(),
+            signing_input(
+                &Action::TopUpActionBudget {
+                    recipient: 0,
+                    units: 1,
+                },
+                1,
+                1,
+                Limits::NONE,
+                b"d",
+            )
+            .unwrap(),
             signing_input(&Action::RevokeLocalPolicy, 1, 1, Limits::NONE, b"d").unwrap(),
-            signing_input(&Action::FreezeResource { r: 0 }, 2, 1, Limits::NONE, b"d").unwrap(),
-            signing_input(&Action::FreezeResource { r: 0 }, 1, 2, Limits::NONE, b"d").unwrap(),
-            signing_input(&Action::FreezeResource { r: 0 }, 1, 1, Limits::NONE, b"e").unwrap(),
+            signing_input(
+                &Action::TopUpActionBudget {
+                    recipient: 0,
+                    units: 0,
+                },
+                2,
+                1,
+                Limits::NONE,
+                b"d",
+            )
+            .unwrap(),
+            signing_input(
+                &Action::TopUpActionBudget {
+                    recipient: 0,
+                    units: 0,
+                },
+                1,
+                2,
+                Limits::NONE,
+                b"d",
+            )
+            .unwrap(),
+            signing_input(
+                &Action::TopUpActionBudget {
+                    recipient: 0,
+                    units: 0,
+                },
+                1,
+                1,
+                Limits::NONE,
+                b"e",
+            )
+            .unwrap(),
             with(Limits {
                 max_charge: 1,
                 ..Limits::NONE

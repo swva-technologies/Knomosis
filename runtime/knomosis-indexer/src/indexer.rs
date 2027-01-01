@@ -14,7 +14,6 @@
 //! | Tag | Constructor              | Effect                                                      |
 //! |-----|--------------------------|-------------------------------------------------------------|
 //! | 0   | `BalanceChanged`         | `set(actor, resource, new_value)` (authoritative)           |
-//! | 8   | `RewardIssued`           | `credit(recipient, resource, amount)` if no `BalanceChanged`|
 //! | 9   | `WithdrawalRequested`    | `debit(sender, resource, amount)` if no `BalanceChanged`    |
 //! | 10  | `DepositCredited`        | `credit(recipient, resource, amount)` if no `BalanceChanged`|
 //! | 16, 17, 20 | budget events     | see [`crate::budget_view`]                                  |
@@ -323,8 +322,7 @@ pub fn stage_entry(
     Ok(())
 }
 
-/// Apply a semantic event (`RewardIssued` / `WithdrawalRequested` /
-/// `DepositCredited`) to the balance view, but only if `(actor,
+/// Apply a semantic event (`WithdrawalRequested` / `DepositCredited`) to the balance view, but only if `(actor,
 /// resource)` is not covered by a `BalanceChanged` in the same batch.
 fn apply_balance_semantic_event(
     balances: &mut BalanceTxView<'_>,
@@ -343,12 +341,7 @@ fn apply_balance_semantic_event(
             }
             balances.debit(*sender, *resource, *amount)?;
         }
-        Event::RewardIssued {
-            resource,
-            recipient,
-            amount,
-        }
-        | Event::DepositCredited {
+        Event::DepositCredited {
             resource,
             recipient,
             amount,
@@ -424,17 +417,18 @@ mod tests {
         assert_eq!(bv.get(42, 1).unwrap(), Amount::from_u64(500));
     }
 
-    /// RewardIssued credits the recipient.
+    /// DepositCredited credits the recipient.
     #[test]
-    fn dispatch_reward_issued() {
+    fn dispatch_deposit_credited() {
         let s = SqliteStorage::open_in_memory().unwrap();
         let mut ix = Indexer::open(&s).unwrap();
         ix.apply_batch(
             1,
-            &[Event::RewardIssued {
+            &[Event::DepositCredited {
                 resource: 2,
                 recipient: 7,
                 amount: Amount::from_u64(100),
+                deposit_id: 0,
             }],
         )
         .unwrap();

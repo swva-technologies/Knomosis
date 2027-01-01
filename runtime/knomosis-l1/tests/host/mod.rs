@@ -108,10 +108,10 @@ pub(crate) fn replace_key(account: u64, key: &[u8]) -> Vec<u8> {
     [&[4, 1, account, length], key].concat()
 }
 
-/// `freezeResource 0`, which nothing but the signature and the budget can
+/// `revokeLocalPolicy`, which nothing but the signature and the budget can
 /// stop, signed by an account for a deployment.
-pub(crate) fn freeze(key: &ActionKey, account: u64, nonce: u128, deployment: &[u8]) -> Vec<u8> {
-    let action = Action::FreezeResource { r: 0 };
+pub(crate) fn revoke(key: &ActionKey, account: u64, nonce: u128, deployment: &[u8]) -> Vec<u8> {
+    let action = Action::RevokeLocalPolicy;
     let input = signing_input(&action, account, nonce, Limits::NONE, deployment).unwrap();
     encode_signed_action(
         &action,

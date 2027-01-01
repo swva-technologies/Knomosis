@@ -26,7 +26,7 @@ mod host;
 #[allow(dead_code)] // the other tests need the rest
 mod live;
 
-use host::{freeze, production_binary, start, submit_when_open, Node, ACCOUNT};
+use host::{production_binary, revoke, start, submit_when_open, Node, ACCOUNT};
 use knomosis_action::key::ActionKey;
 use knomosis_kernel_process::peers::Promise;
 use knomosis_kernel_process::wire::{EventsRequest, SLOT_BYTES};
@@ -106,7 +106,7 @@ fn sequencers_take_turns() {
         let first = start_of(turn);
         let answer = submit_when_open(
             nodes[0].clients,
-            &freeze(&key, ACCOUNT, nonce, &l1.deployment),
+            &revoke(&key, ACCOUNT, nonce, &l1.deployment),
         );
         assert_eq!(answer, (0, (first + 1).to_string()), "turn {turn}");
         assert_eq!(inbox.slots(turn).unwrap(), 0, "turn {turn} is not posted");
@@ -200,7 +200,7 @@ fn sequencers_take_turns() {
     }
     let answer = submit_when_open(
         reader.clients,
-        &freeze(&key, ACCOUNT, nonce, &l1.deployment),
+        &revoke(&key, ACCOUNT, nonce, &l1.deployment),
     );
     assert_eq!(answer, (0, (start_of(silent) + 1).to_string()));
     // The relayer offers an action from the turn after the one it hears of it in.

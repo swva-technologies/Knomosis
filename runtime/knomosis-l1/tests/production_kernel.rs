@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{Chain, Log, ADDRESS};
-use host::{freeze, production_binary, replace_key, start, submit, submit_when_open, ACCOUNT};
+use host::{production_binary, replace_key, revoke, start, submit, submit_when_open, ACCOUNT};
 use knomosis_action::key::ActionKey;
 use knomosis_event_stream::{EventStream, Frame, Scope, Subscribe};
 use knomosis_host::events::EventListener;
@@ -124,7 +124,7 @@ fn keys_and_budget_come_from_l1() {
     let mut live = Reader::new(events_addr, Scope::Live);
 
     let key = ActionKey::from_private_bytes(&[0x42; 32]).unwrap();
-    let freezing = |key, nonce| freeze(key, ACCOUNT, nonce, &[]);
+    let revoking = |key, nonce| revoke(key, ACCOUNT, nonce, &[]);
     // `depositWithFee` for the account: 9 units of ETH for it, three gwei for
     // three units of budget, deposit 0, no seed.
     let deposit = [19, 1, 4, 1, 9, 4, 0x00, 0x5E, 0xD0, 0xB2, 0, 0];
@@ -153,7 +153,7 @@ fn keys_and_budget_come_from_l1() {
 
     // Nothing is open before L1 says so.
     assert_eq!(
-        submit(addr, &freezing(&key, 0)),
+        submit(addr, &revoking(&key, 0)),
         (3, "NoTurnOpen".to_owned())
     );
     let source = common::serve(&chain, dir.path());
@@ -173,25 +173,25 @@ fn keys_and_budget_come_from_l1() {
         }
     };
 
-    assert_eq!(submit_when_open(addr, &freezing(&key, 0)), no_key);
+    assert_eq!(submit_when_open(addr, &revoking(&key, 0)), no_key);
     open(3);
-    assert_eq!(submit_when_open(addr, &freezing(&key, 0)), no_budget);
+    assert_eq!(submit_when_open(addr, &revoking(&key, 0)), no_budget);
     open(4);
     // They go behind the inbox's part of the turn, into its second segment.
     for (nonce, seq) in [(0, 4 * TURN_SLOTS + 5), (1, 4 * TURN_SLOTS + 6)] {
         let accepted = (0, seq.to_string());
-        assert_eq!(submit_when_open(addr, &freezing(&key, nonce)), accepted);
+        assert_eq!(submit_when_open(addr, &revoking(&key, nonce)), accepted);
     }
     assert_eq!(
-        submit_when_open(addr, &freezing(&key, 0)),
+        submit_when_open(addr, &revoking(&key, 0)),
         refused("NonceSpent")
     );
     let other = ActionKey::from_private_bytes(&[0x43; 32]).unwrap();
-    assert_eq!(submit_when_open(addr, &freezing(&other, 2)), no_key);
+    assert_eq!(submit_when_open(addr, &revoking(&other, 2)), no_key);
     // The empty key ends the account's signatures, though it has budget
     // left, and its queued transfer behind that still runs.
     open(5);
-    assert_eq!(submit_when_open(addr, &freezing(&key, 2)), no_key);
+    assert_eq!(submit_when_open(addr, &revoking(&key, 2)), no_key);
     let second = 5 * TURN_SLOTS + 1;
     assert_ne!(root(second), root(second + 1));
 

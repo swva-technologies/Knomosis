@@ -206,7 +206,7 @@ fn underflow_rolls_back_batch() {
     assert_eq!(indexer.cursor(), 1);
 }
 
-/// Deposit + reward + transfer scenario.
+/// Two deposits and a transfer scenario.
 #[test]
 fn realistic_scenario() {
     let storage = SqliteStorage::open_in_memory().unwrap();
@@ -234,15 +234,16 @@ fn realistic_scenario() {
         )
         .unwrap();
 
-    // 2. Reward issued: 100 to actor 1.
+    // 2. Another deposit: 100 to actor 1.
     indexer
         .apply_batch(
             2,
             &[
-                Event::RewardIssued {
+                Event::DepositCredited {
                     resource: 0,
                     recipient: 1,
                     amount: Amount::from_u64(100),
+                    deposit_id: 2,
                 },
                 Event::BalanceChanged {
                     resource: 0,
@@ -302,11 +303,6 @@ fn decoder_round_trip_every_variant() {
         },
         Event::IdentityRevoked { actor: 7 },
         Event::TimeRecorded { time: 100 },
-        Event::RewardIssued {
-            resource: 12,
-            recipient: 13,
-            amount: Amount::from_u64(14),
-        },
         Event::WithdrawalRequested {
             resource: 15,
             sender: 16,

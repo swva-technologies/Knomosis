@@ -231,44 +231,9 @@ pub fn encode_action(action: &Action) -> Result<Vec<u8>, EncodeError> {
             out.extend_from_slice(&encode_u64(*receiver));
             out.extend_from_slice(&encode_amount(*amount));
         }
-        Action::Mint { r, to, amount } | Action::Reward { r, to, amount } => {
-            out.extend_from_slice(&encode_u64(*r));
-            out.extend_from_slice(&encode_u64(*to));
-            out.extend_from_slice(&encode_amount(*amount));
-        }
-        Action::Burn {
-            r,
-            from_actor,
-            amount,
-        } => {
-            out.extend_from_slice(&encode_u64(*r));
-            out.extend_from_slice(&encode_u64(*from_actor));
-            out.extend_from_slice(&encode_amount(*amount));
-        }
-        Action::FreezeResource { r } => {
-            out.extend_from_slice(&encode_u64(*r));
-        }
         Action::ReplaceKey { actor, new_key } => {
             out.extend_from_slice(&encode_u64(*actor));
             out.extend_from_slice(&encode_byte_string(new_key.as_bytes())?);
-        }
-        Action::DistributeOthers {
-            r,
-            excluded,
-            amount,
-        } => {
-            out.extend_from_slice(&encode_u64(*r));
-            out.extend_from_slice(&encode_u64(*excluded));
-            out.extend_from_slice(&encode_amount(*amount));
-        }
-        Action::ProportionalDilute {
-            r,
-            excluded,
-            total_reward,
-        } => {
-            out.extend_from_slice(&encode_u64(*r));
-            out.extend_from_slice(&encode_u64(*excluded));
-            out.extend_from_slice(&encode_amount(*total_reward));
         }
         Action::Deposit {
             r,
@@ -536,15 +501,18 @@ mod tests {
     /// limits ++ sig.
     #[test]
     fn encode_signed_action_layout() {
-        let action = Action::FreezeResource { r: 1 };
+        let action = Action::TopUpActionBudget {
+            recipient: 0,
+            units: 1,
+        };
         let sig = [0xaa; 65];
         let encoded = encode_signed_action(&action, 42, 7, Limits::NONE, &sig).unwrap();
-        // action: 9 (tag) + 9 (r) = 18
+        // action: 9 (tag) + 9 (recipient) + 9 (units) = 27
         // signer (42): 9
         // nonce (7): 9
         // limits: 3 * 9
         // sig: 9 + 65 = 74
-        assert_eq!(encoded.len(), 18 + 9 + 9 + 27 + 74);
+        assert_eq!(encoded.len(), 27 + 9 + 9 + 27 + 74);
     }
 
     /// Encoding identical inputs is deterministic (byte-equal).
@@ -687,7 +655,10 @@ mod tests {
     /// the signature is taken over exactly these bytes.
     #[test]
     fn narrow_fields_still_reject_out_of_range_values() {
-        let action = Action::FreezeResource { r: 1 };
+        let action = Action::TopUpActionBudget {
+            recipient: 0,
+            units: 1,
+        };
         match encode_signed_action(&action, 1, 1u128 << 64, Limits::NONE, &[0xAA; 65]) {
             Err(super::EncodeError::FieldExceedsBound { value }) => {
                 assert_eq!(value, 1u128 << 64);

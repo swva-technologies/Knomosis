@@ -19,7 +19,7 @@
 //! Layout (fixed-width CBE heads):
 //!
 //! ```text
-//! table := array(rows) ++ rule default ++ bool faultProofOnly
+//! table := array(rows) ++ rule default
 //! row   := uint signer ++ rule
 //! rule  := array(grants) ++ bool otherKinds
 //! grant := uint kind ++ option(array(uint resource)) ++ bool selfBound
@@ -87,8 +87,6 @@ pub struct PolicyTable {
     pub rows: Vec<PolicyRow>,
     /// The rule for every signer without a row.
     pub default: PolicyRule,
-    /// Whether only fault-proof-adjudicable actions are admitted.
-    pub fault_proof_only: bool,
 }
 
 /// Why a byte string is not a canonical policy table.
@@ -256,15 +254,10 @@ pub fn decode(bytes: &[u8]) -> Result<PolicyTable, PolicyTableError> {
         rows.push(PolicyRow { signer, rule });
     }
     let default = r.rule()?;
-    let fault_proof_only = r.boolean()?;
     if r.pos != bytes.len() {
         return Err(PolicyTableError::TrailingBytes(bytes.len() - r.pos));
     }
-    let table = PolicyTable {
-        rows,
-        default,
-        fault_proof_only,
-    };
+    let table = PolicyTable { rows, default };
     table.check_ascending()?;
     Ok(table)
 }
@@ -383,7 +376,6 @@ impl PolicyTable {
             row.rule.write(&mut out);
         }
         self.default.write(&mut out);
-        write_head(&mut out, CBE_TAG_UINT, u64::from(self.fault_proof_only));
         out
     }
 
@@ -439,7 +431,6 @@ mod tests {
                 }],
                 other_kinds: true,
             },
-            fault_proof_only: false,
         }
     }
 

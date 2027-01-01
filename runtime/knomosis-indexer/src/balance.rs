@@ -217,7 +217,7 @@ impl<'a, S: Storage + ?Sized> BalanceView<'a, S> {
     }
 
     /// Credit `delta` to the balance for `(actor, resource)`.
-    /// Used by `RewardIssued` and `DepositCredited` events.
+    /// Used by `DepositCredited` events.
     ///
     /// Fail-closed: on overflow the cell is left unchanged and
     /// [`BalanceError::CreditOverflow`] is returned.
