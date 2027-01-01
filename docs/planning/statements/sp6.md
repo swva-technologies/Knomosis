@@ -57,7 +57,7 @@ the change shows there and not in their own text.
 - `Setting.Sound` had the field `provable : S.table.faultProofOnly = true`.
 
 ### `chain_conserves`
-status: proposed · unit: GL.9g · headline
+status: approved (2027-01-01) · unit: GL.9g · headline
 
 ```lean
 theorem chain_conserves (cfg : RuntimeConfig) (bridged : List ResourceId)
@@ -71,7 +71,7 @@ withdrawn plus what is on the ledger is what was deposited.  So: if that holds
 at the start, it holds after any run, whatever the policy.
 
 ### `chain_solvent`
-status: proposed · unit: GL.9g · headline
+status: approved (2027-01-01) · unit: GL.9g · headline
 
 ```lean
 theorem chain_solvent (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis : ExtendedState)
@@ -82,7 +82,7 @@ theorem chain_solvent (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis
 ```
 
 ### `chain_accounting_equation`
-status: proposed · unit: GL.9g · headline
+status: approved (2027-01-01) · unit: GL.9g · headline
 
 ```lean
 theorem chain_accounting_equation (cfg : RuntimeConfig) (bridged : List ResourceId)
@@ -93,7 +93,7 @@ theorem chain_accounting_equation (cfg : RuntimeConfig) (bridged : List Resource
 ```
 
 ### `verifierPostRootMulti_eq_none_iff`
-status: proposed · unit: GL.9g · headline
+status: approved (2027-01-01) · unit: GL.9g · headline
 
 The right side was "the action cannot be adjudicated, or the bundle is bad".
 It is now "the bundle is bad":
@@ -104,8 +104,8 @@ It is now "the bundle is bad":
 ```
 
 ### The other ten
-status: proposed · unit: GL.9g · headline
+status: approved (2027-01-01) · unit: GL.9g · headline
 
 Their text is that of SP1, SP3 and SP4 without what the table above names.
 All fourteen are proved on the branch, and `headlines.md` has their full text,
-marked `proposed`.
+marked `approved`.

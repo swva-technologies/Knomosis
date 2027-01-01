@@ -11,7 +11,10 @@
 Remediation-plan unit GL.9a (`docs/planning/remediation_plan.md` §9.6),
 written with Licio's TM.0.  It extends `governance_laws_design.md`.
 
-**Status: proposed.  No Lean is written before the owner approves it.**
+**Status: approved by the owner on 2027-01-01**, with trades limited by fixed
+amounts to keep (section 5) and the payment to all members built with these
+laws (section 4).  The exact statements still go to the owner before they are
+merged.
 
 ## 1. In one paragraph
 
@@ -216,7 +219,7 @@ for each family.  Deals took about 4,800 lines of Lean without tests.  About
 1,600 of them were such cases, spread over nearly 60 files that have nothing to do
 with deals.
 
-**Proposed.**  A family of laws becomes a value of one structure:
+A family of laws becomes a value of one structure:
 
 | Part | Content |
 |---|---|

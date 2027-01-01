@@ -450,7 +450,7 @@ status: approved
 ```
 
 ## LegalKernel.Bridge.chain_conserves
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
   (x2 x3 : LegalKernel.Runtime.ReplayPoint),
@@ -459,7 +459,7 @@ status: proposed
 ```
 
 ## LegalKernel.Bridge.chain_solvent
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
   (x2 : LegalKernel.Authority.ExtendedState),
@@ -471,7 +471,7 @@ status: proposed
 ```
 
 ## LegalKernel.Bridge.chain_accounting_equation
-status: proposed
+status: approved
 ```lean
 ∀ (x0 : LegalKernel.Runtime.RuntimeConfig) (x1 : List LegalKernel.ResourceId)
   (x2 : LegalKernel.Authority.ExtendedState),
@@ -889,7 +889,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.verifierPostRootMulti_eq_none_iff
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -910,7 +910,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.verifierPostRootMulti_complete
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -932,7 +932,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.verifierAdmissible_iff
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -955,7 +955,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.osp_adjudicates_runtimeStep
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -978,7 +978,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.slot_step_total
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -999,7 +999,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.only_recorded_deposits_credited
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Runtime.RuntimeConfig} {x1 : List LegalKernel.ResourceId}
   {x2 : LegalKernel.Authority.ExtendedState} {x3 : List LegalKernel.Runtime.L1Deposit}
@@ -1013,7 +1013,7 @@ status: proposed
 ```
 
 ## LegalKernel.Runtime.deposit_always_applies
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : LegalKernel.Runtime.RuntimeConfig} {x1 : List LegalKernel.ResourceId}
   {x2 : LegalKernel.Authority.ExtendedState} {x3 : List LegalKernel.Runtime.L1Deposit}
@@ -1618,7 +1618,7 @@ status: approved
 ```
 
 ## LegalKernel.FaultProof.refute_sound
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1648,7 +1648,7 @@ status: proposed
 ```
 
 ## LegalKernel.FaultProof.refute_complete
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray},
   LegalKernel.Bridge.Hash32 x0 →
@@ -1987,7 +1987,7 @@ status: approved
 ```
 
 ## LegalKernel.Runtime.exit_covered
-status: proposed
+status: approved
 ```lean
 ∀ {x0 : ByteArray → ByteArray} {x1 : LegalKernel.Runtime.RuntimeConfig}
   {x2 : List LegalKernel.ResourceId} {x3 : LegalKernel.Authority.ExtendedState}
