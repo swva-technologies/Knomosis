@@ -748,4 +748,278 @@ theorem gate_ask {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res 
     (hS₁.wordAt (by omega) (by omega)).trans F1.zero⟩ (Nat.le_refl _) (hS₁.part (by omega) (by omega)) (hS₁.part (by omega) (by omega)))
     (by omega) hout fun M f' r' j1 j2 j3 hle P' => h E ok rs M f' r' j1 j2 j3 hlaw (by omega) P'
 
+/-! ### Which contract is asked -/
+
+/-- **Whether the gate is asked**: `G` says so for an action under a room's votes, and for the enactment of the
+last three effects. -/
+inductive Gates (ctx : Env) (k : Nat) (d : U256) (len : Nat) (G : Prop) : Prop
+  /-- Actions 43 to 47. -/
+  | agent (h : 43 ≤ k ∧ k ≤ 47) (hG : G)
+  /-- An enactment, by its effect. -/
+  | enact {t : Nat} (h : k = 31) (hG : G ↔ 4 ≤ t) (ht : t < 2 ^ 64)
+    (read : ∀ {Q : Res → Prop} {M : Memory} {ret : U256} {s : List U256}, Enter prog ctx 133 ⟨d :: len.toU256 :: ret :: s, M⟩ Q ↔
+      Q (.returned ⟨Nat.toU256 27 :: t.toU256 :: s, M⟩))
+  /-- Every other action. -/
+  | other (h : ¬ (43 ≤ k ∧ k ≤ 47)) (h' : k ≠ 31) (hG : ¬ G)
+
+/-- Whether the older laws are asked. -/
+def AsksLaws (k : Nat) (G : Prop) : Prop := ¬ G ∨ k = 31 ∨ k = 44
+
+instance {k : Nat} {G : Prop} [Decidable G] : Decidable (AsksLaws k G) := by unfold AsksLaws; infer_instance
+
+/-- `StepWrites.isAgentAction`. -/
+theorem isAgent_enter {k : Nat} {ret : U256} (hk : k < 256) :
+    Enter prog ctx 182 ⟨k.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨yes (43 ≤ k ∧ k ≤ 47) :: s, m⟩) := by
+  steps [code 182, kind_byte hk, kind_byte' hk, yes_lt (show k < 2 ^ 256 by omega) (show 43 < 2 ^ 256 by omega),
+    yes_gt (show k < 2 ^ 256 by omega) (show 47 < 2 ^ 256 by omega), yes_not, yes_eq_zero]
+  by_cases h1 : 43 ≤ k
+  · rw [ite_eq_right (by omega), yes_congr (show ¬ 47 < k ↔ 43 ≤ k ∧ k ≤ 47 by omega)]
+  · rw [ite_eq_left (by omega), yes_congr (show ¬ k < 43 ↔ 43 ≤ k ∧ k ≤ 47 by omega)]
+
+set_option maxRecDepth 4000 in
+/-- The way to the calls: is the gate asked? -/
+theorem gated_enter {G : Prop} [Decidable G] {k len : Nat} {laws gate pos p d q l n o a ret t : U256} (hk : k < 256) (hl : HasLaw k)
+    (hG : Gates ctx k d len G)
+    (h : Enter prog ctx 49 ⟨yes (AsksLaws k G) :: a :: laws :: yes G :: pos :: gate :: p :: d :: q :: k.toU256 :: len.toU256 ::
+      l :: n :: o :: t :: a :: ret :: s, m⟩ Q) :
+    Enter prog ctx 41 ⟨yes (HasLaw k) :: laws :: pos :: gate :: p :: d :: q :: k.toU256 :: len.toU256 :: l :: n :: o :: t ::
+      a :: ret :: s, m⟩ Q := by
+  have at_47 {q' : St} : Ends prog ctx t_23f0_c47 q' Q ↔ Enter prog ctx 47 q' Q :=
+    (Enter.of (show prog[47]? = some t_23f0_c47 from rfl)).symm
+  have at_49 {q' : St} : Ends prog ctx t_2401_c49 q' Q ↔ Enter prog ctx 49 q' Q :=
+    (Enter.of (show prog[49]? = some t_2401_c49 from rfl)).symm
+  -- What the gate decides, once the code knows whether it is asked.
+  have rest : Enter prog ctx 47 ⟨laws :: yes G :: pos :: gate :: p :: d :: q :: k.toU256 :: len.toU256 :: l :: n :: o :: t ::
+      a :: ret :: s, m⟩ Q := by
+    have e31 := yes_eq (show k < 2 ^ 256 by omega) (show 31 < 2 ^ 256 by omega)
+    have e44 := yes_eq (show k < 2 ^ 256 by omega) (show 44 < 2 ^ 256 by omega)
+    steps_lit [code 47, yes_not, yes_eq_zero, ↓at_49, code 48, kind_byte' hk, e31, e44]
+    have go {c : Prop} [Decidable c] (hc : c ↔ AsksLaws k G) (h' := h) : Enter prog ctx 49 ⟨yes c :: a :: laws :: yes G ::
+        pos :: gate :: p :: d :: q :: k.toU256 :: len.toU256 :: l :: n :: o :: t :: a :: ret :: s, m⟩ Q := by
+      rwa [yes_congr hc]
+    unfold AsksLaws at go
+    repeat' split
+    all_goals exact go (by simp_all)
+  have e31 := yes_eq (show k < 2 ^ 256 by omega) (show 31 < 2 ^ 256 by omega)
+  steps_lit [code 41, yes_eq_zero, hl, isAgent_enter hk, yes_not, not_not, kind_byte' hk, e31, ↓at_47]
+  have go {c : Prop} [Decidable c] (hc : c ↔ G) : Enter prog ctx 47 ⟨laws :: yes c :: pos :: gate :: p :: d :: q ::
+      k.toU256 :: len.toU256 :: l :: n :: o :: t :: a :: ret :: s, m⟩ Q := by
+    rwa [yes_congr hc]
+  cases hG with
+  | agent h1 hG =>
+    steps [h1]
+    exact go (by simp_all)
+  | other h1 h2 hG =>
+    steps [h1, h2]
+    exact go (by simp_all)
+  | @enact u h1 hG ht read =>
+    rw [ite_eq_right (by simp only [yes_eq_zero, h1]; omega), ite_eq_right (by simp only [yes_eq_zero, h1, not_true]; exact id)]
+    steps [read, code 55, low64 ht, yes_lt (show u < 2 ^ 256 by omega) (show 4 < 2 ^ 256 by omega), yes_not, ↓at_47]
+    exact go (Nat.not_lt.trans hG.symm)
+
+/-! ### What the two contracts say -/
+
+/-- One contract's answer, where `C` says that it is asked.  One that is not asked has nothing against the action
+and derives nothing. -/
+def Asks (C : Prop) (Law : Prop → Prop → Prop → (Nat → Bytes) → Prop) (V E ok : Prop) (rs : Nat → Bytes) : Prop :=
+  C ∧ Law V E ok rs ∨ ¬ C ∧ (E ↔ V) ∧ ok ∧ rs = fun _ => []
+
+/-- The records of both: the last four are the gate's, where it is asked. -/
+def joined (G : Prop) [Decidable G] (rs1 rs2 : Nat → Bytes) (i : Nat) : Bytes := if G ∧ 12 ≤ i then rs2 i else rs1 i
+
+/-- What the laws say of an action when `V` says that the rest of it fits: the older ones first, then the gate, which
+is told what they said.  An action without a law in a contract of its own fits and applies as far as they go. -/
+def LawSays (Law Gate : Prop → Prop → Prop → (Nat → Bytes) → Prop) (k : Nat) (G : Prop) [Decidable G] (V E ok : Prop)
+    (rs : Nat → Bytes) : Prop :=
+  if HasLaw k then ∃ (E1 ok1 ok2 : Prop) (rs1 rs2 : Nat → Bytes), Asks (AsksLaws k G) Law V E1 ok1 rs1 ∧
+    Asks G Gate E1 E ok2 rs2 ∧ (ok ↔ ok1 ∧ ok2) ∧ rs = joined G rs1 rs2
+  else (E ↔ V) ∧ ok ∧ rs = fun _ => []
+
+/-- What both say fits only when the rest does. -/
+theorem LawSays.fits {Law Gate : Prop → Prop → Prop → (Nat → Bytes) → Prop} {k : Nat} {G V E ok : Prop} [Decidable G]
+    {rs : Nat → Bytes} (h : LawSays Law Gate k G V E ok rs) (hL : ∀ V E ok rs, Law V E ok rs → E → V)
+    (hG : ∀ V E ok rs, Gate V E ok rs → E → V) (hE : E) : V := by
+  unfold LawSays at h
+  split at h
+  · obtain ⟨E1, ok1, ok2, rs1, rs2, h1, h2, -⟩ := h
+    have hE1 : E1 := h2.elim (fun h => hG _ _ _ _ h.2 hE) fun h => h.2.1.1 hE
+    exact h1.elim (fun h => hL _ _ _ _ h.2 hE1) fun h => h.2.1.1 hE1
+  · exact h.1.1 hE
+
+/-- What a caller makes of less. -/
+theorem Then.mono {Q1 : Res → Prop} (hQ : ∀ r, Q r → Q1 r) {k : SFunc} (r : Res) (h : Then prog ctx k Q r) :
+    Then prog ctx k Q1 r := by
+  cases r <;> first | exact Ends.mono h hQ | exact hQ _ h
+
+/-- The same of several. -/
+theorem After.mono {Q1 : Res → Prop} (hQ : ∀ r, Q r → Q1 r) : ∀ (ks : List SFunc) (r : Res), After prog ctx ks Q r →
+    After prog ctx ks Q1 r
+  | [], _, h => hQ _ h
+  | _ :: ks, r, h => Then.mono (After.mono hQ ks) r h
+
+/-- A question may be asked on the way to less. -/
+theorem Asking.weaken {answers : U256 → Bytes → Option Bytes → Prop} {Q' Q1 : Res → Prop} (h : Asking prog ctx answers Q' Q1)
+    (hQ : ∀ r, Q r → Q1 r) : Asking prog ctx answers Q' Q :=
+  fun f target ii size oi os rest m ks h0 h1 => h f target ii size oi os rest m ks
+    (fun a rd m' => let ⟨n, r, e, hr⟩ := h0 a rd m'; ⟨n, r, e, After.mono hQ _ _ hr⟩)
+    fun out a => let ⟨n, r, e, hr⟩ := h1 out a; ⟨n, r, e, After.mono hQ _ _ hr⟩
+
+set_option maxRecDepth 4000 in
+/-- **The gate's part**: asked or not. -/
+theorem gate_part {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res → Prop} {V L G : Prop} [Decidable V] [Decidable L]
+    [Decidable G] {rs' : Nat → Bytes} {m0 : Memory} {gate a pos o ret d e0 e1 : U256} {xs : List UInt8} {queued relayed : Bool}
+    {f0 f p r q recipient units signer sum charge poster pay n k : Nat} {Gate : Prop → Prop → Prop → (Nat → Bytes) → Prop}
+    (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r)
+    (P : Planned m0 m f0 p f r (fun _ => 0) (if V then 1 else 0) 0 recipient units signer sum poster pay rs')
+    (hf' : f < 2 ^ 61) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
+    (hA : ActionIn ctx a k d xs signer charge poster pay) (hF : FlagsIn ctx a queued relayed)
+    (hr' : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
+    (hL : G → (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) →
+      Replies (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and gate)
+        (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n V)) (∀ z, Q (.reverted z))
+        (Gate V))
+    (h : ∀ (E ok : Prop) [Decidable E] [Decidable ok] rs M f' r' j1 j2 j3, Asks G Gate V E ok rs → f' ≤ f + 2 ^ 42 →
+      Planned m0 M f0 p f' r' (fun _ => 0) (if E then 1 else 0) 0 recipient units signer sum poster pay (joined G rs' rs) →
+      Enter prog ctx 42 ⟨j1 :: j2 :: j3 :: p.toU256 :: d :: q.toU256 :: k.toU256 :: xs.length.toU256 ::
+        Nat.toU256 128 :: n.toU256 :: o :: yes (L ∧ ok) :: a :: ret :: p.toU256 :: s, M⟩ Q) :
+    Enter prog ctx 50 ⟨e0 :: e1 :: yes G :: pos :: gate :: p.toU256 :: d :: q.toU256 :: k.toU256 :: xs.length.toU256 ::
+      Nat.toU256 128 :: n.toU256 :: o :: yes L :: a :: ret :: p.toU256 :: s, m⟩ Q' := by
+  have at_42 {q' : St} : Ends prog ctx t_2216_c42 q' Q' ↔ Enter prog ctx 42 q' Q' :=
+    (Enter.of (show prog[42]? = some t_2216_c42 from rfl)).symm
+  by_cases hG : G
+  · refine gate_ask hQ P hf' hn hcd hA hF (fun hc z => hQ' _ (hr' hc z)) (by rw [ne_eq, yes_eq_zero]; exact not_not.2 hG)
+      (hL hG) fun E ok _ _ rs M f' r' j1 j2 j3 hs hf P' => h E ok rs M f' r' j1 j2 j3 (.inl ⟨hG, hs⟩) hf ?_
+    refine cast (congrArg (Planned _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) (funext fun j => ?_)) P'
+    simp only [joined, hG, true_and]
+  · have key := fun j1 j2 j3 => h V True (fun _ => []) m f r j1 j2 j3 (.inr ⟨hG, .rfl, trivial, rfl⟩) (by omega) (by
+      refine cast (congrArg (Planned _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) (funext fun j => ?_)) P
+      simp only [joined, hG, false_and, ite_false])
+    rw [yes_congr (show L ∧ True ↔ L by simp)] at key
+    steps [code 50, yes_eq_zero, yes_not, not_not, hG, code 51, ↓at_42]
+    exact (key _ _ _).elim fun g h => ⟨g, h.1, h.2.mono hQ'⟩
+
+set_option maxRecDepth 4000 in
+/-- **Both contracts**, one after the other. -/
+theorem laws_part {answers : U256 → Bytes → Option Bytes → Prop} {Q' Q'' : Res → Prop} {V G : Prop} [Decidable V]
+    [Decidable G] {m0 : Memory} {laws gate a pos o ret d : U256} {xs : List UInt8} {queued relayed : Bool}
+    {f0 f p r q recipient units signer sum charge poster pay n k : Nat} {Law Gate : Prop → Prop → Prop → (Nat → Bytes) → Prop}
+    (hQ2 : Asking prog ctx answers Q'' Q') (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r) (hQ3 : ∀ r, Q' r → Q'' r)
+    (P : Planned m0 m f0 p f r (fun _ => 0) (if V then 1 else 0) 0 recipient units signer sum poster pay fun _ => [])
+    (hf' : f < 2 ^ 60) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32) (hk : HasLaw k)
+    (hA : ActionIn ctx a k d xs signer charge poster pay) (hF : FlagsIn ctx a queued relayed) (hG : Gates ctx k d xs.length G)
+    (hr' : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
+    (hL : AsksLaws k G → (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) →
+      Replies (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
+        (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n V)) (∀ z, Q (.reverted z))
+        (Law V))
+    (hT : G → ∀ (E1 ok1 : Prop) [Decidable E1] rs1, Asks (AsksLaws k G) Law V E1 ok1 rs1 →
+      (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) →
+      Replies (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and gate)
+        (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n E1)) (∀ z, Q (.reverted z))
+        (Gate E1))
+    (h : ∀ (E ok : Prop) [Decidable E] [Decidable ok] rs M f' r' j1 j2 j3, LawSays Law Gate k G V E ok rs → f' ≤ f + 2 ^ 43 →
+      Planned m0 M f0 p f' r' (fun _ => 0) (if E then 1 else 0) 0 recipient units signer sum poster pay rs →
+      Enter prog ctx 42 ⟨j1 :: j2 :: j3 :: p.toU256 :: d :: q.toU256 :: k.toU256 :: xs.length.toU256 ::
+        Nat.toU256 128 :: n.toU256 :: o :: yes ok :: a :: ret :: p.toU256 :: s, M⟩ Q) :
+    Enter prog ctx 41 ⟨yes (HasLaw k) :: laws :: pos :: gate :: p.toU256 :: d :: q.toU256 :: k.toU256 :: xs.length.toU256 ::
+      Nat.toU256 128 :: n.toU256 :: o :: Nat.toU256 1 :: a :: ret :: p.toU256 :: s, m⟩ Q'' := by
+  have at_50 {q' : St} : Ends prog ctx t_2406_c50 q' Q'' ↔ Enter prog ctx 50 q' Q'' :=
+    (Enter.of (show prog[50]? = some t_2406_c50 from rfl)).symm
+  refine gated_enter hA.small hk hG ?_
+  by_cases hC : AsksLaws k G
+  · refine laws_ask hQ2 P (by omega) hn hcd hA hF (fun hc z => hQ3 _ (hQ' _ (hr' hc z)))
+      (by rw [ne_eq, yes_eq_zero]; exact not_not.2 hC)
+      (fun hs => ⟨fun a z => hQ' _ ((hL hC hs).1 a z), (hL hC hs).2⟩) fun E1 ok1 _ _ rs1 M g r1 h1 hg P1 => ?_
+    refine gate_part (L := ok1) hQ hQ' P1 (by omega) hn hcd hA hF hr' (fun hg => hT hg E1 ok1 rs1 (.inl ⟨hC, h1⟩))
+      fun E ok _ _ rs M' g' r' j1 j2 j3 h2 hg' P2 => h E (ok1 ∧ ok) _ M' g' r' j1 j2 j3 ?_ (by omega) P2
+    rw [LawSays, ite_eq_left hk]
+    exact ⟨E1, ok1, ok, rs1, rs, .inl ⟨hC, h1⟩, h2, .rfl, rfl⟩
+  · steps [code 49, yes_eq_zero, hC, ↓at_50]
+    have h1 : Asks (AsksLaws k G) Law V V True fun _ => [] := .inr ⟨hC, .rfl, trivial, rfl⟩
+    refine gate_part (L := True) (Asking.weaken hQ2 hQ') (fun r h => hQ3 _ (hQ' _ h)) P (by omega) hn hcd hA hF hr'
+      (fun hg => hT hg V True _ h1)
+      fun E ok _ _ rs M' g' r' j1 j2 j3 h2 hg' P2 => h E (True ∧ ok) _ M' g' r' j1 j2 j3 ?_ (by omega) P2
+    rw [LawSays, ite_eq_left hk]
+    exact ⟨V, True, ok, _, rs, h1, h2, .rfl, rfl⟩
+
+/-- **`planStep`.**  It returns the plan at `f`, or reverts where a cell that it needs is not opened. -/
+theorem plan_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' Q'' : Res → Prop} {f q n signer charge poster pay : Nat}
+    {laws gate a pos o ret : U256} {k acc units sold : Nat} {d : U256} {xs : List UInt8} {queued relayed : Bool}
+    {cells : List Raw} {W R G : Prop} [Decidable W] [Decidable G] {F : (Nat → Nat) → Nat × (Nat → Nat)}
+    {Law Gate : Prop → Prop → Prop → (Nat → Bytes) → Prop} (hQ2 : Asking prog ctx answers Q'' Q')
+    (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r) (hQ3 : ∀ r, Q' r → Q'' r)
+    (hl : ListAt m f q cells) (h160 : 160 ≤ f) (ht : f < 2 ^ 59) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
+    (hA : ActionIn ctx a k d xs signer charge poster pay) (hFl : FlagsIn ctx a queued relayed)
+    (hG : HasLaw k → Gates ctx k d xs.length G)
+    (hb : Buys ctx k d xs.length acc units) (hacc : acc < 2 ^ 64) (hun : units < 2 ^ 256)
+    (hsold : Sells ctx k d xs.length sold) (hsum : charge + sold < 2 ^ 256)
+    (hW : FitsAs ctx k d xs.length o n W R) (hLaw : ∀ V E ok rs, Law V E ok rs → E → V)
+    (hGate : ∀ V E ok rs, Gate V E ok rs → E → V)
+    (hF : ∀ V E ok rs, LawSays Law Gate k G V E ok rs → E → BalancesAs ctx k d xs.length signer cells F)
+    (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
+    (hR : R → ∀ z, Q (.reverted z))
+    (hr1 : W → units ≠ 0 → (∀ i < n, ¬ Is ctx o (Nat.toU256 13) acc.toU256 0 i) → ∀ z, Q (.reverted z))
+    (hr2 : W → pay ≠ 0 → (∀ i < n, ¬ Is ctx o (Nat.toU256 13) poster.toU256 0 i) → ∀ z, Q (.reverted z))
+    (hL : HasLaw k → AsksLaws k G → ∀ v1 v2, Budgets ctx o n acc units poster pay W v1 v2 →
+      (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) →
+      Replies (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and laws)
+        (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n
+          (AllFit W acc units poster pay v1 v2))) (∀ z, Q (.reverted z)) (Law (AllFit W acc units poster pay v1 v2)))
+    (hT : HasLaw k → G → ∀ v1 v2, Budgets ctx o n acc units poster pay W v1 v2 → ∀ (E1 ok1 : Prop) [Decidable E1] rs1,
+      Asks (AsksLaws k G) Law (AllFit W acc units poster pay v1 v2) E1 ok1 rs1 →
+      (∀ i < n, (valueAt ctx o i).length ≤ ctx.calldata.length) →
+      Replies (answers ((Nat.toU256 1 <<< 160 - Nat.toU256 1).and gate)
+        (question (actionArg k xs signer queued charge poster pay relayed) pos (passed ctx o) n E1)) (∀ z, Q (.reverted z))
+        (Gate E1))
+    (hz : ∀ v1 v2 E ok rs, Budgets ctx o n acc units poster pay W v1 v2 →
+      LawSays Law Gate k G (AllFit W acc units poster pay v1 v2) E ok rs → E →
+      ∀ i < 4, (∀ v, ¬ BalanceIs ctx o n cells i v) → ∀ z, Q (.reverted z))
+    (hs : ∀ v1 v2 v E ok rs, Budgets ctx o n acc units poster pay W v1 v2 →
+      LawSays Law Gate k G (AllFit W acc units poster pay v1 v2) E ok rs → E → BalancesAre ctx o n cells v → (F v).1 = 1 → ok →
+      (∀ c, ¬ BudgetHeld ctx o n signer c) → ∀ z, Q (.reverted z))
+    (hno : ¬ R → ∀ M' f' r v1 v2 E ok rs, f' ≤ f + 2 ^ 44 → Budgets ctx o n acc units poster pay W v1 v2 →
+      LawSays Law Gate k G (AllFit W acc units poster pay v1 v2) E ok rs → ¬ E →
+      Planned m M' f f f' r (fun _ => 0) 0 0 acc units signer (charge + sold) poster pay rs →
+      Q (.returned ⟨f.toU256 :: s, M'⟩))
+    (hyes : ¬ R → ∀ M' f' r v1 v2 v (E ok : Prop) [Decidable ok] rs c, f' ≤ f + 2 ^ 44 →
+      Budgets ctx o n acc units poster pay W v1 v2 → LawSays Law Gate k G (AllFit W acc units poster pay v1 v2) E ok rs → E →
+      BalancesAre ctx o n cells v → ((F v).1 = 1 ∧ ok → BudgetHeld ctx o n signer c) →
+      Planned m M' f f f' r (F v).2 1
+        (if ((F v).1 = 1 ∧ ok) ∧ charge + sold ≤ c + (if acc = signer then units else 0) then 1 else 0)
+        acc units signer (charge + sold) poster pay rs →
+      Q (.returned ⟨f.toU256 :: s, M'⟩)) :
+    Enter prog ctx 143 ⟨laws :: gate :: a :: pos :: q.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q'' := by
+  have hu {v1 v2} (h : AllFit W acc units poster pay v1 v2) : units < 2 ^ 64 := by
+    rcases h.2.1 with h | h
+    · omega
+    · exact h.1
+  have hQ4 : ∀ r, Q r → Q'' r := fun r h => hQ3 _ (hQ' _ h)
+  -- the rest of it, once the laws have answered or had nothing to say
+  have fin {j1 j2 j3 : U256} (hnr : ¬ R) (v1 v2) (hB : Budgets ctx o n acc units poster pay W v1 v2) (E ok : Prop)
+      [Decidable E] [Decidable ok] (rs) (hsay : LawSays Law Gate k G (AllFit W acc units poster pay v1 v2) E ok rs) (M g r)
+      (hg : g ≤ f + 2 ^ 34 + 2 ^ 43)
+      (P : Planned m M f f g r (fun _ => 0) (if E then 1 else 0) 0 acc units signer (charge + sold) poster pay rs) :
+      Enter prog ctx 42 ⟨j1 :: j2 :: j3 :: f.toU256 :: d :: q.toU256 :: k.toU256 :: xs.length.toU256 :: Nat.toU256 128 ::
+        n.toU256 :: o :: yes ok :: a :: ret :: f.toU256 :: s, M⟩ Q :=
+    plan_finish P ⟨m, f, hl, P.spilled.same, Nat.le_refl _⟩ hA.small (by omega) (by omega) hcd hA.signer_enter hacc
+      (fun hE => hu (hsay.fits hLaw hGate hE)) hA.signer_lt hsum (hF _ E ok rs hsay) hr (hz v1 v2 E ok rs hB hsay)
+      (fun hE v hv h2 h3 => hs v1 v2 v E ok rs hB hsay hE hv h2 h3)
+      (fun hE M' P' => hno hnr M' g r v1 v2 E ok rs (by omega) hB hsay hE P')
+      fun hE M' f'' v c hf hv hc P' => hyes hnr M' f'' r v1 v2 v E ok rs c (by omega) hB hsay hE hv hc P'
+  refine plan_start hl.free h160 (by omega) (by omega) hcd hA hb hacc hun hsold hsum hW
+    (fun hc z => hQ4 _ (hr hc z)) (fun hc z => hQ4 _ (hR hc z)) (fun h2 h3 h4 z => hQ4 _ (hr1 h2 h3 h4 z))
+    (fun h2 h3 h4 z => hQ4 _ (hr2 h2 h3 h4 z)) fun hnr M g v1 v2 hg hB P => ?_
+  unfold Fitted
+  by_cases hk : HasLaw k
+  · exact laws_part hQ2 hQ hQ' hQ3 P (by omega) hn hcd hk hA hFl (hG hk) hr (fun hC => hL hk hC v1 v2 hB)
+      (fun hg => hT hk hg v1 v2 hB) fun E ok _ _ rs M' g' r' j1 j2 j3 hsay hg' P' =>
+        fin hnr v1 v2 hB E ok rs hsay M' g' r' (by omega) P'
+  · have at_42 {q' : St} : Ends prog ctx t_2216_c42 q' Q'' ↔ Enter prog ctx 42 q' Q'' :=
+      (Enter.of (show prog[42]? = some t_2216_c42 from rfl)).symm
+    have key := fun j1 j2 j3 => fin (j1 := j1) (j2 := j2) (j3 := j3) hnr v1 v2 hB
+      (AllFit W acc units poster pay v1 v2) True (fun _ => []) (by rw [LawSays, ite_eq_right hk]; exact ⟨.rfl, trivial, rfl⟩)
+      M g _ (by omega) P
+    steps [code 41, yes_eq_zero, hk, ↓at_42]
+    exact (key _ _ _).elim fun g h => ⟨g, h.1, h.2.mono hQ4⟩
+
 end Knomosis.StepVMRoot
