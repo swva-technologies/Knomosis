@@ -86,36 +86,25 @@ theorem reverse_enter {x ret : U256} :
         Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (U256.toNat_lt _) hp)]
   rw [h1, this]
 
-/-- **One more**, checked. -/
-theorem next_enter {i : Nat} {ret : U256} (h : i + 1 < 2 ^ 256) :
-    Enter prog ctx 217 ⟨i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(i + 1).toU256 :: s, m⟩) := by
-  have hn : i.toU256.eqCheck (~~~ Nat.toU256 0) = 0 := U256.eqCheck_eq_zero_iff.mpr fun e => by
-    have e := congrArg U256.toNat e
-    rw [toNat_word (by omega), show (~~~ Nat.toU256 0).toNat = 2 ^ 256 - 1 by decide +kernel] at e
-    omega
-  steps [code 217, hn, ite_true, Nat.toU256_add_toU256, Nat.add_comm 1 i]
-
 /-- **A sum**, checked. -/
 theorem sum_enter {x y : Nat} {ret : U256} (h : x + y < 2 ^ 256) :
     Enter prog ctx 25 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(x + y).toU256 :: s, m⟩) := by
   steps [code 25, Nat.toU256_add_toU256, (gt_zero (a := x) (b := x + y) (by omega) (by omega)).2 (by omega), ite_true]
 
-/-- **An array's item**, when there is one. -/
-theorem item_enter {a i n : Nat} {ret : U256} (ha : a + 32 + 32 * n < 2 ^ 64) (hi : i < n)
+/-- **A letter's place** in a list, when there is one. -/
+theorem letter_enter {a i n : Nat} {ret : U256} (ha : a + 32 + n < 2 ^ 64) (hi : i < n)
     (hn : m.wordAt a = n.toU256) :
     Enter prog ctx 324 ⟨a.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔
-      Q (.returned ⟨(a + 32 + 32 * i).toU256 :: s, m.extend a 32⟩) := by
+      Q (.returned ⟨(32 + (i + a)).toU256 :: s, m.extend a 32⟩) := by
   have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
   steps [code 324, toNat_word (show a < 2 ^ 256 by omega), hn]
-  rw [ite_eq_left (by rwa [U256.eqCheck_eq_zero_iff]), word_shl (by omega),
-    Nat.toU256_add_toU256, Nat.toU256_add_toU256,
-    show 2 ^ 5 * i + a + 32 = a + 32 + 32 * i by omega]
+  rw [ite_eq_left (by rwa [U256.eqCheck_eq_zero_iff]), Nat.toU256_add_toU256, Nat.toU256_add_toU256]
 
-/-- **One of the twelve values.** -/
-theorem slot_enter {a i : Nat} {ret : U256} (hi : i < 12) :
+/-- **One of the sixteen values.** -/
+theorem slot_enter {a i : Nat} {ret : U256} (hi : i < 16) :
     Enter prog ctx 221 ⟨a.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(a + 32 * i).toU256 :: s, m⟩) := by
-  have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 12) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
+  have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 16) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
   steps [code 221]
   rw [ite_eq_left (by rwa [U256.eqCheck_eq_zero_iff]), word_shl (by omega),
     Nat.toU256_add_toU256, show 2 ^ 5 * i + a = a + 32 * i by omega]

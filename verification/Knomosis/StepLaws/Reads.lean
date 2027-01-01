@@ -119,31 +119,12 @@ macro "gather_of" n:num fn:num name:ident xs:ident* : command => do
         rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
       steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)])
 
-gather_of 32 208 gather202 c
-gather_of 8 302 gather297 c
-gather_of 8 324 gather316 c
-gather_of 32 304 gather299 c
-gather_of 8 325 gather317
-gather_of 8 326 gather318
-
-/-- The loop that `_words` holds in place, for the length of an address. -/
-theorem gather221 {w a b c e f g h r x y : U256} {s : List U256} (k : Nat) : ∀ i, i + k = 8 →
-    (Enter prog ctx 222 ⟨w :: gather w i :: i.toU256 :: a :: b :: c :: e :: f :: g :: h :: r :: x :: y :: s, m⟩ Q ↔
-      Enter prog ctx 222 ⟨w :: gather w 8 :: Nat.toU256 8 :: a :: b :: c :: e :: f :: g :: h :: r :: x :: y :: s, m⟩ Q) := by
-  induction k with
-  | zero =>
-    intro i hi
-    have h8 : i = 8 := by omega
-    subst h8
-    exact Iff.rfl
-  | succ k ih =>
-    intro i hi
-    rw [← ih (i + 1) (by omega), gather, code 222]
-    generalize gather w i = g
-    have hlt : ¬ i.toU256.ltCheck (Nat.toU256 8) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
-    have h8 : (i.toU256 <<< 3).toNat = 8 * i := by
-      rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
-    steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)]
+gather_of 32 219 gather202 c
+gather_of 8 304 gather297 c
+gather_of 8 342 gather316 c
+gather_of 32 322 gather299 c
+gather_of 8 331 gather317
+gather_of 8 336 gather318
 
 /-! ### The readers -/
 
@@ -216,8 +197,8 @@ local macro "reader" name:ident fn:num loop:num tree:ident gath:ident t:num k:nu
     steps [code $loop, hlast, ↓reduceIte, hg, low64 hlow]
     exact yes n hn)
 
-reader readUint_enter 204 302 t_3d86_c200 gather297 0 8 9 tag_zero
-reader readHead_enter 219 324 t_4035_c294 gather316 2 8 9 (tag_sub (t := 2))
+reader readUint_enter 200 304 t_3d86_c200 gather297 0 8 9 tag_zero
+reader readHead_enter 294 342 t_4035_c294 gather316 2 8 9 (tag_sub (t := 2))
 
 /-- A number that is there. -/
 theorem readUint_at {d ret : U256} {xs : List UInt8} {o n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs o 0 8 n) :
