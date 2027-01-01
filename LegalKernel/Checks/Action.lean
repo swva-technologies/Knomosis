@@ -195,7 +195,7 @@ def gateChecks (es : ExtendedState) (st : LedgerAction) : List ActionCheck :=
     (match st.action with
       | .replaceKey _ pk => [.keyLength pk.size]
       | .withdraw .. => [.roomForWithdrawal es.bridge.nextWdId]
-      | .deposit _ _ _ id | .depositWithFee _ _ _ id _ => [.lawTakesIt (decide (id + 1 < 2 ^ 64))]
+      | .deposit .. | .depositWithFee .. => [.lawTakesIt (decide (es.bridge.nextDeposit + 1 < 2 ^ 64))]
       | .topUpActionBudget .. => [.mayTopUp (topUpGate st.action st.signer es)]
       | _ => []) ++
     [.roomForBudget (budgetCreditFits st es.budgets.balance),

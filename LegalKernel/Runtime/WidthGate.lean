@@ -129,18 +129,16 @@ def BudgetsFit (b : BudgetState) : Prop :=
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
   show (applyActionToBridgeState es.bridge st.action idx).nextDeposit < 256 ^ 8 ∧
     (applyActionToBridgeState es.bridge st.action idx).nextWdId < 256 ^ 8
-  have hfits : countersFit st.action es.bridge.nextWdId = true := by
+  have hfits : countersFit st.action es.bridge.nextDeposit es.bridge.nextWdId = true := by
     unfold widthGate widthGateAt at hgate
     simp only [Bool.and_eq_true] at hgate
     exact hgate.1.2
-  have hnext := h.2.2
-  unfold LedgerAction.depositId? at hnext
   unfold countersFit at hfits
-  cases hact : st.action <;> rw [hact] at hfits hnext <;>
+  cases hact : st.action <;> rw [hact] at hfits <;>
     first
       | exact hfit
       | exact ⟨hfit.1, of_decide_eq_true hfits⟩
-      | (cases hnext _ rfl; exact ⟨of_decide_eq_true hfits, hfit.2⟩)
+      | exact ⟨of_decide_eq_true hfits, hfit.2⟩
 
 end Runtime
 end LegalKernel

@@ -134,9 +134,13 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
     unfold LedgerAction.depositId? at h_id
     cases h_act : st.action <;> rw [h_act] at h_id <;> cases h_id <;> simp [Action.writeCells]
   · have h_width : widthGate st es = widthGate st es' := by
-      have h_id : countersFit st.action es.bridge.nextWdId
-          = countersFit st.action es'.bridge.nextWdId := by
+      have h_id : countersFit st.action es.bridge.nextDeposit es.bridge.nextWdId
+          = countersFit st.action es'.bridge.nextDeposit es'.bridge.nextWdId := by
+        unfold countersFit
         cases h_act : st.action with
+        | deposit | depositWithFee =>
+          rw [CellDatum.counter.inj
+            (written (t := .bridgeNextDeposit) (by simp [h_act, Action.writeCells]))]
         | withdraw =>
           rw [CellDatum.counter.inj
             (written (t := .bridgeNextWdId) (by simp [h_act, Action.writeCells]))]

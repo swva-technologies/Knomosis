@@ -295,6 +295,10 @@ def bundleBalanceReader (b : MultiBundle) : BalanceReader :=
       | .ok (n, []) => some n
       | _           => none
 
+/-- The proven `.bridgeNextDeposit` pre-value, or `0` when unopened. -/
+def bundleNextDeposit (b : MultiBundle) : Nat :=
+  ((bundleValueAt b .bridgeNextDeposit).bind decodeNatCellValue).getD 0
+
 /-- The proven `.bridgeNextWdId` pre-value, or `0` when unopened. -/
 def bundleNextWdId (b : MultiBundle) : Nat :=
   ((bundleValueAt b .bridgeNextWdId).bind decodeNatCellValue).getD 0
@@ -316,11 +320,11 @@ def bundleShapeOk (H : ByteArray → ByteArray) (preRoot : StateCommit) (st : Le
     | none     => false
     | some pre => b.proof.root H true pre == some preRoot
 
-/-- The width gate on the cells the bundle opens: a withdrawal opens the
-    counter, a purchase the credited actor's budget, and every step its
+/-- The width gate on the cells the bundle opens: a withdrawal or a
+    deposit opens its counter, a purchase the credited actor's budget, and every step its
     poster's. -/
 def bundleWidthGate (st : LedgerAction) (b : MultiBundle) : Bool :=
-  widthGateAt st (bundleNextWdId b) fun x =>
+  widthGateAt st (bundleNextDeposit b) (bundleNextWdId b) fun x =>
     ((bundleValueAt b (.budget x)).bind decodeNatCellValue).getD 0
 
 /-- An opened cell's post-value: derived where the step writes it, and the
@@ -1005,6 +1009,14 @@ private theorem bundleNextWdId_of_read (es : ExtendedState) (b : MultiBundle)
   rw [h_v, getCellValue_bridgeNextWdId, Option.bind_some, decodeNatCellValue_natCellValue _ h_fits]
   rfl
 
+/-- One that carries its deposit counter reads that. -/
+private theorem bundleNextDeposit_of_read (es : ExtendedState) (b : MultiBundle)
+    (h_v : bundleValueAt b .bridgeNextDeposit = some (getCellValue es .bridgeNextDeposit))
+    (h_fits : es.bridge.nextDeposit < 256 ^ 8) : bundleNextDeposit b = es.bridge.nextDeposit := by
+  unfold bundleNextDeposit
+  rw [h_v, getCellValue_bridgeNextDeposit, Option.bind_some, decodeNatCellValue_natCellValue _ h_fits]
+  rfl
+
 /-- A bundle that carries the state's withdrawal counter wherever the
     action writes it names the cells the state's counter does: a
     `withdraw` writes the counter, and no other action's cells depend on
@@ -1196,15 +1208,22 @@ private theorem bundleWidthGate_of_reads (es : ExtendedState) (st : LedgerAction
   have h_mem {t : CellTag} (h : t ∈ st.action.writeCells st.signer) :
       bundleValueAt b t = some (getCellValue es t) :=
     h_read t (mem_multiFrontierOf_of_writeCells es st h_inj t h)
-  -- The counter is read by a withdrawal alone, which opens it.
-  have h_id : countersFit st.action (bundleNextWdId b)
-      = countersFit st.action es.bridge.nextWdId := by
+  -- A counter is read by the actions alone that move it, and they open it.
+  have h_id : countersFit st.action (bundleNextDeposit b) (bundleNextWdId b)
+      = countersFit st.action es.bridge.nextDeposit es.bridge.nextWdId := by
     cases h_act : st.action with
     | withdraw r s amt rcp maxFee =>
       rw [h_act] at h_mem
       have h_v : bundleValueAt b .bridgeNextWdId = some (getCellValue es .bridgeNextWdId) :=
         h_mem (by simp [Action.writeCells])
+      unfold countersFit
       rw [bundleNextWdId_of_read es b h_v h_bounds.bs_nxt]
+    | deposit | depositWithFee =>
+      rw [h_act] at h_mem
+      have h_v : bundleValueAt b .bridgeNextDeposit = some (getCellValue es .bridgeNextDeposit) :=
+        h_mem (by simp [Action.writeCells])
+      unfold countersFit
+      rw [bundleNextDeposit_of_read es b h_v h_bounds.bs_dep]
     | _ => rfl
   have h_budget {x : ActorId}
       (h : CellTag.budget x ∈ multiFrontierOf H st es.bridge.nextWdId) :

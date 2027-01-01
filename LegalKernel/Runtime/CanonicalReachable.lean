@@ -103,7 +103,7 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     Action.fieldsBounded st.action ∧ registeredKeyFits st.action = true ∧
-      countersFit st.action es.bridge.nextWdId = true := by
+      countersFit st.action es.bridge.nextDeposit es.bridge.nextWdId = true := by
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok
   unfold widthGate widthGateAt at hgate
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
@@ -154,7 +154,7 @@ private theorem policy_cases (lp : LocalPolicies) (signer : ActorId) (action : A
 /-- A written pending map holds old withdrawals and one at the counter,
     logged at this step's index. -/
 private theorem pending_cases (es : ExtendedState) (action : Action) (idx : Nat)
-    (hb : Action.fieldsBounded action) (hw : countersFit action es.bridge.nextWdId = true)
+    (hb : Action.fieldsBounded action) (hw : countersFit action es.bridge.nextDeposit es.bridge.nextWdId = true)
     (w : WithdrawalId) (r : PendingWithdrawal)
     (hg : (applyActionToBridgeState es.bridge action idx).pending[w]? = some r) :
     es.bridge.pending[w]? = some r ∨

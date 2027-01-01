@@ -153,7 +153,7 @@ contract KnomosisStepVMRoot {
         //    about it is caught the same way: `.bridgeNextWdId` is
         //    itself opened, so its claimed pre-value enters the PRE
         //    fold and a wrong one moves the aggregate off the root.
-        (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(action, StepWrites.openedNextWdId(opened));
+        (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(action, StepWrites.openedCounter(opened, StepWrites.CELL_BRIDGE_NEXT_WD_ID));
 
         // 2. The frontier: those cells, deduplicated.  Checked as a SET — every required cell is
         //    opened, and the counts agree — which with the strict

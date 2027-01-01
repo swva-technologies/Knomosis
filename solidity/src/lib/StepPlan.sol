@@ -364,15 +364,14 @@ library StepPlan {
         if (actionKind == 15) {
             return fields.length <= MAX_POLICY_ENCODE_BYTES;
         }
-        if (actionKind == 14) {
-            return StepWrites.openedNextWdId(opened) < type(uint64).max;
+        // A withdrawal and a deposit each move a counter of the bridge.
+        if (actionKind == 13 || actionKind == 14 || actionKind == 19) {
+            uint8 counter = actionKind == 14
+                ? StepWrites.CELL_BRIDGE_NEXT_WD_ID
+                : StepWrites.CELL_BRIDGE_NEXT_DEPOSIT;
+            if (StepWrites.openedCounter(opened, counter) == type(uint64).max) return false;
         }
-        // A deposit's number is the counter that it moves.
-        if (actionKind == 13) {
-            return StepWrites.readFieldUint(fields, 48, 8) < type(uint64).max;
-        }
-        return actionKind != 19 || StepWrites.readFieldUint(fields, 72, 8) < type(uint64).max
-            && StepWrites.creditFits(
+        return actionKind != 19 || StepWrites.creditFits(
                 StepWrites.readFieldUint(fields, 8, 32), StepWrites.readFieldUint(fields, 40, 32));
     }
 

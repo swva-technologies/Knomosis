@@ -588,11 +588,16 @@ library StepWrites {
         return opened[i].preValue;
     }
 
-    /// @notice The proven number of the next withdrawal, or zero when the
+    /// @notice The proven value of a counter of the bridge, or zero when the
     ///         step does not open that cell.
-    function openedNextWdId(OpenedCell[] calldata opened) internal pure returns (uint256) {
+    /// @param  cellKind `CELL_BRIDGE_NEXT_DEPOSIT` or `CELL_BRIDGE_NEXT_WD_ID`.
+    function openedCounter(OpenedCell[] calldata opened, uint8 cellKind)
+        internal
+        pure
+        returns (uint256)
+    {
         for (uint256 i = 0; i < opened.length; i++) {
-            if (opened[i].cellKind == CELL_BRIDGE_NEXT_WD_ID) {
+            if (opened[i].cellKind == cellKind) {
                 return decodeCounter(opened[i].preValue);
             }
         }

@@ -248,27 +248,27 @@ def registeredKeyFits (action : Action) : Bool :=
   | .replaceKey _ pk => decide (pk.size = compressedKeySize ∨ pk.size = 0)
   | _ => true
 
-/-- The bridge's counters still fit their 8-byte heads after the step.  A
-    deposit that is admitted has the number the other counter has. -/
-def countersFit (action : Action) (nextWdId : Nat) : Bool :=
+/-- The bridge's counters still fit their 8-byte heads after the step. -/
+def countersFit (action : Action) (nextDeposit nextWdId : Nat) : Bool :=
   match action with
   | .withdraw _ _ _ _ _ => decide (nextWdId + 1 < 256 ^ 8)
-  | .deposit _ _ _ d | .depositWithFee _ _ _ d _ => decide (d + 1 < 256 ^ 8)
+  | .deposit .. | .depositWithFee .. => decide (nextDeposit + 1 < 256 ^ 8)
   | _ => true
 
-/-- The width gate, from the values it reads: the withdrawal counter
+/-- The width gate, from the values it reads: the bridge's counters
     and the credited actors' budgets.  The terminal step evaluates it on
     the cells its bundle opens. -/
-def widthGateAt (st : LedgerAction) (nextWdId : Nat) (budgetOf : ActorId → Nat) : Bool :=
+def widthGateAt (st : LedgerAction) (nextDeposit nextWdId : Nat) (budgetOf : ActorId → Nat) :
+    Bool :=
   decide (Encoding.Action.fieldsBounded st.action) &&
   registeredKeyFits st.action &&
-  countersFit st.action nextWdId &&
+  countersFit st.action nextDeposit nextWdId &&
   budgetCreditFits st budgetOf
 
 /-- **The width gate**: every field the action writes stays under the
     head it is encoded with. -/
 def widthGate (st : LedgerAction) (es : ExtendedState) : Bool :=
-  widthGateAt st es.bridge.nextWdId es.budgets.balance
+  widthGateAt st es.bridge.nextDeposit es.bridge.nextWdId es.budgets.balance
 
 end Authority
 end LegalKernel
