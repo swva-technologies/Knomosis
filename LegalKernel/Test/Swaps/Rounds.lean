@@ -138,11 +138,12 @@ def tests : List TestCase :=
         | _ => throw <| IO.userError "the component does not read back"
         let es := { ExtendedState.empty with swaps := l.swaps }
         let root := commitExtendedState es
-        assertEq 6 (swapCellTags l.swaps).length "the pool, two rounds and three orders"
-        for t in swapCellTags l.swaps do
+        let cells := es.records.keys.map CellTag.record
+        assertEq 6 cells.length "the pool, two rounds and three orders"
+        for t in cells do
           assertThat (commitExtendedState (setCell es t (canonicalAbsentValue t)) != root)
             s!"{repr t} is not in the root"
-        let copy := (swapCellTags l.swaps).foldl
+        let copy := cells.foldl
           (fun to t => setCell to t (getCellValue es t)) ExtendedState.empty
         assertThat (commitExtendedState copy == root) "cells written one by one rebuild the state"
     }
