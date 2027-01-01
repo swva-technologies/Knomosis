@@ -50,6 +50,11 @@ def withNextId (n : Nat) : ExtendedState :=
   { nonceWitnessGenesis with
       bridge := { nonceWitnessGenesis.bridge with nextWdId := n } }
 
+/-- `n` of L1's deposits are credited. -/
+def withDeposits (n : Nat) : ExtendedState :=
+  { nonceWitnessGenesis with
+      bridge := { nonceWitnessGenesis.bridge with nextDeposit := n } }
+
 /-- A key has exactly the verifier's length, or is empty, which switches
     signing off. -/
 def keyLength : TestCase := {
@@ -102,15 +107,15 @@ def capEncoding : TestCase := {
 def depositWidths : TestCase := {
   name := "BD.2a: the deposit counter and deposited amounts are bounded"
   body := do
-    let fee (user pool id : Nat) : Bool :=
-      gateAdmits (.depositWithFee 9 user pool id pool) nonceWitnessGenesis
-    assertThat (gateAdmits (.deposit 0 9 1 (2 ^ 64 - 2)) nonceWitnessGenesis)
-      "the last deposit id is admitted"
-    assertThat (! gateAdmits (.deposit 0 9 1 (2 ^ 64 - 1)) nonceWitnessGenesis)
+    let fee (user pool : Nat) (es : ExtendedState) : Bool :=
+      gateAdmits (.depositWithFee 9 user pool 1 pool) es
+    assertThat (gateAdmits (.deposit 0 9 1 1) (withDeposits (2 ^ 64 - 2)))
+      "a count of 2^64 - 1 is admitted"
+    assertThat (! gateAdmits (.deposit 0 9 1 1) (withDeposits (2 ^ 64 - 1)))
       "a count of 2^64 refused"
-    assertThat (fee 1 (2 ^ 256 - 2) 1) "the widest sum is admitted"
-    assertThat (! fee 1 (2 ^ 256 - 1) 1) "a sum of 2^256 refused"
-    assertThat (! fee 1 1 (2 ^ 64 - 1)) "a count of 2^64 refused, with a fee"
+    assertThat (fee 1 (2 ^ 256 - 2) nonceWitnessGenesis) "the widest sum is admitted"
+    assertThat (! fee 1 (2 ^ 256 - 1) nonceWitnessGenesis) "a sum of 2^256 refused"
+    assertThat (! fee 1 1 (withDeposits (2 ^ 64 - 1))) "a count of 2^64 refused, with a fee"
 }
 
 /-- The credited balance, not only the grant, stays under the head. -/

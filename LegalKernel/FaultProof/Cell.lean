@@ -147,10 +147,11 @@ end CellTag
     13 = budget, 14 = RETIRED, 15 = room, 16 = role,
     17 = proposal, 18 = vote, 19 = swapPool, 20 = swapRound,
     21 = swapOrder, 22 = juryPool, 23 = juryPlace, 24 = dealCount,
-    25 = deal, 26 = ballot.
+    25 = deal, 26 = ballot, 27 = agent, 28 = allowance, 29 = shares,
+    30 = last share.
 
     **0–6 are frozen** (they are mirrored in the Solidity `CellKind`
-    enum and pinned by the cross-stack corpus); 7–26 append to them.
+    enum and pinned by the cross-stack corpus); 7–30 append to them.
     Indices are never reused or reordered. -/
 def CellTag.kindIndex : CellTag → Nat
   | .balance _ _                => 0

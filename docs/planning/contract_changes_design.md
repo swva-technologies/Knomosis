@@ -20,9 +20,9 @@ on a card of its own.
 
 ## 1. The list of sequencers (SQ.9)
 
-Today a seat keeps its place for a week after its sequencer has left, and
-the list never gets shorter.  Draws that hit an empty place are repeated up
-to 32 times.  Whoever recycles 40 ETH beside ten honest seats leaves 39% of
+Before, a seat kept its place for a week after its sequencer had left, and
+the list never got shorter.  Draws that hit an empty place were repeated up
+to 32 times.  Whoever recycled 40 ETH beside ten honest seats left 39% of
 the turns without a sequencer after 247 days.
 
 The plan was to hand out free places again and to let anyone move the last

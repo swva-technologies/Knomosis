@@ -5099,15 +5099,10 @@ where:
     plus the bridge-mediated total that has flowed through
     user accounts.
 
-The per-action delta theorems
-(`deposit_delta_consumed`, `deposit_delta_balance`,
-`withdraw_delta_pending`, `withdraw_delta_balance`, etc.) in
-`LegalKernel/Bridge/Accounting.lean` and
-`LegalKernel/Laws/{Deposit,Withdraw}.lean` are the per-step
-building blocks; the inductive promotion to a reachable-state
-property is the chain-level §7.6.4 / §7.6.5 follow-up (planning
-document `docs/dev_history/chain_level_accounting_plan.md`; the
-per-step theorems suffice for the current acceptance test).
+It holds of every state that the runtime reaches from genesis:
+`Bridge.chain_accounting_equation`, with `Bridge.chain_conserves`
+and `Bridge.chain_solvent`, in
+`LegalKernel/Bridge/RuntimeAccounting.lean`.
 
 **Classification typeclasses.**  The `deposit` law ships
 `deposit_isMonotonic` (positive witness for `IsMonotonic`) and
@@ -5449,9 +5444,10 @@ workstream.
      dynamics are post-MVP.
   7. **A separate way out on L1 (`forceWithdraw`).**  A withdrawal
      queued in `KnomosisInbox` runs whoever sequences, and anyone may
-     post and claim.  A chain that has settled nothing for 30 days can be
-     closed by anybody, and users are then paid from its last settled
-     state (§15D.6).
+     post and claim.  Where a period has not settled 23 days after its
+     end, anybody may give notice, and close the chain 8 days later if it
+     still has not.  Users are then paid from the last settled state
+     (§15D.6).
   8. **Multi-resource bridges.**  The original MVP bridge
       handled a single resource family; the shipped
       `KnomosisBridge` has since grown a constructor-time

@@ -66,7 +66,7 @@ stack against that manifest, (3) expose the gateway to Licio's BFF.
 | Need | How |
 |------|-----|
 | Toolchains | `./scripts/setup.sh --build` (Lean + Foundry 1.11.0 + solc 0.8.39); `cd runtime && cargo build --release` (the Rust daemons) |
-| A funded **Sepolia deployer EOA** | Nine contracts, ≈214M gas under Sepolia's rules since the Glamsterdam fork, where a byte of code costs 1,530 gas; 5 test-ETH cover that at 20 gwei. Get test-ETH from a Sepolia faucet. |
+| A funded **Sepolia deployer EOA** | Ten contracts, ≈230M gas under Sepolia's rules since the Glamsterdam fork, where a byte of code costs 1,530 gas; 5 test-ETH cover that at 20 gwei. Get test-ETH from a Sepolia faucet. |
 | A **Sepolia RPC endpoint** | Alchemy / Infura / a public endpoint → `SEPOLIA_RPC_URL` |
 | An **Etherscan API key** (Sepolia) | For `--verify` source-verification → `ETHERSCAN_API_KEY` (one Etherscan v2 key verifies on every chain) |
 | An **L1 node of your own** | `knomosis-l1` reads the inbox through it over plain HTTP, and the ledger believes it → `L1_RPC_URL` (§6).  Its beacon part serves the blobs of posted turns, which are checked → `L1_BEACON_URL`.  It has to keep **every** blob, which a beacon node does only when told (§6) |

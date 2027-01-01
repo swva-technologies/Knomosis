@@ -321,7 +321,7 @@ The Genesis Plan promises a small set of type-level guarantees
 | Phase 4 | CBE injectivity | `Encoding.action_encode_injective`, `Encoding.signedAction_encode_injective` | `Encoding/Action.lean`, `Encoding/SignedAction.lean` |
 | E-A | One signed message names one action | `Authority.signingInputWith_injective` | `Authority/TypedAction.lean` |
 | LP | Meta-action independence | `Authority.localPolicy_meta_action_independent` | `Authority/SignedAction.lean` |
-| EI.2–7 | Encoder injectivity ladder | `Encoding.BalanceMap.encode_injective`, `Encoding.State.encode_injective`, `Encoding.NonceState.encode_injective`, `Encoding.Bridge.DepositRecord.encode_injective`, `Encoding.Bridge.PendingWithdrawal.encode_injective`, `Encoding.Bridge.BridgeState.encode_injective` | `Encoding/StateInjective.lean`, `Encoding/BridgeInjective.lean` |
+| EI.2–7 | Encoder injectivity ladder | `Encoding.BalanceMap.encode_injective`, `Encoding.State.encode_injective`, `Encoding.NonceState.encode_injective`, `Encoding.Bridge.PendingWithdrawal.encode_injective`, `Encoding.Bridge.BridgeState.encode_injective` | `Encoding/StateInjective.lean`, `Encoding/BridgeInjective.lean` |
 | C-3 | Credits stay under the head's modulus, inductively | `FaultProof.balancesBounded_apply_impl` | `FaultProof/BoundsReachable.lean` |
 | C-3 | Trace-length bound on the 8-byte heads | `FaultProof.expectsNonce_le_of_reachableIn` | `FaultProof/BoundsReachable.lean` |
 | C-3 | CanonicalBounds.base_amt is discharged, not assumed | `FaultProof.canonicalBounds_base_amt_of_reachable` | `FaultProof/BoundsReachable.lean` |
@@ -369,9 +369,12 @@ The Genesis Plan promises a small set of type-level guarantees
 | AD | The verifier admits what the runtime admits | `FaultProof.verifierAdmissible_iff` | `FaultProof/VerifierAdmission.lean` |
 | AD | The verifier decides what the runtime does with a slot | `FaultProof.osp_adjudicates_runtimeStep` | `FaultProof/SlotVerifier.lean` |
 | AD | Every slot has a verdict | `FaultProof.slot_step_total` | `FaultProof/SlotVerifier.lean` |
+| Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
+| E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
 | AD | Only a deposit made on L1 is credited | `Runtime.only_recorded_deposits_credited` | `Runtime/L1Deposits.lean` |
 | AD | A deposit the bridge took is always credited | `Runtime.deposit_always_applies` | `Runtime/L1Deposits.lean` |
 | DA | A queued action acts for its caller alone | `Bridge.Inbox.queued_acts_only_as_caller` | `Bridge/Inbox.lean` |
+| SQ | A list of sequencers has no empty place | `Bridge.draw_has_no_empty_place` | `Bridge/Seats.lean` |
 | SQ | Nobody who knows the draw can change it | `Bridge.holder_fixed` | `Bridge/Seats.lean` |
 | SQ | A closed turn is fixed | `Runtime.L1Inbox.order_from_l1` | `Runtime/ActionList.lean` |
 | SQ | No sequencer has a say in what the inbox takes | `Runtime.L1Inbox.entries_ignore_sequencers` | `Runtime/ActionList.lean` |
@@ -386,8 +389,6 @@ The Genesis Plan promises a small set of type-level guarantees
 | SQ | Past its limits an action does nothing | `Runtime.past_limits_is_noop` | `Runtime/SignedLimits.lean` |
 | BD.3 | Reached states have well-formed cells | `Runtime.stateCellsWellFormed_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
 | BD.3 | Reached states keep the canonical bounds | `Runtime.canonicalBounds_of_runtimeReachable` | `Runtime/CanonicalReachable.lean` |
-| Phase 3 | No signed action is logged twice | `Runtime.nonce_never_reused` | `Runtime/ReplayProtection.lean` |
-| E-C | No L1 deposit is credited twice | `Runtime.deposit_never_reapplied` | `Runtime/ReplayProtection.lean` |
 | GL.2 | A vote counts once | `Runtime.vote_counted_once` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | A tally is the votes cast | `Runtime.tally_eq_votes_cast` | `Runtime/GovernanceReachable.lean` |
 | GL.2 | Enacted means quorum and threshold met | `Runtime.enacted_requires_quorum` | `Runtime/GovernanceReachable.lean` |
@@ -478,7 +479,7 @@ every match.  Commit messages are out of scope.
 ## Current development status
 
 The version (`kernelVersion` in `LegalKernel.lean`, mirrored from
-`lakefile.lean`, currently `0.14.74`) is the single build identifier,
+`lakefile.lean`, currently `0.14.75`) is the single build identifier,
 surfaced by `knomosis info`.  Approximate test counts (only monotonic
 growth is expected; nothing pins them):
 
