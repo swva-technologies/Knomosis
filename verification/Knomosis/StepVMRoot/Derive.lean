@@ -78,11 +78,11 @@ theorem bytesValue_enter {f t : Nat} {xs : List UInt8} {ret : U256} (hf : Free m
     (hx : Held m f t xs) (hl : xs.length < 2 ^ 32)
     (h : ∀ M' f', Grown m M' f f' → f' ≤ f + xs.length + 128 → Held M' f' f (encodeBytesList xs) →
       Q (.returned ⟨f.toU256 :: s, M'⟩)) :
-    Enter prog ctx 252 ⟨t.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 237 ⟨t.toU256 :: ret :: s, m⟩ Q := by
   have h1 := hx.high
   have h2 := hx.low
   have hx1 := hx.str.1
-  steps_mem [code 252, hx1]
+  steps_mem [code 237, hx1]
   refine head_enter (fun hc => absurd hc (by rw [toNat_word (by omega)]; omega)) fun _ => ?_
   have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := xs.length + 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
@@ -162,10 +162,10 @@ variable {i n k signer charge poster pay : Nat} {q o a pos p d ret : U256} {xs :
 /-- What every kind of cell starts with. -/
 theorem derive_kind (hn : n < 2 ^ 64) (hi : i < n) (hr : ¬ Fine ctx o i → ∀ z, Q (.reverted z))
     (hA : ActionIn ctx a k d xs signer charge poster pay)
-    (h : (kindAt ctx o i).toNat < 256 → Ends prog ctx t_3575_c178
+    (h : (kindAt ctx o i).toNat < 256 → Ends prog ctx t_2db7_c160
       ⟨kindAt ctx o i :: xs.length.toU256 :: d :: pos :: q :: a :: o :: n.toU256 :: i.toU256 :: p :: ret :: s, m⟩ Q) :
-    Enter prog ctx 178 ⟨i.toU256 :: q :: o :: n.toU256 :: a :: pos :: p :: ret :: s, m⟩ Q := by
-  steps_mem [code 178, hA.fields_enter]
+    Enter prog ctx 160 ⟨i.toU256 :: q :: o :: n.toU256 :: a :: pos :: p :: ret :: s, m⟩ Q := by
+  steps_mem [code 160, hA.fields_enter]
   refine cell_enter hn hi (fun h z => hr h z) ?_
   steps_mem []
   exact kind_enter (fun h z => hr h z) h
@@ -178,7 +178,7 @@ def Gives (Q : Res → Prop) (m : Memory) (f : Nat) (s : List U256) (v : List UI
 /-- What `_deriveValueMulti` does from here on. -/
 abbrev Derives (ctx : Env) (Q : Res → Prop) (k : Nat) (len : Nat) (d pos q a o : U256) (n i : Nat) (p ret : U256)
     (s : List U256) (m : Memory) : Prop :=
-  Ends prog ctx t_3575_c178
+  Ends prog ctx t_2db7_c160
     ⟨k.toU256 :: len.toU256 :: d :: pos :: q :: a :: o :: n.toU256 :: i.toU256 :: p :: ret :: s, m⟩ Q
 
 /-- **A room's cell, a swap's or a deal's**: the plan's record. -/
@@ -221,10 +221,10 @@ theorem derive_counter {k l f : Nat} (hk : k = 6 ∨ (k = 1 ∧ wordOf ctx (a + 
     (h : ∀ c, c + 1 < 2 ^ 64 → decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some c →
       Gives Q m f s (natCellValue (c + 1)).data.toList) :
     Derives ctx Q k l d pos q a o n i p ret s m := by
-  have at_x {q' : St} : Ends prog ctx t_35c2_c76 q' Q ↔ Enter prog ctx 76 q' Q :=
-    (Enter.of (show prog[76]? = some t_35c2_c76 from rfl)).symm
+  have at_x {q' : St} : Ends prog ctx t_2dfc_c70 q' Q ↔ Enter prog ctx 70 q' Q :=
+    (Enter.of (show prog[70]? = some t_2dfc_c70 from rfl)).symm
   have hq0 : yes False - ((yes False).eqCheck 0).eqCheck 0 = 0 := by decide +kernel
-  suffices key : ∀ j1, Enter prog ctx 76 ⟨j1 :: Nat.toU256 0 :: o :: n.toU256 :: i.toU256 :: Nat.toU256 0 :: ret :: s, m⟩ Q by
+  suffices key : ∀ j1, Enter prog ctx 70 ⟨j1 :: Nat.toU256 0 :: o :: n.toU256 :: i.toU256 :: Nat.toU256 0 :: ret :: s, m⟩ Q by
     unfold Derives
     rcases hk with rfl | ⟨rfl, hq⟩
     · steps_mem [↓at_x]
@@ -232,7 +232,7 @@ theorem derive_counter {k l f : Nat} (hk : k = 6 ∨ (k = 1 ∧ wordOf ctx (a + 
     · steps_mem [↓at_x, hq, hq0, ite_true]
       exact key _
   intro j1
-  steps_mem [code 76]
+  steps_mem [code 70]
   refine cell_enter hn hi (fun h z => hr h z) ?_
   steps_mem []
   refine value_enter (fun h z => hr h z) fun hv => ?_
@@ -270,7 +270,7 @@ theorem derive_nonce {l f : Nat} (hq : wordOf ctx (a + Nat.toU256 96).toNat = ye
   unfold Derives
   have hq0 : yes True - ((yes True).eqCheck 0).eqCheck 0 = 0 := by decide +kernel
   have hq1 : yes True ≠ 0 := by decide +kernel
-  steps_mem [hq, hq0, ite_true, code 76, hq1]
+  steps_mem [hq, hq0, ite_true, code 70, hq1]
   refine cell_enter hn hi (fun h z => hr h z) ?_
   steps_mem []
   refine value_enter (fun h z => hr h z) fun hv => ?_
@@ -294,7 +294,7 @@ theorem BytesIn.part (h : BytesIn ctx d xs) {d' : U256} {b l : Nat} (hd : d'.toN
 /-- Copy bytes of the call data. -/
 theorem BytesIn.copy {f : Nat} (h : BytesIn ctx d xs) (hf : Free m f) (hf' : f + 2 ^ 34 < 2 ^ 64)
     (hQ : ∀ M' f', Grown m M' f f' → f' ≤ f + 2 ^ 32 + 64 → Held M' f' f xs → Q (.returned ⟨f.toU256 :: s, M'⟩)) :
-    Enter prog ctx 179 ⟨d :: xs.length.toU256 :: ctx.calldata.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 161 ⟨d :: xs.length.toU256 :: ctx.calldata.length.toU256 :: ret :: s, m⟩ Q := by
   have h1 := h.high
   have h2 := h.short
   have e : xs.length.toU256.toNat = xs.length := toNat_word (by omega)
@@ -392,7 +392,7 @@ theorem consumed_enter {f r x : Nat} {j : U256} (hf : Free m f) (hf' : f + 2 ^ 3
     {m1 : Memory} (g1 : Grown m m1 f (f + 64)) (h1 : Held m1 (f + 64) f (natCellValue r).data.toList)
     (h : Gives Q m f s ((natCellValue r).data.toList ++ encodeAmount x)) :
     Enter prog ctx 218 ⟨x.toU256 :: Nat.toU256 0x50b8 :: Nat.toU256 32 :: Nat.toU256 32 :: f.toU256 :: j :: Nat.toU256 32 ::
-      Nat.toU256 0x249a :: ret :: s, m1⟩ (Then prog ctx t_50b8_c253 (Then prog ctx t_249a_c178 Q)) := by
+      Nat.toU256 0x249a :: ret :: s, m1⟩ (Then prog ctx t_50b8_c253 (Then prog ctx t_1b06_c160 Q)) := by
   have h0 := hf.low
   have hz1 : (natCellValue r).data.toList.length = 9 := by
     simp only [natCellValue, Encodable.encode, cborHeadEncode, List.length_cons, natToBytesLE_length]
@@ -443,7 +443,7 @@ theorem join_enter6 {l f t1 t2 t3 t4 t5 t6 : Nat} {x1 x2 x3 x4 x5 x6 : Bytes} (h
     (hf' : f + l + 128 < 2 ^ 64)
     (h : ∀ M' f', Grown m M' f f' → f' ≤ f + l + 64 → Held M' f' f (x1 ++ x2 ++ x3 ++ x4 ++ x5 ++ x6) →
       Q (.returned ⟨f.toU256 :: s, M'⟩)) :
-    Ends prog ctx t_36ec_c178 ⟨t6.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: t3.toU256 :: Nat.toU256 32 :: t4.toU256 ::
+    Ends prog ctx t_2f26_c160 ⟨t6.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: t3.toU256 :: Nat.toU256 32 :: t4.toU256 ::
       Nat.toU256 32 :: t5.toU256 :: Nat.toU256 32 :: t2.toU256 :: Nat.toU256 32 :: t1.toU256 :: Nat.toU256 9370 ::
       Nat.toU256 32 :: ret :: s, m⟩ Q := by
   have a1 := h1.high
@@ -577,7 +577,7 @@ theorem derive_pending {f r x y ps id : Nat} (hA : ActionIn ctx a k d xs signer 
   have w5 := (g4.trans g3.free g5).trans g3.free g6
   have w3 := g3.trans g2.free w5
   have w2 := g2.trans g1.free w3
-  change Ends prog ctx t_36ec_c178 _ Q
+  change Ends prog ctx t_2f26_c160 _ Q
   refine join_enter6 (l := 122) g6.free (a1.grown w2) (a2.grown w3) (a3.grown w5) (a4.grown (g5.trans g4.free g6))
     (a5.grown g6) a6 ?_ (by omega) fun m7 f7 g7 hf7 a7 => ?_
   · simp only [k1, k2, encodeBytesList_length, b8]
@@ -606,13 +606,13 @@ local macro "charged" : tactic => `(tactic|
    by_cases e3 : signer = tg
    · rw [ite_eq_left e3.symm] at h
      replace hq := iff_false_intro (fun h => hq.1 h e3)
-     steps_mem [hm.signer, show 96 + b = b + 96 by omega, hm.charge, low64 b3, hq, code 254, code 255, ite_false,
+     steps_mem [hm.signer, show 96 + b = b + 96 by omega, hm.charge, low64 b3, hq, code 238, code 239, ite_false,
        less_enter (hle e3.symm) (show v < 2 ^ 256 by omega)]
      refine h _ ?_
      only_read
    · rw [ite_eq_right (Ne.symm e3), Nat.sub_zero] at h
      replace hq := iff_true_intro (hq.2 e3)
-     steps_mem [hm.signer, low64 b3, hq, code 254, ite_true]
+     steps_mem [hm.signer, low64 b3, hq, code 238, ite_true]
      refine h _ ?_
      only_read))
 
@@ -621,8 +621,8 @@ theorem charged_enter {M : Memory} (hf : Free M f)
     (hm : MovesAt M b recipient units signer charge poster pay) (hb : b + 192 < 2 ^ 64) (hv : v < 2 ^ 256)
     (b3 : signer < 2 ^ 64) (b7 : tg < 2 ^ 64) (hle : tg = signer → charge ≤ v)
     (h : ∀ M', Grown M M' f f → Enter prog ctx 216 ⟨(v - if tg = signer then charge else 0).toU256 :: ret :: s, M'⟩ Q) :
-    Enter prog ctx 256 ⟨tg.toU256 :: b.toU256 :: v.toU256 :: ret :: s, M⟩ Q := by
-  steps_mem [code 256]
+    Enter prog ctx 240 ⟨tg.toU256 :: b.toU256 :: v.toU256 :: ret :: s, M⟩ Q := by
+  steps_mem [code 240]
   charged
 
 /-- Budget moves stay. -/
@@ -659,9 +659,9 @@ theorem paid_enter {M : Memory} (hf : Free M f)
     (h : ∀ M', Grown M M' f f → Enter prog ctx 216
       ⟨(v + (if tg = poster then pay else 0) - if tg = signer then charge else 0).toU256 :: ret :: s, M'⟩
       Q) :
-    Enter prog ctx 257 ⟨tg.toU256 :: b.toU256 :: v.toU256 :: ret :: s, M⟩ Q := by
+    Enter prog ctx 241 ⟨tg.toU256 :: b.toU256 :: v.toU256 :: ret :: s, M⟩ Q := by
   have ht := hf.top
-  steps_mem [code 257]
+  steps_mem [code 241]
   paid
 
 /-- The moves of a budget, made. -/
@@ -672,8 +672,8 @@ theorem moved_ends {M : Memory} (hf : Free M f)
     (hle : tg = signer → charge ≤ v + (if tg = recipient then units else 0) + if tg = poster then pay else 0)
     (h : ∀ M', Grown M M' f f → Enter prog ctx 216
       ⟨(v + (if tg = recipient then units else 0) + (if tg = poster then pay else 0) -
-        if tg = signer then charge else 0).toU256 :: ret :: s, M'⟩ (Then prog ctx t_249a_c178 Q)) :
-    Ends prog ctx t_3862_c178 ⟨tg.toU256 :: b.toU256 :: v.toU256 :: ret :: s, M⟩ Q := by
+        if tg = signer then charge else 0).toU256 :: ret :: s, M'⟩ (Then prog ctx t_1b06_c160 Q)) :
+    Ends prog ctx t_307b_c160 ⟨tg.toU256 :: b.toU256 :: v.toU256 :: ret :: s, M⟩ Q := by
   have ht := hf.top
   have hq : tg.toU256.eqCheck recipient.toU256 = 0 ↔ ¬ tg = recipient := by
     rw [yes_eq (by omega) (by omega), yes_eq_zero]
@@ -754,13 +754,13 @@ theorem derive_budget {l f p r fits applies f0 recipient units sum po py tg len 
   rw [then_returned]
   have last {M : Memory} (g : Grown m4 M f2 f2) : Enter prog ctx 216
       ⟨(movedBudget c t tg recipient units signer sum po py).toU256 :: Nat.toU256 9370 :: ret :: s, M⟩
-      (Then prog ctx t_249a_c178 Q) := by
+      (Then prog ctx t_1b06_c160 Q) := by
     refine uint_enter g.free (by omega) (fun hc => absurd hc (by rw [toNat_word (by omega)]; omega))
       fun m5 _ g5 h5 => ?_
     rw [toNat_word (by omega)] at h5
     steps_mem []
     exact h' _ _ _ ((G5.trans hf g).trans hf g5) (by omega) h5
-  unfold t_3856_c178
+  unfold t_306f_c160
   rw [ends_dest, ends_push, ends_branch]
   by_cases hC : sum ≤ c + if recipient = signer then units else 0
   · rw [ite_eq_right (mt yes_eq_zero.1 (not_not.2 hC))]
@@ -786,7 +786,7 @@ theorem balance_round {M : Memory} {f b p qc j v : Nat} {cells : List Raw} {x y 
       Q (.returned ⟨f.toU256 :: s, M'⟩))
     (hno : cells[j + 1] ≠ (Nat.toU256 0, x, y) → ∀ M', Grown M M' f f → Enter prog ctx 217 ⟨(j + 1).toU256 ::
       i.toU256 :: o :: n.toU256 :: Nat.toU256 0 :: p.toU256 :: qc.toU256 :: ret :: s, M'⟩ Q) :
-    Enter prog ctx 77 ⟨yes True :: j.toU256 :: i.toU256 :: o :: n.toU256 :: Nat.toU256 0 :: p.toU256 ::
+    Enter prog ctx 71 ⟨yes True :: j.toU256 :: i.toU256 :: o :: n.toU256 :: Nat.toU256 0 :: p.toU256 ::
       qc.toU256 :: ret :: s, M⟩ Q := by
   have hf := hc.free
   have h0 := hf.low
@@ -807,13 +807,13 @@ theorem balance_round {M : Memory} {f b p qc j v : Nat} {cells : List Raw} {x y 
   have gt : j.toU256.gtCheck (j + 1).toU256 = 0 :=
     U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
   have eq {u v : U256} : u.eqCheck v = 0 ↔ ¬ u = v := U256.eqCheck_eq_zero_iff
-  steps_mem [code 77, gt, y0, show (yes True).eqCheck 0 = 0 by decide +kernel, ite_true, ite_false]
+  steps_mem [code 71, gt, y0, show (yes True).eqCheck 0 = 0 by decide +kernel, ite_true, ite_false]
   refine (enter fun _ => rfl).2 ?_
   have grow : Grown M (M.extend qc 32) f f := hf.extend
   -- Another cell: the next one.
   have other (hne : (k1, x1, y1) ≠ (Nat.toU256 0, x, y)) {M' : Memory} (g : Grown M M' f f) : Enter prog ctx 159
       ⟨j.toU256 :: Nat.toU256 14698 :: i.toU256 :: o :: n.toU256 :: Nat.toU256 0 :: p.toU256 :: qc.toU256 :: ret :: s, M'⟩
-      (Then prog ctx t_396a_c79 Q) := by
+      (Then prog ctx t_317d_c73 Q) := by
     rw [next_enter (by omega)]
     obtain ⟨K, hK⟩ : ∃ K : St → Prop, ∀ q, Enter prog ctx 217 q Q ↔ K q := ⟨_, fun _ => Iff.rfl⟩
     steps_mem [hK]
@@ -826,7 +826,7 @@ theorem balance_round {M : Memory} {f b p qc j v : Nat} {cells : List Raw} {x y 
     exact hf.extend.extend.extend
   simp only [e1, not_true_eq_false, ite_false]
   refine cell_enter (by omega) hi (fun h z => hfine h z) ?_
-  steps_mem [a8, hx, eq, code 78]
+  steps_mem [a8, hx, eq, code 72]
   by_cases e2 : x = x1
   swap
   · simp only [e2, not_false_eq_true, ite_true]
@@ -834,7 +834,7 @@ theorem balance_round {M : Memory} {f b p qc j v : Nat} {cells : List Raw} {x y 
     exact hf.extend.extend.extend.extend
   simp only [e2, not_true_eq_false, ite_false]
   refine cell_enter (by omega) hi (fun h z => hfine h z) ?_
-  steps_mem [a9, hy, eq, code 79]
+  steps_mem [a9, hy, eq, code 73]
   by_cases e3 : y = y1
   swap
   · simp only [e3, not_false_eq_true, ite_true]
@@ -865,7 +865,7 @@ theorem balance_loop {f b p qc : Nat} {v : Nat → Nat} {cells : List Raw} {x y 
   | zero =>
     intro j M hj g hc hp hb hne
     obtain rfl : j = 4 := by omega
-    steps_mem [code 217, code 77, hz hne]
+    steps_mem [code 217, code 71, hz hne]
   | succ k ih =>
     intro j M hj g hc hp hb hne
     have w := hc.array.len
@@ -889,7 +889,7 @@ theorem balance_loop {f b p qc : Nat} {v : Nat → Nat} {cells : List Raw} {x y 
             rcases Nat.lt_succ_iff_lt_or_eq.1 ht with ht | rfl
             · exact hne t ht hl'
             · exact e
-    · steps_mem [code 77, hl, yes_eq_zero, not_false_eq_true]
+    · steps_mem [code 71, hl, yes_eq_zero, not_false_eq_true]
       refine hz (fun t ht hl' => ?_) _
       exact hne t (by omega) hl'
 

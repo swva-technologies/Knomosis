@@ -73,21 +73,21 @@ local macro "gather_of" n:num fn:num head:ident name:ident "(" xs:ident* ")" st:
         rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
       steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)])
 
-gather_of 8 230 t_4a79_c230 gather244 (r) fun w i g s => i :: g :: r :: w :: s
-gather_of 8 227 t_49c8_c227 gather245 (r) fun w i g s => i :: g :: r :: w :: s
-gather_of 8 231 t_4a25_c231 gather246 (r) fun w i g s => i :: g :: r :: w :: s
-gather_of 8 232 t_496b_c232 gather247 (r) fun w i g s => i :: g :: r :: w :: s
-gather_of 8 270 t_4b4a_c270 gather280 () fun w i g s => w :: g :: i :: s
-gather_of 8 271 t_4ad6_c271 gather281 (r) fun w i g s => i :: g :: r :: w :: s
-gather_of 8 269 t_53be_c269 gather282 () fun w i g s => w :: i :: g :: s
+gather_of 8 230 t_42c7_c244 gather244 (r) fun w i g s => i :: g :: r :: w :: s
+gather_of 8 227 t_4381_c228 gather245 (r) fun w i g s => i :: g :: r :: w :: s
+gather_of 8 231 t_43de_c273 gather246 (r) fun w i g s => i :: g :: r :: w :: s
+gather_of 8 232 t_4bcc_c222 gather247 (r) fun w i g s => i :: g :: r :: w :: s
+gather_of 8 270 t_4452_c274 gather280 () fun w i g s => w :: g :: i :: s
+gather_of 8 271 t_4324_c245 gather281 (r) fun w i g s => i :: g :: r :: w :: s
+gather_of 8 269 t_0e11_c168 gather282 () fun w i g s => w :: i :: g :: s
 gather_of 8 239 t_3f66_c239 gather239 () fun w i g s => w :: g :: i :: s
-gather_of 32 267 t_4f2d_c267 gather278 (d r l) fun w i g s => w :: i :: d :: g :: r :: l :: s
-gather_of 8 266 t_4f67_c266 gather277 () fun w i g s => w :: g :: i :: s
-gather_of 32 265 t_4faf_c265 gather276 () fun w i g s => w :: i :: g :: s
-gather_of 8 238 t_3fe4_c238 gather252 () fun w i g s => w :: g :: i :: s
-gather_of 8 243 t_422c_c243 gather254 (x1 x3 x4 x5) fun w i g s => i :: x1 :: g :: x3 :: x4 :: x5 :: w :: s
-gather_of 8 244 t_4193_c244 gather255 (x4 x5 y) fun w i g s => w :: i :: y :: g :: x4 :: x5 :: y :: s
-gather_of 32 268 t_4ebb_c268 gather279 (c) fun w i g s => w :: i :: c :: g :: s
+gather_of 32 267 t_4806_c271 gather278 (d r l) fun w i g s => w :: i :: d :: g :: r :: l :: s
+gather_of 8 266 t_4840_c270 gather277 () fun w i g s => w :: g :: i :: s
+gather_of 32 265 t_4888_c269 gather276 () fun w i g s => w :: i :: g :: s
+gather_of 8 238 t_37ff_c249 gather252 () fun w i g s => w :: g :: i :: s
+gather_of 8 243 t_39e3_c253 gather254 (x1 x3 x4 x5) fun w i g s => i :: x1 :: g :: x3 :: x4 :: x5 :: w :: s
+gather_of 8 244 t_394a_c254 gather255 (x4 x5 y) fun w i g s => w :: i :: y :: g :: x4 :: x5 :: y :: s
+gather_of 32 268 t_4794_c272 gather279 (c) fun w i g s => w :: i :: c :: g :: s
 
 /-- The compiler's masks come on either side. -/
 theorem and_comm' (a b : U256) : a.and b = b.and a :=
@@ -130,7 +130,7 @@ theorem gather_uint {d : U256} {xs : List UInt8} {o n : Nat} (h : BytesIn ctx d 
 /-- **`readUint` at the front** of the fields reads the first number. -/
 theorem readFirst_enter {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx d xs)
     (hx : Has xs 0 (Encodable.encode (T := Nat) n)) (hn : n < 2 ^ 64) :
-    Enter prog ctx 136 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 165 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 9 :: n.toU256 :: s, m⟩) := by
   obtain ⟨h1, h2, h3⟩ := gather_uint h hx hn
   have hh := h.high
@@ -144,9 +144,9 @@ theorem readFirst_enter {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn 
     rw [toNat_word (by omega), toNat_word (by omega)]; omega)
   have hd : (Nat.toU256 1 + d).toNat = d.toNat + 1 := by
     rw [U256.toNat_add, toNat_word (by omega), Nat.lowBits_eq]; omega
-  have at_loop {q : St} : Ends prog ctx t_4a79_c136 q Q ↔ Enter prog ctx 230 q Q :=
-    (Enter.of (show prog[230]? = some t_4a79_c136 from rfl)).symm
-  steps [code 136, hz, hg, h2, hd, ↓at_loop, ite_true]
+  have at_loop {q : St} : Ends prog ctx t_42c7_c165 q Q ↔ Enter prog ctx 244 q Q :=
+    (Enter.of (show prog[244]? = some t_42c7_c165 from rfl)).symm
+  steps [code 165, hz, hg, h2, hd, ↓at_loop, ite_true]
   refine (gather244 8 0 rfl).trans ?_
   rw [at_loop.symm]
   steps [last_turn, ↓reduceIte]
@@ -187,14 +187,14 @@ theorem BytesIn.fits {d : U256} {xs : List UInt8} (h : BytesIn ctx d xs) {o k : 
 /-- **`readUint`** at a place in the fields. -/
 theorem readUint_enter {d ret : U256} {xs : List UInt8} {n o : Nat} (h : BytesIn ctx d xs)
     (hx : Has xs o (Encodable.encode (T := Nat) n)) (hn : n < 2 ^ 64) :
-    Enter prog ctx 235 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 223 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(o + 9).toU256 :: n.toU256 :: s, m⟩) := by
   obtain ⟨h1, h2, h3⟩ := gather_uint h hx hn
   obtain ⟨r1, r2, r3, r4, r5, -, r6⟩ := h.fits (o := o) (k := 8) h3
-  have at_loop {q : St} : Ends prog ctx t_4b4a_c235 q Q ↔ Enter prog ctx 270 q Q :=
-    (Enter.of (show prog[270]? = some t_4b4a_c235 from rfl)).symm
+  have at_loop {q : St} : Ends prog ctx t_4452_c223 q Q ↔ Enter prog ctx 274 q Q :=
+    (Enter.of (show prog[274]? = some t_4452_c223 from rfl)).symm
   simp only [Nat.reduceAdd] at r3 r4
-  steps [code 235, code 165, r1, r2, r3, r4, r5, r6, h2, ↓at_loop, ite_true, Nat.toU256_add_toU256]
+  steps [code 223, code 146, r1, r2, r3, r4, r5, r6, h2, ↓at_loop, ite_true, Nat.toU256_add_toU256]
   refine (gather280 8 0 rfl).trans ?_
   rw [at_loop.symm]
   steps [last_turn, ↓reduceIte]
@@ -220,12 +220,12 @@ theorem readAmount_enter {d ret : U256} {xs : List UInt8} {n o : Nat} (h : Bytes
     rw [U256.toNat_shiftRight, word_top, wordOf_getD (by omega), Nat.add_assoc,
       h.bytes _ (by omega), hx.getD (by omega)]
     rfl
-  have at_loop {q : St} : Ends prog ctx t_4ebb_c207 q Q ↔ Enter prog ctx 268 q Q :=
-    (Enter.of (show prog[268]? = some t_4ebb_c207 from rfl)).symm
+  have at_loop {q : St} : Ends prog ctx t_4794_c207 q Q ↔ Enter prog ctx 272 q Q :=
+    (Enter.of (show prog[272]? = some t_4794_c207 from rfl)).symm
   have hz : Nat.toU256 6 - Nat.toU256 6 = 0 := by decide +kernel
   have hlt : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +kernel
   simp only [Nat.reduceAdd] at r3 r4
-  steps [code 207, code 165, r1, r2, r3, r4, r5, r6, h2, hz, ↓at_loop, ite_true,
+  steps [code 207, code 146, r1, r2, r3, r4, r5, r6, h2, hz, ↓at_loop, ite_true,
     Nat.toU256_add_toU256]
   refine (gather279 32 0 rfl).trans ?_
   rw [at_loop.symm]
@@ -271,9 +271,9 @@ local macro "uint_at" name:ident fn:num loop:num head:ident gather:ident o:num :
     steps [last_turn, ↓reduceIte]
     exact Iff.of_eq (congrArg (fun w => Q (.returned ⟨_ :: w :: s, m⟩)) ((and_comm' _ _).trans h1)))
 
-uint_at readUint9 236 271 t_4ad6_c236 gather281 9
-uint_at readUint18 130 227 t_49c8_c130 gather245 18
-uint_at readUint45 137 231 t_4a25_c137 gather246 45
+uint_at readUint9 236 271 t_4324_c169 gather281 9
+uint_at readUint18 130 227 t_4381_c133 gather245 18
+uint_at readUint45 137 231 t_43de_c221 gather246 45
 uint_at readUint77 140 232 t_496b_c140 gather247 77
 
 end Knomosis.StepVMRoot

@@ -23,10 +23,10 @@ namespace Knomosis.StepVMRoot
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 
 /-- The loop over the cells, by its head. -/
-abbrev cellLoop : Nat := 175
+abbrev cellLoop : Nat := 157
 
 /-- The loop over the pending halves, by its head. -/
-abbrev settleLoop : Nat := 167
+abbrev settleLoop : Nat := 148
 
 /-- Where the walk keeps its things: the cursor, the pending halves' array of `n` places, and the
 free memory from `free` on. -/
@@ -153,10 +153,10 @@ theorem State.tail {m₀ m : Memory} {g top : Nat} {c : Pending} {P : List Pendi
   ⟨h.top_eq, h.top_ge, h.gap, h.sibling, h.mask, h.pending.2.2, h.rest⟩
 
 /-- The end of `settleLoop`: the cell's last climb, and its place among the pending. -/
-def Push (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_152e_c32 q Q
+def Push (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_07cc_c6 q Q
 
 /-- That end, by its name. -/
-theorem at_push {q : St} : Ends prog ctx t_152e_c32 q Q ↔ Push ctx q Q := Iff.rfl
+theorem at_push {q : St} : Ends prog ctx t_07cc_c6 q Q ↔ Push ctx q Q := Iff.rfl
 
 /-- **The last climb**, and the new pending half. -/
 theorem push_enter (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)
@@ -425,8 +425,8 @@ structure LeavesAt (m : Memory) (base : Nat) (cs : List Cell) : Prop where
     m.wordAt (base + 32 + 32 * j) = q.toU256 ∧ Holds m q cs[j].path cs[j].pre cs[j].post
 
 /-- The head of `settleLoop`, where `cellLoop` runs into it. -/
-theorem at_settle {q : St} : Ends prog ctx t_14c8_c175 q Q ↔ Enter prog ctx settleLoop q Q :=
-  (Enter.of (show prog[settleLoop]? = some t_14c8_c175 from rfl)).symm
+theorem at_settle {q : St} : Ends prog ctx t_0760_c157 q Q ↔ Enter prog ctx settleLoop q Q :=
+  (Enter.of (show prog[settleLoop]? = some t_0760_c157 from rfl)).symm
 
 /-- **One cell's start**: its hashes, and the level where it meets the next. -/
 theorem leafWord_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : LeavesAt L m₀ base cs)
@@ -490,10 +490,10 @@ theorem leafWord_enter {m₀ : Memory} {cs : List Cell} {base : Nat} (hc : Leave
                   exact hS)
 
 /-- What follows the walk: the proof must be used up, and the roots are read. -/
-def Finish (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_132b_c175 q Q
+def Finish (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_05dd_c157 q Q
 
 /-- That end, by its name. -/
-theorem at_finish {q : St} : Ends prog ctx t_132b_c175 q Q ↔ Finish ctx q Q := Iff.rfl
+theorem at_finish {q : St} : Ends prog ctx t_05dd_c157 q Q ↔ Finish ctx q Q := Iff.rfl
 
 /-- **The walk of the deployed code is `runCells`.** -/
 theorem cell_loop (R : Reads ctx pf W sib) (hunfit : R.Unfit Q)

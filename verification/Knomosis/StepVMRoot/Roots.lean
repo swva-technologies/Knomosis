@@ -30,8 +30,8 @@ local macro "word_ring" : tactic => `(tactic| (
   omega))
 
 /-- The walk's start, where the setup runs into it. -/
-theorem at_cells {q : St} : Ends prog ctx t_1323_c177 q Q ↔ Enter prog ctx cellLoop q Q :=
-  (Enter.of (show prog[cellLoop]? = some t_1323_c177 from rfl)).symm
+theorem at_cells {q : St} : Ends prog ctx t_05d5_c159 q Q ↔ Enter prog ctx cellLoop q Q :=
+  (Enter.of (show prog[cellLoop]? = some t_05d5_c159 from rfl)).symm
 
 /-- The proof's place, with the sum the other way round. -/
 theorem offset_comm (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) :
@@ -185,11 +185,11 @@ theorem proof_root {os : List Opened} {cs : List Cell} (hcd : ctx.calldata.lengt
       wordOf, wordBytes_slice]
 
 /-- The part of the program that begins `roots`, once the cells are hashed. -/
-def Roots (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1282_c182 q Q
+def Roots (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_0533_c164 q Q
 
 /-- The sort's start, where the setup runs into it. -/
-theorem at_sort {q : St} : Ends prog ctx t_12e3_c182 q Q ↔ Enter prog ctx sortLoop q Q :=
-  (Enter.of (show prog[sortLoop]? = some t_12e3_c182 from rfl)).symm
+theorem at_sort {q : St} : Ends prog ctx t_0594_c164 q Q ↔ Enter prog ctx sortLoop q Q :=
+  (Enter.of (show prog[sortLoop]? = some t_0594_c164 from rfl)).symm
 
 /-- **The deployed `roots` is `SmtMultiProof.root`.** -/
 theorem roots_enter {F lv : Nat} {m : Memory} {pos : List (Nat × Opened)}

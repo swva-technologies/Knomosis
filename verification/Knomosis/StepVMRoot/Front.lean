@@ -182,7 +182,7 @@ theorem front_enter (A : Asked ctx x act pf d n st position queued relayed)
   -- Once the counter is known, the rest is the same for all.
   have key (m' : Memory) (f' id : Nat) (hm' : Free m' f') (hlow : 288 ≤ f') (hf' : f' ≤ 2 ^ 35) (hid : id < 2 ^ 64)
       (h : Counter ctx (x + Nat.toU256 36) n id) :
-      Enter prog ctx 115 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xec4 :: act :: x :: id.toU256 :: a :: s, m'⟩
+      Enter prog ctx 119 ⟨(Nat.toU256 4 + act) :: Nat.toU256 0xec4 :: act :: x :: id.toU256 :: a :: s, m'⟩
         (Then prog ctx t_0ec4_c276 Q') := by
     have hA := A.at
     rw [hA.kind_enter, then_returned]

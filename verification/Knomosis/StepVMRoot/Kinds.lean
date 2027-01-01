@@ -22,12 +22,12 @@ variable {ctx : Env} {Q : Res → Prop} {m m' m₀ : Memory} {s : List U256}
   {f f₀ p : Nat} {cs : List (Option Raw)}
 
 /-- Where the write set is complete but for its first place. -/
-theorem at_first {q : St} : Ends prog ctx t_0fa0_c27 q Q ↔ Enter prog ctx 27 q Q :=
-  (Enter.of (show prog[27]? = some t_0fa0_c27 from rfl)).symm
+theorem at_first {q : St} : Ends prog ctx t_02a6_c2 q Q ↔ Enter prog ctx 2 q Q :=
+  (Enter.of (show prog[2]? = some t_02a6_c2 from rfl)).symm
 
 /-- Where both lists are complete. -/
-theorem at_merge {q : St} : Ends prog ctx t_10e6_c29 q Q ↔ Enter prog ctx 29 q Q :=
-  (Enter.of (show prog[29]? = some t_10e6_c29 from rfl)).symm
+theorem at_merge {q : St} : Ends prog ctx t_037f_c3 q Q ↔ Enter prog ctx 3 q Q :=
+  (Enter.of (show prog[3]? = some t_037f_c3 from rfl)).symm
 
 /-- A word of the array. -/
 theorem lt_len {a n : Nat} (hn : n < 2 ^ 256) (ha : a < 2 ^ 256) (h : a ≤ n) :
@@ -73,7 +73,7 @@ def Writes (ctx : Env) (m : Memory) (f : Nat) (d : U256) (len signer poster : Na
     (nextWd : U256) (k : Nat) (cs : List (Option Raw)) : Prop :=
   ∀ {Q : Res → Prop} {x64 act a : U256} {s : List U256},
     (∀ m' p f', Making m f m' f' p cs → f' ≤ f + 2560 →
-      Enter prog ctx 27 ⟨poster.toU256 :: act :: x64 :: p.toU256 :: a :: s, m'⟩ Q) →
+      Enter prog ctx 2 ⟨poster.toU256 :: act :: x64 :: p.toU256 :: a :: s, m'⟩ Q) →
     Ends prog ctx t_0ef0_c276 ⟨poster.toU256 :: k.toU256 :: d :: signer.toU256 :: nextWd :: act ::
       x64 :: len.toU256 :: a :: s, m⟩ Q
 

@@ -195,7 +195,7 @@ field32 field32_80 263 80
 /-- **The 8-byte field** at the start. -/
 theorem field8_0 {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx d xs)
     (hx : Has xs 0 (uint64BE n).data.toList) (hn : n < 2 ^ 64) :
-    Enter prog ctx 119 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 123 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨n.toU256 :: s, m⟩) := by
   have h1 := h.high
   have h2 := h.short
@@ -206,6 +206,6 @@ theorem field8_0 {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx d x
       rw [toNat_word (by omega), toNat_word (by omega)]; omega)
   have hw := top_field h hx hn
   rw [Nat.add_zero] at hw
-  steps [code 119, hg, ite_true, hw]
+  steps [code 123, hg, ite_true, hw]
 
 end Knomosis.StepVMRoot

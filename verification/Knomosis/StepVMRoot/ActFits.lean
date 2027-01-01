@@ -47,14 +47,14 @@ theorem fitting_iff {a : Action} {id : Nat} (hw : InWords a) : Fitting a id ↔ 
 /-- It does. -/
 theorem fits_yes {k len : Nat} {W R : Prop} [Decidable W] (hW : W) (hR : ¬ R)
     (h : ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-      Enter prog ctx 248 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 1 :: s, m⟩)) :
+      Enter prog ctx 233 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 1 :: s, m⟩)) :
     FitsAs ctx k d len o n W R := fun hf _ _ _ hQ =>
   h.2 (by have := hQ hR _ _ (Grown.refl hf) (by omega); rwa [yes, ite_eq_left hW] at this)
 
 /-- It does exactly when `P`. -/
 theorem fits_when {k len : Nat} {W P R : Prop} [Decidable W] [Decidable P] (hW : P ↔ W) (hR : ¬ R)
     (h : ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-      Enter prog ctx 248 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨yes P :: s, m⟩)) :
+      Enter prog ctx 233 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨yes P :: s, m⟩)) :
     FitsAs ctx k d len o n W R := fun hf _ _ _ hQ =>
   h.2 (by rw [yes_congr hW]; exact hQ hR _ _ (Grown.refl hf) (by omega))
 

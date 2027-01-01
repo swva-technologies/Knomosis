@@ -42,9 +42,9 @@ theorem credit_deposit {acc pool seed : Nat} {ret : U256} (h : BytesIn ctx d xs)
     (h0 : Has xs 0 (uint64BE acc).data.toList) (b0 : acc < 2 ^ 64)
     (h1 : Has xs 40 (uint256BE pool).data.toList) (b1 : pool < 2 ^ 256)
     (h2 : Has xs 80 (uint256BE seed).data.toList) (b2 : seed < 2 ^ 256) :
-    Enter prog ctx 247 ⟨Nat.toU256 19 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 232 ⟨Nat.toU256 19 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨((pool - seed) / 1000000000).toU256 :: acc.toU256 :: s, m⟩) := by
-  steps_lit [lit_sub, code 247, field32_40 h h1 b1, field32_80 h h2 b2, code 68, field8_0 h h0 b0,
+  steps_lit [lit_sub, code 232, field32_40 h h1 b1, field32_80 h h2 b2, code 58, field8_0 h h0 b0,
     low64 b0]
   split
   · next hz =>
@@ -57,7 +57,7 @@ theorem credit_deposit {acc pool seed : Nat} {ret : U256} (h : BytesIn ctx d xs)
     have hle : seed ≤ pool := by
       by_contra hc
       exact hz (U256.ltCheck_eq_zero_of_toNat_le (by rw [toNat_word b1, toNat_word b2]; omega))
-    steps [less_enter hle b1, code 68, field8_0 h h0 b0, low64 b0]
+    steps [less_enter hle b1, code 58, field8_0 h h0 b0, low64 b0]
     rw [show (pool - seed).toU256 / Nat.toU256 1000000000 = ((pool - seed) / 1000000000).toU256 from eq_word (by
       rw [U256.toNat_div (by decide +kernel), toNat_word (by omega), toNat_word (by omega)])]
 
@@ -65,19 +65,19 @@ theorem credit_deposit {acc pool seed : Nat} {ret : U256} (h : BytesIn ctx d xs)
 theorem credit_topUp {acc units : Nat} {ret : U256} (h : BytesIn ctx d xs)
     (h0 : Has xs 0 (uint64BE acc).data.toList) (b0 : acc < 2 ^ 64)
     (h1 : Has xs 8 (uint64BE units).data.toList) (b1 : units < 2 ^ 64) :
-    Enter prog ctx 247 ⟨Nat.toU256 20 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 232 ⟨Nat.toU256 20 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨units.toU256 :: acc.toU256 :: s, m⟩) := by
-  steps_lit [lit_sub, code 247, field8_0 h h0 b0, field8_8 h h1 b1, low64 b0, low64 b1]
+  steps_lit [lit_sub, code 232, field8_0 h h0 b0, field8_8 h h1 b1, low64 b0, low64 b1]
 
 /-- No other action buys. -/
 theorem credit_none {k : Nat} {ret l : U256} (hk : k < 256) (h1 : k ≠ 19) (h2 : k ≠ 20) :
-    Enter prog ctx 247 ⟨k.toU256 :: d :: l :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 232 ⟨k.toU256 :: d :: l :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 0 :: Nat.toU256 0 :: s, m⟩) := by
   have e : (Nat.toU256 255).and k.toU256 = k.toU256 := by
     rw [word_and_comm]; exact kind_word (by rwa [toNat_word (by omega)])
   have e1 : ¬ k.toU256 - Nat.toU256 19 = 0 := by rw [lit_sub (by omega) (by omega)]; exact h1
   have e2 : ¬ Nat.toU256 20 - k.toU256 = 0 := by rw [lit_sub (by omega) (by omega)]; exact h2.symm
-  steps [code 247, e, e1, e2, ↓reduceIte]
+  steps [code 232, e, e1, e2, ↓reduceIte]
 
 /-! ### A new plan -/
 
@@ -146,47 +146,47 @@ include h
 
 /-- The kind. -/
 theorem ActionIn.kind_enter {ret : U256} :
-    Enter prog ctx 115 ⟨a :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
+    Enter prog ctx 119 ⟨a :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
   have h1 := h.small
   have hb : k.toU256.and (Nat.toU256 255) = k.toU256 := kind_word (by rwa [toNat_word (by omega)])
   have hz : k.toU256 - k.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 115, h.kind, hb, hz, ite_true]
+  steps [code 119, h.kind, hb, hz, ite_true]
 
 /-- The fields. -/
 theorem ActionIn.fields_enter {ret : U256} :
-    Enter prog ctx 116 ⟨a :: (a + Nat.toU256 32) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 120 ⟨a :: (a + Nat.toU256 32) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨xs.length.toU256 :: d :: s, m⟩) := by
   rw [bytes_enter, ite_eq_left h.inside, h.len, h.data]
 
 /-- The signer. -/
 theorem ActionIn.signer_enter {ret : U256} :
-    Enter prog ctx 117 ⟨(a + Nat.toU256 64) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 121 ⟨(a + Nat.toU256 64) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨signer.toU256 :: s, m⟩) := by
   have hs := h.signer_lt
   have hz : signer.toU256 - signer.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 117, h.signerAt, low64 hs, low64' hs, hz, ite_true]
+  steps [code 121, h.signerAt, low64 hs, low64' hs, hz, ite_true]
 
 /-- The poster. -/
 theorem ActionIn.poster_enter {ret : U256} :
-    Enter prog ctx 117 ⟨(a + Nat.toU256 160) :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 121 ⟨(a + Nat.toU256 160) :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨poster.toU256 :: s, m⟩) := by
   have hs := h.poster_lt
   have hz : poster.toU256 - poster.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 117, h.posterAt, low64 hs, low64' hs, hz, ite_true]
+  steps [code 121, h.posterAt, low64 hs, low64' hs, hz, ite_true]
 
 end Action
 
 /-- The action buys `units` for `acc`. -/
 def Buys (ctx : Env) (k : Nat) (d : U256) (len acc units : Nat) : Prop :=
   ∀ {Q : Res → Prop} {M : Memory} {ret : U256} {s : List U256},
-    Enter prog ctx 247 ⟨k.toU256 :: d :: len.toU256 :: ret :: s, M⟩ Q ↔
+    Enter prog ctx 232 ⟨k.toU256 :: d :: len.toU256 :: ret :: s, M⟩ Q ↔
       Q (.returned ⟨units.toU256 :: acc.toU256 :: s, M⟩)
 
 /-- The action sells `sold` units. -/
 def Sells (ctx : Env) (k : Nat) (d : U256) (len sold : Nat) : Prop :=
   (k ≠ 32 ∧ sold = 0) ∨ (k = 32 ∧ sold < 2 ^ 64 ∧
     ∀ {Q : Res → Prop} {M : Memory} {ret : U256} {s : List U256},
-      Enter prog ctx 119 ⟨d :: len.toU256 :: ret :: s, M⟩ Q ↔ Q (.returned ⟨sold.toU256 :: s, M⟩))
+      Enter prog ctx 123 ⟨d :: len.toU256 :: ret :: s, M⟩ Q ↔ Q (.returned ⟨sold.toU256 :: s, M⟩))
 
 /-- **What a step moves between budgets**, at `b`. -/
 structure MovesAt (m : Memory) (b recipient units signer charge poster pay : Nat) : Prop where
@@ -294,7 +294,7 @@ theorem plan_new {laws a pos ret o n : U256} {k signer charge poster pay acc uni
       PlanAt m' f (f + 160) (f + 864) (f + 480) (fun _ => 0) 0 0 →
       (∀ i < 12, m'.wordAt (f + 480 + 32 * i) = Nat.toU256 96) →
       MovesAt m' (f + 864) acc units signer (charge + sold) poster pay →
-      Enter prog ctx 248 ⟨k.toU256 :: d :: xs.length.toU256 :: o :: n :: Nat.toU256 0x28be :: units.toU256 :: laws ::
+      Enter prog ctx 233 ⟨k.toU256 :: d :: xs.length.toU256 :: o :: n :: Nat.toU256 0x28be :: units.toU256 :: laws ::
         pos :: Nat.toU256 384 :: f.toU256 :: q.toU256 :: d :: k.toU256 :: acc.toU256 :: a :: ret :: f.toU256 :: s, m'⟩
         (Then prog ctx t_28be_c249 Q)) :
     Enter prog ctx 162 ⟨laws :: a :: pos :: q.toU256 :: o :: n :: ret :: s, m⟩ Q := by
@@ -310,7 +310,7 @@ theorem plan_new {laws a pos ret o n : U256} {k signer charge poster pay acc uni
     @hb Q M r s
   have hand : k &&& 255 = k := by
     rw [show (255 : Nat) = 2 ^ 8 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]; omega
-  steps_mem [code 162, hf.ptr, hroom, room_ok, code 246, ↓at_fill, wordAt_copied]
+  steps_mem [code 162, hf.ptr, hroom, room_ok, code 231, ↓at_fill, wordAt_copied]
   refine fill_records (by omega) 12 0 _ (by omega) (fun j hj => by omega) fun m1 h1 h2 => ?_
   have hsame : Same m m1 288 (f - 288) := by
     refine Same.trans ?_ (h2 _ _ (by omega))
@@ -335,11 +335,11 @@ theorem plan_new {laws a pos ret o n : U256} {k signer charge poster pay acc uni
       intro h
       have h := congrArg U256.toNat h
       rw [toNat_word (by omega), toNat_word (by omega)] at h; omega
-    steps_mem [w64, w160, code 249, code 246, hand, hne, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
+    steps_mem [w64, w160, code 249, code 231, hand, hne, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
       hb', hA.chargeAt, hA.payAt, sum_enter]
   case' inr =>
     obtain ⟨rfl, hsl, hso⟩ := h
-    steps_mem [w64, w160, code 249, code 246, hso, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
+    steps_mem [w64, w160, code 249, code 231, hso, room_ok, hA.kind_enter, hA.fields_enter, hA.signer_enter, hA.poster_enter,
       hb', hA.chargeAt, hA.payAt, sum_enter]
   all_goals
     rw [w192, w256]

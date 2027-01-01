@@ -286,8 +286,8 @@ theorem low8 {k : Nat} (h : k < 256) : k.toU256.and (Nat.toU256 255) = k.toU256 
 
 /-- One of two array sizes, cut to a byte. -/
 theorem pick_enter {a b ret : U256} :
-    Enter prog ctx 142 ⟨a :: b :: ret :: s, m⟩ Q ↔ Enter prog ctx 131 ⟨a.and b :: ret :: s, m⟩ Q := by
-  steps [code 142]
+    Enter prog ctx 170 ⟨a :: b :: ret :: s, m⟩ Q ↔ Enter prog ctx 134 ⟨a.and b :: ret :: s, m⟩ Q := by
+  steps [code 170]
 
 /-- `enact` of a payment from the room's treasury. -/
 theorem enactPayout_writes {room num r acc amt : Nat} (h : ReadyToWrite ctx m f d xs signer)

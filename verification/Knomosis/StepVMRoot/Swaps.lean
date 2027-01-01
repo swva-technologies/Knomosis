@@ -105,7 +105,7 @@ macro "two_cells" h:term "," F:term "," q1:term "," c1:term "," q2:term "," c2:t
   rw [show Memory.wordAt _ 64 = ($F + 96).toU256 from by read_word]
   steps_lit [ha, Nat.toU256_add_toU256, toNat_word (show $F + 96 < 2 ^ 256 by omega),
     toNat_word (show $F + 96 + 32 < 2 ^ 256 by omega),
-    toNat_word (show $F + 96 + 64 < 2 ^ 256 by omega), code 55]
+    toNat_word (show $F + 96 + 64 < 2 ^ 256 by omega), code 178]
   rw [index2 (by read_word; exact ($h).cells.len) $h (by simp)]
   steps [($h).at 2 (by simp)]
   rw [index1 (by read_word; exact ($h).cells.len) $h (by simp)]
@@ -145,15 +145,15 @@ theorem order_writes {rnd fr : Nat} (h : ReadyToWrite ctx m f d xs signer)
 
 /-- `_paidIn`. -/
 theorem paidIn_enter {fr : Nat} {ret : U256} (hr : fr < 2 ^ 64) :
-    Enter prog ctx 133 ⟨fr.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 135 ⟨fr.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(if fr = 0 then 1 else 0).toU256 :: s, m⟩) := by
   have h0 : fr.toU256 = 0 ↔ fr = 0 :=
     ⟨fun e => (toNat_word (by omega)).symm.trans (congrArg U256.toNat e),
       fun e => by subst e; rfl⟩
   have hm := low64' hr
   by_cases h : fr = 0
-  · subst h; steps [code 133, hm, h0, ite_true]
-  · steps [code 133, hm, h0, h, ite_false]
+  · subst h; steps [code 135, hm, h0, ite_true]
+  · steps [code 135, hm, h0, h, ite_false]
 
 /-- The settlement of an order: the reserve pays the account. -/
 theorem settle_writes {rnd fr acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
@@ -167,7 +167,7 @@ theorem settle_writes {rnd fr acc : Nat} (h : ReadyToWrite ctx m f d xs signer)
   have hf := h.free
   have := h.room
   have b3 : (if fr = 0 then 1 else 0) < 2 ^ 64 := by split <;> omega
-  steps_lit [lit_sub, code 50, code 50, code 50, code 52, code 184, code 152, h.enough hl]
+  steps_lit [lit_sub, code 50, code 50, code 50, code 52, code 38, code 152, h.enough hl]
   refine array8 hf (by omega) fun m1 g1 c1 => ?_
   have k0 := Making.new g1 c1
   steps_lit [field8_8 h.fields h1 b1, field8_16 h.fields h2 b2, code 53, paidIn_enter b1]

@@ -152,7 +152,7 @@ theorem str_head {p k : Nat} {t w : U256} {tag : UInt8} {xs : List UInt8} (hx : 
         show p + 32 + (i + 1) - (p + 33) = i by omega, hw i (by omega), List.getD_cons_succ]
 
 /-- `CBEEncode._head`'s payload. -/
-abbrev headFn : Nat := 223
+abbrev headFn : Nat := 224
 
 /-- The eight bytes of a head, highest first in the word. -/
 noncomputable def headWord (x : U256) : U256 :=
