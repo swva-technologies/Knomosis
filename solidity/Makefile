@@ -170,7 +170,7 @@ deploy-sepolia-dryrun: step-verifier
 	# Both have no default.  Here: a made-up root, and the binary's default
 	# table (`knomosis policy-table` with no genesis flags).
 	KNOMOSIS_GENESIS_STATE_COMMIT=$$(cast keccak "knomosis.dryrun.genesis" | sed "s/..$$/02/") \
-	KNOMOSIS_POLICY_TABLE=0x040000000000000000040000000000000000000100000000000000000100000000000000 \
+	KNOMOSIS_POLICY_TABLE=$$(python3 -c "import json; print(next(t['encodingHex'] for t in json.load(open('test/CrossCheck/fixtures/policy_table.json'))['tables'] if t['name'] == 'binary'))") \
 		$(DEPLOY)DeploySepolia.s.sol
 
 # Signer selection keeps the funded key OUT of argv / `ps` / `/proc`:
@@ -206,7 +206,7 @@ deploy-sepolia: step-verifier
 deploy-local: step-verifier
 	mkdir -p deployments
 	KNOMOSIS_GENESIS_STATE_COMMIT=$${KNOMOSIS_GENESIS_STATE_COMMIT:-$$(cast keccak "knomosis.local.genesis" | sed "s/..$$/02/")} \
-	KNOMOSIS_POLICY_TABLE=$${KNOMOSIS_POLICY_TABLE:-0x040000000000000000040000000000000000000100000000000000000100000000000000} \
+	KNOMOSIS_POLICY_TABLE=$${KNOMOSIS_POLICY_TABLE:-0x040000000000000000040000000000000000000100000000000000} \
 	$(DEPLOY)DeploySepoliaLocal.s.sol \
 		--rpc-url anvil --broadcast --start-fresh --slow $(DEPLOY_GAS) \
 		--private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
