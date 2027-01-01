@@ -20,6 +20,8 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding LegalKernel.FaultProof
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e0 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {f C : Nat} {P : Nat → Nat} {v : Nat → List UInt8}
   {E ok : Prop} [Decidable E] [Decidable ok]
 
@@ -90,7 +92,7 @@ theorem hand_enter (hv : ∀ i < 12, (v i).length < 2 ^ 34) (hf : f < 2 ^ 40) (t
     (hQ : Q (.finished (reply E ok v))) {s : List U256} :
     ∀ (r i l : Nat) (M : Memory), r + i = 12 → l = (itemBytes (fun j => bytesArg (v j)) i).length → l ≤ 2 ^ 35 * i → Same m M 96 (f - 96) →
       Answered M f E ok v i →
-      Enter prog ctx 195 ⟨i.toU256 :: (f + 96 + 32 * i).toU256 :: (C + 32 * i).toU256 :: (f + 480 + l).toU256 :: f.toU256 :: f.toU256 :: s, M⟩ Q := by
+      Enter prog ctx 195 ⟨e0 :: (f + 96 + 32 * i).toU256 :: (C + 32 * i).toU256 :: (f + 480 + l).toU256 :: f.toU256 :: f.toU256 :: s, M⟩ Q := by
   intro r
   induction r with
   | zero =>

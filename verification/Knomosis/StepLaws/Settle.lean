@@ -16,6 +16,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding Le
 open Knomosis.StepVMRoot hiding prog code
 open LegalKernel.Swaps LegalKernel.FaultProof.StepVMCoherence
 
+variable {e2 e3 e4 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p r : Nat} {xs : Bytes}
 
 /-- **The fields of a settlement.** -/
@@ -79,7 +81,7 @@ theorem test_enter {number source account out C a t orders : Nat} {now : UInt64}
   have w16 := top_field hx F.account hac
   rw [toNat_word (by omega)] at w16
   have at42 {M q} : Ends prog ctx t_1561_c28 ⟨q, M⟩ Q ↔ Enter prog ctx 28 ⟨q, M⟩ Q := (code 28).symm
-  have ff {ret : U256} {s : List U256} {Q : Res → Prop} : Enter prog ctx 301 ⟨Nat.toU256 420 :: Nat.toU256 56 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨number.toU256 :: s, m⟩) :=
+  have ff {ret : U256} {s : List U256} {Q : Res → Prop} : Enter prog ctx 301 ⟨Nat.toU256 420 :: Nat.toU256 56 :: e2 :: e3 :: e4 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨number.toU256 :: s, m⟩) :=
     hl ▸ first_field hx F.number hn
   have last (c : Prop) [Decidable c] (hc : c ↔ ¬ (number < now.toNat ∧ account ≠ 3)) :
       Enter prog ctx 28 ⟨yes c :: settling xs.length a p t C orders number ret s, m⟩ Q := by
@@ -179,7 +181,7 @@ theorem settled_enter {t C : Nat} {R : Round} {orders : UInt64} {q : Pool} {P : 
     (go : ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (if orders = 1 then [] else Encodable.encode (⟨R, orders - 1⟩ : RoundRecord))) 6 []) →
         Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 234 ⟨p.toU256 :: Nat.toU256 14156 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_15e3_c237 Q) := by
+    Enter prog ctx 234 ⟨p.toU256 :: Nat.toU256 5603 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, m⟩ (Then prog ctx t_15e3_c237 Q) := by
   have := h.low; have := h.free.low; have := hq.low; have := hq.after; have := hq.high; have := orders.toNat_lt
   obtain ⟨hb1, hb2, hb3⟩ := hb
   refine pool_enter h.free (by omega) hq hb1 hb2 hb3 fun M1 f1 v1 e1 l1 l1' k1 => ?_
@@ -242,7 +244,7 @@ theorem owed_enter {f1 due out t C : Nat} {source : LegalKernel.ResourceId} {R :
   -- One of the debts is made smaller.
   have tail {k x : Nat} {q' : Pool} (hk : k = 64 ∨ k = 96) (hp : q.pay source out = some q') (hq' : PoolAt ((m.extend (p + k) 32).write (p + k) x.toU256.toBytes) f p r q')
       (hb' : Pool.fieldsBounded q') (hdue : out = due) :
-      Enter prog ctx 234 ⟨p.toU256 :: Nat.toU256 14156 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, (m.extend (p + k) 32).write (p + k) x.toU256.toBytes⟩
+      Enter prog ctx 234 ⟨p.toU256 :: Nat.toU256 5603 :: orders.toNat.toU256 :: t.toU256 :: C.toU256 :: ret :: s, (m.extend (p + k) 32).write (p + k) x.toU256.toBytes⟩
         (Then prog ctx t_15e3_c237 Q) := by
     have hs : Same m' ((m.extend (p + k) 32).write (p + k) x.toU256.toBytes) 96 (p - 96) := hs.trans (by unwritten)
     refine settled_enter (h.grown ⟨⟨?_, by omega, hf.top, ?_⟩, by omega, hs.part (by omega) (by omega)⟩) hff hq' hb' (hr.same (by unwritten)) hR (by omega) ht' (by omega)

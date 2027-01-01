@@ -21,6 +21,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel
 open LegalKernel.Authority (Action)
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e0 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret d : U256} {f : Nat}
   {k signer pos n : Nat} {xs : Bytes} {cs : Nat → Raw × Bytes} {room E : Prop} [Decidable room] [Decidable E]
 
@@ -86,7 +88,7 @@ theorem isSwap_enter (hk : k < 256) (hQ : Q (.returned ⟨yes (k = 33 ∨ k = 34
 set_option maxRecDepth 8000 in
 /-- **The fields are read**, once, and it is known whether everything fits. -/
 theorem read_enter {p : Nat} (h : Question ctx k xs signer pos cs n room) (R : Readable k xs E) (hf : Free m p) (hp : p + 2 ^ 14 < 2 ^ 64)
-    (hQ : ∀ M f' w, Grown m M p f' → f' ≤ p + 2 ^ 13 → Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked xs.length n pos ret (yes (room ∧ E)) s, M⟩ Q) :
+    (hQ : ∀ M f' w, Grown m M p f' → f' ≤ p + 2 ^ 13 → Enter prog ctx 2 ⟨e0 :: Nat.toU256 128 :: asked xs.length n pos ret (yes (room ∧ E)) s, M⟩ Q) :
     Enter prog ctx 196 ⟨Nat.toU256 132 :: Nat.toU256 1719 :: yes room :: Nat.toU256 132 :: (cellsAt xs.length).toU256 :: n.toU256 :: pos.toU256 ::
       Nat.toU256 128 :: ret :: Nat.toU256 128 :: s, m⟩ (Then prog ctx t_06b7_c300 Q) := by
   have hk : k < 256 := by
@@ -152,7 +154,7 @@ set_option maxRecDepth 8000 in
 /-- The rest of the twelve places filled, and the action's fields read. -/
 theorem fill_enter (h : Question ctx k xs signer pos cs n room) (hk : k < 256) (R : ¬ (k = 33 ∨ k = 34) → Readable k xs E) (hE : k = 33 ∨ k = 34 → E)
     (hQ : ∀ M f' w, f' ≤ 512 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
-      Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked xs.length n pos ret (yes (room ∧ E)) s, M⟩ Q) :
+      Enter prog ctx 2 ⟨e0 :: Nat.toU256 128 :: asked xs.length n pos ret (yes (room ∧ E)) s, M⟩ Q) :
     ∀ (r j : Nat) (M : Memory), r + j = 12 → Free M 512 → (∀ i < j, M.wordAt (128 + 32 * i) = Nat.toU256 96) →
       Enter prog ctx 301 ⟨(32 * j).toU256 :: Nat.toU256 384 :: asked xs.length n pos ret (yes room) s, M⟩ Q := by
   intro r
@@ -189,7 +191,7 @@ set_option maxRecDepth 8000 in
 theorem entry_enter (h : Question ctx k xs signer pos cs n room) (hv : ctx.value = 0) (hk : k < 256)
     (R : ¬ (k = 33 ∨ k = 34) → Readable k xs E) (hE : k = 33 ∨ k = 34 → E)
     (hQ : ∀ M f' w, f' ≤ 512 + 2 ^ 13 → Table M f' 128 (fun _ => 96) (fun _ => []) →
-      Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked xs.length n pos (Nat.toU256 181) (yes (room ∧ E)) [], M⟩ (Then prog ctx t_00b4_c0 Q)) :
+      Enter prog ctx 2 ⟨e0 :: Nat.toU256 128 :: asked xs.length n pos (Nat.toU256 181) (yes (room ∧ E)) [], M⟩ (Then prog ctx t_00b4_c0 Q)) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   have hs := h.short
   have hc := h.places
@@ -260,7 +262,7 @@ theorem cell_enter {i f : Nat} {P : Nat → Nat} {ew : U256} (h : Question ctx k
   -- The cell is copied to its place.
   have copy {M : Memory} {f1 : Nat} {w : U256} (h15 : 15 ≤ j) (t1 : Table M f1 128 P (valuesOf cs i)) (hf1 : f1 ≤ f + 4096)
       (hst : 15 ≤ j → j < 19 → Stored j (cs i).2) :
-      Enter prog ctx 8 ⟨w :: i.toU256 :: j.toU256 :: asked xs.length n pos ret ew s, M⟩ Q := by
+      Enter prog ctx 8 ⟨e0 :: i.toU256 :: j.toU256 :: asked xs.length n pos ret ew s, M⟩ Q := by
     steps [code 8, asked, h.opened hi, Nat.toU256_add_toU256, h.string hi]
     rw [lit_sub' (show 14 < j by omega) (by omega), ite_eq_left ((gt_zero (by omega) (by omega)).2 (by omega))]
     refine copy_enter t1.free (by omega) (by omega) (e := ctx.calldata.length) (by omega) (by omega) fun M2 g2 h2 => ?_
@@ -294,7 +296,7 @@ theorem cell_enter {i f : Nat} {P : Nat → Nat} {ew : U256} (h : Question ctx k
 
 /-- Where everything fits, the first turn is one like the others. -/
 theorem first_enter {w : U256} {l : Nat} (h : Enter prog ctx 222 ⟨Nat.toU256 0 :: asked l n pos ret (yes True) s, m⟩ Q) :
-    Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked l n pos ret (yes True) s, m⟩ Q := by
+    Enter prog ctx 2 ⟨e0 :: Nat.toU256 128 :: asked l n pos ret (yes True) s, m⟩ Q := by
   have e : t_0308_c2 = t_0308_c222 := rfl
   have at207 {q : St} : Ends prog ctx t_0308_c2 q Q ↔ Enter prog ctx 222 q Q := e ▸ (code 222).symm
   steps_mem [code 2, asked, ↓at207]
@@ -303,7 +305,7 @@ theorem first_enter {w : U256} {l : Nat} (h : Enter prog ctx 222 ⟨Nat.toU256 0
 
 /-- Where it does not, there is nothing to decide. -/
 theorem unfit_enter {w : U256} {l : Nat} (hQ : Q (.returned ⟨Nat.toU256 128 :: yes False :: yes False :: s, m⟩)) :
-    Enter prog ctx 2 ⟨w :: Nat.toU256 128 :: asked l n pos ret (yes False) s, m⟩ Q := by
+    Enter prog ctx 2 ⟨e0 :: Nat.toU256 128 :: asked l n pos ret (yes False) s, m⟩ Q := by
   steps_mem [code 2, asked]
   rw [ite_eq_right (by decide +kernel)]
   exact hQ

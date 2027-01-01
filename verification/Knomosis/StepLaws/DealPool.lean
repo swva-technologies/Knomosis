@@ -267,7 +267,7 @@ theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P
     have w' := (((((w.extend (a := C + 224) (n := 32)).extend (a := P 7) (n := 32)).extend (a := O + 64) (n := 32)).extend (a := C + 256) (n := 32)).extend
       (a := P 8) (n := 32)).extend (a := O + 1216) (n := 32)
     have keeper {M : Memory} (w : Desk M f C P v O c) (h1 : ¬ (signer = l.actor ∧ l.left = none)) (h2 : signer = q.keeper ∧ l.removed = none) :
-        Enter prog ctx 263 ⟨(O + 1216).toU256 :: Nat.toU256 6225 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
+        Enter prog ctx 263 ⟨(O + 1216).toU256 :: Nat.toU256 7987 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
           (M.write (O + 1216 + 160) now.toNat.toU256.toBytes).write (O + 1216 + 128) (Nat.toU256 1).toBytes⟩ (Then prog ctx t_1f33_c83 Q) := by
       have t := (w.table.poke (a := O + 1216 + 160) (w := now.toNat.toU256) w.low w.clear (by omega) (by omega)).poke (a := O + 1216 + 128)
         (w := Nat.toU256 1) w.low w.clear (by omega) (by omega)
@@ -280,7 +280,7 @@ theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P
       · steps_mem []
         exact hQ.yes (by rw [ite_eq_right h1, ite_eq_left h2]) t (by rw [hv]; exact values_place) (by omega)
     have own {M : Memory} (w : Desk M f C P v O c) (h1 : signer = l.actor ∧ l.left = none) :
-        Ends prog ctx t_2995_c82 ⟨(O + 1216).toU256 :: Nat.toU256 6225 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
+        Ends prog ctx t_2995_c82 ⟨(O + 1216).toU256 :: Nat.toU256 7987 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
           (M.write (O + 1216 + 96) now.toNat.toU256.toBytes).write (O + 1216 + 64) (Nat.toU256 1).toBytes⟩ Q := by
       have t := (w.table.poke (a := O + 1216 + 96) (w := now.toNat.toU256) w.low w.clear (by omega) (by omega)).poke (a := O + 1216 + 64)
         (w := Nat.toU256 1) w.low w.clear (by omega) (by omega)

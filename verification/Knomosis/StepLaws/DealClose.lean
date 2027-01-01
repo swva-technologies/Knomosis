@@ -216,7 +216,7 @@ theorem names_enter {p : Nat} {a : U256} {resource : ResourceId} {payee appellan
     (yes : resource = d.terms.resource ∧ payee = d.terms.payee ∧ appellant = d.appellant → ∀ M, Looked m M →
       Enter prog ctx 141 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: (O + 128).toU256 :: p.toU256 :: C.toU256 :: ret :: s, M⟩ Q)
     (no : ¬ (resource = d.terms.resource ∧ payee = d.terms.payee ∧ appellant = d.appellant) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 121 ⟨a :: xs.length.toU256 :: D :: (O + 128).toU256 :: p.toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 121 ⟨D :: a :: (O + 128).toU256 :: p.toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low; have hs := hx.short; have hh := hx.high
   have W := w.dealWords hd
   have l1 := resource.toNat_lt; have l2 := payee.toNat_lt
@@ -300,7 +300,7 @@ theorem _root_.Knomosis.StepVMRoot.Grown.looked (g : Grown m M f f') (l : Looked
 theorem outcome_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 14 < 2 ^ 64)
     (yes : ∀ r, outcome now signer d = some r → r.share < 2 ^ 112 → ∀ M a, Desk M (f + 96) C P v O c → M.wordAt (f + 32) = r.share.toU256 →
       M.wordAt (f + 64) = (r.loser.elim 0 sideWord).toU256 →
-      Enter prog ctx 121 ⟨a :: xs.length.toU256 :: D :: (O + 128).toU256 :: f.toU256 :: C.toU256 :: ret :: s, M⟩ Q)
+      Enter prog ctx 121 ⟨D :: a :: (O + 128).toU256 :: f.toU256 :: C.toU256 :: ret :: s, M⟩ Q)
     (no : outcome now signer d = none → ∀ M, Desk M (f + 96) C P v O c → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 306 ⟨C.toU256 :: (O + 128).toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
@@ -332,14 +332,14 @@ theorem outcome_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal
     have o1 := ow bd.2.1; have o2 := ow bd.2.2
     -- The words of the result, once its share is written.
     have go {x : Nat} {b : Side} (h2 : d.first = none) (h3 : d.sideOf signer = some b) (e : (d.giveUp b).share = x) (hx : x < 2 ^ 112) {M' : Memory} (l : Looked M M') {a : U256} :
-        Enter prog ctx 121 ⟨a :: xs.length.toU256 :: D :: (O + 128).toU256 :: f.toU256 :: C.toU256 :: ret :: s, M'.write (f + 32) x.toU256.toBytes⟩ Q := by
+        Enter prog ctx 121 ⟨D :: a :: (O + 128).toU256 :: f.toU256 :: C.toU256 :: ret :: s, M'.write (f + 32) x.toU256.toBytes⟩ Q := by
       have o : outcome now signer d = some (d.giveUp b) := by rw [outcome, h1, h2, h3]; rfl
       have ln : (d.giveUp b).loser = none := by cases b <;> rfl
       refine yes _ o (e ▸ hx) _ _ ?_ (by rw [wordAt_same rfl, e]) ?_
       · exact w0.grown ((g.looked l).poke (by omega) (by omega))
       · rw [wordAt_other (by omega), l.wordAt, r2, ln]; rfl
     have go0 (h2 : d.first = none) {b : Side} (h3 : d.sideOf signer = some b) (e : (d.giveUp b).share = 0) {M' : Memory} (l : Looked M M') {a : U256} :
-        Enter prog ctx 121 ⟨a :: xs.length.toU256 :: D :: (O + 128).toU256 :: f.toU256 :: C.toU256 :: ret :: s, M'⟩ Q := by
+        Enter prog ctx 121 ⟨D :: a :: (O + 128).toU256 :: f.toU256 :: C.toU256 :: ret :: s, M'⟩ Q := by
       have o : outcome now signer d = some (d.giveUp b) := by rw [outcome, h1, h2, h3]; rfl
       have ln : (d.giveUp b).loser = none := by cases b <;> rfl
       exact yes _ o (e ▸ Nat.two_pow_pos _) _ _ (l.desk w) (by rw [l.wordAt, r1, e]) (by rw [l.wordAt, r2, ln]; rfl)

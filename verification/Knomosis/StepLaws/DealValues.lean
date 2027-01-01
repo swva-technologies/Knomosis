@@ -270,7 +270,7 @@ theorem roundHead_then {a1 a2 a3 a4 : List UInt8} {A1 A2 A3 A4 A5 : Nat} {b : Bo
 theorem decided_then {a b c : List UInt8} {A B C : Nat} (hf : Free m f) (ht : f + (a.length + b.length + c.length) + 128 < 2 ^ 64)
     (ha : Held m f A a) (hb : Held m f B b) (hc : Held m f C c)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + (a.length + b.length + c.length) + 63 → Held M f' f (a ++ (b ++ c)) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Ends prog ctx t_571d_c295 ⟨C.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: B.toU256 :: Nat.toU256 32 :: A.toU256 :: Nat.toU256 2086 :: (A + 32).toU256 :: ret :: s, m⟩ Q := by
+    Ends prog ctx t_571d_c295 ⟨C.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: B.toU256 :: Nat.toU256 32 :: A.toU256 :: Nat.toU256 2172 :: (A + 32).toU256 :: ret :: s, m⟩ Q := by
   have h1 := ha.high; have h2 := hb.high; have h3 := hc.high
   have l0 := hf.low
   obtain ⟨e1, e2⟩ := joined_length (f := f) (n := a.length + b.length + c.length) (e := f + a.length + b.length + 32 + c.length) (by omega) (by omega)

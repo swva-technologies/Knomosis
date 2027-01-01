@@ -20,6 +20,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel
 open LegalKernel.Swaps (sizeLimit)
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e3 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f f' C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal}
 
@@ -72,7 +74,7 @@ theorem Desk.dealWords (w : Desk m f C P v O c) (h : c.deal = some d) : m.wordAt
 theorem accept_enter {deal : DealId} (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d)
     (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.accept deal))) :
-    Enter prog ctx 310 ⟨C.toU256 :: (O + 128).toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 310 ⟨C.toU256 :: (O + 128).toU256 :: signer.toNat.toU256 :: e3 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have ls := signer.toNat_lt; have ln := now.toNat_lt; have lp := d.terms.payee.toNat_lt; have ll := d.terms.last.toNat_lt
   have W := w.words

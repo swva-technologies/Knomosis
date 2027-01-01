@@ -18,6 +18,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel
 open LegalKernel.Swaps (sizeLimit)
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e0 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f f' C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal} {on : Bool} {p : Nat} {j : JuryRound} {D' : U256}
 
@@ -188,9 +190,9 @@ theorem flag_up {y : Turn} : (Nat.toU256 (flagWord (some y).isSome)).eqCheck 0 =
 set_option maxRecDepth 8000 in
 /-- **The place** was not left when the round began. -/
 theorem sits_left {l : Place} {q : Prop} [Decidable q] {a : U256} (w : Desk m f C P v O c) (hl : c.place = some l) (hf : f + 2 ^ 10 < 2 ^ 64)
-    (yes : q ∧ (∀ y ∈ l.left, j.start.toNat < y.toNat) → ∀ M, Looked m M → Enter prog ctx 112 ⟨Nat.toU256 0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
+    (yes : q ∧ (∀ y ∈ l.left, j.start.toNat < y.toNat) → ∀ M, Looked m M → Enter prog ctx 112 ⟨e0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ (q ∧ ∀ y ∈ l.left, j.start.toNat < y.toNat) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 127 ⟨a :: j.start.toNat.toU256 :: (O + 1216).toU256 :: StepVMRoot.yes q :: signer.toNat.toU256 :: tail, m⟩ Q := by
+    Enter prog ctx 127 ⟨e0 :: j.start.toNat.toU256 :: (O + 1216).toU256 :: StepVMRoot.yes q :: signer.toNat.toU256 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W1 := w.placeWords hl
   have l2 := j.start.toNat_lt
@@ -215,7 +217,7 @@ theorem sits_left {l : Place} {q : Prop} [Decidable q] {a : U256} (w : Desk m f 
 set_option maxRecDepth 8000 in
 /-- **The juror** may sit in this round. -/
 theorem ballot_sits {l : Place} (hp : O + 704 ≤ p ∧ p + 192 ≤ O + 1088) (w : Desk m f C P v O c) (hd : c.deal = some d) (hl : c.place = some l) (R : ∃ u, Row m p (roundWords u (some j))) (hf : f + 2 ^ 10 < 2 ^ 64)
-    (yes : l.sits d.opened j.start = true → ∀ M, Looked m M → Enter prog ctx 112 ⟨Nat.toU256 0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
+    (yes : l.sits d.opened j.start = true → ∀ M, Looked m M → Enter prog ctx 112 ⟨e0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ (l.sits d.opened j.start = true) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 111 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low; have := hp.1; have := hp.2
@@ -265,9 +267,9 @@ theorem ballot_holds' {q : Prop} [Decidable q] {a e x y z w t g h i : U256} (k :
 
 /-- **The juror** is on no side. -/
 theorem ballot_side {a : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f + 2 ^ 10 < 2 ^ 64)
-    (yes : d.sideOf signer = none → ∀ M, Desk M f C P v O c → Enter prog ctx 113 ⟨signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
+    (yes : d.sideOf signer = none → ∀ M, Desk M f C P v O c → Enter prog ctx 113 ⟨e0 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ d.sideOf signer = none → ∀ M, Desk M f C P v O c → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 112 ⟨a :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
+    Enter prog ctx 112 ⟨e0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   steps_mem [code 112]
   refine sideOf_enter w hd (by omega) fun M w => ?_
   cases h : d.sideOf signer with
@@ -282,7 +284,7 @@ theorem ballot_side {a : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (
 theorem ballot_payer (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f + 2 ^ 10 < 2 ^ 64)
     (yes : signer ≠ d.terms.payer → ∀ M, Looked m M → Enter prog ctx 114 ⟨Nat.toU256 0 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ signer ≠ d.terms.payer → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 113 ⟨signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
+    Enter prog ctx 113 ⟨e0 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have l1 := signer.toNat_lt; have l2 := d.terms.payer.toNat_lt

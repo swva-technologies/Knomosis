@@ -18,6 +18,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel
 open LegalKernel.Swaps (sizeLimit)
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e1 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {C O : Nat} {now : Turn} {on : Bool} {p u f : Nat} {j : JuryRound} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {d : Deal}
 
@@ -55,9 +57,10 @@ theorem times_ok {x : Nat} (h0 : 0 < x) (h : x < 2 ^ 128) :
 
 /-- **The period** is the one that draws this round, and it is over. -/
 theorem period_stage {period : Nat} {a : U256} (hp : p + 192 < 2 ^ 64) (R : Row m p (roundWords u (some j))) (hx : BytesIn ctx D xs) (hn : Tagged xs 54 0 8 period)
-    (yes : period = j.drawPeriod → j.drawPeriod * 60 ≤ now.toNat → ∀ M, Looked m M → Enter prog ctx 116 ⟨(flagWord on).toU256 :: (j.drawPeriod * 60).toU256 :: a :: Nat.toU256 0 :: rest, M⟩ Q)
+    (yes : period = j.drawPeriod → j.drawPeriod * 60 ≤ now.toNat → ∀ M, Looked m M → Enter prog ctx 116 ⟨(flagWord on).toU256 :: e1 :: Nat.toU256 0
+      :: rest, M⟩ Q)
     (no : ¬ (period = j.drawPeriod ∧ j.drawPeriod * 60 ≤ now.toNat) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 115 ⟨a :: (flagWord on).toU256 :: rest, m⟩ Q := by
+    Enter prog ctx 115 ⟨(flagWord on).toU256 :: rest, m⟩ Q := by
   have at_loop {q : St} : Ends prog ctx t_295f_c93 q Q ↔ Enter prog ctx 280 q Q := (code 280).symm
   have at94 {q : St} : Ends prog ctx t_3009_c116 q Q ↔ Enter prog ctx 116 q Q := (code 116).symm
   have R := round_words R
@@ -88,9 +91,9 @@ theorem period_stage {period : Nat} {a : U256} (hp : p + 192 < 2 ^ 64) (R : Row 
 
 /-- **There are places.** -/
 theorem place_word {a b e : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f < 2 ^ 64)
-    (yes : d.places ≠ 0 → ∀ M, Looked m M → Enter prog ctx 117 ⟨a :: b :: e :: Nat.toU256 0 :: rest, M⟩ Q)
+    (yes : d.places ≠ 0 → ∀ M, Looked m M → Enter prog ctx 117 ⟨a :: e1 :: Nat.toU256 0 :: rest, M⟩ Q)
     (no : ¬ d.places ≠ 0 → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 116 ⟨a :: b :: e :: Nat.toU256 0 :: rest, m⟩ Q := by
+    Enter prog ctx 116 ⟨a :: e1 :: Nat.toU256 0 :: rest, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have l1 := d.places.toNat_lt
@@ -128,7 +131,7 @@ theorem spare_enter {n seat : Nat} {a : U256} (hn : n < 2 ^ 65) (hs : seat < 2 ^
 theorem seat_stage {seat : Nat} {a : U256} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 seat) (ht : j.drawPeriod * 60 ≤ now.toNat)
     (yes : seat < j.seats on now → ∀ b e, Enter prog ctx 118 ⟨b :: e :: a :: Nat.toU256 0 :: rest, m⟩ Q)
     (no : ¬ seat < j.seats on now → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
-    Enter prog ctx 117 ⟨(flagWord on).toU256 :: (j.drawPeriod * 60).toU256 :: a :: Nat.toU256 0 :: rest, m⟩ Q := by
+    Enter prog ctx 117 ⟨(flagWord on).toU256 :: e1 :: Nat.toU256 0 :: rest, m⟩ Q := by
   have at_loop {q : St} : Ends prog ctx t_2c6d_c95 q Q ↔ Enter prog ctx 264 q Q := (code 264).symm
   have at103 {q : St} : Ends prog ctx t_2cb7_c103 q Q ↔ Enter prog ctx 103 q Q := (code 103).symm
   have hs := hx.short; have hh := hx.high
@@ -178,7 +181,7 @@ theorem pick_holds {q : Prop} [Decidable q] {a x y z w t g h i : U256} (k : Nat)
 
 /-- **The round** still takes votes. -/
 theorem cast_stage {a b e : U256} (hp : p + 192 < 2 ^ 64) (R : Row m p (roundWords u (some j)))
-    (yes : j.cast < jurySize on → ∀ M, Looked m M → Enter prog ctx 119 ⟨e :: Nat.toU256 0 :: rest, M⟩ Q)
+    (yes : j.cast < jurySize on → ∀ M, Looked m M → Enter prog ctx 119 ⟨Nat.toU256 0 :: rest, M⟩ Q)
     (no : ¬ j.cast < jurySize on → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 118 ⟨a :: b :: e :: Nat.toU256 0 :: rest, m⟩ Q := by
   have l1 := j.forPayer.toNat_lt; have l2 := j.forPayee.toNat_lt
@@ -217,7 +220,7 @@ theorem pick_stage {pl : Nat} {xa xb xc : List UInt8} (w : Desk m f C P v O c) (
     (ha : ctx.calldata.sliceD (D.toNat + 63) 9 0 = xa) (hb : ctx.calldata.sliceD D.toNat 18 0 = xb) (hc : ctx.calldata.sliceD (D.toNat + 27) 18 0 = xc)
     (yes : (keccakBytes (xa ++ (xb ++ xc))).toNat % d.places.toNat = pl → ∀ M, Grown m M f (f + 96) → Enter prog ctx 120 ⟨Nat.toU256 0 :: Nat.toU256 0 :: rest, M⟩ Q)
     (no : ¬ (keccakBytes (xa ++ (xb ++ xc))).toNat % d.places.toNat = pl → ∀ M, Grown m M f (f + 96) → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 119 ⟨(D + Nat.toU256 27) :: Nat.toU256 0 :: rest, m⟩ Q := by
+    Enter prog ctx 119 ⟨Nat.toU256 0 :: rest, m⟩ Q := by
   have hf := w.table.free
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd

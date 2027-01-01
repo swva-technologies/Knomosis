@@ -16,6 +16,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding Le
 open Knomosis.StepVMRoot hiding prog code
 open LegalKernel.Swaps LegalKernel.FaultProof.StepVMCoherence
 
+variable {e0 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p r : Nat} {xs : Bytes}
 
 /-- The stack once an order is priced. -/
@@ -33,7 +35,7 @@ theorem sizes_enter {number source paid least C a orders x y tx ty u ox oy : Nat
     (bx : x < 2 ^ 256) (by' : y < 2 ^ 256) (hp : p < 2 ^ 36) (hrf : r < 2 ^ 37)
     (no : ¬ (x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112) → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : x < 2 ^ 112 → y < 2 ^ 112 → paid < 2 ^ 112 → ∀ M, Like m M →
-      Enter prog ctx 41 ⟨yes False :: source.toU256 :: Nat.toU256 32 :: parked xs.length paid a p C r orders ret s, M⟩ Q) :
+      Enter prog ctx 41 ⟨e0 :: source.toU256 :: parked xs.length paid a p C r orders ret s, M⟩ Q) :
     Enter prog ctx 39 ⟨pricing xs.length a p C source orders ret s, m⟩ Q := by
   have hw : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
   have w16 := word_field hx F.paid hpd
@@ -44,7 +46,7 @@ theorem sizes_enter {number source paid least C a orders x y tx ty u ox oy : Nat
   steps_mem [code 39, pricing, hl, hq.two, hr.one, r32, w16, hw, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, code 40, ↓at54, not_false_eq_true, ite_true]
   have last (c : Prop) [Decidable c] (hc : c → ¬ (x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112)) (hc' : ¬ c → x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112)
       {M : Memory} (hL : Like m M) :
-      Enter prog ctx 41 ⟨yes c :: source.toU256 :: Nat.toU256 32 :: parked 80 paid a p C r orders ret s, M⟩ Q := by
+      Enter prog ctx 41 ⟨e0 :: source.toU256 :: parked 80 paid a p C r orders ret s, M⟩ Q := by
     by_cases h : c
     · steps_mem [code 41, code 45, parked, priced, h, yes_eq_zero, not_true, ite_false]
       exact no (hc h) M hL
@@ -65,8 +67,8 @@ theorem payIn_enter {l paid a C orders u ox oy : Nat} {source : LegalKernel.Reso
     (btx : R.tx < 2 ^ 112) (bty : R.ty < 2 ^ 112) (bp : paid < 2 ^ 112)
     (go : ∀ M, Free M f → Four M p u r ox oy → Four M r (R.payIn source paid).x (R.payIn source paid).y (R.payIn source paid).tx (R.payIn source paid).ty →
       Same m M 96 (p - 96) →
-      Enter prog ctx 42 ⟨yes (source.toNat = 0) :: Nat.toU256 32 :: parked l paid a p C r orders ret s, M⟩ Q) :
-    Enter prog ctx 41 ⟨yes False :: source.toNat.toU256 :: Nat.toU256 32 :: parked l paid a p C r orders ret s, m⟩ Q := by
+      Enter prog ctx 42 ⟨yes (source.toNat = 0) :: parked l paid a p C r orders ret s, M⟩ Q) :
+    Enter prog ctx 41 ⟨e0 :: source.toNat.toU256 :: parked l paid a p C r orders ret s, m⟩ Q := by
   have := source.toNat_lt
   have at55 {M q} : Ends prog ctx t_1836_c42 ⟨q, M⟩ Q ↔ Enter prog ctx 42 ⟨q, M⟩ Q := (code 42).symm
   steps_mem [code 41, parked, priced, yes_eq_zero, not_not, not_false_eq_true, ite_true, zero_test, yes_not, hr.three, hr.four, sum_enter, ↓at55]
@@ -100,7 +102,7 @@ theorem floor_enter {number source paid least a C orders w : Nat} (hx : BytesIn 
     (F : OrderFields xs number source paid least) (hls : least < 2 ^ 256) (hw : w < 2 ^ 256) (h1 : Like m m')
     (no : ¬ max 1 least ≤ w → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : max 1 least ≤ w → ∀ M g1 g2 g3 g4, Like m M → Enter prog ctx 43 ⟨g1 :: g2 :: g3 :: g4 :: yes False :: priced paid a p C r orders ret s, M⟩ Q) :
-    Enter prog ctx 241 ⟨Nat.toU256 32 :: w.toU256 :: parked xs.length paid a p C r orders ret s, m'⟩ Q := by
+    Enter prog ctx 241 ⟨w.toU256 :: parked xs.length paid a p C r orders ret s, m'⟩ Q := by
   have hl := F.size
   have at57 {M q} : Ends prog ctx t_1880_c43 ⟨q, M⟩ Q ↔ Enter prog ctx 43 ⟨q, M⟩ Q := (code 43).symm
   have w48 := word_field hx F.least hls
@@ -128,7 +130,7 @@ theorem banded_enter {number paid least a C orders : Nat} {source : LegalKernel.
     (no : ¬ (R.sound ∧ max 1 least ≤ R.least source paid) → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : R.sound → max 1 least ≤ R.least source paid → ∀ M g1 g2 g3 g4, Like m M →
       Enter prog ctx 43 ⟨g1 :: g2 :: g3 :: g4 :: yes False :: priced paid a p C r orders ret s, M⟩ Q) :
-    Enter prog ctx 42 ⟨yes (source.toNat = 0) :: Nat.toU256 32 :: parked xs.length paid a p C r orders ret s, m⟩ Q := by
+    Enter prog ctx 42 ⟨yes (source.toNat = 0) :: parked xs.length paid a p C r orders ret s, m⟩ Q := by
   have := source.toNat_lt
   have hl := F.size
   steps_mem [code 42, parked, priced, priced]

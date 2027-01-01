@@ -16,6 +16,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding Le
 open Knomosis.StepVMRoot hiding prog code
 open LegalKernel.Swaps LegalKernel.FaultProof.StepVMCoherence
 
+variable {e2 e3 e4 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f k n signer pos p r : Nat} {xs : Bytes}
   {cs : Nat → Raw × Bytes}
 
@@ -36,7 +38,7 @@ theorem second_field {d ret : U256} {n : Nat} (h : BytesIn ctx d xs) (hx : Has x
 
 /-- **The 8-byte field** at the start. -/
 theorem first_field {d ret : U256} {n : Nat} (h : BytesIn ctx d xs) (hx : Has xs 0 (uint64BE n).data.toList) (hn : n < 2 ^ 64) :
-    Enter prog ctx 301 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨n.toU256 :: s, m⟩) := by
+    Enter prog ctx 301 ⟨d :: xs.length.toU256 :: e2 :: e3 :: e4 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨n.toU256 :: s, m⟩) := by
   have h1 := h.high
   have h2 := h.short
   have hl := hx.length (by simp [uint64BE])

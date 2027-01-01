@@ -123,8 +123,8 @@ theorem Voted.decide {t : Turn} {b : Side} (V : Voted m M f C P v O (roundAt O o
 theorem decide_enter {x : U256} (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d) (hj : d.round on = some j)
     (bd : Deal.fieldsBounded d) (V : Voted m M f C P v O (roundAt O on) J) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (if J.decided = none ∧ jurySize on < 2 * J.votes choice then { J with decided := some (now, choice) } else J)), ballot := some choice }.values → f' ≤ f + 2 ^ 14 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 121 ⟨(jurySize on).toU256 :: x :: (J.votes choice).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: (sideWord choice - 1).toU256 ::
-      C.toU256 :: ret :: s, M⟩ Q := by
+    Enter prog ctx 121 ⟨(J.votes choice).toU256 :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: (sideWord
+      choice - 1).toU256 :: C.toU256 :: ret :: s, M⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]
   obtain ⟨u, r⟩ := V.round

@@ -19,6 +19,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel
 open LegalKernel.Swaps (sizeLimit)
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e2 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f f' C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal}
 
@@ -40,7 +42,7 @@ theorem offer_fields {deal : DealId} {share dep : Amount} {file : ByteArray} {r 
 theorem back_enter (w : Desk m f C P v O c) (hv : v 10 = Encodable.encode d) (T : Table m' f C P v)
     (a : DealAt m' (O + 128) (O + 704) (O + 896) (some d')) (ht : d'.terms = d.terms) (bd : Deal.fieldsBounded d') (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' (upd v 10 (Encodable.encode d')) → f' ≤ f + 2 ^ 13 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 99 ⟨C.toU256 :: Nat.toU256 320 :: Nat.toU256 0x2224 :: (O + 128).toU256 :: ret :: s, m'⟩ Q := by
+    Enter prog ctx 99 ⟨C.toU256 :: Nat.toU256 320 :: e2 :: (O + 128).toU256 :: ret :: s, m'⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp := (T.length (i := 10) (by omega)).1
   simp only [Nat.reduceMul] at hp

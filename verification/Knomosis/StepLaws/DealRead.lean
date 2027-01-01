@@ -157,8 +157,8 @@ theorem placeCell_enter (hv : BytesIn ctx d v) (hv0 : v ≠ []) (ho : o + 1408 <
       (hl' : ∀ y, left = some y → Tagged v 27 0 8 y.toNat) (hk' : 27 + markLength left ≤ v.length) (hL : markLength left ≤ 9)
       (hs' : ∀ a n, a + n ≤ o + 1216 ∨ o + 1408 ≤ a → Same m M a n)
       (hr : Row M (o + 1216) (placeWords (some ⟨actor, since, left, none⟩))) :
-      Enter prog ctx 81 ⟨w :: (27 + markLength left).toU256 :: Nat.toU256 8123 :: d :: v.length.toU256 :: (o + 1216).toU256 ::
-        Nat.toU256 8023 :: i.toU256 :: Nat.toU256 1 :: (turned o i off n ret s).tail, M⟩ Q := by
+      Enter prog ctx 81 ⟨w :: (27 + markLength left).toU256 :: Nat.toU256 9892 :: d :: v.length.toU256 :: (o + 1216).toU256 ::
+        Nat.toU256 9792 :: i.toU256 :: Nat.toU256 1 :: (turned o i off n ret s).tail, M⟩ Q := by
     have same {q : Place} (h : v = Encodable.encode q) : q.left = left := by
       obtain ⟨-, -, h3, h4, -⟩ := left_place.1 h
       have e := h3.inj hl

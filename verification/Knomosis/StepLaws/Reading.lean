@@ -23,6 +23,8 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws
 open Knomosis.StepVMRoot hiding prog code
 open LegalKernel.Encoding LegalKernel.Swaps
 
+variable {e0 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p : Nat}
   {k signer pos n : Nat} {xs : Bytes} {cs : Nat → Raw × Bytes} {room : Prop} [Decidable room] {T : List U256}
 
@@ -110,7 +112,8 @@ theorem taken_enter {i j l orders amount : Nat} (h : Question ctx k xs signer po
     (hj : (cs i).1.1 = j.toU256) (hj' : j < 256) (hlen : (cs i).2.length < 2 ^ 25) (hf : Free m f) (hff : f + 2 ^ 26 < 2 ^ 63)
     (no : j = 0 → amountOf (cs i).2 = none → ∀ z, Q (.reverted z))
     (hQ : (j = 0 → ∃ v, amountOf (cs i).2 = some v) → ∀ M f', f' ≤ f + 2 ^ 26 → Grown m M f f' →
-      Enter prog ctx 6 ⟨j.toU256 :: p.toU256 :: (cs i).2.length.toU256 :: (cellPlace l cs n i + 160).toU256 :: turning l n pos signer k p i orders amount T, M⟩ Q) :
+      Enter prog ctx 6 ⟨e0 :: j.toU256 :: p.toU256 :: (cs i).2.length.toU256 :: (cellPlace l cs n i + 160).toU256 :: turning l n pos signer k p i
+        orders amount T, M⟩ Q) :
     Enter prog ctx 218 ⟨reading l n pos signer k p i orders amount T, m⟩ Q := by
   subst hl
   have hs := h.short
@@ -227,7 +230,7 @@ theorem kept_enter {i j l a : Nat} {q : Pool} {r : RoundRecord} {v : List UInt8}
     (no : (∀ d', ¬ Takes j v (q, r, a) d') → ∀ z, Q (.reverted z))
     (hQ : ∀ M q' r' a', Takes j v (q, r, a) (q', r', a') → Drafted M p q' r'.round → Same m M 0 p →
       Enter prog ctx 218 ⟨reading l n pos signer k p (i + 1) r'.orders.toNat a' T, M⟩ Q) :
-    Enter prog ctx 6 ⟨j.toU256 :: p.toU256 :: v.length.toU256 :: d :: turning l n pos signer k p i r.orders.toNat a T, m⟩ Q := by
+    Enter prog ctx 6 ⟨e0 :: j.toU256 :: p.toU256 :: v.length.toU256 :: d :: turning l n pos signer k p i r.orders.toNat a T, m⟩ Q := by
   have at3 {q : St} : Ends prog ctx t_04c4_c7 q Q ↔ Enter prog ctx 7 q Q := (code 7).symm
   have at92 {q : St} : Ends prog ctx t_0432_c218 q Q ↔ Enter prog ctx 218 q Q := (code 218).symm
   have hs := hv.short

@@ -20,6 +20,8 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e0 e4 e5 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
   {f C : Nat} {P : Nat → Nat} {now : Turn} {signer : ActorId} {c : RoomCells}
 
@@ -89,8 +91,8 @@ theorem rule_step {M0 : Memory} {fr f' q p0 o j k : Nat} {E R : List UInt8} {l :
     (gr : Grown M0 m fr f') (hm : Held m f' q (E ++ nums l)) (hq : fr ≤ q) (hfr : 128 ≤ fr) (hR : Held M0 fr p0 R) (hr : RuleAt R o r) (ho : o ≤ 151)
     (hj : j < 6) (hl : l.length = 12) (hf : f' + 2 ^ 16 < 2 ^ 64) (hk : k = 9 * j)
     (next : ∀ m', Grown M0 m' fr f' → Held m' f' q (E ++ nums (l.set j (ruleNums r)[j])) →
-      Enter prog ctx 250 ⟨(k + 9).toU256 :: o.toU256 :: w :: u :: p0.toU256 :: C :: E.length.toU256 :: q.toU256 :: ret :: s, m'⟩ Q) :
-    Enter prog ctx 250 ⟨k.toU256 :: o.toU256 :: w :: u :: p0.toU256 :: C :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
+      Enter prog ctx 250 ⟨(k + 9).toU256 :: o.toU256 :: p0.toU256 :: w :: u :: e5 :: C :: E.length.toU256 :: q.toU256 :: ret :: s, m'⟩ Q) :
+    Enter prog ctx 250 ⟨k.toU256 :: o.toU256 :: p0.toU256 :: w :: u :: e5 :: C :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
   have hh := hm.high
   rw [List.length_append, nums_length, hl] at hh
   have hw := num_word (hR.grown gr).str (hr.at hj)
@@ -118,7 +120,7 @@ theorem rule_end {M0 : Memory} {fr f' q u : Nat} {E A B : List UInt8} {l : List 
     (hv : v 0 = A ++ (num n ++ B)) (hA : A.length = 88) (hn : n < 2 ^ 64) (hw : now < 2 ^ 64) (hu : u = E.length + 108)
     (hl : l.length = 12) (hf : f' + 2 ^ 16 < 2 ^ 64)
     (hQ : ∀ m', Table m' f' C (fun j => if j = 2 then q else P j) (upd v 2 (E ++ nums ((l.set 6 now).set 7 n))) → Q (.returned ⟨Nat.toU256 1 :: s, m'⟩)) :
-    Enter prog ctx 250 ⟨Nat.toU256 54 :: w :: now.toU256 :: u.toU256 :: (P 0).toU256 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 250 ⟨Nat.toU256 54 :: w :: (P 0).toU256 :: now.toU256 :: u.toU256 :: e5 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
   subst hu
   have hh := hm.high
   rw [List.length_append, nums_length, hl] at hh
@@ -149,7 +151,7 @@ theorem rule_loop {M0 : Memory} {fr f' q o u : Nat} {E A B : List UInt8} {r : Vo
     (hu : u = E.length + 108) (hf : f' + 2 ^ 16 < 2 ^ 64)
     (hQ : ∀ m', Table m' f' C (fun j => if j = 2 then q else P j) (upd v 2 (E ++ nums (ruleNums r ++ [now, n, 0, 0, 0, 0]))) →
       Q (.returned ⟨Nat.toU256 1 :: s, m'⟩)) :
-    Enter prog ctx 56 ⟨o.toU256 :: now.toU256 :: u.toU256 :: (P 0).toU256 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 56 ⟨o.toU256 :: (P 0).toU256 :: now.toU256 :: u.toU256 :: e4 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
   have at_loop {q : St} : Ends prog ctx t_1d59_c56 q Q ↔ Enter prog ctx 250 q Q := (code 250).symm
   have hR := t.held 0 (by omega)
   have h0 := t.free.low
@@ -169,8 +171,7 @@ theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} (t
     (hxl : xs.length = 18 + (Encodable.encode effect).length) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : ∀ m' f' P', Table m' f' C P' (upd v 2 (Encodable.encode effect ++ nums (tally ⟨effect, room.ruleFor effect, now, room.members, 0, 0, 0, .pending⟩))) →
       f' ≤ f + 4096 → Q (.returned ⟨Nat.toU256 1 :: s, m'⟩)) :
-    Enter prog ctx 55 ⟨Nat.toU256 0 :: d :: now.toNat.toU256 :: (P 0).toU256 :: C.toU256 :: (effectTag effect).toU256 ::
-      xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 55 ⟨e0 :: (P 0).toU256 :: d :: C.toU256 :: now.toNat.toU256 :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have hlow := t.low
   have hhigh := t.high
   obtain ⟨e1, e2⟩ := effect_length he

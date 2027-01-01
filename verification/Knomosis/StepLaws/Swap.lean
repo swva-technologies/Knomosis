@@ -61,7 +61,7 @@ set_option maxRecDepth 8000 in
 /-- **To the order's law**, and its answer. -/
 theorem to_order {p a : Nat} {orders : UInt64} {m : Memory} (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
     (go : Enter prog ctx 211 ⟨Nat.toU256 128 :: p.toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 ::
-      (roundOf (Governance.turnOf pos)).toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 919 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0371_c218 Q)) :
+      (roundOf (Governance.turnOf pos)).toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 881 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0371_c218 Q)) :
     Enter prog ctx 218 ⟨reading xs.length n pos signer 33 p n orders.toNat a awaited, m⟩ Q := by
   refine (code 218).2 ?_
   steps [reading, turning]
@@ -72,7 +72,7 @@ set_option maxRecDepth 8000 in
 /-- **To the settlement's law**, and its answer. -/
 theorem to_settle {p a : Nat} {orders : UInt64} {m : Memory} (hn : n ≤ 64) (hpos : pos < 2 ^ 64)
     (go : Enter prog ctx 212 ⟨Nat.toU256 128 :: p.toU256 :: (p + 256).toU256 :: orders.toNat.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 ::
-      (roundOf (Governance.turnOf pos)).toNat.toU256 :: Nat.toU256 919 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0371_c218 Q)) :
+      (roundOf (Governance.turnOf pos)).toNat.toU256 :: Nat.toU256 881 :: Nat.toU256 128 :: awaited, m⟩ (Then prog ctx t_0371_c218 Q)) :
     Enter prog ctx 218 ⟨reading xs.length n pos signer 34 p n orders.toNat a awaited, m⟩ Q := by
   refine (code 218).2 ?_
   steps [reading, turning]

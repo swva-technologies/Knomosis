@@ -19,6 +19,8 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel.Encoding LegalKernel.FaultProof LegalKernel.Governance
 open Knomosis.StepVMRoot hiding prog code
 
+variable {e0 e1 e2 : U256}
+
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret : U256} {xs : List UInt8}
   {f C : Nat} {P : Nat → Nat} {now : Turn} {signer : ActorId} {c : RoomCells}
 
@@ -50,7 +52,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
     (hx : xs = Encoding.Codec.roomAction.encodeFields (.openRoom room registrar steward hash exit rule rule'))
     (hs : hash.size = 32) (h : BytesIn ctx d xs) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : Lawful Q s f C c (roomLaw now signer c (.openRoom room registrar steward hash exit rule rule'))) :
-    Enter prog ctx 346 ⟨C.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 346 ⟨e0 :: e1 :: e2 :: xs.length.toU256 :: C.toU256 :: d :: ret :: s, m⟩ Q := by
   have hlow := t.low
   have hhigh := t.high
   let A : List UInt8 := Encodable.encode registrar ++ (Encodable.encode steward ++ (Encodable.encode hash ++ Encodable.encode exit))

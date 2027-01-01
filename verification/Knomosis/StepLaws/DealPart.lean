@@ -101,7 +101,7 @@ theorem payer_part {p A S H F B : Nat} {l : Option Side} (w1 : m.wordAt (O + 128
     | payer =>
       replace h2 : m.wordAt (p + 64) = Nat.toU256 1 := h2
       have last {M : Memory} (l : Looked m M) : if F < A - S + H then
-          Enter prog ctx 233 ⟨(A - S + H).toU256 :: F.toU256 :: Nat.toU256 2086 :: ret :: s, M⟩ (Then prog ctx t_087c_c181 Q)
+          Enter prog ctx 233 ⟨(A - S + H).toU256 :: F.toU256 :: Nat.toU256 2172 :: ret :: s, M⟩ (Then prog ctx t_087c_c181 Q)
           else Q (.returned ⟨Nat.toU256 0 :: s, M⟩) := by
         have hQ : Q (.returned ⟨(A - S + H - F).toU256 :: s, M⟩) := hQ M l
         split
