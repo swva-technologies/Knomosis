@@ -34,19 +34,22 @@ structure RoomCells where
   pool : Option Deals.JuryPool
   /-- That deal. -/
   deal : Option Deals.Deal
+  /-- The values that a room's own law does not look at: those of the cells of the newer laws among them. -/
+  rest : Nat → List UInt8
 
 /-- A cell's value: empty where it holds nothing. -/
 def cellBytes {α : Type} [Encodable α] : Option α → List UInt8
   | none => []
   | some a => Encodable.encode a
 
-/-- The sixteen values of the contract; a room action opens the first four, and the cells of a deal and its pool. -/
+/-- The sixteen values of the contract; a room action opens the first four, and the cells of a deal and its pool, and of a
+newer law. -/
 def RoomCells.values (c : RoomCells) : Nat → List UInt8
   | 0 => cellBytes c.room
   | 1 => cellBytes c.role
   | 2 => cellBytes c.proposal
   | 3 => cellBytes c.vote
-  | i + 4 => if i = 3 then cellBytes c.pool else if i = 6 then cellBytes c.deal else []
+  | i + 4 => if i = 3 then cellBytes c.pool else if i = 6 then cellBytes c.deal else c.rest (i + 4)
 
 /-- **A deal opened** with these terms, on its pool's cell and its own (`DealState.openDeal`). -/
 def begunDeal (now : Turn) (p : Option Deals.JuryPool) (d : Option Deals.Deal) (t : Deals.DealTerms) : Option Deals.Deal := do
