@@ -88,6 +88,9 @@ gather_of 8 270 t_4840_c270 gather270 () fun w i g s => w :: g :: i :: s
 gather_of 32 269 t_4888_c269 gather269 () fun w i g s => w :: i :: g :: s
 gather_of 32 271 t_4806_c271 gather271 (d r l) fun w i g s => w :: i :: d :: g :: r :: l :: s
 gather_of 32 272 t_4794_c272 gather272 (c) fun w i g s => w :: i :: c :: g :: s
+gather_of 32 280 t_4df5_c280 gather280 () fun w i g s => w :: i :: g :: s
+gather_of 8 281 t_4e86_c281 gather281 () fun w i g s => w :: g :: i :: s
+gather_of 32 282 t_4e4d_c282 gather282 (l d) fun w i g s => w :: i :: l :: d :: g :: s
 
 /-- The compiler's masks come on either side. -/
 theorem and_comm' (a b : U256) : a.and b = b.and a :=

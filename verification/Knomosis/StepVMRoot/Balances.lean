@@ -53,15 +53,15 @@ theorem moved_cases {same : Prop} [Decidable same] {x y amt : Nat} (hx : x < 2 ^
       if amt = 0 then Q (.returned ⟨y.toU256 :: x.toU256 :: Nat.toU256 0 :: s, m⟩) else
         if ¬ same then
           if ¬ y + amt < 2 ^ 256 then Q (.returned ⟨y.toU256 :: x.toU256 :: Nat.toU256 0 :: s, m⟩)
-          else Enter prog ctx 213 ⟨x.toU256 :: amt.toU256 :: Nat.toU256 0x546d :: amt.toU256 ::
-            Nat.toU256 0x5473 :: ret :: y.toU256 :: s, m⟩ (Then prog ctx t_4cbb_c106 Q)
+          else Enter prog ctx 213 ⟨x.toU256 :: amt.toU256 :: Nat.toU256 0x4cbb :: amt.toU256 ::
+            Nat.toU256 0x4cc1 :: ret :: y.toU256 :: s, m⟩ (Then prog ctx t_4cbb_c106 Q)
         else Q (.returned ⟨x.toU256 :: x.toU256 :: Nat.toU256 1 :: s, m⟩)
     else
       if x < amt then Q (.returned ⟨y.toU256 :: x.toU256 :: Nat.toU256 0 :: s, m⟩) else
         if ¬ same then
           if ¬ y + amt < 2 ^ 256 then Q (.returned ⟨y.toU256 :: x.toU256 :: Nat.toU256 0 :: s, m⟩)
-          else Enter prog ctx 213 ⟨x.toU256 :: amt.toU256 :: Nat.toU256 0x546d :: amt.toU256 ::
-            Nat.toU256 0x5473 :: ret :: y.toU256 :: s, m⟩ (Then prog ctx t_4cbb_c106 Q)
+          else Enter prog ctx 213 ⟨x.toU256 :: amt.toU256 :: Nat.toU256 0x4cbb :: amt.toU256 ::
+            Nat.toU256 0x4cc1 :: ret :: y.toU256 :: s, m⟩ (Then prog ctx t_4cbb_c106 Q)
         else Q (.returned ⟨x.toU256 :: x.toU256 :: Nat.toU256 1 :: s, m⟩)) ↔
       Q (.returned ⟨(moved same x y amt).2.2.toU256 :: (moved same x y amt).2.1.toU256 ::
         (moved same x y amt).1.toU256 :: s, m⟩) := by
@@ -86,8 +86,7 @@ theorem move_enter {x y amt a b : Nat} (hx : x < 2 ^ 256) (hy : y < 2 ^ 256) (hz
     m⟩ Q ↔
       Q (.returned ⟨(moved (a = b) x y amt).2.2.toU256 :: (moved (a = b) x y amt).2.1.toU256 ::
         (moved (a = b) x y amt).1.toU256 :: s, m⟩) := by
-  steps_mem [code 276, code 109, code 110, code 107, code 106, code 105, yes_zero, yes_not,
-    yes_eq_zero, low64 ha, low64' ha, low64 hb,
+  steps_mem [code 276, code 109, code 110, code 107, code 106, code 105, yes_zero, yes_not, yes_eq_zero, low64 ha, low64' ha, low64 hb,
     low64' hb, yes_eq, yes_gt, yes_lt, not_not, yes_wraps]
   exact moved_cases hx
 
@@ -228,81 +227,213 @@ theorem planned_settle (h : BytesIn ctx d xs) (h1 : Has xs 16 (uint64BE a).data.
   steps_lit [code 256, field8_16 h h1 ha, field32_24 h h2 hz, low64 ha, low64' ha,
     move_enter3 hx hy hz ha]
 
-/-- **A payment** out of a room's treasury. -/
-theorem planned_payout {room r acc : Nat} (h : BytesIn ctx d xs)
-    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
-    (h2 : Has xs 18 (Encodable.encode (T := Nat) 2))
+/-- **What a payment does**: who pays whom how much, as the contract reads it. -/
+structure PaysAs (ctx : Env) (k : Nat) (d : U256) (len payer payee amt : Nat) : Prop where
+  /-- It pays. -/
+  pays : ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
+    Enter prog ctx 220 ⟨k.toU256 :: d :: len.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 1 :: s, m⟩)
+  /-- Who pays whom. -/
+  parties : ∃ r : U256, ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
+    Enter prog ctx 183 ⟨k.toU256 :: d :: len.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨payee.toU256 :: payer.toU256 :: r :: s, m⟩)
+  /-- How much. -/
+  amount : ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
+    Enter prog ctx 275 ⟨k.toU256 :: d :: len.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨amt.toU256 :: s, m⟩)
+  /-- An account. -/
+  payer_lt : payer < 2 ^ 64
+  /-- An account. -/
+  payee_lt : payee < 2 ^ 64
+  /-- A word. -/
+  amount_lt : amt < 2 ^ 256
+
+/-- **A payment** out of an account of a room. -/
+theorem planned_payment {k payer payee : Nat} (hk : k ∈ [31, 43, 44, 46, 47]) (h : PaysAs ctx k d xs.length payer payee amt)
+    (hx : x < 2 ^ 256) (hy : y < 2 ^ 256) :
+    Enter prog ctx 256 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
+        y.toU256 :: ret :: s, m⟩ Q ↔
+      Q (.returned ⟨(moved (payer = payee) x y amt).2.2.toU256 :: (moved (payer = payee) x y amt).2.1.toU256 ::
+        (moved (payer = payee) x y amt).1.toU256 :: s, m⟩) := by
+  obtain ⟨r, hr⟩ := h.parties
+  have h1 {Q m ret s} := @PaysAs.pays _ _ _ _ _ _ _ h Q m ret s
+  have h2 {Q m ret s} := @PaysAs.amount _ _ _ _ _ _ _ h Q m ret s
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
+  rcases hk with rfl | rfl | rfl | rfl | rfl <;>
+    steps_lit [code 256, h1, hr, h2, move_enter hx hy h.amount_lt h.payer_lt h.payee_lt]
+
+/-- An enactment that pays. -/
+theorem enact_pays {e : Nat} (h : BytesIn ctx d xs) (h2 : Has xs 18 (Encodable.encode (T := Nat) e)) (he : e = 2 ∨ e = 3 ∨ e = 6) :
+    Enter prog ctx 220 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 1 :: s, m⟩) := by
+  rw [isPayment_enter h h2 (by omega), ite_eq_left he]
+
+/-- The account of a room, with its two top bits. -/
+theorem account_lt {top room : Nat} (ht : top < 2 ^ 64) (b0 : room < 2 ^ 64) : top ||| room < 2 ^ 64 := Nat.or_lt_two_pow ht b0
+
+section Paid
+
+variable {room r acc : Nat} (h : BytesIn ctx d xs) (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
+  (hz : amt < 2 ^ 256)
+include h h0 b0 hz
+
+/-- **A payout** of the treasury's. -/
+theorem pays_payout (h2 : Has xs 18 (Encodable.encode (T := Nat) 2))
     (h3 : Has xs 27 (Encodable.encode (T := Nat) r)) (b3 : r < 2 ^ 64)
     (h4 : Has xs 36 (Encodable.encode (T := Nat) acc)) (b4 : acc < 2 ^ 64)
-    (h5 : Has xs 45 (encodeAmount amt)) (hz : amt < 2 ^ 256)
-    (hx : x < 2 ^ 256) (hy : y < 2 ^ 256) :
-    Enter prog ctx 256 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
-        y.toU256 :: ret :: s, m⟩ Q ↔
-      Q (.returned ⟨(moved (0x8000000000000000 ||| room = acc) x y amt).2.2.toU256 ::
-        (moved (0x8000000000000000 ||| room = acc) x y amt).2.1.toU256 ::
-        (moved (0x8000000000000000 ||| room = acc) x y amt).1.toU256 :: s, m⟩) := by
-  have hb : 0x8000000000000000 ||| room < 2 ^ 64 := Nat.or_lt_two_pow (by omega) b0
-  steps_lit [code 256, isPayment_enter h h2 (by omega),
-    payout_enter h h2 h3 b3 h4 b4 h5 hz, show 2 ≤ 2 by omega, ite_true,
-    readFirst_enter h h0 b0, treasury_top b0, move_enter hx hy hz hb b4]
+    (h5 : Has xs 45 (encodeAmount amt)) : PaysAs ctx 31 d xs.length (0x8000000000000000 ||| room) acc amt := by
+  refine ⟨fun {Q m ret s} => enact_pays h h2 (by omega), ⟨_, fun {Q m ret s} => payout_enter h h0 b0 h2 h3 b3 h4 b4⟩,
+    fun {Q m ret s} => ?_, account_lt (by omega) b0, b4, hz⟩
+  obtain ⟨g2, t2, l2⟩ := gather_amount h h5 hz
+  obtain ⟨q1, q2, q3, q4⟩ := h.amountAt l2
+  simp only [Nat.reduceAdd] at q2 q4
+  have z6 : Nat.toU256 6 - Nat.toU256 6 = 0 := by decide +kernel
+  have hlt : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +kernel
+  have loop {q : St} : Ends prog ctx t_4df5_c275 q Q ↔ Enter prog ctx 280 q Q :=
+    (Enter.of (show prog[280]? = some t_4df5_c275 from rfl)).symm
+  steps_lit [code 275, readUint18 h h2 (by omega), low64 (show 2 < 2 ^ 64 by omega), q1, q2, q3, q4, t2, z6, ↓loop]
+  refine (gather280 32 0 rfl).trans ?_
+  steps [code 280, hlt, ↓reduceIte, g2]
 
-/-- **The price of a deal** that a room opens, out of its treasury. -/
-theorem planned_opening {room res amount minPay : Nat} (h : BytesIn ctx d xs)
-    (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
-    (h2 : Has xs 18 (Encodable.encode (T := Nat) 3))
+/-- **The price of a deal** that a room opens. -/
+theorem pays_deal {res amount minPay : Nat} (h2 : Has xs 18 (Encodable.encode (T := Nat) 3))
     (h3 : Has xs 68 (Encodable.encode (T := Nat) res)) (b3 : res < 2 ^ 64)
     (h4 : Has xs 113 (encodeAmount amount)) (b4 : amount < LegalKernel.Swaps.sizeLimit)
     (h5 : Has xs 188 (encodeAmount minPay)) (b5 : minPay < LegalKernel.Swaps.sizeLimit)
-    (hx : x < 2 ^ 256) (hy : y < 2 ^ 256) :
-    Enter prog ctx 256 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
-        y.toU256 :: ret :: s, m⟩ Q ↔
-      Q (.returned ⟨(moved (0x8000000000000000 ||| room = 2) x y (amount + 3 * max minPay (amount / 30))).2.2.toU256 ::
-        (moved (0x8000000000000000 ||| room = 2) x y (amount + 3 * max minPay (amount / 30))).2.1.toU256 ::
-        (moved (0x8000000000000000 ||| room = 2) x y (amount + 3 * max minPay (amount / 30))).1.toU256 :: s, m⟩) := by
-  have hb : 0x8000000000000000 ||| room < 2 ^ 64 := Nat.or_lt_two_pow (by omega) b0
-  have hz : amount + 3 * max minPay (amount / 30) < 2 ^ 256 := by
-    unfold LegalKernel.Swaps.sizeLimit at b4 b5; omega
-  steps_lit [code 256, isPayment_enter h h2 (by omega),
-    dealPayment_enter h h2 h3 b3 h4 b4 h5 b5, show 2 ≤ 3 by omega, ite_true,
-    readFirst_enter h h0 b0, treasury_top b0, move_enter hx hy hz hb (show 2 < 2 ^ 64 by omega)]
+    (he : amt = amount + 3 * max minPay (amount / 30)) :
+    PaysAs ctx 31 d xs.length (0x8000000000000000 ||| room) 2 amt := by
+  refine ⟨fun {Q m ret s} => enact_pays h h2 (by omega), ⟨_, fun {Q m ret s} => dealPayment_enter h h0 b0 h2 h3 b3 h4 b4 h5 b5⟩,
+    fun {Q m ret s} => ?_, account_lt (by omega) b0, by omega, hz⟩
+  have hl : 27 ≤ xs.length := by have := (gather_amount h h5 (Nat.lt_trans b5 (by decide))).2.2; omega
+  obtain ⟨hg, hsub, hd⟩ := h.terms hl
+  have ho {ret' : U256} {s' : List U256} {Q' : Res → Prop} :=
+    opening_enter (ctx := ctx) (m := m) (ret := ret') (s := s') (Q := Q')
+      (h.drop (o := 27) hl) (Has.drop (o := 27) h3) b3
+      (Has.drop (o := 27) h4) b4 (Has.drop (o := 27) h5) b5
+  steps_lit [code 275, readUint18 h h2 (by omega), low64 (show 3 < 2 ^ 64 by omega), hg, hsub, hd, ho, he]
+
+set_option maxRecDepth 4000 in
+/-- **A payment to all members**: the treasury pays what is set aside, or nothing where a word does not
+hold the sum. -/
+theorem pays_shares {each count : Nat} (h2 : Has xs 18 (Encodable.encode (T := Nat) 6))
+    (h3 : Has xs 27 (Encodable.encode (T := Nat) r)) (b3 : r < 2 ^ 64)
+    (h4 : Has xs 36 (encodeAmount each)) (b4 : each < 2 ^ 256)
+    (h5 : Has xs 69 (Encodable.encode (T := Nat) count)) (b5 : count < 2 ^ 64)
+    (he : amt = if each * count < 2 ^ 256 then each * count else 0) :
+    PaysAs ctx 31 d xs.length (0x8000000000000000 ||| room) (0xC000000000000000 ||| room) amt := by
+  refine ⟨fun {Q m ret s} => enact_pays h h2 (by omega), ⟨_, fun {Q m ret s} => shares_enter h h0 b0 h2 h3 b3⟩,
+    fun {Q m ret s} => ?_, account_lt (by omega) b0, account_lt (by omega) b0, hz⟩
+  obtain ⟨g2, t2, l2⟩ := gather_amount h h4 b4
+  obtain ⟨q1, q2, q3, q4⟩ := h.amountAt l2
+  obtain ⟨g1, t1, l1⟩ := gather_uint h h5 b5
+  obtain ⟨p1, p2, p3, p4, p5⟩ := h.fitsAt l1
+  simp only [Nat.reduceAdd] at q2 q4 p2 p4 p5
+  have z6 : Nat.toU256 6 - Nat.toU256 6 = 0 := by decide +kernel
+  have hlt : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +kernel
+  have loop1 {q : St} : Ends prog ctx t_4e4d_c275 q Q ↔ Enter prog ctx 282 q Q :=
+    (Enter.of (show prog[282]? = some t_4e4d_c275 from rfl)).symm
+  have loop2 {q : St} : Ends prog ctx t_4e86_c282 q Q ↔ Enter prog ctx 281 q Q :=
+    (Enter.of (show prog[281]? = some t_4e86_c282 from rfl)).symm
+  steps_lit [code 275, readUint18 h h2 (by omega), low64 (show 6 < 2 ^ 64 by omega), q1, q2, q3, q4, t2, z6, ↓loop1]
+  refine (gather282 32 0 rfl).trans ?_
+  rw [code 282]
+  steps_lit [hlt, p1, p2, p3, p4, p5, t1, ↓loop2, g2]
+  refine (gather281 8 0 rfl).trans ?_
+  rw [code 281]
+  steps_lit [code 111, last_turn, g1, yes_zero (show count < 2 ^ 256 by omega), yes_not, yes_eq_zero, not_not]
+  rw [Nat.toU256_mul_toU256]
+  by_cases h0 : count = 0
+  · subst h0
+    rw [ite_eq_left rfl, ite_eq_left rfl, he, Nat.mul_zero, ite_eq_left (by decide)]
+  rw [ite_eq_right h0, ite_eq_left h0]
+  have e1 : (each * count).toU256 = (each * count % 2 ^ 256).toU256 := eq_word (by
+    rw [U256.toNat_toU256, Nat.lowBits_eq])
+  have hm : each * count % 2 ^ 256 < 2 ^ 256 := Nat.mod_lt _ (by decide)
+  have hd := Nat.lt_of_le_of_lt (Nat.div_le_self (each * count % 2 ^ 256) count) hm
+  rw [e1, word_div hm (by omega) h0, yes_eq hd b4, yes_not, ← e1, he]
+  simp only [yes_eq_zero, not_not]
+  have iff : each * count % 2 ^ 256 / count = each ↔ each * count < 2 ^ 256 := by
+    constructor
+    · intro hq
+      have := Nat.div_mul_le_self (each * count % 2 ^ 256) count
+      rw [hq] at this; exact Nat.lt_of_le_of_lt this hm
+    · intro hq; rw [Nat.mod_eq_of_lt hq, Nat.mul_div_cancel _ (Nat.pos_of_ne_zero h0)]
+  by_cases hq : each * count < 2 ^ 256
+  · rw [ite_eq_left (iff.2 hq), ite_eq_left hq]
+  · rw [ite_eq_right (fun h => hq (iff.1 h)), ite_eq_right hq]
+
+/-- **What an agent pays** for its room. -/
+theorem pays_agent (h1 : Has xs 18 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64)
+    (h2 : Has xs 27 (Encodable.encode (T := Nat) acc)) (b2 : acc < 2 ^ 64) (h3 : Has xs 36 (encodeAmount amt)) :
+    PaysAs ctx 43 d xs.length (0x8000000000000000 ||| room) acc amt :=
+  ⟨isPayment_agent (by omega), ⟨_, fun {Q m ret s} => pay_enter h h0 b0 h1 b1 h2 b2⟩,
+    fun {Q m ret s} => by steps_lit [code 275, readAmount_enter h h3 hz], account_lt (by omega) b0, b2, hz⟩
+
+/-- **What an agent's order puts in.** -/
+theorem pays_trade (h1 : Has xs 18 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64) (h3 : Has xs 27 (encodeAmount amt)) :
+    PaysAs ctx 44 d xs.length (0x8000000000000000 ||| room) 3 amt :=
+  ⟨isPayment_agent (by omega), ⟨_, fun {Q m ret s} => trade_enter h h0 b0 h1 b1⟩,
+    fun {Q m ret s} => by steps_lit [code 275, code 209, readAmount_enter h h3 hz], account_lt (by omega) b0, by omega, hz⟩
+
+/-- **A member's share.** -/
+theorem pays_claim (h1 : Has xs 18 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64)
+    (h2 : Has xs 9 (Encodable.encode (T := Nat) acc)) (b2 : acc < 2 ^ 64) (h3 : Has xs 27 (encodeAmount amt)) :
+    PaysAs ctx 46 d xs.length (0xC000000000000000 ||| room) acc amt :=
+  ⟨isPayment_agent (by omega), ⟨_, fun {Q m ret s} => claim_enter h h0 b0 h1 b1 h2 b2⟩,
+    fun {Q m ret s} => by steps_lit [code 275, code 209, readAmount_enter h h3 hz], account_lt (by omega) b0, b2, hz⟩
+
+/-- **What nobody claimed** goes back to the treasury. -/
+theorem pays_back (h1 : Has xs 9 (Encodable.encode (T := Nat) r)) (b1 : r < 2 ^ 64) (h3 : Has xs 18 (encodeAmount amt)) :
+    PaysAs ctx 47 d xs.length (0xC000000000000000 ||| room) (0x8000000000000000 ||| room) amt :=
+  ⟨isPayment_agent (by omega), ⟨_, fun {Q m ret s} => return_enter h h0 b0 h1 b1⟩,
+    fun {Q m ret s} => by steps_lit [code 275, code 209, readAmount_enter h h3 hz], account_lt (by omega) b0,
+    account_lt (by omega) b0, hz⟩
+
+end Paid
 
 /-- An action that has no rule of its own. -/
 theorem kind_not {k j : Nat} (hk : k < 256) (hj : j < 256) (h : k ≠ j) :
     k.toU256.eqCheck j.toU256 = 0 := by
   rw [yes_eq (by omega) (by omega), yes, ite_eq_right h]; rfl
 
+/-- No payment. -/
+theorem isPayment_none {k : Nat} {b c : U256} (hk : k < 256) (h : k ≠ 31 ∧ (k < 43 ∨ k = 45 ∨ 47 < k)) :
+    Enter prog ctx 220 ⟨k.toU256 :: b :: c :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩) := by
+  have z3 : ¬ k.toU256 - Nat.toU256 31 = 0 := by rw [lit_sub (by omega) (by omega)]; exact h.1
+  have hw : k < 2 ^ 256 := by omega
+  rcases h.2 with h | rfl | h
+  · have h1 : yes (k < 43) = Nat.toU256 1 := by rw [yes, ite_eq_left h]
+    steps_lit [code 220, code 182, kind_byte hk, kind_byte' hk, z3, yes_lt hw (show 43 < 2 ^ 256 by omega), h1]
+  · steps_lit [code 220, code 182]
+  · have h1 : yes (k < 43) = Nat.toU256 0 := by rw [yes, ite_eq_right (by omega)]
+    have h2 : yes (47 < k) = Nat.toU256 1 := by rw [yes, ite_eq_left h]
+    steps_lit [code 220, code 182, kind_byte hk, kind_byte' hk, z3, yes_lt hw (show 43 < 2 ^ 256 by omega),
+      yes_gt hw (show 47 < 2 ^ 256 by omega), h1, h2]
+
 /-- **An action that moves no balance.** -/
 theorem planned_none {k : Nat} (hk : k < 256)
-    (hn : k ∉ [0, 13, 14, 20, 31, 32, 33, 34]) :
+    (hn : k ∉ [0, 13, 14, 20, 31, 32, 33, 34, 43, 44, 46, 47]) :
     Enter prog ctx 256 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
         y.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨y.toU256 :: x.toU256 :: Nat.toU256 1 :: s, m⟩) := by
   simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
-  obtain ⟨n0, n13, n14, n20, n31, n32, n33, n34⟩ := hn
+  obtain ⟨n0, n13, n14, n20, n31, n32, n33, n34, n43, n44, n46, n47⟩ := hn
   have e {j : Nat} (hj : j < 256) (h : k ≠ j) := kind_not hk hj h
   have e34 : (Nat.toU256 34).eqCheck k.toU256 = 0 := kind_not (by omega) hk (Ne.symm n34)
   have e0 : k.toU256.eqCheck 0 = 0 := e (j := 0) (by omega) n0
   have z1 : (0 : U256).eqCheck 0 = Nat.toU256 1 := by decide +kernel
   have z2 : ¬ Nat.toU256 1 = 0 := by decide +kernel
-  have z3 : ¬ k.toU256 - Nat.toU256 31 = 0 := by
-    have h : k.toU256.toNat = k := toNat_word (by omega)
-    intro h0
-    have h1 := congrArg U256.toNat h0
-    rw [U256.toNat_sub, h, toNat_word (by omega), Nat.lowBits_eq,
-    show (0 : U256).toNat = 0 from rfl] at h1
-    omega
-  steps [code 256, code 221, kind_byte' hk, ite_true, ite_false, e0,
+  have z3 : ¬ k.toU256 - Nat.toU256 31 = 0 := by rw [lit_sub (by omega) (by omega)]; exact n31
+  have p0 {Q : Res → Prop} {ret : U256} {s : List U256} := isPayment_none (ctx := ctx) (m := m) (Q := Q) (ret := ret) (s := s) (b := d) (c := xs.length.toU256) hk (by omega)
+  steps [code 256, p0, kind_byte hk, kind_byte' hk, ite_true, ite_false, e0,
     e (j := 13) (by omega) n13, e (j := 14) (by omega) n14, e (j := 20) (by omega) n20,
     e (j := 32) (by omega) n32, e (j := 33) (by omega) n33, e34, z1, z2, z3,
     show Nat.toU256 0 = (0 : U256) from rfl]
 
 /-- **An enactment that pays nobody.** -/
 theorem planned_enact {e : Nat} (h : BytesIn ctx d xs)
-    (h2 : Has xs 18 (Encodable.encode (T := Nat) e)) (he : e < 2) :
+    (h2 : Has xs 18 (Encodable.encode (T := Nat) e)) (he : e < 7) (hn : ¬ (e = 2 ∨ e = 3 ∨ e = 6)) :
     Enter prog ctx 256 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
         y.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨y.toU256 :: x.toU256 :: Nat.toU256 1 :: s, m⟩) := by
-  steps_lit [code 256, isPayment_enter h h2 (by omega), show ¬2 ≤ e by omega, ite_false]
+  steps_lit [code 256, isPayment_enter h h2 (by omega), hn, ite_false]
 
 /-- What a deposit with a fee leaves: whether it applies, and the balances of the
     recipient, the pool and the reserve. -/
@@ -404,7 +535,7 @@ theorem planned_fee {acc z user pool seed : Nat} (h : BytesIn ctx d xs)
 theorem planned_two {k z : Nat} (hk : k < 256) (hn : k ≠ 19) :
     Enter prog ctx 188 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 ::
         y.toU256 :: z.toU256 :: ret :: s, m⟩ Q ↔
-      Enter prog ctx 256 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 :: y.toU256 :: Nat.toU256 0x311e :: s,
+      Enter prog ctx 256 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: x.toU256 :: y.toU256 :: Nat.toU256 0x2959 :: z.toU256 :: ret :: s,
         m⟩ (Then prog ctx t_2959_c188 Q) := by
   steps_lit [code 188, kind_byte hk, kind_byte' hk, kind_not hk (show 19 < 256 by omega) hn,
     ite_true]

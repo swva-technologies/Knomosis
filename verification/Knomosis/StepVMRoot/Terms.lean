@@ -215,6 +215,16 @@ theorem shares_enter (h : BytesIn ctx d xs)
   steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, aside_top b0, code 101,
     readUint18 h hx (by omega), low64 (show 6 < 2 ^ 64 by omega), readUint27 h h1 b1]
 
+/-- The terms of a deal are the fields after the first 27 bytes. -/
+theorem BytesIn.terms (h : BytesIn ctx d xs) (hl : 27 ≤ xs.length) : (Nat.toU256 27).gtCheck xs.length.toU256 = 0 ∧
+    ~~~ Nat.toU256 26 + xs.length.toU256 = (xs.drop 27).length.toU256 ∧ Nat.toU256 27 + d = d + Nat.toU256 27 := by
+  have hs := h.short
+  have hh := h.high
+  exact ⟨U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega), eq_word (by
+    rw [show ~~~ Nat.toU256 26 = Nat.toU256 (2 ^ 256 - 27) by decide +kernel, U256.toNat_add,
+      toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq, List.length_drop]; omega),
+    U256.toNat_inj _ _ (by rw [U256.toNat_add, U256.toNat_add, Nat.add_comm])⟩
+
 /-- **`parties`** of a deal's opening: the treasury pays the court. -/
 theorem dealPayment_enter {amount minPay : Nat} (h : BytesIn ctx d xs)
     (h0 : Has xs 0 (Encodable.encode (T := Nat) room)) (b0 : room < 2 ^ 64)
@@ -224,19 +234,10 @@ theorem dealPayment_enter {amount minPay : Nat} (h : BytesIn ctx d xs)
     (h3 : Has xs 188 (encodeAmount minPay)) (b3 : minPay < Swaps.sizeLimit) :
     Enter prog ctx 183 ⟨Nat.toU256 31 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 2 :: (0x8000000000000000 ||| room).toU256 :: r.toU256 :: s, m⟩) := by
-  have hs := h.short
-  have hh := h.high
-  have hl := (gather_amount h h3 (Nat.lt_trans b3 (by decide))).2.2
-  have hg : (Nat.toU256 27).gtCheck xs.length.toU256 = 0 :=
-    U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-  have hsub : ~~~ Nat.toU256 26 + xs.length.toU256 = (xs.drop 27).length.toU256 := eq_word (by
-    rw [show ~~~ Nat.toU256 26 = Nat.toU256 (2 ^ 256 - 27) by decide +kernel, U256.toNat_add,
-      toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq, List.length_drop]; omega)
-  have hd : Nat.toU256 27 + d = d + Nat.toU256 27 :=
-    U256.toNat_inj _ _ (by rw [U256.toNat_add, U256.toNat_add, Nat.add_comm])
+  obtain ⟨hg, hsub, hd⟩ := h.terms (by have := (gather_amount h h3 (Nat.lt_trans b3 (by decide))).2.2; omega)
   have ho {ret' : U256} {s' : List U256} {Q' : Res → Prop} :=
     opening_enter (ctx := ctx) (m := m) (ret := ret') (s := s') (Q := Q')
-      (h.drop (o := 27) (by omega)) (Has.drop (o := 27) h1) b1
+      (h.drop (o := 27) (by have := (gather_amount h h3 (Nat.lt_trans b3 (by decide))).2.2; omega)) (Has.drop (o := 27) h1) b1
       (Has.drop (o := 27) h2) b2 (Has.drop (o := 27) h3) b3
   steps_lit [code 183, readFirst_enter h h0 b0, treasury_top b0, code 101,
     readUint18 h hx (by omega), low64 (show 3 < 2 ^ 64 by omega), hg, hsub, hd, ho]
