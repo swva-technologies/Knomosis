@@ -537,7 +537,9 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
     /// @dev Is the window of so many blocks from a block and its time over, by
     ///      both clocks?
     function _over(uint256 inBlock, uint256 time, uint256 blocks) private view returns (bool) {
+        // Days: some seconds make no difference, and the blocks count as well.
         return inBlock + blocks <= _now()
+            // forge-lint: disable-next-line(block-timestamp)
             && time + blocks * ClaimClock.BLOCK_SECONDS <= block.timestamp;
     }
 
@@ -664,6 +666,8 @@ contract KnomosisClaimChain is IKnomosisClaimChain {
 
     function _settle(bytes32 root, bytes32 blobs) private {
         uint256 period = marker++;
+        // Neither a block's number nor its time reaches 2^64.
+        // forge-lint: disable-next-line(unsafe-typecast)
         _settled[period % ClaimClock.RING_PERIODS] = Settled(root, blobs, uint64(_now()), uint64(block.timestamp));
         emit PeriodSettled(period, root);
     }

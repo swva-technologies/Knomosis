@@ -72,7 +72,7 @@ contract SlotReaderCrossCheck is CrossCheckFramework {
     }
 
     /// The library and Lean agree on every window.
-    function test_reads_match_lean() public {
+    function test_reads_match_lean() public view {
         string memory json = vm.readFile(FIXTURE);
         _requireIdentifier(json, ".identifier", IDENTIFIER);
         bytes memory corpus = vm.parseBytes(vm.parseJsonString(json, ".readsHex"));

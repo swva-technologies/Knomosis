@@ -129,6 +129,8 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
     function enter() external payable returns (uint256 id) {
         if (msg.value != BOND) revert WrongBond();
         id = seats.length;
+        // A list of 2^32 seats would hold more ETH than there is.
+        // forge-lint: disable-next-line(unsafe-typecast)
         uint32 place = uint32(_length.latest());
         uint32 enters = _next();
         seats.push(Seat(msg.sender, 0, place, false));

@@ -482,7 +482,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
     /// @dev    Its PRE-value is what names the pending cell, so a reset
     ///         counter would let a later withdrawal overwrite an
     ///         earlier one's entry.
-    function test_nextWdIdWrite_advances_by_one() public view {
+    function test_nextWdIdWrite_advances_by_one() public pure {
         assertEq(
             StepWrites.deriveCounterCellValue(CBEEncode.uintValue(4)),
             CBEEncode.uintValue(5),

@@ -269,7 +269,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         Limits calldata limits
     )
         external
-        view
+        pure
         returns (bytes memory)
     {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(OUR_SECRET, SignInput.signingDigest(

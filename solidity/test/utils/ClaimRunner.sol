@@ -205,6 +205,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
             k.period = n[1];
             if (!_call(
                     0,
+                    // forge-lint: disable-next-line(environment-read-across-mutation)
                     abi.encodeCall(chain.join, (n[0], bytes32(n[2]), k, _tip(), blockhash(_tip())))
                 )) return false;
             _keep(KnomosisClaimChain.Claim(n[0], n[1], bytes32(n[2]), k.blobs, k.oldest, inBlock, _time()));
@@ -321,6 +322,7 @@ abstract contract ClaimRunner is CrossCheckFramework {
             ok = _call(
                 0,
                 abi.encodeCall(
+                    // forge-lint: disable-next-line(environment-read-across-mutation)
                     chain.claim, (bond, period, bytes32(from), _tip(), blockhash(_tip()), last)
                 )
             );

@@ -56,7 +56,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
 
     /// The deposits the last calls logged, and that each is what its record
     /// says.
-    function _deposited() internal returns (KnomosisInbox.Entry[] memory out, bytes[] memory acts) {
+    function _deposited() internal view returns (KnomosisInbox.Entry[] memory out, bytes[] memory acts) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         uint256 count = 0;
         for (uint256 i = 0; i < logs.length; ++i) {

@@ -167,6 +167,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
     /// The deposit that the last call logged.
     function _logged(uint64 id, uint64 account, uint64 resource, uint256 owner, uint256 pool)
         private
+        view
         returns (Made memory made)
     {
         Vm.Log[] memory logs = vm.getRecordedLogs();

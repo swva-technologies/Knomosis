@@ -645,6 +645,8 @@ contract KnomosisBridge is ReentrancyGuard {
     /// @dev Count a deposit, if deposits have not ended and its asset's limit
     ///      has room for it.
     function _lock(uint64 resourceId, uint256 amount) private {
+        // Two years: some seconds make no difference.
+        // forge-lint: disable-next-line(block-timestamp)
         if (block.timestamp >= depositsEnd) revert DepositsEnded();
         uint256 limit = limitOf(resourceId);
         uint256 locked = _assets[resourceId].locked + amount;
