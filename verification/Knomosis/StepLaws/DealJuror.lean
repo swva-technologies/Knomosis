@@ -21,8 +21,6 @@ open Knomosis.StepVMRoot hiding prog code
 variable {ctx : Env} {Q : Res → Prop} {m m' M : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f f' C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal} {on : Bool} {p : Nat} {j J : JuryRound} {choice : Side}
 
-gather_on 8 333 gather333
-
 /-- What the fields of a ballot are. -/
 theorem ballot_fields {deal : DealId} {pool : PoolId} {seat place period random : UInt64} {r : ResourceId} {pay : Amount}
     (hx : xs = Codec.dealAction.encodeFields (.ballot deal pool on seat place period random choice r pay)) (h1 : pay < 2 ^ 256) :
@@ -104,8 +102,8 @@ theorem drawn_enter {seat place period random : UInt64} {deal : DealId} (w : Des
     (yes : DrawnOk now d j deal on seat place period random →
       ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (j.vote on now choice)), ballot := some choice }.values → f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩))
     (no : ¬ (DrawnOk now d j deal on seat place period random) → ∀ M f' P', Table M f' C P' v → f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 114 ⟨Nat.toU256 0 :: Nat.toU256 0 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
-      C.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 114 ⟨Nat.toU256 0 :: Nat.toU256 0 :: xs.length.toU256 :: D :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 ::
+      (flagWord on).toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]
   have round {M : Memory} (w : Desk M f C P v O c) := w.round hd hj
@@ -214,7 +212,7 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
       rw [h] at R2
       replace R2 : m.wordAt (O + 896) = Nat.toU256 0 := R2
       steps_mem [code 103, ↓at73, e1, show roundAt O true = O + 896 from rfl, R2, W1, code 132]
-      refine (refused_ballot 82 (by decide)).2 (no (.inl ?_) _ (by only_read))
+      refine (refused_ballot 104 (by decide)).2 (no (.inl ?_) _ (by only_read))
       rw [Deal.round, h]; rfl
     | some r =>
       rw [h] at R2
@@ -228,7 +226,7 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
       rw [h1] at R1
       replace R1 : m.wordAt (O + 704) = Nat.toU256 0 := R1
       steps_mem [code 103, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, W1, code 132]
-      refine (refused_ballot 82 (by decide)).2 (no (.inl h1) _ (by only_read))
+      refine (refused_ballot 104 (by decide)).2 (no (.inl h1) _ (by only_read))
     | some r =>
       rw [h1] at R1
       replace R1 : m.wordAt (O + 704) = Nat.toU256 1 := R1
@@ -242,7 +240,7 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
         rw [h] at R2
         replace R2 : m.wordAt (O + 896) = Nat.toU256 1 := R2
         steps_mem [code 103, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, R2, W1, code 132]
-        refine (refused_ballot 82 (by decide)).2 (no (.inr fun e => ?_) _ (by only_read))
+        refine (refused_ballot 104 (by decide)).2 (no (.inr fun e => ?_) _ (by only_read))
         cases e with
         | inl e => cases e
         | inr e => rw [h] at e; cases e
@@ -274,24 +272,16 @@ theorem ballot_enter {seat place period random : UInt64} {deal : DealId} {pool :
       | some l =>
         simp only [dealLaw, hd, hj, hm, Option.bind_eq_bind, Option.bind_some, guard]
         exact guard_some.trans (ite_eq_right fun e => h e.2.2.1)
-  have hs := hx.short; have hh := hx.high
-  obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx n0 (by decide)
-  have hg := n0.gather hx (by decide)
-  have g4 : (Nat.toU256 8).ltCheck (Nat.toU256 8) = 0 := by decide +kernel
-  have g5 : (UInt8.toNat 0).toU256 = 0 := rfl
-  have at_loop {q : St} : Ends prog ctx t_2874_c308 q Q ↔ Enter prog ctx 308 q Q := (code 308).symm
-  rw [g5] at g1
-  steps_mem [code 308, ↓at_loop, W, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
-  refine (gather333 8 0 rfl).2 ?_
-  rw [hg]
+  steps_mem [code 308]
+  refine readUint27_enter hx n0 ?_
   cases on with
   | true =>
     have e1 : ((flagWord true).toU256.and (Nat.toU256 1 <<< 64 - Nat.toU256 1)).eqCheck (Nat.toU256 1) = Nat.toU256 1 := by decide +kernel
-    steps_mem [code 308, g4, e1, W, W1, ↓at72]
+    steps_mem [e1, W, W1, ↓at72]
     exact rest _ (by only_read)
   | false =>
     have e1 : ((flagWord false).toU256.and (Nat.toU256 1 <<< 64 - Nat.toU256 1)).eqCheck (Nat.toU256 1) = Nat.toU256 0 := by decide +kernel
-    steps_mem [code 308, g4, e1, W, W1, ↓at72]
+    steps_mem [e1, W, W1, ↓at72]
     exact rest _ (by only_read)
 
 end Knomosis.StepLaws

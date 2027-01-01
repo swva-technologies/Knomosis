@@ -42,7 +42,7 @@ theorem actionText_enter (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hk : k ∈ law
   simp only [lawKinds, List.mem_cons, List.not_mem_nil, or_false] at hk
   rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
-    steps_mem [code 198, code 302, hf.ptr, hroom]
+    steps_mem [code 198, code 22, code 227, code 302, hf.ptr, hroom]
     try rw [ite_eq_left (by decide +kernel)]
     try rw [ite_eq_right (by decide +kernel)]
     refine (fun gt => hQ _ (p + 64) gt.1 (by omega) (by simp [actionText]) gt.2) (lit ?_ ?_ ?_)
@@ -84,7 +84,7 @@ theorem effect_at {a : RoomAction} {e : Effect} (he : effectOf a = some e) (hx :
 theorem fit_terms {t : DealTerms} (h : BytesIn ctx d xs) (hx : xs = Encodable.encode t)
     (hb : t.text.size = 32 ∧ t.amount < 2 ^ 256 ∧ t.fallback < 2 ^ 256 ∧ t.minPay < 2 ^ 256)
     (hQ : Q (.returned ⟨yes (t.amount < Swaps.sizeLimit ∧ t.fallback < Swaps.sizeLimit ∧ t.minPay < Swaps.sizeLimit) :: s, m⟩)) :
-    Enter prog ctx 216 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 225 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨-, -, -, -, -, -, g6, g7, -, g9⟩ := (terms_place (xs := xs) (o := 0) hb.1).2 (by rw [hx]; exact has_self _)
   rw [Nat.zero_add] at g6 g7 g9
   exact termsFit_enter h ⟨hb.2.1, g6⟩ ⟨hb.2.2.1, g7⟩ ⟨hb.2.2.2, g9⟩ hQ
@@ -93,7 +93,7 @@ theorem fit_terms {t : DealTerms} (h : BytesIn ctx d xs) (hx : xs = Encodable.en
 theorem fits_else (hk : k < 256) (h35 : k ≠ 35) (h37 : k ≠ 37) (h : BytesIn ctx d xs) (one : Q (.returned ⟨yes True :: s, m⟩))
     (some : k = 28 ∨ k = 31 → ∃ e, Tagged xs 18 0 8 e ∧
       (e = 3 → 27 ≤ xs.length ∧ ∀ {r s'} {Q' : Res → Prop}, Q' (.returned ⟨yes True :: s', m⟩) →
-        Enter prog ctx 216 ⟨(Nat.toU256 27 + d) :: (xs.drop 27).length.toU256 :: r :: s', m⟩ Q')) :
+        Enter prog ctx 225 ⟨(Nat.toU256 27 + d) :: (xs.drop 27).length.toU256 :: r :: s', m⟩ Q')) :
     Enter prog ctx 224 ⟨k.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have at9 {q : St} : Ends prog ctx t_0855_c12 q Q ↔ Enter prog ctx 12 q Q := (code 12).symm
   have hh := h.high; have hs := h.short

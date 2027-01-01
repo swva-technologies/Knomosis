@@ -22,8 +22,6 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel.Encoding LegalKernel.Deals LegalKernel.Governance LegalKernel.Authority
 open Knomosis.StepVMRoot hiding prog code
 
-variable {e3 : U256}
-
 variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f C O : Nat} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d : Deal} {cs : Nat → Raw × Bytes} {n k pos l : Nat} {room : Prop} [Decidable room]
 
@@ -45,7 +43,7 @@ theorem DealLawful.back {Q' : Res → Prop} {s' : List U256} {o : Option DealCel
 theorem named_enter (w : Desk m f C P v O c) (hv : v = c.values) (hk : k ∈ [38, 39, 40, 41, 42])
     (no : c.deal = none → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (accept : k = 38 → ∀ d, c.deal = some d → ∀ M, Looked m M →
-      Enter prog ctx 310 ⟨C.toU256 :: (O + 128).toU256 :: signer.toNat.toU256 :: e3 :: Nat.toU256 2172 :: s, M⟩ (Then prog ctx t_087c_c206 Q))
+      Enter prog ctx 310 ⟨C.toU256 :: (O + 128).toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: Nat.toU256 2172 :: ret :: s, M⟩ (Then prog ctx t_087c_c206 Q))
     (rest : ∀ j z, k = 39 ∧ j = 309 ∧ z = O + 128 ∨ k = 40 ∧ j = 308 ∧ z = O ∨ k = 41 ∧ j = 307 ∧ z = O + 128 ∨ k = 42 ∧ j = 306 ∧ z = O + 128 →
       ∀ d, c.deal = some d → ∀ M, Looked m M →
       Enter prog ctx j ⟨C.toU256 :: z.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: Nat.toU256 2172 :: ret :: s, M⟩ (Then prog ctx t_087c_c206 Q)) :

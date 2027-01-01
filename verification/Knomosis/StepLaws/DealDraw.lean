@@ -27,6 +27,7 @@ local notation "rest" => (xs.length.toU256 :: D :: now.toNat.toU256 :: p.toU256 
 
 gather_on 8 280 gather280
 gather_of 8 340 gather340
+gather_of 8 341 gather341
 gather_on 8 283 gather283
 
 /-- **Once something is refused**, nothing else is looked at. -/
@@ -54,7 +55,7 @@ theorem times_ok {x : Nat} (h0 : 0 < x) (h : x < 2 ^ 128) :
   decide +kernel
 
 /-- **The period** is the one that draws this round, and it is over. -/
-theorem period_stage {period : Nat} {a : U256} (hp : p + 192 < 2 ^ 64) (R : Row m p (roundWords u (some j))) (hx : BytesIn ctx D xs) (hn : Tagged xs 54 0 8 period)
+theorem period_stage {period : Nat} (hp : p + 192 < 2 ^ 64) (R : Row m p (roundWords u (some j))) (hx : BytesIn ctx D xs) (hn : Tagged xs 54 0 8 period)
     (yes : period = j.drawPeriod → j.drawPeriod * 60 ≤ now.toNat → ∀ M, Looked m M → Enter prog ctx 116 ⟨(flagWord on).toU256 :: (j.drawPeriod * 60).toU256 :: Nat.toU256 0
       :: rest, M⟩ Q)
     (no : ¬ (period = j.drawPeriod ∧ j.drawPeriod * 60 ≤ now.toNat) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
@@ -124,21 +125,26 @@ theorem spare_enter {n seat : Nat} (hn : n < 2 ^ 65) (hs : seat < 2 ^ 64)
     rw [ite_eq_left (by omega)]
     exact draw_holds _ (by decide) (fun h => yes h _ _) no
 
-/-- **The number at 36.** -/
-theorem readUint36_enter {n : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 45 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 281 ⟨D :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_3fbc_c281 q Q ↔ Enter prog ctx 340 q Q := (code 340).symm
-  have hs := hx.short; have hh := hx.high
-  obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
-  have hg := hn.gather hx (by decide)
-  have g4 : (Nat.toU256 8).ltCheck (Nat.toU256 8) = 0 := by decide +kernel
-  have g5 : (UInt8.toNat 0).toU256 = 0 := rfl
-  rw [g5] at g1
-  steps_mem [code 281, ↓at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
-  refine (gather340 8 0 rfl).2 ?_
-  rw [hg]
-  steps_mem [code 340, g4, low64 hn.1]
-  exact hQ
+/-- A reader whose place the compiler knows. -/
+local macro "number_at" name:ident fn:num loop:num tree:ident gath:ident o:num next:num : command => `(
+  /-- **The number there.** -/
+  theorem $name {n : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs $o 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 $next :: n.toU256 :: s, m⟩)) :
+      Enter prog ctx $fn ⟨D :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    have at_loop {q : St} : Ends prog ctx $tree q Q ↔ Enter prog ctx $loop q Q := (code $loop).symm
+    have hs := hx.short; have hh := hx.high
+    obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
+    have hg := hn.gather hx (by decide)
+    have g4 : (Nat.toU256 8).ltCheck (Nat.toU256 8) = 0 := by decide +kernel
+    have g5 : (UInt8.toNat 0).toU256 = 0 := rfl
+    rw [g5] at g1
+    steps_mem [code $fn, ↓at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
+    refine ($gath 8 0 rfl).2 ?_
+    rw [hg]
+    steps_mem [code $loop, g4, low64 hn.1]
+    exact hQ)
+
+number_at readUint27_enter 289 341 t_3f5c_c289 gather341 27 36
+number_at readUint36_enter 281 340 t_3fbc_c281 gather340 36 45
 
 /-- **The seat** is open. -/
 theorem seat_stage {seat : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 seat) (ht : j.drawPeriod * 60 ≤ now.toNat)
