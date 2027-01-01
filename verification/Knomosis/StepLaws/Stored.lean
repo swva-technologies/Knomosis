@@ -168,12 +168,12 @@ theorem terms_fit {t : Deals.DealTerms} (ht : t.text.size = 32) (h1 : t.amount <
   exacts [hn.inj a ▸ h1, hn.inj b ▸ h2, hn.inj c ▸ h3]
 
 /-- They are an effect. -/
-theorem Named.effect {e : Nat} (he : e < 4) (h : Named (effectText e ++ cs) fs) (ht : Tagged (fs.flatMap Field.bytes) 0 0 8 e)
+theorem Named.effect {e : Nat} (he : e < 7) (h : Named (effectText e ++ cs) fs) (ht : Tagged (fs.flatMap Field.bytes) 0 0 8 e)
     (hf : e = 3 → Fit ((fs.flatMap Field.bytes).drop 9)) :
     ∃ (x : Effect) (gs : List Field), Effect.fieldsBounded x ∧ fs = effectFields x ++ gs ∧ Named cs gs := by
   have tag {n : Nat} {gs : List Field} (hn : n < 2 ^ 64) (ht : Tagged ((Field.tag n :: gs).flatMap Field.bytes) 0 0 8 e) : n = e :=
     Tagged.inj (k := 8) (t := 0) ⟨hn, has_start (b := gs.flatMap Field.bytes) List.flatMap_cons⟩ ht
-  obtain rfl | rfl | rfl | rfl : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 := by omega
+  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 ∨ e = 4 ∨ e = 5 ∨ e = 6 := by omega
   · obtain ⟨n, _, hn, rfl, g7⟩ := h.tag
     obtain rfl := tag hn ht
     obtain ⟨b, _, hb, rfl, g8⟩ := g7.hash
@@ -198,6 +198,32 @@ theorem Named.effect {e : Nat} (he : e < 4) (h : Named (effectText e ++ cs) fs) 
     refine ⟨.deal t, _, (terms_fit h1 h2 h3 h4 (gs.flatMap Field.bytes)).1 ?_, rfl, g20⟩
     have := hf rfl
     rwa [List.flatMap_cons, List.drop_left' (by rfl), List.flatMap_append, ← terms_bytes h1] at this
+  · obtain ⟨n, _, hn, rfl, g1⟩ := h.tag
+    obtain rfl := tag hn ht
+    obtain ⟨a, _, rfl, g2⟩ := g1.num
+    obtain ⟨v1, _, h1, rfl, g3⟩ := g2.amount
+    obtain ⟨v2, _, h2, rfl, g4⟩ := g3.amount
+    obtain ⟨v3, _, h3, rfl, g5⟩ := g4.amount
+    obtain ⟨v4, _, h4, rfl, g6⟩ := g5.amount
+    obtain ⟨b, _, rfl, g7⟩ := g6.num
+    exact ⟨.agent a ⟨v1, v2, v3, v4, b⟩, _, ⟨h1, h2, h3, h4⟩, rfl, g7⟩
+  · obtain ⟨n, _, hn, rfl, g8⟩ := h.tag
+    obtain rfl := tag hn ht
+    obtain ⟨a, _, rfl, g9⟩ := g8.num
+    obtain ⟨r, _, rfl, g10⟩ := g9.num
+    obtain ⟨x, _, rfl, g11⟩ := g10.num
+    obtain ⟨v1, _, h1, rfl, g12⟩ := g11.amount
+    obtain ⟨v2, _, h2, rfl, g13⟩ := g12.amount
+    obtain ⟨b, _, rfl, g14⟩ := g13.num
+    obtain ⟨l, _, rfl, g15⟩ := g14.num
+    exact ⟨.allowance a ⟨r, x, v1, v2, b, l⟩, _, ⟨h1, h2⟩, rfl, g15⟩
+  · obtain ⟨n, _, hn, rfl, g16⟩ := h.tag
+    obtain rfl := tag hn ht
+    obtain ⟨r, _, rfl, g17⟩ := g16.num
+    obtain ⟨v, _, hv, rfl, g18⟩ := g17.amount
+    obtain ⟨a, _, rfl, g19⟩ := g18.num
+    obtain ⟨b, _, rfl, g20⟩ := g19.num
+    exact ⟨.shares r v a b, _, hv, rfl, g20⟩
 
 /-- A room's fields. -/
 def recordFields (r : Room) : List Field :=
@@ -313,7 +339,7 @@ theorem stored_proposal : Stored 17 xs ↔
     | some p =>
       have h := h p rfl
       have hb : cellBytes (some p) = _ := proposal_fields h
-      have fin (e : Nat) (he : e < 4) (rest : List Field) (h1 : effectFields p.effect = .tag e :: rest)
+      have fin (e : Nat) (he : e < 7) (rest : List Field) (h1 : effectFields p.effect = .tag e :: rest)
           (h2 : (effectFields p.effect).map Field.letter = effectText e) (h3 : e = 3 → Fit ((cellBytes (some p)).drop 9)) :
           Stored 17 (cellBytes (some p)) := by
         refine .inr ⟨e, he, ⟨by omega, ?_⟩, ⟨effectFields p.effect ++ tallyFields p, fielded_iff.2 ⟨?_, fun f hf => ?_, hb⟩⟩, h3⟩
@@ -329,6 +355,9 @@ theorem stored_proposal : Stored 17 xs ↔
       | charter => exact fin 0 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
       | officers => exact fin 1 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
       | payout => exact fin 2 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
+      | agent => exact fin 4 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
+      | allowance => exact fin 5 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
+      | shares => exact fin 6 (by decide) _ (by rw [he]; rfl) (by rw [he]; rfl) nofun
       | deal t =>
         rw [he] at h
         have hs : Swaps.sizeLimit < 256 ^ 32 := by decide

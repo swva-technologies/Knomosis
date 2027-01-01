@@ -24,7 +24,7 @@ variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U2
 
 /-- What a cell of kind `j` and value `v` adds to what is known of the deals. -/
 def DealTakes (j : Nat) (v : List UInt8) (c c' : DealCells) : Prop :=
-  if j < 22 ∨ v = [] then c' = c
+  if j < 22 ∨ 26 < j ∨ v = [] then c' = c
   else if j = 22 then ∃ q : JuryPool, JuryPool.fieldsBounded q ∧ v = Encodable.encode q ∧ c' = { c with pool := some q }
   else if j = 23 then ∃ l : Place, v = Encodable.encode l ∧ c' = { c with place := some l }
   else if j = 24 then ∃ n : UInt64, v = Encodable.encode n ∧ c' = { c with count := some n }
@@ -54,7 +54,7 @@ theorem poolCell_enter (hv : BytesIn ctx d v) (hv0 : v ≠ []) (ho : o + 1408 < 
       Enter prog ctx 259 ⟨turned o (i + 1) off n ret s, m'⟩ Q) :
     Enter prog ctx 79 ⟨Nat.toU256 0 :: Nat.toU256 22 :: d :: i.toU256 :: v.length.toU256 :: (turned o i off n ret s).tail, m⟩ Q := by
   have at_ {q : St} : Ends prog ctx t_258d_c259 q Q ↔ Enter prog ctx 259 q Q := (code 259).symm
-  have hskip : ¬ (22 < 22 ∨ v = []) := by simpa using hv0
+  have hskip : ¬ (22 < 22 ∨ 26 < 22 ∨ v = []) := by simpa using hv0
   have bad (hc : ¬ ∃ q : JuryPool, JuryPool.fieldsBounded q ∧ v = Encodable.encode q) (z : Bytes) : Q (.reverted z) := no (fun c' h => hc (by
     rw [DealTakes, ite_eq_right hskip, ite_eq_left rfl] at h
     obtain ⟨q, h1, h2, -⟩ := h
@@ -121,7 +121,7 @@ theorem placeCell_enter (hv : BytesIn ctx d v) (hv0 : v ≠ []) (ho : o + 1408 <
       Enter prog ctx 259 ⟨turned o (i + 1) off n ret s, m'⟩ Q) :
     Enter prog ctx 79 ⟨Nat.toU256 0 :: Nat.toU256 23 :: d :: i.toU256 :: v.length.toU256 :: (turned o i off n ret s).tail, m⟩ Q := by
   have at_ {q : St} : Ends prog ctx t_258d_c259 q Q ↔ Enter prog ctx 259 q Q := (code 259).symm
-  have hskip : ¬ (23 < 22 ∨ v = []) := by simpa using hv0
+  have hskip : ¬ (23 < 22 ∨ 26 < 23 ∨ v = []) := by simpa using hv0
   have bad (hc : ¬ ∃ l : Place, v = Encodable.encode l) (z : Bytes) : Q (.reverted z) := no (fun c' h => hc (by
     rw [DealTakes, ite_eq_right hskip, ite_eq_right (by decide), ite_eq_left rfl] at h
     obtain ⟨q, h1, -⟩ := h
@@ -255,7 +255,7 @@ theorem countCell_enter (hv : BytesIn ctx d v) (hv0 : v ≠ []) (ho : o + 1408 <
       Enter prog ctx 259 ⟨turned o (i + 1) off n ret s, m'⟩ Q) :
     Enter prog ctx 79 ⟨Nat.toU256 0 :: Nat.toU256 24 :: d :: i.toU256 :: v.length.toU256 :: (turned o i off n ret s).tail, m⟩ Q := by
   have at_ {q : St} : Ends prog ctx t_258d_c259 q Q ↔ Enter prog ctx 259 q Q := (code 259).symm
-  have hskip : ¬ (24 < 22 ∨ v = []) := by simpa using hv0
+  have hskip : ¬ (24 < 22 ∨ 26 < 24 ∨ v = []) := by simpa using hv0
   have bad (hc : ¬ ∃ n : UInt64, v = Encodable.encode n) (z : Bytes) : Q (.reverted z) := no (fun c' h => hc (by
     rw [DealTakes, ite_eq_right hskip, ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl] at h
     obtain ⟨q, h1, -⟩ := h
@@ -289,7 +289,7 @@ theorem ballotCell_enter (hv : BytesIn ctx d v) (hv0 : v ≠ []) (hm : OpenedAt 
       Enter prog ctx 259 ⟨turned o (i + 1) off n ret s, m'⟩ Q) :
     Enter prog ctx 79 ⟨Nat.toU256 0 :: Nat.toU256 26 :: d :: i.toU256 :: v.length.toU256 :: (turned o i off n ret s).tail, m⟩ Q := by
   have at_ {q : St} : Ends prog ctx t_258d_c259 q Q ↔ Enter prog ctx 259 q Q := (code 259).symm
-  have hskip : ¬ (26 < 22 ∨ v = []) := by simpa using hv0
+  have hskip : ¬ (26 < 22 ∨ 26 < 26 ∨ v = []) := by simpa using hv0
   have bad (hc : ¬ ∃ b : Side, v = Encodable.encode b) (z : Bytes) : Q (.reverted z) := no (fun c' h => hc (by
     rw [DealTakes, ite_eq_right hskip, ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide)] at h
     obtain ⟨q, h1, -⟩ := h
@@ -347,7 +347,7 @@ theorem dealCell_enter (hv : BytesIn ctx d v) (hv0 : v ≠ []) (ho : o + 1408 < 
       Enter prog ctx 259 ⟨turned o (i + 1) off n ret s, m'⟩ Q) :
     Enter prog ctx 79 ⟨Nat.toU256 0 :: Nat.toU256 25 :: d :: i.toU256 :: v.length.toU256 :: (turned o i off n ret s).tail, m⟩ Q := by
   have at_ {q : St} : Ends prog ctx t_2640_c80 q Q ↔ Enter prog ctx 80 q Q := (code 80).symm
-  have hskip : ¬ (25 < 22 ∨ v = []) := by simpa using hv0
+  have hskip : ¬ (25 < 22 ∨ 26 < 25 ∨ v = []) := by simpa using hv0
   have bad (hc : ¬ ∃ x : Deal, Deal.fieldsBounded x ∧ v = Encodable.encode x) (z : Bytes) : Q (.reverted z) := no (fun c' h => hc (by
     rw [DealTakes, ite_eq_right hskip, ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl] at h
     obtain ⟨q, h1, h2, -⟩ := h
@@ -544,7 +544,7 @@ theorem dealCell_enter (hv : BytesIn ctx d v) (hv0 : v ≠ []) (ho : o + 1408 < 
 variable {k signer pos l N : Nat} {xs : Bytes} {cs : Nat → Raw × Bytes} {room : Prop} [Decidable room]
 
 /-- **A cell**: what it adds, or no answer. -/
-theorem dealTurn_enter {j : Nat} (h : Question ctx k xs signer pos cs N room) (hl : l = xs.length) (hi : i < N) (hj : (cs i).1.1 = j.toU256) (hj' : j ≤ 26)
+theorem dealTurn_enter {j : Nat} (h : Question ctx k xs signer pos cs N room) (hl : l = xs.length) (hi : i < N) (hj : (cs i).1.1 = j.toU256) (hj' : j ≤ 30)
     (ho : o + 1408 < 2 ^ 64) (hm : OpenedAt m o c) (hu : Unread j c) (no : (∀ c', ¬ DealTakes j (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : ∀ m' c', DealTakes j (cs i).2 c c' → OpenedAt m' o c' → (∀ a n, a + n ≤ o ∨ o + 1408 ≤ a → Same m m' a n) →
       Enter prog ctx 259 ⟨turned o (i + 1) (cellsAt l).toU256 N.toU256 ret s, m'⟩ Q) :
@@ -557,7 +557,7 @@ theorem dealTurn_enter {j : Nat} (h : Question ctx k xs signer pos cs N room) (h
   have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 N) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
   have kind {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := byte_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')
     ((h.cellKind i hi).trans hj) (by omega) (show j < 256 by omega)
-  have at_ {q : St} : Ends prog ctx t_25cb_c78 q Q ↔ Enter prog ctx 79 q Q := (code 79).symm
+  have at_ {q : St} : Ends prog ctx t_25cb_c78 q Q ↔ Enter prog ctx 78 q Q := (code 78).symm
   have e : j.toU256.and (Nat.toU256 255) = j.toU256 := kind_byte' (by omega)
   have e' : (Nat.toU256 255).and j.toU256 = j.toU256 := kind_byte (by omega)
   have hv := h.held i hi
@@ -568,21 +568,34 @@ theorem dealTurn_enter {j : Nat} (h : Question ctx k xs signer pos cs N room) (h
   have hlt : j.toU256.ltCheck (Nat.toU256 22) = yes (j < 22) := yes_lt (by omega) (by omega)
   have hn : ((cs i).2.length.toU256).eqCheck 0 = yes ((cs i).2 = []) := by
     rw [zero_test (by omega)]; exact yes_congr List.length_eq_zero_iff
-  have skip (hs : j < 22 ∨ (cs i).2 = []) {w a b d : U256} (hw : ¬ w = 0) :
+  have skip (hs : j < 22 ∨ 26 < j ∨ (cs i).2 = []) {w a b d : U256} (hw : ¬ w = 0) :
       Enter prog ctx 79 ⟨w :: a :: b :: i.toU256 :: d :: (turned o i (cellsAt xs.length).toU256 N.toU256 ret s).tail, m⟩ Q := by
     have at_ {q : St} : Ends prog ctx t_2640_c80 q Q ↔ Enter prog ctx 80 q Q := (code 80).symm
     refine (code 79).2 ?_
     steps [turned, List.tail_cons]
     rw [ite_eq_right hw]
     exact turn_next.2 (hQ m _ (by rw [DealTakes, ite_eq_left hs]) hm fun _ _ _ => .refl)
-  have hc : (yes (¬ j < 22) = 0) ↔ j < 22 := by rw [yes_eq_zero, not_not]
-  rw [hlt, hn, yes_not]
+  have skip' (hs : j < 22 ∨ 26 < j) {w a b d : U256} (hw : ¬ w = 0) :
+      Enter prog ctx 78 ⟨w :: a :: b :: i.toU256 :: d :: (turned o i (cellsAt xs.length).toU256 N.toU256 ret s).tail, m⟩ Q := by
+    have at_ {q : St} : Ends prog ctx t_25d2_c79 q Q ↔ Enter prog ctx 79 q Q := (code 79).symm
+    refine (code 78).2 ?_
+    steps [turned, List.tail_cons, ↓at_]
+    rw [ite_eq_left (U256.eqCheck_eq_zero_iff.2 hw)]
+    exact skip (hs.imp_right .inl) hw
+  rw [hlt, yes_not]
   by_cases h22 : j < 22
-  · rw [ite_eq_left (hc.2 h22)]
-    exact skip (.inl h22) (by rw [yes_eq_zero]; exact not_not.2 h22)
-  rw [ite_eq_right fun h => h22 (hc.1 h)]
+  · rw [ite_eq_left (by rw [yes_eq_zero]; exact not_not.2 h22)]
+    exact skip' (.inl h22) (by rw [yes_eq_zero]; exact not_not.2 h22)
+  rw [ite_eq_right (by rw [yes_eq_zero, not_not]; exact h22)]
+  rw [show j.toU256.ltCheck (Nat.toU256 27) = yes (j < 27) from yes_lt (by omega) (by omega), yes_not]
+  by_cases h27 : j < 27
+  on_goal 2 => exact skip' (.inr (by omega)) (by rw [yes_eq_zero]; exact not_not.2 h27)
+  have at_ {q : St} : Ends prog ctx t_25d2_c79 q Q ↔ Enter prog ctx 79 q Q := (code 79).symm
+  refine (code 78).2 ?_
+  steps [turned, ↓at_]
+  rw [ite_eq_right (by rw [yes_not, yes_eq_zero, not_not]; exact not_not.2 h27), hn]
   by_cases h0 : (cs i).2 = []
-  · exact skip (.inr h0) (by rw [yes_eq_zero]; exact not_not.2 h0)
+  · exact skip (.inr (.inr h0)) (by rw [yes_eq_zero]; exact not_not.2 h0)
   rw [show yes ((cs i).2 = []) = Nat.toU256 0 by unfold yes; rw [ite_eq_right h0]]
   obtain rfl | rfl | rfl | rfl | rfl : j = 22 ∨ j = 23 ∨ j = 24 ∨ j = 25 ∨ j = 26 := by omega
   · exact poolCell_enter hv h0 ho hm no hQ
@@ -642,7 +655,7 @@ theorem DealDrew.unread {j : Nat} : ∀ {i : Nat} {c : DealCells}, DealDrew cs i
         | (obtain ⟨_, _, _, rfl⟩ := ht; omega)
 
 /-- **The loop over the cells.** -/
-theorem dealTurns_enter (h : Question ctx k xs signer pos cs N room) (hl : l = xs.length) (hk : ∀ i < N, (cs i).1.1.toNat ≤ 26)
+theorem dealTurns_enter (h : Question ctx k xs signer pos cs N room) (hl : l = xs.length) (hk : ∀ i < N, (cs i).1.1.toNat ≤ 30)
     (once : ∀ i < N, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22) (ho : o + 1408 < 2 ^ 64)
     (no : ∀ i < N, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : ∀ m' c, DealDrew cs N c → OpenedAt m' o c → (∀ a n, a + n ≤ o ∨ o + 1408 ≤ a → Same m m' a n) → Q (.returned ⟨o.toU256 :: s, m'⟩)) :

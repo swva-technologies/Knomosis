@@ -84,7 +84,7 @@ variable {k signer pos l N : Nat} {xs : Bytes} {cs : Nat → Raw × Bytes} {room
 
 set_option maxRecDepth 8000 in
 /-- **What the opened cells tell of the deals** (`DealSteps._read`), or no answer. -/
-theorem readDeals_enter (h : Question ctx k xs signer pos cs N room) (hl : l = xs.length) (hk : ∀ i < N, (cs i).1.1.toNat ≤ 26)
+theorem readDeals_enter (h : Question ctx k xs signer pos cs N room) (hl : l = xs.length) (hk : ∀ i < N, (cs i).1.1.toNat ≤ 30)
     (once : ∀ i < N, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22) (hf : Free m f) (ht : f + 1408 < 2 ^ 64)
     (no : ∀ i < N, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : ∀ M c, DealDrew cs N c → OpenedAt M f c → Grown m M f (f + 1408) → Q (.returned ⟨f.toU256 :: s, M⟩)) :

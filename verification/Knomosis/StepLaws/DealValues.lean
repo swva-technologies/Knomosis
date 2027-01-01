@@ -51,7 +51,7 @@ theorem _root_.Knomosis.StepVMRoot.Held.first {F : Nat} {y z : UInt8} {ys : List
 /-- **`_option`**, by a function for each answer. -/
 theorem optionHead_enter {b : Bool} (hf : Free m f) (ht : f + 128 < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 64) → Held M (f + 64) f (optionHead b) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx (if b then 328 else 295) ⟨ret :: s, m⟩ Q := by
+    Enter prog ctx (if b then 338 else 299) ⟨ret :: s, m⟩ Q := by
   have n9 (n : Nat) : (Nat.toU256 (num n).length).eqCheck 0 = 0 := by rw [num_length]; decide +kernel
   have hl := hf.low
   have done {M : Memory} (g : Grown m M f (f + 64)) (h : Held M (f + 64) f (num (flagWord b))) :

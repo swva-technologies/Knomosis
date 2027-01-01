@@ -76,7 +76,7 @@ theorem named_enter (w : Desk m f C P v O c) (hv : v = c.values) (hk : k ∈ [38
     · exact rest 306 _ (.inr (.inr (.inr ⟨rfl, rfl, rfl⟩))) d hd _ (by only_read)
 
 /-- **`run`** of the laws of deals decides the action's law on what its cells hold. -/
-theorem deals_enter (a : DealAction) (T : Table m f C P v) (h : Question ctx (a.tag) xs signer.toNat pos cs n room) (hl : l = xs.length) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 26)
+theorem deals_enter (a : DealAction) (T : Table m f C P v) (h : Question ctx (a.tag) xs signer.toNat pos cs n room) (hl : l = xs.length) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 30)
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22) (hf : f + 2 ^ 22 < 2 ^ 64)
     (hx : BytesIn ctx D xs) (he : xs = Codec.dealAction.encodeFields a) (ha : DealAction.fieldsBounded a) (hh : DrawAgrees a) (hv : ∀ c, DealDrew cs n c → v = c.values)
     (no : ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))

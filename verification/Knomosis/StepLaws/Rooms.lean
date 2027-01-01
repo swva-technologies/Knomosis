@@ -68,7 +68,7 @@ set_option maxRecDepth 4000 in
 /-- **`RoomSteps.run`**: the contract's law of a room action is the specification's. -/
 theorem rooms_enter {v : Nat → List UInt8} {a : RoomAction} {i : Nat} (t : Table m f C P v) (hx : xs = Encoding.Codec.roomAction.encodeFields a)
     (ha : RoomAction.fieldsBounded a) (h : BytesIn ctx d xs) (hf : f + 2 ^ 22 < 2 ^ 64)
-    (hq : Question ctx a.tag xs signer.toNat i cs n room) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 26)
+    (hq : Question ctx a.tag xs signer.toNat i cs n room) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 30)
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
     (no : a.tag = 31 → ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : (a.tag = 31 → ∃ c, DealDrew cs n c) → ∃ c : RoomCells, v = c.values ∧ c.Fits (enactedEffect a) ∧

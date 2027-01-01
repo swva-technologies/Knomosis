@@ -8,6 +8,7 @@
 -/
 import Knomosis.StepLaws.Rounds
 import Knomosis.StepLaws.DealLaw
+import Knomosis.StepLaws.Tally
 
 /-!
 Knomosis.StepLaws.DealWords: a deal, a jury pool and a place, as the words

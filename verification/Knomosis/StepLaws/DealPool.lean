@@ -32,7 +32,7 @@ theorem full_turn : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +ke
 /-- The test of an amount's tag. -/
 theorem six_tag : Nat.toU256 6 - Nat.toU256 6 = 0 := by decide +kernel
 
-gather_of 32 336 gather330
+gather_of 32 347 gather347
 
 /-- **The amount at 18.** -/
 theorem amount18_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 18 6 32 n) (hQ : Q (.returned ⟨Nat.toU256 51 :: n.toU256 :: s, m⟩)) :
@@ -42,11 +42,11 @@ theorem amount18_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 18 6 32 
   replace h3 : _ = Nat.toU256 6 := h3
   simp only [Nat.reduceAdd] at h2 h4 h5
   steps [code 326, ↓at_loop, h1, h2, h3, six_tag]
-  refine (gather330 32 0 rfl).2 ?_
+  refine (gather347 32 0 rfl).2 ?_
   steps [code 347, full_turn, ↓reduceIte, h4, h5]
   exact hQ
 
-gather_of 8 338 gather338
+gather_of 8 354 gather354
 
 /-- **The number at 9.** -/
 theorem number9_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 9 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 18 :: n.toU256 :: s, m⟩)) :
@@ -56,11 +56,11 @@ theorem number9_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 9 0 8 n) 
   have hlow := hn.1
   simp only [Nat.reduceMul, Nat.reduceAdd] at h2 h4 h5 hlow
   steps [code 345, ↓at_loop, h1, h2, h3, tag_zero]
-  refine (gather338 8 0 rfl).2 ?_
+  refine (gather354 8 0 rfl).2 ?_
   steps [code 354, last_turn, ↓reduceIte, h4, h5, low64 hlow]
   exact hQ
 
-gather_of 8 337 gather337
+gather_of 8 353 gather353
 
 /-- **The number at 50.** -/
 theorem number50_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 50 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 59 :: n.toU256 :: s, m⟩)) :
@@ -70,7 +70,7 @@ theorem number50_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 50 0 8 n
   have hlow := hn.1
   simp only [Nat.reduceMul, Nat.reduceAdd] at h2 h4 h5 hlow
   steps [code 344, ↓at_loop, h1, h2, h3, tag_zero]
-  refine (gather337 8 0 rfl).2 ?_
+  refine (gather353 8 0 rfl).2 ?_
   steps [code 353, last_turn, ↓reduceIte, h4, h5, low64 hlow]
   exact hQ
 
