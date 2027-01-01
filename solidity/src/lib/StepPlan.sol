@@ -347,7 +347,7 @@ library StepPlan {
     ///      refuses the action, so no honest log holds it.
     ///
     ///      Mirrors `Authority.widthGateAt`.  Of `Action.fieldsBounded`
-    ///      only the policy size and the sum a fee deposit records need a
+    ///      only the policy size and the sum of a fee deposit need a
     ///      check here: `KnomosisStepLaws` checks what a deal can hold, and
     ///      `fields` reads every other field at its head's own width.
     function _writesFit(
@@ -367,8 +367,13 @@ library StepPlan {
         if (actionKind == 14) {
             return StepWrites.openedNextWdId(opened) < type(uint64).max;
         }
-        return actionKind != 19 || StepWrites.creditFits(
-            StepWrites.readFieldUint(fields, 8, 32), StepWrites.readFieldUint(fields, 40, 32));
+        // A deposit's number is the counter that it moves.
+        if (actionKind == 13) {
+            return StepWrites.readFieldUint(fields, 48, 8) < type(uint64).max;
+        }
+        return actionKind != 19 || StepWrites.readFieldUint(fields, 72, 8) < type(uint64).max
+            && StepWrites.creditFits(
+                StepWrites.readFieldUint(fields, 8, 32), StepWrites.readFieldUint(fields, 40, 32));
     }
 
     /// @dev Whether an actor's budget still fits its cell with `units` more,

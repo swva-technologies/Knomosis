@@ -93,7 +93,7 @@ private abbrev ran (n : Nat) : List (Nat × LedgerAction) :=
   runtimeFoldPlaced roomCfg agentStart (agentLog.take n)
 
 /-- **It pays, trades and stops as it says.** -/
-theorem agentLog_runs :
+example :
     let es := (runtimeFold roomCfg agentStart agentLog).state
     (runtimeFoldPlaced roomCfg agentStart agentLog).length = 20 ∧
       getBalance es.base 0 5 = 30 ∧ getBalance es.base 0 7 = 100 ∧

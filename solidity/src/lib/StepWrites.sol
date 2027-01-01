@@ -37,8 +37,8 @@ library StepWrites {
     uint8 internal constant CELL_REGISTRY = 2;
     /// @notice The policy an account declared.
     uint8 internal constant CELL_LOCAL_POLICY = 3;
-    /// @notice A deposit that was credited.
-    uint8 internal constant CELL_BRIDGE_CONSUMED = 4;
+    /// @notice The number of the next deposit to credit.
+    uint8 internal constant CELL_BRIDGE_NEXT_DEPOSIT = 4;
     /// @notice A withdrawal that waits to be paid.
     uint8 internal constant CELL_BRIDGE_PENDING = 5;
     /// @notice The number of the next withdrawal.
@@ -223,8 +223,9 @@ library StepWrites {
     /* ---------------------------------------------------------- */
 
     /// @notice A counter's post-value: `pre + 1`.
-    /// @dev    Every action writes the signer's nonce this way, and
-    ///         `withdraw` the withdrawal counter.  The pending cell is
+    /// @dev    Every action writes the signer's nonce this way, a
+    ///         deposit the deposit counter, and `withdraw` the
+    ///         withdrawal counter.  The pending cell is
     ///         keyed by that counter's PRE-value, so a reset would let
     ///         a later withdrawal overwrite an earlier one.  Mirrors
     ///         `VerifierWrites.deriveCounterCellValue`.
@@ -370,7 +371,7 @@ library StepWrites {
 
     /// @notice `deposit`: a credit with no positivity clause.
     /// @dev    A bridge deposit's admissibility is settled by the
-    ///         bridge gate (the consumed-deposit cell, L1's record), not
+    ///         bridge gate (the deposit counter, L1's record), not
     ///         by the kernel transition, so `Laws.deposit.pre` asks only
     ///         that the sum fits: a zero deposit is taken, and must not
     ///         silently do nothing.
@@ -507,18 +508,6 @@ library StepWrites {
         returns (bytes memory)
     {
         return "";
-    }
-
-    /// @notice `deposit` / `depositWithFee`'s consumed-deposit write:
-    ///         the resource and the whole amount the deposit locked.
-    /// @dev    Mirrors `Encoding.Bridge.DepositRecord.encode`.
-    function deriveConsumedCellValue(uint256 resource, uint256 amount)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return bytes.concat(
-            CBEEncode.uintValue(resource), CBEEncode.amountValue(amount));
     }
 
     /// @notice `withdraw`'s pending-withdrawal write.
@@ -689,7 +678,7 @@ library StepWrites {
         uint256 nextWdIdPre
     ) internal pure returns (Cell[] memory out) {
         // Balance cells are kind 0; registry 2; localPolicy 3;
-        // bridgeConsumed 4; bridgePending 5; bridgeNextWdId 6.
+        // bridgeNextDeposit 4; bridgePending 5; bridgeNextWdId 6.
         if (actionKind == 0) {                          // transfer
             _need(actionKind, fields, 56);
             out = new Cell[](5);
@@ -714,8 +703,7 @@ library StepWrites {
             out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
             _appendUniform(out, 2, signer);
-            // depositId sits AFTER the 32-byte amount, at 48.
-            out[4] = Cell({kind: 4, keyA: _fieldUint64(fields, 48), keyB: 0});
+            out[4] = Cell({kind: 4, keyA: 0, keyB: 0});
         } else if (actionKind == 14) {                  // withdraw
             _need(actionKind, fields, 100);
             out = new Cell[](6);
@@ -736,7 +724,7 @@ library StepWrites {
             out[1] = Cell({kind: 0, keyA: 0, keyB: recipient});
             out[2] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
             out[3] = Cell({kind: 0, keyA: 0, keyB: AMM_RESERVE_ACTOR});
-            out[4] = Cell({kind: 4, keyA: _fieldUint64(fields, 72), keyB: 0});
+            out[4] = Cell({kind: 4, keyA: 0, keyB: 0});
             _appendUniform(out, 5, signer);
             out[7] = Cell({kind: 13, keyA: recipient, keyB: 0});
         } else if (actionKind == 20) {                  // topUpActionBudget

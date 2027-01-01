@@ -468,8 +468,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
             got = proxy.deriveRegistryFromFields(payload);
         } else if (k == keccak256("declaredPolicy")) {
             got = proxy.deriveDeclaredPolicy(payload);
-        } else if (k == keccak256("consumed")) {
-            got = StepWrites.deriveConsumedCellValue(a, b);
         } else if (k == keccak256("pending")) {
             got = StepWrites.derivePendingCellValue(
                 a, payload, b, vm.parseJsonUint(raw, string.concat(base, ".e")), c, d

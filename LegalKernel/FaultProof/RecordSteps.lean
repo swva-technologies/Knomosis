@@ -35,24 +35,24 @@ namespace FaultProof
 open LegalKernel.Authority
 
 /-- A room action writes records and balances, nothing else. -/
-@[simp] theorem not_mem_roomAction_writeCells {t : CellTag} (signer : ActorId) (a : Governance.RoomAction)
+@[simp] private theorem not_mem_roomAction_writeCells {t : CellTag} (signer : ActorId) (a : Governance.RoomAction)
     (h_record : ∀ k, t ≠ .record k) (h_balance : ∀ r x, t ≠ .balance r x) :
     t ∉ RoomAction.writeCells signer a := by
   rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _ | _ | _ | _⟩ <;> simp [RoomAction.writeCells, *]
 
 /-- And it reads records only. -/
-@[simp] theorem not_mem_roomAction_readCells {t : CellTag} (signer : ActorId) (a : Governance.RoomAction)
+@[simp] private theorem not_mem_roomAction_readCells {t : CellTag} (signer : ActorId) (a : Governance.RoomAction)
     (h_record : ∀ k, t ≠ .record k) : t ∉ RoomAction.readCells signer a := by
   rcases a with _ | _ | _ | _ | _ | ⟨_, _, _ | _ | _ | _ | _ | _ | _⟩ <;> simp [RoomAction.readCells, *]
 
 /-- A swap action writes records and balances, nothing else. -/
-@[simp] theorem not_mem_swapAction_writeCells {t : CellTag} (signer : ActorId) (a : Swaps.SwapAction)
+@[simp] private theorem not_mem_swapAction_writeCells {t : CellTag} (signer : ActorId) (a : Swaps.SwapAction)
     (h_record : ∀ k, t ≠ .record k) (h_balance : ∀ r x, t ≠ .balance r x) :
     t ∉ SwapAction.writeCells signer a := by
   cases a <;> simp [SwapAction.writeCells, *]
 
 /-- A swap action's extra reads are balances. -/
-@[simp] theorem not_mem_swapAction_readCells {t : CellTag} (a : Swaps.SwapAction)
+@[simp] private theorem not_mem_swapAction_readCells {t : CellTag} (a : Swaps.SwapAction)
     (h_balance : ∀ r x, t ≠ .balance r x) : t ∉ SwapAction.readCells a := by
   cases a <;> simp [SwapAction.readCells, *]
 
@@ -66,7 +66,7 @@ theorem not_mem_paymentCells {t : CellTag} (p : Option (ResourceId × ActorId ×
     exact h_balance r x rfl
 
 /-- A deal action writes records and balances, nothing else. -/
-@[simp] theorem not_mem_dealAction_writeCells {t : CellTag} (signer : ActorId) (a : Deals.DealAction)
+@[simp] private theorem not_mem_dealAction_writeCells {t : CellTag} (signer : ActorId) (a : Deals.DealAction)
     (h_record : ∀ k, t ≠ .record k) (h_balance : ∀ r x, t ≠ .balance r x) :
     t ∉ DealAction.writeCells signer a := by
   refine fun h => (List.mem_append.mp h).elim (not_mem_paymentCells _ h_balance) fun h => ?_
@@ -74,14 +74,14 @@ theorem not_mem_paymentCells {t : CellTag} (p : Option (ResourceId × ActorId ×
   exact h_record k rfl
 
 /-- An action under a room's votes writes records and balances, nothing else. -/
-@[simp] theorem not_mem_agentAction_writeCells {t : CellTag} (a : Agents.AgentAction)
+@[simp] private theorem not_mem_agentAction_writeCells {t : CellTag} (a : Agents.AgentAction)
     (h_record : ∀ k, t ≠ .record k) (h_balance : ∀ r x, t ≠ .balance r x) :
     t ∉ AgentAction.writeCells a := by
   cases a <;> simp [AgentAction.writeCells, SwapAction.writeCells, paymentCells,
     Agents.AgentAction.payment?, Action.lawWrites, *]
 
 /-- And it reads the same. -/
-@[simp] theorem not_mem_agentAction_readCells {t : CellTag} (a : Agents.AgentAction)
+@[simp] private theorem not_mem_agentAction_readCells {t : CellTag} (a : Agents.AgentAction)
     (h_record : ∀ k, t ≠ .record k) (h_balance : ∀ r x, t ≠ .balance r x) :
     t ∉ AgentAction.readCells a := by
   cases a <;> simp [AgentAction.readCells, SwapAction.readCells, Action.lawReads, *]

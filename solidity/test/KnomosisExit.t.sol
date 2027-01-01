@@ -204,10 +204,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         _hold(StepWrites.CELL_SWAP + 1, ROUND, 0, _round());
         _hold(StepWrites.CELL_SWAP + 2, uint256(ROUND) << 64, bensAccount, _balance(1 ether));
         _hold(StepWrites.CELL_DEAL + 3, uint256(bensAccount) << 64 | 1, 0, _deal());
-        _hold(StepWrites.CELL_BRIDGE_CONSUMED, 0, 0, StepWrites.deriveConsumedCellValue(ETH, ETH_HELD));
-        _hold(
-            StepWrites.CELL_BRIDGE_CONSUMED, 1, 0, StepWrites.deriveConsumedCellValue(BOLD_ID, BOLD_HELD)
-        );
+        _hold(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(2));
         _hold(
             StepWrites.CELL_BRIDGE_PENDING,
             0,
@@ -300,7 +297,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             late.first,
             late.deposit,
             ann,
-            _one(StepWrites.CELL_BRIDGE_CONSUMED, late.deposit.id, 0, "")
+            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(2))
         );
     }
 
@@ -477,13 +474,11 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             if (++made.first == 64) (made.turn, made.first) = (made.turn + 1, 0);
         }
         _close();
-        KnomosisBridge.Opening[] memory openings = _one(
-            StepWrites.CELL_BRIDGE_CONSUMED, 0, 0, StepWrites.deriveConsumedCellValue(ETH, ETH_HELD)
-        );
+        KnomosisBridge.Opening[] memory openings =
+            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(2));
         vm.expectRevert(KnomosisBridge.NothingOwed.selector);
         vault.exitDeposit(made.turn, made.first, made.deposit, ann, openings);
 
-        openings = _one(StepWrites.CELL_BRIDGE_CONSUMED, 2, 0, "");
         for (uint256 i = 0; i < 5; ++i) {
             Made memory other = late;
             if (i == 0) ++other.turn;

@@ -132,7 +132,7 @@ def _root_.LegalKernel.Authority.LedgerAction.certify
     (LedgerAction.certify h).t = Action.toTransition st.action st.signer := rfl
 
 /-- A deposit that is admitted is the next one. -/
-theorem BridgeAdmissibleWith.nextDeposit_eq
+@[api] theorem BridgeAdmissibleWith.nextDeposit_eq
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
     {es : ExtendedState} {st : LedgerAction}

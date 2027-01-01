@@ -1141,7 +1141,7 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         credited.
     /// @param  turn     the turn it was recorded for, as the inbox logged it.
     /// @param  first    its slot there, counted from the first of the deposits'.
-    /// @param  openings the cell of its credit, which is empty.
+    /// @param  openings the deposit counter's cell.
     function exitDeposit(
         uint256 turn,
         uint256 first,
@@ -1151,10 +1151,11 @@ contract KnomosisBridge is ReentrancyGuard {
     ) external nonReentrant {
         if (!inbox.hasDeposit(turn, first, d)) revert NoSuchDeposit();
         (bytes32 cell, address to) =
-            _claim(StepWrites.CELL_BRIDGE_CONSUMED, d.id, 0, d.account, owner, openings, 1);
-        if (openings[0].value.length != 0) revert NothingOwed();
+            _claim(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, d.account, owner, openings, 1);
+        // The ledger credits them in order.
+        if (d.id < StepWrites.decodeCounter(openings[0].value)) revert NothingOwed();
         // Only ether has a part for the pool.
-        _payExit(cell, to, d.forPool == 0 ? d.resource : RESOURCE_ID_NATIVE_ETH, d.forOwner + d.forPool);
+        _payExit(keccak256(abi.encode(cell, d.id)), to, d.forPool == 0 ? d.resource : RESOURCE_ID_NATIVE_ETH, d.forOwner + d.forPool);
     }
 
     /// @dev Open the cell a claim is about, the first of `openings`, and say

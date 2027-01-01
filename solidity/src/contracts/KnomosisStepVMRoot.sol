@@ -315,9 +315,6 @@ contract KnomosisStepVMRoot {
                 ? StepWrites.deriveDeclaredPolicyCellValue(actionFields)
                 : StepWrites.deriveRevokedPolicyCellValue();
         }
-        if (kind == StepWrites.CELL_BRIDGE_CONSUMED) {
-            return _deriveConsumed(action.kind, actionFields);
-        }
         if (kind == StepWrites.CELL_BRIDGE_PENDING) {
             // withdraw: r @0, sender @8, amount @16 (32), the
             // 20-byte L1 address @48, maxFee @68 (32).
@@ -337,30 +334,7 @@ contract KnomosisStepVMRoot {
         }
         // A queued action uses no nonce.
         if (kind == StepWrites.CELL_NONCE && action.queued) return opened[i].preValue;
-        // The nonce and the withdrawal counter.
+        // The nonce and the bridge's two counters.
         return StepWrites.deriveCounterCellValue(opened[i].preValue);
-    }
-
-    /// @dev The consumed-deposit record: the resource and the whole
-    ///      amount locked.
-    function _deriveConsumed(uint8 actionKind, bytes calldata fields)
-        private
-        pure
-        returns (bytes memory)
-    {
-        if (actionKind == 13) {
-            // deposit: r @0, amount @16 (32).
-            return StepWrites.deriveConsumedCellValue(
-                StepWrites.readFieldUint(fields, 0, 8),
-                StepWrites.readFieldUint(fields, 16, 32)
-            );
-        }
-        // depositWithFee: userAmount @8 (32), poolAmount @40 (32), and
-        // `StepPlan` has checked their sum.
-        return StepWrites.deriveConsumedCellValue(
-            0,
-            StepWrites.readFieldUint(fields, 8, 32)
-                + StepWrites.readFieldUint(fields, 40, 32)
-        );
     }
 }
