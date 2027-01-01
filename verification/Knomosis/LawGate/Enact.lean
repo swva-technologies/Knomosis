@@ -338,4 +338,151 @@ theorem newAllowance_enter {D : Nat} {turn : UInt64} {room : RoomId} {number : P
     rw [ite_eq_right hz, allowance_parts, ← hX]
     exact T.set (i := 13) (by decide) (((g1.trans T.free g2).trans T.free g3).trans T.free g4) x4 (.inl (by omega))
 
+/-- What the compiler joins for a payment to all members: the proposal's number, what each gets, since when, the count and the last turn. -/
+theorem shares_joined {a b : Nat} {A B O C L : Bytes} (F : Free m f) (hf : f + 128 < 2 ^ 64) (hA : A.length = 9) (hB : B.length = 42) (hO : O.length = 9) (hC : C.length = 9) (hL : L.length = 9) :
+    ∃ M, M = (((((((((((((((m.extend 64 32).write (f + 32) A).write (f + 41) B).write (f + 83) (Nat.toU256 0).toBytes).extend a 32).extend (a + 32) 9).write (f + 83) O).write
+      (f + 9 + 83) (Nat.toU256 0).toBytes).write (f + 9 + 83) C).write (f + 9 + 92) (Nat.toU256 0).toBytes).extend b 32).extend (b + 32) 9).write (f + 9 + 92) L).write
+      (f + 9 + 9 + 83 + 9) (Nat.toU256 0).toBytes).write f (Nat.toU256 78).toBytes).write 64 (f + 128).toU256.toBytes ∧
+      Grown m M f (f + 128) ∧ Held M (f + 128) f (A ++ (B ++ (O ++ (C ++ L)))) := by
+  have h0 := F.low
+  refine ⟨_, rfl, ⟨⟨wordAt_same rfl, by omega, hf, ?_⟩, by omega, by unwritten⟩, Laid.held ?_ ?_ (by omega) ?_⟩
+  · refine Eq.trans ?_ F.zero
+    simp (disch := omega) only [wordAt_other, wordAt_below, wordAt_extend]
+  · refine Laid.append (b := f + 41) ?_ (Laid.append (b := f + 83) ?_ (Laid.append (b := f + 9 + 83) ?_ (Laid.append (b := f + 9 + 92) ?_ ?_ (by omega)) (by omega)) (by omega)) (by omega)
+    · still_laid
+    · still_laid
+    · still_laid
+    · still_laid
+    · still_laid
+  · simp (disch := omega) only [wordAt_other, wordAt_same, List.length_append, hA, hB, hO, hC, hL]
+  · simp only [List.length_append, hA, hB, hO, hC, hL]; omega
+
+/-- The bytes of a payment to all members. -/
+theorem shares_parts {room : RoomId} {p : Shares} :
+    recordBytes (k := .law (.shares room)) (some p) =
+      num p.number.toNat ++ ((num p.resource.toNat ++ encodeAmount p.each) ++ (num p.opened.toNat ++ (num p.left.toNat ++ num p.last.toNat))) := by
+  rw [shares_bytes]
+  simp only [sharesFields, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]; rfl
+
+/-- The last six words of a proposal: since when it is open, and its votes. -/
+theorem proposal_words {room : RoomId} {number : ProposalId} (p : Proposal) :
+    ∃ X, recordWords (.proposal room number) p = X ++ [.num p.opened.toNat, .num p.electorate.toNat, .num p.approve.toNat, .num p.reject.toNat,
+      .num p.abstain.toNat, .third p.outcome.ctorIdx] := by
+  refine ⟨tagless (effectFields p.effect ++ ruleFields p.rule), ?_⟩
+  simp only [recordWords, tallyFields, tagless, ← List.append_assoc, List.filter_append]
+  congr 1
+
+set_option maxRecDepth 8000 in
+/-- **A payment to all members**, when a proposal says since when and there is no other. -/
+theorem newShares_enter {D : Nat} {turn resource count window : UInt64} {each : Amount} {room : RoomId} {number : ProposalId} {pr : Option Proposal} {sh : Option Shares}
+    (T : Table m f 128 P v) (Rw : Rows m f W R gs) (h : BytesIn ctx D.toU256 xs) (hl : xs.length = 87) (hD : D < 2 ^ 32) (hf : f < 2 ^ 40)
+    (he : Tagged xs 18 0 8 6) (hw : Tagged xs 78 0 8 window.toNat)
+    (hA : (xs.drop 9).take 9 = num number.toNat) (hB : (xs.drop 27).take 42 = num resource.toNat ++ encodeAmount each) (hC : (xs.drop 69).take 9 = num count.toNat)
+    (h2 : gs 2 = pr.elim [] (recordWords (.proposal room number))) (h14 : gs 14 = sh.elim [] sharesFields)
+    (no : (∀ p, pr = some p → ¬ (sh = none ∧ turn.toNat + window.toNat < 2 ^ 64)) → ∀ M, Table M f 128 P v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
+    (yes_ : ∀ p, pr = some p → sh = none → turn.toNat + window.toNat < 2 ^ 64 → ∀ M P' f', f' ≤ f + 1024 →
+      Table M f' 128 P' (upd v 14 (recordBytes (k := .law (.shares room)) (some ⟨number, resource, each, p.opened, count, turn + window⟩))) →
+      Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
+    Enter prog ctx 62 ⟨Nat.toU256 128 :: W.toU256 :: D.toU256 :: xs.length.toU256 :: turn.toNat.toU256 :: ret :: s, m⟩ Q := by
+  refine kind_enter h hD he ?_
+  have last : (Nat.toU256 8).ltCheck (Nat.toU256 8) = 0 := by decide +kernel
+  have sub {a k : Nat} (ha : k < a) (h : a < 2 ^ 256) : a.toU256 + ~~~ Nat.toU256 k = (a - (k + 1)).toU256 := sub_lit ha h
+  have sub' {a k : Nat} (ha : k < a) (h : a < 2 ^ 256) : ~~~ Nat.toU256 k + a.toU256 = (a - (k + 1)).toU256 := lit_sub' ha h
+  have hs := h.short
+  have hh := h.high
+  rw [toNat_word (by omega)] at hh
+  obtain ⟨w1, a1⟩ := effect_number h (by omega) hw (by omega)
+  have z0 : (UInt8.toNat 0).toU256 = 0 := rfl
+  rw [hl]
+  steps_mem [code 104, last, low64, low64', within, yes_eq, yes_gt, yes_lt, sub, sub', show 60 + (D + 18) = D + 78 by omega, w1, z0, Nat.reduceSub]
+  refine (gather_window 7 1 rfl).2 ?_
+  rw [show gather (Bytes.toU256 (List.sliceD ctx.calldata (D + 79) 32 0)) 8 = window.toNat.toU256 from a1]
+  have b1 := turn.toNat_lt
+  have b2 := window.toNat_lt
+  have hW := Rw.low
+  have hW' := Rw.high
+  have p2 := Rw.ptr 2 (by decide)
+  have p14 := Rw.ptr 14 (by decide)
+  have v2 := Rw.words 2 (by decide)
+  have v14 := Rw.words 14 (by decide)
+  have e2 := v2.end_ (by omega)
+  have e14 := v14.end_ (by omega)
+  have n2 : (Nat.toU256 (R 2)).toNat = R 2 := toNat_word (by omega)
+  have n14 : (Nat.toU256 (R 14)).toNat = R 14 := toNat_word (by omega)
+  have i2 : (Nat.toU256 (W + 64)).toNat = W + 64 := toNat_word (by omega)
+  have i14 : (Nat.toU256 (W + 448)).toNat = W + 448 := toNat_word (by omega)
+  have top : (turn.toNat + window.toNat).toU256.gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = yes (2 ^ 64 - 1 < turn.toNat + window.toNat) := by
+    rw [show Nat.toU256 1 <<< 64 - Nat.toU256 1 = (2 ^ 64 - 1).toU256 by decide +kernel, yes_gt (by omega) (by omega)]
+  have n0 {k : Nat} (hk : k < 2 ^ 256) : (k.toU256 = 0) ↔ k = 0 := ⟨fun e => by rw [← toNat_word hk, e]; rfl, fun e => by rw [e]; rfl⟩
+  have tt : ((Nat.toU256 0).eqCheck 0).eqCheck 0 = Nat.toU256 0 := by decide +kernel
+  have t1 : (Nat.toU256 0).eqCheck 0 = Nat.toU256 1 := by decide +kernel
+  have some_ {k : Nat} (h0 : k ≠ 0) (hk : k < 2 ^ 256) : (k.toU256).eqCheck 0 = Nat.toU256 0 := by rw [yes_zero hk]; exact yes_isnt h0
+  cases pr with
+  | none =>
+    have l2 : (gs 2).length = 0 := by rw [h2]; rfl
+    steps_mem [code 103, last, low64 b1, low64 b2, sum_enter (show turn.toNat + window.toNat < 2 ^ 256 by omega), within, sub, sub', Nat.reduceSub, p2, n2, i2, v2.count, l2, tt, t1, code 20]
+    exact no nofun _ (by simpa only [table_extend] using T)
+  | some p =>
+  obtain ⟨X, hX⟩ := proposal_words (room := room) (number := number) p
+  have h2 : gs 2 = _ := h2.trans hX
+  have l2 : (gs 2).length = X.length + 6 := by rw [h2, List.length_append]; rfl
+  rw [l2] at e2
+  have c2 := v2.count
+  rw [l2] at c2
+  have s2 := some_ (show X.length + 6 ≠ 0 by omega) (by omega)
+  cases sh with
+  | some sh =>
+    have l14 : (gs 14).length = 6 := by rw [h14]; rfl
+    have s14 := some_ (show 6 ≠ 0 by omega) (by omega)
+    steps_mem [code 103, last, low64 b1, low64 b2, sum_enter (show turn.toNat + window.toNat < 2 ^ 256 by omega), within, sub, sub', Nat.reduceSub, p2, n2, i2, c2, s2, p14, n14, i14, v14.count, l14, s14, tt, t1,
+      code 19, code 20]
+    exact no (fun _ _ h => nomatch h.1) _ (by simpa only [table_extend] using T)
+  | none =>
+  have l14 : (gs 14).length = 0 := by rw [h14]; rfl
+  steps_mem [code 103, last, low64 b1, low64 b2, sum_enter (show turn.toNat + window.toNat < 2 ^ 256 by omega), within, sub, sub', Nat.reduceSub, p2, n2, i2, c2, s2, p14, n14, i14, v14.count, l14, tt, t1,
+    code 19, code 20, top]
+  by_cases hlt : turn.toNat + window.toNat < 2 ^ 64
+  on_goal 2 =>
+    rw [ite_eq_right (by rw [yes_is (by omega)]; decide +kernel)]
+    exact no (fun _ _ h => hlt h.2) _ (by simpa only [table_extend] using T)
+  rw [ite_eq_left (by rw [yes_isnt (by omega)]; rfl)]
+  have o1 : m.wordAt (R 2 + 32 + 32 * X.length) = p.opened.toNat.toU256 := v2.word (k := X.length) (fld := .num p.opened.toNat) (by rw [h2, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]; rfl) rfl rfl
+  have i5 : (Nat.toU256 (R 2 + 32 + 32 * X.length)).toNat = R 2 + 32 + 32 * X.length := toNat_word (by omega)
+  have l5 : X.length + 6 - 6 = X.length := by omega
+  rw [l5]
+  refine (index_at (show X.length < X.length + 6 by omega) (show R 2 + 32 + 32 * (X.length + 6) < 2 ^ 64 by omega) (by simpa only [wordAt_extend] using c2)).2 ?_
+  have T' : Table ((((((m.extend (W + 64) 32).extend (R 2) 32).extend (W + 448) 32).extend (R 14) 32).extend (R 2) 32).extend (R 2) 32) f 128 P v := by simpa only [table_extend] using T
+  steps_mem [i5, o1]
+  refine made_enter T'.extend.free (by omega) p.opened.toNat_lt fun M1 g1 x1 => ?_
+  steps_mem [within, sub, sub']
+  refine made_enter g1.free (by omega) hlt fun M2 g2 x2 => ?_
+  have sA : List.sliceD ctx.calldata (D + 9) 9 0 = (xs.drop 9).take 9 := slice h (by omega) (by rw [toNat_word (by omega)])
+  have sB : List.sliceD ctx.calldata (D + 27) 42 0 = (xs.drop 27).take 42 := slice h (by omega) (by rw [toNat_word (by omega)])
+  have sC : List.sliceD ctx.calldata (D + 69) 9 0 = (xs.drop 69).take 9 := slice h (by omega) (by rw [toNat_word (by omega)])
+  have lA : ((xs.drop 9).take 9).length = 9 := by rw [List.length_take, List.length_drop]; omega
+  have lB : ((xs.drop 27).take 42).length = 42 := by rw [List.length_take, List.length_drop]; omega
+  have lC : ((xs.drop 69).take 9).length = 9 := by rw [List.length_take, List.length_drop]; omega
+  generalize (xs.drop 9).take 9 = A at *
+  generalize (xs.drop 27).take 42 = B at *
+  generalize (xs.drop 69).take 9 = C at *
+  have h0 := T.free.low
+  have x1' := x1.grown g2
+  have r1 := x1'.read
+  have r2 := x2.read
+  rw [num_length] at r1 r2
+  have l1 : M2.wordAt f = Nat.toU256 9 := x1'.str.1.trans (by rw [num_length])
+  have l2 : M2.wordAt (f + 64) = Nat.toU256 9 := x2.str.1.trans (by rw [num_length])
+  steps_mem [g2.free.ptr, sA, sB, sC, lA, lB, lC, l1, l2, r1, r2, num_length, wordAt_below, StepVMRoot.read_below, StepVMRoot.read_extend, sub, sub', Nat.reduceSub]
+  have r110 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := room_enter (ctx := ctx) (m := M) (n := 110) (ret := r) (s := s') (Q := Q') (p := f + 64 + 64) (by omega)
+  rw [StepLaws.word_sub (by omega) (by omega), show f + 64 + 64 + 9 + 9 + 83 - (f + 64 + 64) = 101 by omega]
+  steps_mem [r110, sub, Nat.reduceSub, code 18]
+  obtain ⟨M3, e3, g3, x3⟩ := shares_joined (a := f) (b := f + 64) g2.free (by omega) lA lB (num_length p.opened.toNat) lC (num_length (turn.toNat + window.toNat))
+  rw [← e3]
+  refine yes_ p rfl rfl hlt _ (fun j => if j = 14 then f + 64 + 64 else P j) (f + 64 + 64 + 128) (by omega) ?_
+  rw [shares_parts, ← hA, ← hB, ← hC]
+  dsimp only
+  rw [show (turn + window).toNat = turn.toNat + window.toNat from (UInt64.toNat_add ..).trans (Nat.mod_eq_of_lt hlt)]
+  have g := (g1.trans T'.extend.free g2).trans T'.extend.free g3
+  exact T'.extend.set (i := 14) (by decide) g x3 (.inl (by omega))
+
 end Knomosis.LawGate
