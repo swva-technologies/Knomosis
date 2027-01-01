@@ -125,7 +125,7 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
       (∀ t (ht : t < cs.length), m₁.byteAt (32 + (i + t + L)) = cs[t]) →
       (∀ c ∈ cs, c ∈ letters) → off ≤ xs.length →
       ((¬ ∃ fs, Fielded xs off cs fs) → ∀ z, Q (.reverted z)) →
-      (∀ fs, Fielded xs off cs fs → ∀ m' p', Free m' p' → p ≤ p' → p' ≤ p + 64 * N → Same m m' 96 (w - 96) → Listed m' w (gs ++ tagless fs) →
+      (∀ fs, Fielded xs off cs fs → ∀ m' p', Free m' p' → p ≤ p' → p' ≤ p + 64 * N → Same m m' 96 (w - 96) → Listed m' w (gs ++ tagless fs) → m'.wordAt w = (gs ++ tagless fs).length.toU256 →
         Q (.returned ⟨w.toU256 :: s, m'⟩)) →
       Enter prog ctx 228 ⟨off.toU256 :: w.toU256 :: xs.length.toU256 :: i.toU256 :: d :: j.toU256 :: L.toU256 ::
         ret :: w.toU256 :: s, m₁⟩ Q := by
@@ -150,7 +150,7 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
       | nil => exact hne h4
       | cons => simp at h1
     · steps_mem []
-      refine yes_ [] ⟨rfl, by simp, rfl, he⟩ _ p₁ ⟨?_, hf.low, hf.top, ?_⟩ h1 h2 ((hs.part (by omega) (by omega)).trans ?_) ?_
+      refine yes_ [] ⟨rfl, by simp, rfl, he⟩ _ p₁ ⟨?_, hf.low, hf.top, ?_⟩ h1 h2 ((hs.part (by omega) (by omega)).trans ?_) ?_ ?_
       · simp (disch := omega) only [wordAt_other, wordAt_extend, hf.ptr]
       · simp (disch := omega) only [wordAt_other, wordAt_extend, hf.zero]
       · same_mem
@@ -158,6 +158,8 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
         intro t n e
         have ht : t < gs.length := Nat.lt_of_not_le fun h => by rw [List.getElem?_eq_none h] at e; cases e
         simp (disch := omega) only [wordAt_other, wordAt_extend, hgs t n e]
+      · rw [tagless, List.filter_nil, List.append_nil, hgl]
+        simp (disch := omega) only [wordAt_same, wordAt_extend]
   | cons c cs ih =>
     intro m₁ p₁ i j off gs hi hj hgl hgs hf h1 h2 hs ht hp hN hL hc hcs hx no yes_
     simp only [List.length_cons] at hi
@@ -248,7 +250,7 @@ theorem words_enter {cs : List UInt8} (h : BytesIn ctx d xs) (hf : Free m p) (hw
     (hcl : cs.length < 2 ^ 32) (hL : m.wordAt L = cs.length.toU256)
     (hc : ∀ t (ht : t < cs.length), m.byteAt (32 + (t + L)) = cs[t]) (hcs : ∀ c ∈ cs, c ∈ letters)
     (no : (¬ ∃ fs, Fielded xs 0 cs fs) → ∀ z, Q (.reverted z))
-    (yes_ : ∀ fs, Fielded xs 0 cs fs → ∀ m' p', Grown m m' p p' → p + 32 + 32 * cs.length ≤ p' → p' ≤ p + 32 + 96 * cs.length → Listed m' p (tagless fs) → Q (.returned ⟨p.toU256 :: s, m'⟩)) :
+    (yes_ : ∀ fs, Fielded xs 0 cs fs → ∀ m' p', Grown m m' p p' → p + 32 + 32 * cs.length ≤ p' → p' ≤ p + 32 + 96 * cs.length → Listed m' p (tagless fs) → m'.wordAt p = (tagless fs).length.toU256 → Q (.returned ⟨p.toU256 :: s, m'⟩)) :
     Enter prog ctx 223 ⟨d :: xs.length.toU256 :: L.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   obtain ⟨n, hn⟩ : ∃ n, cs.length = n := ⟨_, rfl⟩
@@ -275,12 +277,12 @@ theorem words_enter {cs : List UInt8} (h : BytesIn ctx d xs) (hf : Free m p) (hw
   refine fields_loop (p := p + 32 * (n + 1)) (N := n) h hw hLp cs _
     (p + 32 * (n + 1)) 0 0 0 [] (by omega) (by omega) rfl nofun ⟨?_, by omega, by omega, ?_⟩ (by omega) (by omega)
     (fun _ _ _ => rfl) (by omega) (by omega) ?_ ?_ (fun t ht => ?_) hcs (by omega) no
-    (fun fs he m' p' hf' h1 h2 hs' hl => ?_)
+    (fun fs he m' p' hf' h1 h2 hs' hl hn => ?_)
   · rw [rd _ (by omega)]; simp (disch := omega) only [wordAt_other, wordAt_same]
   · rw [rd _ (by omega)]; simp (disch := omega) only [wordAt_other, wordAt_extend, hf.zero]
   · rw [rd _ (by omega)]; simp (disch := omega) only [wordAt_same]
   · rw [rd _ (by omega)]; simp (disch := omega) only [wordAt_other, wordAt_extend, hL]
   · rw [Nat.zero_add, hs _ (by omega) (by omega)]; exact hc t ht
-  · exact yes_ fs he m' p' ⟨hf', by omega, hs.trans hs'⟩ (by omega) (by omega) hl
+  · exact yes_ fs he m' p' ⟨hf', by omega, hs.trans hs'⟩ (by omega) (by omega) hl hn
 
 end Knomosis.StepLaws

@@ -164,7 +164,7 @@ theorem cellWords_enter {kind : Nat} (hk : 15 ≤ kind) (hk' : kind ≤ 18) (h :
       Enter prog ctx 223 ⟨d :: xs.length.toU256 :: L.toU256 :: r :: s', M⟩ Q' :=
     words_enter h g.free hL hLq (by omega) (by omega) t.len
       (fun i hi => (t.byte i hi).trans (List.getD_eq_getElem _ _ hi)) hcs no'
-      fun fs he m' p' g' _ hp' _ => yes' ⟨fs, he⟩ m' p' (g.trans hf g') (by omega)
+      fun fs he m' p' g' _ hp' _ _ => yes' ⟨fs, he⟩ m' p' (g.trans hf g') (by omega)
   obtain rfl | rfl | rfl | rfl : kind = 15 ∨ kind = 16 ∨ kind = 17 ∨ kind = 18 := by omega
   all_goals
     steps_mem [code 204, code 16, code 13, U256.eqCheck_eq_zero_iff, hf.ptr, hroom (show 64 ≤ 64 by omega)]

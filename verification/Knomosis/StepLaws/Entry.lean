@@ -74,11 +74,11 @@ def asked (l n pos q : Nat) (ret E : U256) (s : List U256) : List U256 :=
 
 /-- **The words of a trade's fields** are at `q`, below `f`. -/
 def TradeWords (k : Nat) (xs : Bytes) (M : Memory) (q f : Nat) : Prop :=
-  k = 44 → ∃ fs, Fielded xs 0 (actionText 44) fs ∧ Listed M q fs ∧ 640 ≤ q ∧ q + 32 + 32 * fs.length ≤ f
+  k = 44 → ∃ fs, Fielded xs 0 (actionText 44) fs ∧ Listed M q fs ∧ M.wordAt q = fs.length.toU256 ∧ 640 ≤ q ∧ q + 32 + 32 * fs.length ≤ f
 
 /-- They stay when memory does. -/
 theorem TradeWords.same {M : Memory} (h : TradeWords k xs m q f) {f' : Nat} (hs : Same m M 640 (f - 640)) (hf : f ≤ f') : TradeWords k xs M q f' :=
-  fun e => let ⟨fs, h1, h2, h3, h4⟩ := h e; ⟨fs, h1, h2.same hs (by omega) (by omega), h3, by omega⟩
+  fun e => let ⟨fs, h1, h2, hl, h3, h4⟩ := h e; ⟨fs, h1, h2.same hs (by omega) (by omega), (hs.wordAt (by omega) (by omega)).trans hl, h3, by omega⟩
 
 set_option maxRecDepth 8000 in
 /-- **The fields are read**, once, and it is known whether everything fits. -/
@@ -107,7 +107,7 @@ theorem read_enter {p : Nat} {v : U256} (h : Question ctx k xs signer pos cs n r
         (cellsAt xs.length).toU256 :: n.toU256 :: Nat.toU256 132 :: Nat.toU256 128 :: ret :: Nat.toU256 128 :: s, M⟩ Q := by
     steps_mem [code 10, asked]
     refine words_enter h.bytes g.free hL hLp (by omega) (by omega) T.len
-      (fun i hi => (T.byte i hi).trans (List.getD_eq_getElem _ _ hi)) inl (fun hn => absurd ⟨fs, hfs⟩ hn) fun fs' hfs' M2 p2 g2 hp3 hp2 hl => ?_
+      (fun i hi => (T.byte i hi).trans (List.getD_eq_getElem _ _ hi)) inl (fun hn => absurd ⟨fs, hfs⟩ hn) fun fs' hfs' M2 p2 g2 hp3 hp2 hl hw => ?_
     have G := g.trans hf g2
     have W : TradeWords k xs M2 p1 p2 := fun hk => by
       subst hk
@@ -117,7 +117,7 @@ theorem read_enter {p : Nat} {v : U256} (h : Question ctx k xs signer pos cs n r
         have all : ∀ c ∈ actionText 44, decide (c ≠ 0x74) = true := by decide
         exact all _ this
       have hlen : fs'.length = (actionText 44).length := by rw [← hfs'.1, List.length_map]
-      exact ⟨fs', hfs', hn ▸ hl, by have := g.le; omega, by omega⟩
+      exact ⟨fs', hfs', hn ▸ hl, hn ▸ hw, by have := g.le; omega, by omega⟩
     by_cases hr : room
     · steps_mem [yes_is hr, ↓at8, byte_enter h.kind (by decide) hk, fields]
       refine R.fits h.bytes ?_

@@ -20,19 +20,6 @@ variable {e2 e3 e4 : U256}
 
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U256} {f p r : Nat} {xs : Bytes}
 
-/-- **The fields of a settlement.** -/
-structure SettleFields (xs : Bytes) (number source account out : Nat) : Prop where
-  /-- The round. -/
-  number : Has xs 0 (uint64BE number).data.toList
-  /-- What the order paid in. -/
-  source : Has xs 8 (uint64BE source).data.toList
-  /-- Whose it is. -/
-  account : Has xs 16 (uint64BE account).data.toList
-  /-- What it is paid. -/
-  out : Has xs 24 (uint256BE out).data.toList
-  /-- There is no more. -/
-  size : xs.length = 56
-
 /-- The stack while a settlement is paid. -/
 def paying (l a p t C orders : Nat) (ret : U256) (s : List U256) : List U256 :=
   l.toU256 :: Nat.toU256 420 :: Nat.toU256 0 :: p.toU256 :: a.toU256 :: orders.toU256 :: t.toU256 :: C.toU256 :: ret :: s
