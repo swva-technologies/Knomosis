@@ -66,14 +66,14 @@ theorem values_ballot_deal : upd (upd c.values 10 (Encodable.encode d)) 11 (Enco
 theorem voted_enter {a b e : U256} (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d) (hj : d.round on = some j)
     (bd : Deal.fieldsBounded d) (V : Voted m M f C P v O (roundAt O on) J) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on J), ballot := some choice }.values → f' ≤ f + 2 ^ 14 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 101 ⟨a :: b :: e :: (O + 128).toU256 :: (sideWord choice - 1).toU256 :: C.toU256 :: ret :: s, M⟩ Q := by
+    Enter prog ctx 123 ⟨a :: b :: e :: (O + 128).toU256 :: (sideWord choice - 1).toU256 :: C.toU256 :: ret :: s, M⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hv10 : v 10 = Encodable.encode d := by rw [hv]; show cellBytes c.deal = _; rw [hd]; rfl
   have ht : (d.afterBallot on J).terms = d.terms := by cases on <;> rfl
   have hb : Deal.fieldsBounded (d.afterBallot on J) := by cases on <;> exact bd
   have hp := (V.table.length (i := 10) (by omega)).1
   simp only [Nat.reduceMul] at hp
-  steps_mem [code 101, hp]
+  steps_mem [code 123, hp]
   refine rewrite_enter w hv10 ((V.deal w hd hj).same .extend .extend .extend) V.table.extend ht hb hf fun M1 f1 P1 p1 T l1 l2 _ => ?_
   have go {M2 : Memory} (g : Grown (M1.write (C + 320) p1.toU256.toBytes) M2 f1 (f1 + 64)) (h : Held M2 (f1 + 64) f1 (num (sideWord choice - 1))) :
       Q (.returned ⟨Nat.toU256 1 :: s, M2.write (C + 352) f1.toU256.toBytes⟩) := by
@@ -81,7 +81,7 @@ theorem voted_enter {a b e : U256} (w : Desk m f C P v O c) (hv : v = c.values) 
     exact hQ _ _ _ ((T.set (i := 11) (by omega) g h (.inl (Nat.le_refl _))).to (by rw [hv]; exact values_ballot_deal)) (by omega)
   cases choice with
   | payer =>
-    steps_mem [sideWord, Nat.sub_self, code 268]
+    steps_mem [sideWord, Nat.sub_self, code 285]
     refine made_enter T.free (by omega) (by omega) fun M2 g h => ?_
     steps_mem []
     exact go g h
@@ -123,7 +123,7 @@ theorem Voted.decide {t : Turn} {b : Side} (V : Voted m M f C P v O (roundAt O o
 theorem decide_enter {x : U256} (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d) (hj : d.round on = some j)
     (bd : Deal.fieldsBounded d) (V : Voted m M f C P v O (roundAt O on) J) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (if J.decided = none ∧ jurySize on < 2 * J.votes choice then { J with decided := some (now, choice) } else J)), ballot := some choice }.values → f' ≤ f + 2 ^ 14 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 99 ⟨(jurySize on).toU256 :: x :: (J.votes choice).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: (sideWord choice - 1).toU256 ::
+    Enter prog ctx 121 ⟨(jurySize on).toU256 :: x :: (J.votes choice).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: (sideWord choice - 1).toU256 ::
       C.toU256 :: ret :: s, M⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]
@@ -132,8 +132,8 @@ theorem decide_enter {x : U256} (w : Desk m f C P v O c) (hv : v = c.values) (hd
   have ln := now.toNat_lt
   have lv : J.votes choice < 2 ^ 64 := by cases choice <;> exact UInt64.toNat_lt _
   have sz : jurySize on < 16 := by cases on <;> decide
-  have at90 {q : St} : Ends prog ctx t_2a27_c100 q Q ↔ Enter prog ctx 100 q Q := (code 100).symm
-  have at91 {q : St} : Ends prog ctx t_2a2f_c101 q Q ↔ Enter prog ctx 101 q Q := (code 101).symm
+  have at90 {q : St} : Ends prog ctx t_30b1_c122 q Q ↔ Enter prog ctx 122 q Q := (code 122).symm
+  have at91 {q : St} : Ends prog ctx t_30b8_c123 q Q ↔ Enter prog ctx 123 q Q := (code 123).symm
   cases h1 : J.decided with
   | some x =>
     obtain ⟨t, b⟩ := x
@@ -142,22 +142,22 @@ theorem decide_enter {x : U256} (w : Desk m f C P v O c) (hv : v = c.values) (hd
     have V' : ∀ M', Looked M M' → Voted m M' f C P v O (roundAt O on) J := fun M' l => V.looked l
     cases b <;>
     · simp only [Option.elim, sideWord] at R
-      steps_mem [code 99, ↓at90, ↓at91, R, sided_enter]
-      steps_mem [code 100, ↓at91]
+      steps_mem [code 121, ↓at90, ↓at91, R, sided_enter]
+      steps_mem [code 122, ↓at91]
       exact voted_enter w hv hd hj bd (V' _ (by only_read)) hf hQ
   | none =>
     rw [h1] at R
     simp only [Option.elim] at R
-    steps_mem [code 99, ↓at90, ↓at91, R, sided_enter, twice lv, yes_gt]
+    steps_mem [code 121, ↓at90, ↓at91, R, sided_enter, twice lv, yes_gt]
     by_cases h : jurySize on < 2 * J.votes choice
     · rw [ite_eq_left ⟨h1, h⟩] at hQ
       have go {a b e : U256} := voted_enter (a := a) (b := b) (e := e) (ret := ret) (ctx := ctx) w hv hd hj bd ((V.looked (.extend (a := roundAt O on + 160) (n := 32) .refl)).decide w (t := now) (b := choice)) hf hQ
       cases choice <;>
       · simp only [sideWord, Nat.sub_self, Nat.reduceSub] at go
-        steps_mem [StepVMRoot.yes, h, sideWord, Nat.sub_self, Nat.reduceSub, code 100, code 102, ↓at91, sided_enter, low64 ln]
+        steps_mem [StepVMRoot.yes, h, sideWord, Nat.sub_self, Nat.reduceSub, code 122, code 124, ↓at91, sided_enter, low64 ln]
         exact go
     · rw [ite_eq_right (fun e => h e.2)] at hQ
-      steps_mem [StepVMRoot.yes, h, code 100, ↓at91]
+      steps_mem [StepVMRoot.yes, h, code 122, ↓at91]
       exact voted_enter w hv hd hj bd (V.looked (by only_read)) hf hQ
 
 /-- One more vote, as 64 bits count it. -/
@@ -171,9 +171,9 @@ theorem one_more {n : UInt64} : (n.toNat + 1).toU256.and (Nat.toU256 1 <<< 64 - 
 theorem vote_enter (hx : BytesIn ctx D xs) (hn : Tagged xs 72 0 8 (sideWord choice - 1)) (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d) (hj : d.round on = some j)
     (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (j.vote on now choice)), ballot := some choice }.values → f' ≤ f + 2 ^ 14 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 98 ⟨Nat.toU256 0 :: Nat.toU256 0 :: xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_29d0_c98 q Q ↔ Enter prog ctx 267 q Q := (code 267).symm
-  have at89 {q : St} : Ends prog ctx t_2a06_c99 q Q ↔ Enter prog ctx 99 q Q := (code 99).symm
+    Enter prog ctx 120 ⟨Nat.toU256 0 :: Nat.toU256 0 :: xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_29d0_c98 q Q ↔ Enter prog ctx 284 q Q := (code 284).symm
+  have at89 {q : St} : Ends prog ctx t_3090_c121 q Q ↔ Enter prog ctx 121 q Q := (code 121).symm
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]
   have r : ∃ u, Row m (roundAt O on) (roundWords u (some j)) := by
@@ -190,7 +190,7 @@ theorem vote_enter (hx : BytesIn ctx D xs) (hn : Tagged xs 72 0 8 (sideWord choi
   have g4 : (Nat.toU256 8).ltCheck (Nat.toU256 8) = 0 := by decide +kernel
   have g5 : (UInt8.toNat 0).toU256 = 0 := rfl
   rw [g5] at g1
-  steps_mem [code 98, ↓at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
+  steps_mem [code 120, ↓at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
   refine (gather267 8 0 rfl).2 ?_
   rw [hg]
   have q0 : (Nat.toU256 1).eqCheck ((Nat.toU256 1 <<< 64 - Nat.toU256 1).and (Nat.toU256 0)) = Nat.toU256 0 := by decide +kernel
@@ -204,13 +204,13 @@ theorem vote_enter (hx : BytesIn ctx D xs) (hn : Tagged xs 72 0 8 (sideWord choi
     have go := decide_enter (x := Nat.toU256 36) (choice := .payer) (J := { j with forPayer := j.forPayer + 1 }) (now := now) (s := s) (ret := ret) (ctx := ctx) (Q := Q) w hv hd hj bd
       ((V.looked (.extend (a := roundAt O on + 64) (n := 32) .refl)).write w (a := roundAt O on + 64) (x := (j.forPayer + 1).toNat.toU256) (by omega) (by omega)
         ⟨u, ((r.same .extend).set 2 (v := (j.forPayer + 1).toNat) rfl).to rfl⟩) hf hQ
-    steps_mem [code 267, g4, sideWord, Nat.sub_self, ↓at89, R, low64 l1, q0, q2, ite_false, o1]
+    steps_mem [code 284, g4, sideWord, Nat.sub_self, ↓at89, R, low64 l1, q0, q2, ite_false, o1]
     exact go
   | payee =>
     have go := decide_enter (x := Nat.toU256 36) (choice := .payee) (J := { j with forPayee := j.forPayee + 1 }) (now := now) (s := s) (ret := ret) (ctx := ctx) (Q := Q) w hv hd hj bd
       ((V.looked (.extend (a := roundAt O on + 96) (n := 32) .refl)).write w (a := roundAt O on + 96) (x := (j.forPayee + 1).toNat.toU256) (by omega) (by omega)
         ⟨u, ((r.same .extend).set 3 (v := (j.forPayee + 1).toNat) rfl).to rfl⟩) hf hQ
-    steps_mem [code 267, g4, sideWord, Nat.reduceSub, ↓at89, R, low64 l2, q1, q3, ite_true, o2]
+    steps_mem [code 284, g4, sideWord, Nat.reduceSub, ↓at89, R, low64 l2, q1, q3, ite_true, o2]
     exact go
 
 end Knomosis.StepLaws

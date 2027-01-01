@@ -86,7 +86,7 @@ set_option hygiene false in
 local macro "turn_word" e:term : tactic => `(tactic| (
   rw [item_enter (n := N) (by omega) (by omega)
     (by simp (disch := omega) only [wordAt_other, wordAt_extend, h.words])]
-  steps_mem [code 15, code 18, code 19, next_enter]
+  steps_mem [code 220, code 18, code 23, next_enter]
   refine hQ _ $e (j + 1) ⟨?_, ?_, ?_, ?_⟩ ?_ ?_ ?_ (by omega)
   · simp (disch := omega) only [wordAt_other, wordAt_same, wordAt_extend, h.free.ptr]
   · omega
@@ -153,7 +153,7 @@ local macro "number_turn" : tactic => `(tactic| (
       | exact ⟨_, Nat.lt_trans h2 (by decide), h3⟩
       | (simp [Field.letter] at h1; done)
   have hlow : n < 2 ^ 64 := hn.1
-  steps_mem [low64 hlow, low64' hlow, l2, l3, hne, hne2, hne', hself, hself', code 16, code 17, code 19, code 15,
+  steps_mem [low64 hlow, low64' hlow, l2, l3, hne, hne2, hne', hself, hself', code 147, code 148, code 23, code 220,
     next_enter, yes_gt (show n < 2 ^ 256 by omega) (show 1 < 2 ^ 256 by omega),
     yes_gt (show n < 2 ^ 256 by omega) (show 2 < 2 ^ 256 by omega), yes_eq_zero]))
 
@@ -204,7 +204,7 @@ theorem turn_third (h : AtTurn ctx m p L w N i j d xs 0x63) (hx : off ≤ xs.len
   have hQ := yes_ (.third n) ⟨rfl, show n < 3 by omega, hn.2⟩
   obtain rfl | rfl | rfl : n = 0 ∨ n = 1 ∨ n = 2 := by omega
   all_goals
-    steps_mem [h.free.ptr, hroom', code 17, code 18, next_enter]
+    steps_mem [h.free.ptr, hroom', code 148, code 18, next_enter]
     turn_word (p + 64)
 
 set_option maxRecDepth 4000 in
@@ -316,7 +316,7 @@ theorem turn_address (h : AtTurn ctx m p L w N i j d xs 0x61) (hx : off ≤ xs.l
   have ht := (tagged_iff (o := off) (t := 2) (k := 8) h.fields (by omega)).1.mt
   have ht' := (tagged_iff (o := off) (t := 2) (k := 8) h.fields (by omega)).2
   obtain ⟨p1, p2, p3⟩ := place h.fields (o := off) (by omega)
-  steps_mem [code 221, Nat.toU256_add_toU256, p1, p2, p3]
+  steps_mem [code 303, Nat.toU256_add_toU256, p1, p2, p3]
   refine check (inside_check (by omega) (by omega)) (fun hc => bad (fun h => hc (by omega)) _) fun h1 => ?_
   rw [ite_eq_left ((inside_check (by omega) (by omega)).2 h1), tag_word h.fields h1]
   refine check (tag_sub (t := 2)) (fun hc => bad (fun h => ht (fun hx => hc hx.2) ⟨_, h.1⟩) _) fun h2 => ?_

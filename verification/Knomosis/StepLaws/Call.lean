@@ -193,20 +193,20 @@ theorem question_of {k : Nat} {xs : Bytes} {signer pos charge poster pay : Nat} 
 
 /-- A byte. -/
 theorem byte_enter {a k : Nat} (h : wordOf ctx a = k.toU256) (ha : a < 2 ^ 256) (hk : k < 256) :
-    Enter prog ctx 192 ⟨a.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
+    Enter prog ctx 196 ⟨a.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
   have e : k.toU256 - k.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 192, toNat_word ha, h, kind_byte' hk, kind_byte hk, e, ite_true]
+  steps [code 196, toNat_word ha, h, kind_byte' hk, kind_byte hk, e, ite_true]
 
 /-- An account. -/
 theorem account_enter {a k : Nat} (h : wordOf ctx a = k.toU256) (ha : a < 2 ^ 256) (hk : k < 2 ^ 64) :
-    Enter prog ctx 195 ⟨a.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
+    Enter prog ctx 205 ⟨a.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨k.toU256 :: s, m⟩) := by
   have e : k.toU256 - k.toU256 = 0 := (sub_eq_zero_iff ..).2 rfl
-  steps [code 195, toNat_word ha, h, low64 hk, low64' hk, e, ite_true]
+  steps [code 205, toNat_word ha, h, low64 hk, low64' hk, e, ite_true]
 
 /-- **A string** whose head is at `b + o`. -/
 theorem string_enter {b a o n : Nat} (hl : ctx.calldata.length < 2 ^ 32) (ho : wordOf ctx a = o.toU256) (ha : a < 2 ^ 256)
     (hn : wordOf ctx (b + o) = n.toU256) (hh : b + o + 32 + n ≤ ctx.calldata.length) :
-    Enter prog ctx 194 ⟨b.toU256 :: a.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 197 ⟨b.toU256 :: a.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨n.toU256 :: (b + o + 32).toU256 :: s, m⟩) := by
   have e1 : ctx.calldata.length.toU256 - b.toU256 + ~~~ Nat.toU256 30 = (ctx.calldata.length - b - 31).toU256 := by
     refine eq_word ?_
@@ -215,7 +215,7 @@ theorem string_enter {b a o n : Nat} (hl : ctx.calldata.length < 2 ^ 32) (ho : w
   have e2 : ctx.calldata.length.toU256 - n.toU256 = (ctx.calldata.length - n).toU256 := by
     refine eq_word ?_
     rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]; omega
-  steps [code 194, toNat_word ha, ho, e1, Nat.toU256_add_toU256, toNat_word (show b + o < 2 ^ 256 by omega), hn, e2]
+  steps [code 197, toNat_word ha, ho, e1, Nat.toU256_add_toU256, toNat_word (show b + o < 2 ^ 256 by omega), hn, e2]
   have t1 : ¬ (Nat.toU256 o).sltCheck (Nat.toU256 (ctx.calldata.length - b - 31)) = 0 := by rw [small_slt (by omega) (by omega)]; omega
   have t2 : (Nat.toU256 (32 + (b + o))).sgtCheck (Nat.toU256 (ctx.calldata.length - n)) = 0 := by
     rw [U256.sgtCheck_eq_zero_iff, not_lt, toInt_small (by rw [toNat_word (by omega)]; omega), toInt_small (by rw [toNat_word (by omega)]; omega),
@@ -226,12 +226,12 @@ theorem string_enter {b a o n : Nat} (hl : ctx.calldata.length < 2 ^ 32) (ho : w
 /-- **The place of opened cell** `i`. -/
 theorem opened_enter {b n i o : Nat} (hl : ctx.calldata.length < 2 ^ 32) (hi : i < n) (hb : b + 32 * n ≤ ctx.calldata.length)
     (ho : wordOf ctx (b + 32 * i) = o.toU256) (hh : b + o + 160 ≤ ctx.calldata.length) :
-    Enter prog ctx 200 ⟨b.toU256 :: n.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(b + o).toU256 :: s, m⟩) := by
+    Enter prog ctx 203 ⟨b.toU256 :: n.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(b + o).toU256 :: s, m⟩) := by
   have e1 : ctx.calldata.length.toU256 - b.toU256 + ~~~ Nat.toU256 126 = (ctx.calldata.length - b - 127).toU256 := by
     refine eq_word ?_
     rw [U256.toNat_add, U256.toNat_sub, show (~~~ Nat.toU256 126).toNat = 2 ^ 256 - 127 by decide, toNat_word (by omega), toNat_word (by omega),
       Nat.lowBits_eq, Nat.lowBits_eq]; omega
-  steps [code 200, word_shl (show i * 2 ^ 5 < 2 ^ 256 by omega), Nat.toU256_add_toU256, e1, show b + 2 ^ 5 * i = b + 32 * i from rfl,
+  steps [code 203, word_shl (show i * 2 ^ 5 < 2 ^ 256 by omega), Nat.toU256_add_toU256, e1, show b + 2 ^ 5 * i = b + 32 * i from rfl,
     toNat_word (show b + 32 * i < 2 ^ 256 by omega), ho]
   have t1 : ¬ (Nat.toU256 o).sltCheck (Nat.toU256 (ctx.calldata.length - b - 127)) = 0 := by rw [small_slt (by omega) (by omega)]; omega
   have t2 : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 n) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
@@ -239,7 +239,7 @@ theorem opened_enter {b n i o : Nat} (hl : ctx.calldata.length < 2 ^ 32) (hi : i
 
 /-- **The place of cell** `i` of a question. -/
 theorem Question.opened {room : Prop} [Decidable room] {xs : Bytes} {signer pos k n i : Nat} {cs : Nat → Raw × Bytes} (h : Question ctx k xs signer pos cs n room) (hi : i < n) :
-    Enter prog ctx 200 ⟨(cellsAt xs.length).toU256 :: n.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 203 ⟨(cellsAt xs.length).toU256 :: n.toU256 :: i.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(cellPlace xs.length cs n i).toU256 :: s, m⟩) := by
   have := h.high i hi
   have hO : cellsAt xs.length ≤ cellPlace xs.length cs n i := by unfold cellPlace; omega
@@ -247,7 +247,7 @@ theorem Question.opened {room : Prop} [Decidable room] {xs : Bytes} {signer pos 
 
 /-- **The string of its value**. -/
 theorem Question.string {room : Prop} [Decidable room] {xs : Bytes} {signer pos k n i : Nat} {cs : Nat → Raw × Bytes} (h : Question ctx k xs signer pos cs n room) (hi : i < n) :
-    Enter prog ctx 194 ⟨(cellPlace xs.length cs n i).toU256 :: (cellPlace xs.length cs n i + 96).toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 197 ⟨(cellPlace xs.length cs n i).toU256 :: (cellPlace xs.length cs n i + 96).toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(cs i).2.length.toU256 :: (cellPlace xs.length cs n i + 160).toU256 :: s, m⟩) := by
   have := h.high i hi
   have := h.short

@@ -240,13 +240,13 @@ theorem lit_sub' {n k : Nat} (h : k < n) (hn : n < 2 ^ 256) : ~~~ Nat.toU256 k +
 /-- **A number's record**, made in free memory. -/
 theorem made_enter {f v : Nat} {ret : U256} (hf : Free m f) (hp : f + 128 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 64) → Held M (f + 64) f (num v) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 229 ⟨v.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 236 ⟨v.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨M, e, g, h⟩ := num_made hf (by omega) hv
   have r41 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   have hg : ¬ (Nat.toU256 v).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) ≠ 0 := by
     rw [ne_eq, not_not, gt_mask64, toNat_word (by omega)]; omega
-  steps_mem [code 229, reverse_enter, hf.ptr, r41]
+  steps_mem [code 236, reverse_enter, hf.ptr, r41]
   rw [ite_eq_left (not_not.1 hg)]
   exact e ▸ hQ M g h
 
@@ -279,9 +279,9 @@ theorem top_test {v : Nat} (hv : v < 2 ^ 64) : v.toU256.eqCheck (Nat.toU256 1 <<
 
 /-- **One more**, where a number has room for it. -/
 theorem succ_enter {v : Nat} {ret : U256} (hv : v + 1 < 2 ^ 64) :
-    Enter prog ctx 230 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
+    Enter prog ctx 242 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
   have hg : (Nat.toU256 (v + 1)).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = 0 := by
     rw [gt_mask64, toNat_word (by omega)]; omega
-  steps [code 230, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
+  steps [code 242, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
 
 end Knomosis.StepLaws

@@ -50,7 +50,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
     (hx : xs = Encoding.Codec.roomAction.encodeFields (.openRoom room registrar steward hash exit rule rule'))
     (hs : hash.size = 32) (h : BytesIn ctx d xs) (hf : f + 2 ^ 20 < 2 ^ 64)
     (hQ : Lawful Q s f C c (roomLaw now signer c (.openRoom room registrar steward hash exit rule rule'))) :
-    Enter prog ctx 319 ⟨C.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 346 ⟨C.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have hlow := t.low
   have hhigh := t.high
   let A : List UInt8 := Encodable.encode registrar ++ (Encodable.encode steward ++ (Encodable.encode hash ++ Encodable.encode exit))
@@ -72,19 +72,19 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
   simp only [Nat.reduceMul] at l0
   obtain ⟨hp, hlen, hhi, hlo⟩ := t.length (i := 0) (by omega)
   rw [Nat.mul_zero, Nat.add_zero] at hp
-  have at12 {q : St} : Ends prog ctx t_1379_c23 q Q ↔ Enter prog ctx 23 q Q := (code 23).symm
+  have at12 {q : St} : Ends prog ctx t_1a7c_c47 q Q ↔ Enter prog ctx 47 q Q := (code 47).symm
   have hl : (c.values 0).length < 2 ^ 256 := by have := t.free.top; omega
   have fail (M : Memory) (tM : Table M f C P c.values)
       (hc : ¬ (room < firstTreasury ∧ c.room = none ∧ rule.valid ∧ rule'.valid)) :
-      Enter prog ctx 23 ⟨Nat.toU256 1 :: xs.length.toU256 :: C.toU256 :: d :: ret :: s, M⟩ Q := by
-    steps_mem [code 23, code 24]
+      Enter prog ctx 47 ⟨Nat.toU256 1 :: xs.length.toU256 :: C.toU256 :: d :: ret :: s, M⟩ Q := by
+    steps_mem [code 47, code 48]
     refine hQ.no ?_ tM (by omega)
     simp only [roomLaw, guard, hc, ite_false]; rfl
   have first : room < firstTreasury ↔ room.toNat < 9223372036854775808 := UInt64.lt_iff_toNat_lt
   have e63 : (Nat.toU256 room.toNat).ltCheck (Nat.toU256 1 <<< 63) = yes (room.toNat < 9223372036854775808) := by
     rw [show Nat.toU256 1 <<< 63 = Nat.toU256 9223372036854775808 by decide +kernel]
     exact yes_lt (by omega) (by decide)
-  steps_mem [code 319, code 22, code 25, code 24, readUint0_at h h0, rule97_enter h h97, rule151_enter h h151, hp, hlen,
+  steps_mem [code 346, code 46, code 49, code 48, readUint0_at h h0, rule97_enter h h97, rule151_enter h h151, hp, hlen,
     low64 l0, low64' l0, e63, yes_not, yes_eq_zero,
     ↓at12, zero_test hl, not_not]
   by_cases hr : room.toNat < 9223372036854775808
@@ -122,7 +122,7 @@ theorem open_enter {room registrar steward : UInt64} {hash : ByteArray} {exit : 
     room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   have g97 : (Nat.toU256 97).gtCheck (Nat.toU256 205) = 0 := by decide +kernel
   have hw : (reverse (Nat.toU256 0)).and (~~~ (Nat.toU256 1 <<< 192 - Nat.toU256 1)) = headWord (Nat.toU256 0) := rfl
-  steps_mem [code 23, reverse_enter, hxl, t1.free.ptr, r41, g97, hw]
+  steps_mem [code 47, reverse_enter, hxl, t1.free.ptr, r41, g97, hw]
   obtain ⟨M1, e1, g1, hz⟩ := num_made (v := 0) t1.free (by omega) (by omega)
   rw [← e1]
   clear e1

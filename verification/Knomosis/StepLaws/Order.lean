@@ -73,17 +73,17 @@ theorem order_begins {number source paid least C a orders : Nat} {now : UInt64} 
     (hP : m.wordAt (C + 128) = (P 4).toU256) (hP' : P 4 + 32 ≤ p) (hv : m.wordAt (P 4) = (v 4).length.toU256) (hvl : (v 4).length < 2 ^ 32)
     (no : ¬ (number = now.toNat ∧ source ≤ 1 ∧ signer ≠ 3) → Q (.returned ⟨Nat.toU256 0 :: s, m⟩))
     (go : number = now.toNat → source ≤ 1 → signer ≠ 3 → ∀ M, (∀ f, Free m f → Grown m M f f) → Like m M →
-      Enter prog ctx 138 ⟨yes (Stale v q now) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s, M⟩ Q) :
-    Enter prog ctx 198 ⟨C.toU256 :: p.toU256 :: orders.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
+      Enter prog ctx 37 ⟨yes (Stale v q now) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s, M⟩ Q) :
+    Enter prog ctx 211 ⟨C.toU256 :: p.toU256 :: orders.toU256 :: a.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signer.toU256 :: now.toNat.toU256 ::
       (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have := q.number.toNat_lt; have := now.toNat_lt
-  have at50 {M q} : Ends prog ctx t_38b0_c138 ⟨q, M⟩ Q ↔ Enter prog ctx 138 ⟨q, M⟩ Q := (code 138).symm
-  steps_mem [code 198, second_field hx F.source hs, first_field hx F.number hn, low64, low64', ↓at50, yes_eq, yes_lt, yes_gt, zero_test, yes_not, yes_eq_zero,
-    sub_zero, hP, hv, hq, not_not, code 136, code 137]
+  have at50 {M q} : Ends prog ctx t_1736_c37 ⟨q, M⟩ Q ↔ Enter prog ctx 37 ⟨q, M⟩ Q := (code 37).symm
+  steps_mem [code 211, second_field hx F.source hs, first_field hx F.number hn, low64, low64', ↓at50, yes_eq, yes_lt, yes_gt, zero_test, yes_not, yes_eq_zero,
+    sub_zero, hP, hv, hq, not_not, code 35, code 36]
   have ended (h1 : number = now.toNat) (h2 : ¬ 1 < source) (h3 : ¬ signer = 3) : (if (v 4).length = 0 then
-      Enter prog ctx 138 ⟨yes ((v 4).length = 0) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
+      Enter prog ctx 37 ⟨yes ((v 4).length = 0) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
         (m.extend (C + 128) 32).extend (P 4) 32⟩ Q
-      else Enter prog ctx 138 ⟨yes (q.number.toNat < now.toNat) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
+      else Enter prog ctx 37 ⟨yes (q.number.toNat < now.toNat) :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: pricing xs.length a p C source orders ret s,
         ((m.extend (C + 128) 32).extend (P 4) 32).extend p 32⟩ Q) := by
     split
     · next h =>

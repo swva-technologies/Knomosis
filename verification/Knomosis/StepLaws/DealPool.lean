@@ -53,42 +53,42 @@ gather_of 32 336 gather330
 
 /-- **The amount at 18.** -/
 theorem amount18_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 18 6 32 n) (hQ : Q (.returned ⟨Nat.toU256 51 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 321 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_35f7_c321 q Q ↔ Enter prog ctx 336 q Q := (code 336).symm
+    Enter prog ctx 326 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_13e6_c326 q Q ↔ Enter prog ctx 347 q Q := (code 347).symm
   obtain ⟨h1, h2, h3, h4, h5⟩ := hn.seen h (Nat.le_refl _)
   replace h3 : _ = Nat.toU256 6 := h3
   simp only [Nat.reduceAdd] at h2 h4 h5
-  steps [code 321, ↓at_loop, h1, h2, h3, six_tag]
+  steps [code 326, ↓at_loop, h1, h2, h3, six_tag]
   refine (gather330 32 0 rfl).2 ?_
-  steps [code 336, full_turn, ↓reduceIte, h4, h5]
+  steps [code 347, full_turn, ↓reduceIte, h4, h5]
   exact hQ
 
 gather_of 8 338 gather338
 
 /-- **The number at 9.** -/
 theorem number9_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 9 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 18 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 335 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_494d_c335 q Q ↔ Enter prog ctx 338 q Q := (code 338).symm
+    Enter prog ctx 345 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_3efc_c345 q Q ↔ Enter prog ctx 354 q Q := (code 354).symm
   obtain ⟨h1, h2, h3, h4, h5⟩ := hn.seen h (by omega)
   have hlow := hn.1
   simp only [Nat.reduceMul, Nat.reduceAdd] at h2 h4 h5 hlow
-  steps [code 335, ↓at_loop, h1, h2, h3, tag_zero]
+  steps [code 345, ↓at_loop, h1, h2, h3, tag_zero]
   refine (gather338 8 0 rfl).2 ?_
-  steps [code 338, last_turn, ↓reduceIte, h4, h5, low64 hlow]
+  steps [code 354, last_turn, ↓reduceIte, h4, h5, low64 hlow]
   exact hQ
 
 gather_of 8 337 gather337
 
 /-- **The number at 50.** -/
 theorem number50_enter {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 50 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 59 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 334 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_48ed_c334 q Q ↔ Enter prog ctx 337 q Q := (code 337).symm
+    Enter prog ctx 344 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_3e9c_c344 q Q ↔ Enter prog ctx 353 q Q := (code 353).symm
   obtain ⟨h1, h2, h3, h4, h5⟩ := hn.seen h (by omega)
   have hlow := hn.1
   simp only [Nat.reduceMul, Nat.reduceAdd] at h2 h4 h5 hlow
-  steps [code 334, ↓at_loop, h1, h2, h3, tag_zero]
+  steps [code 344, ↓at_loop, h1, h2, h3, tag_zero]
   refine (gather337 8 0 rfl).2 ?_
-  steps [code 337, last_turn, ↓reduceIte, h4, h5, low64 hlow]
+  steps [code 353, last_turn, ↓reduceIte, h4, h5, low64 hlow]
   exact hQ
 
 /-- A pool's length. -/
@@ -129,11 +129,11 @@ theorem openPool_enter {pool : PoolId} {x : ResourceId} {y : Amount} (w : Desk m
     have hz : (v 7).length = 60 := by
       subst hv; show (cellBytes c.pool).length = 60
       rw [hc]; exact juryPool_length q
-    steps_mem [code 313, code 28, w7, hz]
+    steps_mem [code 313, code 52, w7, hz]
     exact hQ.no (by simp [dealLaw, hc, guard]) (hv ▸ w.table.extend.extend) (by omega)
   | none =>
     have hz : (v 7).length = 0 := by subst hv; show (cellBytes c.pool).length = 0; rw [hc]; rfl
-    steps_mem [code 313, code 28, w7, hz]
+    steps_mem [code 313, code 52, w7, hz]
     refine number9_enter h x1 ?_
     steps_mem []
     refine amount18_enter h x2 ?_
@@ -226,7 +226,7 @@ theorem setPlace_come {pool : PoolId} {i juror : UInt64} {q : JuryPool} (hc : c.
 theorem marked_enter {l : Place} (t : Table m f C P v) (_ : C + 384 ≤ O) (hO' : O + 1408 ≤ f) (hf : f + 2 ^ 14 < 2 ^ 64)
     (r : Row m (O + 1216) (placeWords (some l)))
     (hQ : ∀ M f' (p' : Nat) P', Table (M.write (C + 256) p'.toU256.toBytes) f' C P' (upd v 8 (Encodable.encode l)) → f' ≤ f + 2 ^ 11 → Q (.returned ⟨p'.toU256 :: s, M⟩)) :
-    Enter prog ctx 245 ⟨(O + 1216).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 263 ⟨(O + 1216).toU256 :: ret :: s, m⟩ Q := by
   have := t.low
   exact placeValue_enter t.free (by omega) r (by omega) (by omega) fun M f' p' g l1 l2 k => hQ _ _ _ _ (t.set (i := 8) (by omega) g k (.inl l2)) l1
 
@@ -253,7 +253,7 @@ theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P
   cases hl : c.place with
   | none =>
     have hz8 : (v 8).length = 0 := by subst hv; show (cellBytes c.place).length = 0; rw [hl]; rfl
-    steps_mem [code 312, code 29, code 13, v7, v8, W, hz, hz8, readUint18_at h x2, h0, m0]
+    steps_mem [code 312, code 53, code 21, v7, v8, W, hz, hz8, readUint18_at h x2, h0, m0]
     exact hQ.no (by simp [dealLaw, hc, hl]) (hv ▸ w.table.extend.extend.extend.extend.extend) (by omega)
   | some l =>
     have hz8 : (v 8).length ≠ 0 := by subst hv; show (cellBytes c.place).length ≠ 0; rw [hl, cellBytes]; have := place_length l; omega
@@ -267,8 +267,8 @@ theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P
     have w' := (((((w.extend (a := C + 224) (n := 32)).extend (a := P 7) (n := 32)).extend (a := O + 64) (n := 32)).extend (a := C + 256) (n := 32)).extend
       (a := P 8) (n := 32)).extend (a := O + 1216) (n := 32)
     have keeper {M : Memory} (w : Desk M f C P v O c) (h1 : ¬ (signer = l.actor ∧ l.left = none)) (h2 : signer = q.keeper ∧ l.removed = none) :
-        Enter prog ctx 245 ⟨(O + 1216).toU256 :: Nat.toU256 6225 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
-          (M.write (O + 1216 + 160) now.toNat.toU256.toBytes).write (O + 1216 + 128) (Nat.toU256 1).toBytes⟩ (Then prog ctx t_1851_c61 Q) := by
+        Enter prog ctx 263 ⟨(O + 1216).toU256 :: Nat.toU256 6225 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
+          (M.write (O + 1216 + 160) now.toNat.toU256.toBytes).write (O + 1216 + 128) (Nat.toU256 1).toBytes⟩ (Then prog ctx t_1f33_c83 Q) := by
       have t := (w.table.poke (a := O + 1216 + 160) (w := now.toNat.toU256) w.low w.clear (by omega) (by omega)).poke (a := O + 1216 + 128)
         (w := Nat.toU256 1) w.low w.clear (by omega) (by omega)
       obtain ⟨w0, w1, w2, w3, -⟩ := w.placeWords hl
@@ -280,7 +280,7 @@ theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P
       · steps_mem []
         exact hQ.yes (by rw [ite_eq_right h1, ite_eq_left h2]) t (by rw [hv]; exact values_place) (by omega)
     have own {M : Memory} (w : Desk M f C P v O c) (h1 : signer = l.actor ∧ l.left = none) :
-        Ends prog ctx t_22a8_c60 ⟨(O + 1216).toU256 :: Nat.toU256 6225 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
+        Ends prog ctx t_2995_c82 ⟨(O + 1216).toU256 :: Nat.toU256 6225 :: Nat.toU256 256 :: C.toU256 :: ret :: s,
           (M.write (O + 1216 + 96) now.toNat.toU256.toBytes).write (O + 1216 + 64) (Nat.toU256 1).toBytes⟩ Q := by
       have t := (w.table.poke (a := O + 1216 + 96) (w := now.toNat.toU256) w.low w.clear (by omega) (by omega)).poke (a := O + 1216 + 64)
         (w := Nat.toU256 1) w.low w.clear (by omega) (by omega)
@@ -293,39 +293,39 @@ theorem gone_enter {pool : PoolId} {i : UInt64} {q : JuryPool} (w : Desk m f C P
       · steps_mem []
         exact hQ.yes (ite_eq_left h1) (t.set (i := 8) (by omega) g k (.inl l2)) (by rw [hv]; exact values_place) (by omega)
     have key {M : Memory} (w : Desk M f C P v O c) (h1 : ¬ (signer = l.actor ∧ l.left = none)) :
-        Enter prog ctx 60 ⟨Nat.toU256 0 :: O.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 1216).toU256 :: C.toU256 :: ret :: s, M⟩ Q := by
+        Enter prog ctx 82 ⟨Nat.toU256 0 :: O.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 1216).toU256 :: C.toU256 :: ret :: s, M⟩ Q := by
       have W := w.words; have W1 := w.poolWords hc; have W2 := w.placeWords hl
       by_cases h3 : signer = q.keeper
       · have e3 : q.keeper.toNat = signer.toNat := congrArg _ h3.symm
         by_cases h4 : l.removed = none
-        · steps_mem [code 60, code 61, W, W1, W2, h4, e3, low64 ls, low64' ls, Option.isSome_none, yes_eq, yes_eq_zero, low64 ln, fl, yes_not, not_false_eq_true, not_true_eq_false]
+        · steps_mem [code 82, code 83, W, W1, W2, h4, e3, low64 ls, low64' ls, Option.isSome_none, yes_eq, yes_eq_zero, low64 ln, fl, yes_not, not_false_eq_true, not_true_eq_false]
           exact keeper (((w.extend (a := 32 + O) (n := 32)).extend (a := O + 1088) (n := 32)).extend (a := O + 1216 + 128) (n := 32)) h1 ⟨h3, h4⟩
         · have h4' : l.removed.isSome = true := Option.isSome_iff_ne_none.2 h4
-          steps_mem [code 60, code 24, W, W1, W2, h4', e3, low64 ls, low64' ls, code 61, Bool.true_eq_false, yes_eq, yes_eq_zero, low64 ln, fl, yes_not, not_false_eq_true, not_true_eq_false]
+          steps_mem [code 82, code 48, W, W1, W2, h4', e3, low64 ls, low64' ls, code 83, Bool.true_eq_false, yes_eq, yes_eq_zero, low64 ln, fl, yes_not, not_false_eq_true, not_true_eq_false]
           exact no w.table.extend.extend.extend h1 fun e => h4 e.2
       · have e3 : ¬ q.keeper.toNat = signer.toNat := fun e => h3 (UInt64.toNat_inj.1 e).symm
-        steps_mem [code 60, code 24, W, W1, W2, e3, low64 lk, low64' lk, yes_eq, yes_eq_zero, low64 ln, fl, yes_not, not_false_eq_true, not_true_eq_false]
+        steps_mem [code 82, code 48, W, W1, W2, e3, low64 lk, low64' lk, yes_eq, yes_eq_zero, low64 ln, fl, yes_not, not_false_eq_true, not_true_eq_false]
         exact no w.table.extend.extend h1 fun e => h3 e.1
     by_cases h1 : signer = l.actor
     · have e1 : signer.toNat = l.actor.toNat := congrArg _ h1
       by_cases h2 : l.left = none
       · have go := own (w'.extend (a := O + 1216 + 64) (n := 32)) ⟨h1, h2⟩
         revert go
-        steps_mem [code 312, code 29, code 13, code 60, Option.isSome_none, Bool.true_eq_false, v7, v8, W, W1, W2, hz, hz8, readUint18_at h x2, h0, m0, zero_test, yes_eq_zero, yes_not, yes_eq,
+        steps_mem [code 312, code 53, code 21, code 82, Option.isSome_none, Bool.true_eq_false, v7, v8, W, W1, W2, hz, hz8, readUint18_at h x2, h0, m0, zero_test, yes_eq_zero, yes_not, yes_eq,
           low64 la, low64' la, low64 ln, not_false_eq_true, not_true_eq_false, fl, e1, h2]
         exact id
       · have h2' : l.left.isSome = true := Option.isSome_iff_ne_none.2 h2
         have go := key (w'.extend (a := O + 1216 + 64) (n := 32)) fun e => h2 e.2
-        rw [code 60] at go
+        rw [code 82] at go
         revert go
-        steps_mem [code 312, code 29, code 13, code 60, Option.isSome_none, Bool.true_eq_false, v7, v8, W, W1, W2, hz, hz8, readUint18_at h x2, h0, m0, zero_test, yes_eq_zero, yes_not, yes_eq,
+        steps_mem [code 312, code 53, code 21, code 82, Option.isSome_none, Bool.true_eq_false, v7, v8, W, W1, W2, hz, hz8, readUint18_at h x2, h0, m0, zero_test, yes_eq_zero, yes_not, yes_eq,
           low64 la, low64' la, low64 ln, not_false_eq_true, not_true_eq_false, fl, e1, h2']
         exact id
     · have e1 : ¬ signer.toNat = l.actor.toNat := fun e => h1 (UInt64.toNat_inj.1 e)
       have go := key w' fun e => h1 e.1
-      rw [code 60] at go
+      rw [code 82] at go
       revert go
-      steps_mem [code 312, code 29, code 13, code 60, Option.isSome_none, Bool.true_eq_false, v7, v8, W, W1, W2, hz, hz8, readUint18_at h x2, h0, m0, zero_test, yes_eq_zero, yes_not, yes_eq,
+      steps_mem [code 312, code 53, code 21, code 82, Option.isSome_none, Bool.true_eq_false, v7, v8, W, W1, W2, hz, hz8, readUint18_at h x2, h0, m0, zero_test, yes_eq_zero, yes_not, yes_eq,
           low64 la, low64' la, low64 ln, not_false_eq_true, not_true_eq_false, fl, e1, low64 ls, low64' lk, low64 lk]
       exact id
 
@@ -348,7 +348,7 @@ theorem come_enter {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m
   have W3 : m.wordAt (32 + (O + 1088)) = q.places.toNat.toU256 := by rw [Nat.add_comm]; exact W1.2.1
   have lj := juror.toNat_lt; have li := i.toNat_lt
   have hj' : ¬ juror.toNat.toU256 = 0 := fun e => hj (UInt64.toNat_inj.1 (by have := congrArg U256.toNat e; rwa [toNat_word (by omega)] at this))
-  steps_mem [code 312, code 13, v7, W, hz, readUint18_at h x2, low64' lj, low64 lj, hj']
+  steps_mem [code 312, code 21, v7, W, hz, readUint18_at h x2, low64' lj, low64 lj, hj']
   refine number9_enter h x1 ?_
   rw [setPlace_come hc hj] at hQ
   have no {M : Memory} (t : Table M f C P v) (h1 : ¬ (signer = q.keeper ∧ i = q.places ∧ i.toNat + 1 < 2 ^ 64)) :
@@ -359,10 +359,10 @@ theorem come_enter {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m
     · have e2 : i.toNat = q.places.toNat := congrArg _ a2
       by_cases a3 : i.toNat = 2 ^ 64 - 1
       · have a3' := eq_true (e2 ▸ a3)
-        steps_mem [code 62, code 63, code 34, W, W1, W3, e1, e2, low64 lk, low64' lk, low64 lp, low64' lp, yes_eq, yes_eq_zero, yes_not, top_test lp, a3', not_false_eq_true, not_true_eq_false]
+        steps_mem [code 84, code 85, code 34, W, W1, W3, e1, e2, low64 lk, low64' lk, low64 lp, low64' lp, yes_eq, yes_eq_zero, yes_not, top_test lp, a3', not_false_eq_true, not_true_eq_false]
         exact no w.table.extend.extend.extend.extend.extend.extend fun e => by omega
       · have a3' := eq_false (e2 ▸ a3)
-        steps_mem [code 62, code 63, code 34, W, W1, W3, e1, e2, low64 lk, low64' lk, low64 lp, low64' lp, yes_eq, yes_eq_zero, yes_not, top_test lp, a3', not_false_eq_true, not_true_eq_false]
+        steps_mem [code 84, code 85, code 34, W, W1, W3, e1, e2, low64 lk, low64' lk, low64 lp, low64' lp, yes_eq, yes_eq_zero, yes_not, top_test lp, a3', not_false_eq_true, not_true_eq_false]
         have ms : (i + 1).toNat = q.places.toNat + 1 := by rw [UInt64.toNat_add, e2]; exact Nat.mod_eq_of_lt (by have : (1 : UInt64).toNat = 1 := rfl; omega)
         have w' := ((((((w.extend (a := C + 224) (n := 32)).extend (a := P 7) (n := 32)).extend (a := O + 64) (n := 32)).extend (a := O + 32) (n := 32)).extend
           (a := O + 1088) (n := 32)).extend (a := 32 + (O + 1088)) (n := 32)).extend (a := O + 32) (n := 32)
@@ -379,7 +379,7 @@ theorem come_enter {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m
         have := g.le
         have F := t1.free
         simp only [Nat.reduceMul] at t1 F
-        steps_mem [F.ptr, code 247, room_ok (f := f') (n := 192) (by omega), low64 lj, low64' lj, low64 ln, low64' ln]
+        steps_mem [F.ptr, code 265, room_ok (f := f') (n := 192) (by omega), low64 lj, low64' lj, low64 ln, low64' ln]
         generalize hM : Memory.write _ (f' + 160) _ = M0
         have g0 : Grown (M.write (C + 224) p'.toU256.toBytes) M0 f' (f' + 192) := F.grow (by omega) (by omega)
           (by rw [← hM]; simp (disch := omega) only [wordAt_other, wordAt_same]) (by rw [← hM]; unwritten)
@@ -390,10 +390,10 @@ theorem come_enter {pool : PoolId} {i juror : UInt64} {q : JuryPool} (w : Desk m
         steps_mem []
         exact hQ.yes (ite_eq_left ⟨a1, a2, by omega⟩) ((t1.grown g0).set (i := 8) (by omega) g2 k2 (.inl l4)) (by rw [hv, values_pool, values_place]) (by omega)
     · have e2 : ¬ i.toNat = q.places.toNat := fun e => a2 (UInt64.toNat_inj.1 e)
-      steps_mem [code 62, code 63, code 34, W, W1, W3, e1, e2, low64 lk, low64' lk, low64 lp, low64' lp, low64 li, low64' li, yes_eq, yes_eq_zero, yes_not, top_test li, not_false_eq_true, not_true_eq_false]
+      steps_mem [code 84, code 85, code 34, W, W1, W3, e1, e2, low64 lk, low64' lk, low64 lp, low64' lp, low64 li, low64' li, yes_eq, yes_eq_zero, yes_not, top_test li, not_false_eq_true, not_true_eq_false]
       exact no w.table.extend.extend.extend.extend.extend.extend fun e => a2 e.2.1
   · have e1 : ¬ signer.toNat = q.keeper.toNat := fun e => a1 (UInt64.toNat_inj.1 e)
-    steps_mem [code 62, code 63, code 34, W, W1, W3, e1, low64 lk, low64' lk, low64 lp, low64' lp, low64 li, low64' li, low64 ls, low64' ls, yes_eq, yes_eq_zero, yes_not, top_test li, not_false_eq_true, not_true_eq_false]
+    steps_mem [code 84, code 85, code 34, W, W1, W3, e1, low64 lk, low64' lk, low64 lp, low64' lp, low64 li, low64' li, low64 ls, low64' ls, yes_eq, yes_eq_zero, yes_not, top_test li, not_false_eq_true, not_true_eq_false]
     exact no w.table.extend.extend.extend.extend.extend fun e => a1 e.1
 
 set_option maxRecDepth 8000 in
@@ -410,7 +410,7 @@ theorem setPlace_enter {pool : PoolId} {i juror : UInt64} (w : Desk m f C P v O 
     simp only [Nat.reduceMul] at v7
     have hz : (v 7).length = 0 := by subst hv; show (cellBytes c.pool).length = 0; rw [hc]; rfl
     have W := w.words
-    steps_mem [code 312, code 13, v7, hz]
+    steps_mem [code 312, code 21, v7, hz]
     exact hQ.no (by simp only [dealLaw, hc]; rfl) (hv ▸ w.table.extend.extend) (by omega)
   | some q =>
     by_cases hj : juror = 0

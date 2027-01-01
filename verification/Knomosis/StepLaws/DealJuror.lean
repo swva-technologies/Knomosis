@@ -79,7 +79,7 @@ theorem picked_enter {seat place random : UInt64} {deal : DealId} (w : Desk m f 
     (yes : pick random deal on seat % d.places.toNat = place.toNat →
       ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (j.vote on now choice)), ballot := some choice }.values → f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩))
     (no : ¬ pick random deal on seat % d.places.toNat = place.toNat → ∀ M f' P', Table M f' C P' v → f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 97 ⟨(D + Nat.toU256 27) :: Nat.toU256 0 :: xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
+    Enter prog ctx 119 ⟨(D + Nat.toU256 27) :: Nat.toU256 0 :: xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
       C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]
@@ -104,14 +104,14 @@ theorem drawn_enter {seat place period random : UInt64} {deal : DealId} (w : Des
     (yes : DrawnOk now d j deal on seat place period random →
       ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (j.vote on now choice)), ballot := some choice }.values → f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩))
     (no : ¬ (DrawnOk now d j deal on seat place period random) → ∀ M f' P', Table M f' C P' v → f' ≤ f + 2 ^ 15 → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 92 ⟨Nat.toU256 0 :: Nat.toU256 0 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
+    Enter prog ctx 114 ⟨Nat.toU256 0 :: Nat.toU256 0 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
       C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]
   have round {M : Memory} (w : Desk M f C P v O c) := w.round hd hj
   have no' := no
   have no {M : Memory} {f1} (w : Desk M f1 C P v O c) (l : f1 ≤ f + 96) (h) := no h M f1 P w.table (by omega)
-  have go : Enter prog ctx 93 ⟨(D + Nat.toU256 27) :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
+  have go : Enter prog ctx 115 ⟨(D + Nat.toU256 27) :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
       C.toU256 :: ret :: s, m⟩ Q := by
     obtain ⟨u, R⟩ := round w
     refine period_stage (by omega) R hx n3 (fun a1 a2 M l => ?_) fun h M l => no (l.desk w) (by omega) fun e => h ⟨e.when_, e.due⟩
@@ -123,15 +123,15 @@ theorem drawn_enter {seat place period random : UInt64} {deal : DealId} (w : Des
     refine cast_stage (by omega) R (fun a4 M l => ?_) fun h M l => no (l.desk w) (by omega) fun e => h e.cast
     replace w := l.desk w
     exact picked_enter w hv hd hj bd hf hx hl n2 n4 a5 h1 h2 h3 hh (fun a6 => yes ⟨a1, a2, a3, a4, a5, a6⟩) fun h => no' fun e => h e.drawn
-  have at93 {q : St} : Ends prog ctx t_2900_c93 q Q ↔ Enter prog ctx 93 q Q := (code 93).symm
+  have at93 {q : St} : Ends prog ctx t_2f8c_c115 q Q ↔ Enter prog ctx 115 q Q := (code 115).symm
   cases on with
   | false =>
     have e1 : (flagWord false).toU256 = Nat.toU256 0 := rfl
-    steps_mem [code 92, ↓at93, e1]
+    steps_mem [code 114, ↓at93, e1]
     exact go
   | true =>
     have e1 : (flagWord true).toU256 = Nat.toU256 1 := rfl
-    steps_mem [code 92, ↓at93, e1]
+    steps_mem [code 114, ↓at93, e1]
     exact go
 
 /-- What a ballot needs, once its round has begun. -/
@@ -151,7 +151,7 @@ theorem checks_enter {seat place period random : UInt64} {deal : DealId} {pool :
     (he : xs = Codec.dealAction.encodeFields (.ballot deal pool on seat place period random choice r pay)) (ha : on ∨ d.appeal = none)
     (hh : PickIs random deal on seat)
     (hQ : DealLawful Q s f C c (dealLaw now signer c (.ballot deal pool on seat place period random choice r pay))) :
-    Enter prog ctx 82 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
+    Enter prog ctx 104 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
       C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]
@@ -193,12 +193,12 @@ theorem checks_enter {seat place period random : UInt64} {deal : DealId} {pool :
 
 /-- **The round** has begun, and the first jury votes only while there is no appeal. -/
 theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
-    (yes : ∀ j, d.round on = some j → (on ∨ d.appeal = none) → ∀ M, Looked m M → Enter prog ctx 82 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s, M⟩ Q)
+    (yes : ∀ j, d.round on = some j → (on ∨ d.appeal = none) → ∀ M, Looked m M → Enter prog ctx 104 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s, M⟩ Q)
     (no : d.round on = none ∨ ¬ (on ∨ d.appeal = none) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) (hf : f + 2 ^ 10 < 2 ^ 64) :
-    Enter prog ctx 81 ⟨signer.toNat.toU256 :: O.toU256 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
+    Enter prog ctx 103 ⟨signer.toNat.toU256 :: O.toU256 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 ::
       C.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
-  have at73 {q : St} : Ends prog ctx t_28aa_c82 q Q ↔ Enter prog ctx 82 q Q := (code 82).symm
+  have at73 {q : St} : Ends prog ctx t_2f36_c104 q Q ↔ Enter prog ctx 104 q Q := (code 104).symm
   obtain ⟨u1, R1⟩ := w.first hd
   obtain ⟨u2, R2⟩ := w.appeal hd
   have W1 := w.dealWords hd
@@ -212,13 +212,13 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
     | none =>
       rw [h] at R2
       replace R2 : m.wordAt (O + 896) = Nat.toU256 0 := R2
-      steps_mem [code 81, ↓at73, e1, show roundAt O true = O + 896 from rfl, R2, W1, code 114]
+      steps_mem [code 103, ↓at73, e1, show roundAt O true = O + 896 from rfl, R2, W1, code 132]
       refine (refused_ballot 82 (by decide)).2 (no (.inl ?_) _ (by only_read))
       rw [Deal.round, h]; rfl
     | some r =>
       rw [h] at R2
       replace R2 : m.wordAt (O + 896) = Nat.toU256 1 := R2
-      steps_mem [code 81, ↓at73, e1, show roundAt O true = O + 896 from rfl, R2, W1, code 114]
+      steps_mem [code 103, ↓at73, e1, show roundAt O true = O + 896 from rfl, R2, W1, code 132]
       exact yes r.1 (by rw [Deal.round, h]; rfl) (.inl rfl) _ (by only_read)
   | false =>
     have e1 : (flagWord false).toU256 = Nat.toU256 0 := rfl
@@ -226,7 +226,7 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
     | none =>
       rw [h1] at R1
       replace R1 : m.wordAt (O + 704) = Nat.toU256 0 := R1
-      steps_mem [code 81, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, W1, code 114]
+      steps_mem [code 103, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, W1, code 132]
       refine (refused_ballot 82 (by decide)).2 (no (.inl h1) _ (by only_read))
     | some r =>
       rw [h1] at R1
@@ -235,12 +235,12 @@ theorem begun_stage (w : Desk m f C P v O c) (hd : c.deal = some d)
       | none =>
         rw [h] at R2
         replace R2 : m.wordAt (O + 896) = Nat.toU256 0 := R2
-        steps_mem [code 81, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, R2, W1, code 114]
+        steps_mem [code 103, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, R2, W1, code 132]
         exact yes r h1 (.inr h) _ (by only_read)
       | some r2 =>
         rw [h] at R2
         replace R2 : m.wordAt (O + 896) = Nat.toU256 1 := R2
-        steps_mem [code 81, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, R2, W1, code 114]
+        steps_mem [code 103, ↓at73, e1, show roundAt O false = O + 704 from rfl, R1, R2, W1, code 132]
         refine (refused_ballot 82 (by decide)).2 (no (.inr fun e => ?_) _ (by only_read))
         cases e with
         | inl e => cases e
@@ -258,8 +258,8 @@ theorem ballot_enter {seat place period random : UInt64} {deal : DealId} {pool :
   obtain ⟨⟨-, n0, -⟩, -⟩ := ballot_fields he b1
   have W := w.words
   have W1 := w.dealWords hd
-  have at72 {q : St} : Ends prog ctx t_289f_c81 q Q ↔ Enter prog ctx 81 q Q := (code 81).symm
-  have rest (M) (l : Looked m M) : Enter prog ctx 81 ⟨signer.toNat.toU256 :: O.toU256 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s, M⟩ Q := by
+  have at72 {q : St} : Ends prog ctx t_2f2b_c103 q Q ↔ Enter prog ctx 103 q Q := (code 103).symm
+  have rest (M) (l : Looked m M) : Enter prog ctx 103 ⟨signer.toNat.toU256 :: O.toU256 :: (flagWord on).toU256 :: xs.length.toU256 :: D :: (D + Nat.toU256 27) :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s, M⟩ Q := by
     replace w := l.desk w
     refine begun_stage w hd (fun j hj ha M l => checks_enter (l.desk w) hv hd hj bd (by omega) hx b1 he ha hh hQ) (fun h M l => ?_) (by omega)
     refine hQ.no ?_ (hv ▸ (l.desk w).table) (by omega)
@@ -277,7 +277,7 @@ theorem ballot_enter {seat place period random : UInt64} {deal : DealId} {pool :
   have hg := n0.gather hx (by decide)
   have g4 : (Nat.toU256 8).ltCheck (Nat.toU256 8) = 0 := by decide +kernel
   have g5 : (UInt8.toNat 0).toU256 = 0 := rfl
-  have at_loop {q : St} : Ends prog ctx t_2874_c308 q Q ↔ Enter prog ctx 333 q Q := (code 333).symm
+  have at_loop {q : St} : Ends prog ctx t_2874_c308 q Q ↔ Enter prog ctx 308 q Q := (code 308).symm
   rw [g5] at g1
   steps_mem [code 308, ↓at_loop, W, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
   refine (gather333 8 0 rfl).2 ?_
@@ -285,11 +285,11 @@ theorem ballot_enter {seat place period random : UInt64} {deal : DealId} {pool :
   cases on with
   | true =>
     have e1 : ((flagWord true).toU256.and (Nat.toU256 1 <<< 64 - Nat.toU256 1)).eqCheck (Nat.toU256 1) = Nat.toU256 1 := by decide +kernel
-    steps_mem [code 333, g4, e1, W, W1, ↓at72]
+    steps_mem [code 308, g4, e1, W, W1, ↓at72]
     exact rest _ (by only_read)
   | false =>
     have e1 : ((flagWord false).toU256.and (Nat.toU256 1 <<< 64 - Nat.toU256 1)).eqCheck (Nat.toU256 1) = Nat.toU256 0 := by decide +kernel
-    steps_mem [code 333, g4, e1, W, W1, ↓at72]
+    steps_mem [code 308, g4, e1, W, W1, ↓at72]
     exact rest _ (by only_read)
 
 end Knomosis.StepLaws

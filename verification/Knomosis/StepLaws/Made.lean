@@ -27,11 +27,11 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U
 theorem amounts_enter {x : Round} (hf : Free m f) (hp : f + 2 ^ 12 < 2 ^ 64) (hr : Four m r x.x x.y x.tx x.ty) (h1 : 128 ≤ r) (h2 : r + 128 ≤ f)
     (hx : Round.fieldsBounded x)
     (hQ : ∀ M f' p, Grown m M f f' → f' ≤ f + 2 ^ 10 → f ≤ p → Held M f' p (Encodable.encode x) → Q (.returned ⟨p.toU256 :: s, M⟩)) :
-    Enter prog ctx 284 ⟨r.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 235 ⟨r.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨x, y, tx, ty⟩ := x
   obtain ⟨bx, by', btx, bty⟩ := hx
   have big {n : Nat} (h : n < 2 ^ 112) : n < 2 ^ 256 := by omega
-  steps_mem [code 284, hr.one]
+  steps_mem [code 235, hr.one]
   refine amount_enter (f := f) hf.extend.free (by omega) (big bx) fun M1 g1 k1 => ?_
   have e1 := hf.extend.trans hf g1
   have hr1 := hr.same (e1.same.part (by omega) (by omega))
@@ -59,9 +59,9 @@ theorem amounts_enter {x : Round} (hf : Free m f) (hp : f + 2 ^ 12 < 2 ^ 64) (hr
 theorem pool_enter {p r : Nat} {q : Pool} (hf : Free m f) (hp : f + 2 ^ 13 < 2 ^ 64) (h : PoolAt m f p r q) (hx : Round.fieldsBounded q.round)
     (bx : q.owedX < 2 ^ 256) (by' : q.owedY < 2 ^ 256)
     (hQ : ∀ M f' v, Grown m M f f' → f' ≤ f + 2 ^ 11 → f ≤ v → Held M f' v (Encodable.encode q) → Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 283 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 234 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   have := h.low; have := h.after; have := h.high; have := q.number.toNat_lt
-  steps_mem [code 283, h.pool.one, low64]
+  steps_mem [code 234, h.pool.one, low64]
   refine made_enter (f := f) hf.extend.free (by omega) (by omega) fun M1 g1 k1 => ?_
   have e1 := hf.extend.trans hf g1
   have hr1 := h.same (e1.same.part (by omega) (by omega))

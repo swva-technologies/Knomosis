@@ -35,12 +35,12 @@ theorem pay_lt (bd : Deal.fieldsBounded d) : d.pay < sizeLimit :=
 
 /-- **`_pay`**. -/
 theorem pay_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (hf : f < 2 ^ 64)
-    (hQ : ∀ M, Looked m M → Q (.returned ⟨d.pay.toU256 :: s, M⟩)) : Enter prog ctx 258 ⟨(O + 128).toU256 :: ret :: s, m⟩ Q := by
+    (hQ : ∀ M, Looked m M → Q (.returned ⟨d.pay.toU256 :: s, M⟩)) : Enter prog ctx 276 ⟨(O + 128).toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have b1 := size_word (gap_lt bd)
   have b2 := size_word bd.1.2.2.2
-  steps_mem [code 258]
+  steps_mem [code 276]
   refine gap_enter W.2.2.2.2.2.2.2.2.2.2.2.2.1 W.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (by omega) bd fun M l => ?_
   have b3 : d.gap / 30 < 2 ^ 256 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) b1
   have go (M) (l : Looked m M) {x : Nat} (h : x = d.pay) : Q (.returned ⟨x.toU256 :: s, M⟩) := h ▸ hQ M l
@@ -68,13 +68,13 @@ theorem bond_lt (bd : Deal.fieldsBounded d) : d.bond < 2 ^ 115 := by
 
 /-- **`_bond`** is seven times a juror's pay. -/
 theorem bond_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (hf : f < 2 ^ 64)
-    (hQ : ∀ M, Looked m M → Q (.returned ⟨d.bond.toU256 :: s, M⟩)) : Enter prog ctx 257 ⟨(O + 128).toU256 :: ret :: s, m⟩ Q := by
+    (hQ : ∀ M, Looked m M → Q (.returned ⟨d.bond.toU256 :: s, M⟩)) : Enter prog ctx 275 ⟨(O + 128).toU256 :: ret :: s, m⟩ Q := by
   have cv {n : Nat} (h : n < sizeLimit) : 7 * n < 2 ^ 256 ∧ n < 2 ^ 256 := by
     have h : n < 2 ^ 112 := h
     omega
   obtain ⟨c1, c2⟩ := cv (pay_lt bd)
   obtain ⟨m1, m2⟩ := lit_mul (c := 7) (a := d.pay) (by decide) c1
-  steps_mem [code 257]
+  steps_mem [code 275]
   refine pay_enter w hd bd hf fun M l => ?_
   steps_mem [m1, m2, sub_zero c2 c2]
   exact hQ _ l
@@ -85,7 +85,7 @@ theorem refused_appeal {a b x y z : U256} : ∀ k ∈ [117, 118, 119, 120],
   intro k hk
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
   obtain rfl | rfl | rfl | rfl := hk
-  all_goals steps_mem [code 117, code 118, code 119, code 120, code 28]
+  all_goals steps_mem [code 135, code 136, code 137, code 138, code 52]
 
 /-- **One more thing that must hold.** -/
 theorem appeal_holds {p : Prop} [Decidable p] {a b x y z : U256} (k : Nat) (hk : k ∈ [117, 118, 119, 120])
@@ -101,12 +101,12 @@ theorem appealed_enter {a b : U256} (w : Desk m f C P v O c) (hv : v = c.values)
     (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some { d with appeal := some (.begin now, signer) } }.values → f' ≤ f + 2 ^ 13 →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 120 ⟨a :: b :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 138 ⟨a :: b :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.words; have W2 := w.dealWords hd
   have ln := now.toNat_lt; have ls := signer.toNat_lt
   have hv10 : v 10 = Encodable.encode d := by rw [hv]; show cellBytes c.deal = _; rw [hd]; rfl
-  steps_mem [code 120, W, W2, low64 ln, low64' ln]
+  steps_mem [code 138, W, W2, low64 ln, low64' ln]
   have w := w.extend (a := O + 128 + 512) (n := 32)
   have T := w.begun (a := O + 896) (now := now) (by omega) (by omega)
   have a := w.opened.deal
@@ -116,14 +116,14 @@ theorem appealed_enter {a b : U256} (w : Desk m f C P v O c) (hv : v = c.values)
   have a1 : Row _ (O + 128) (dealWords (O + 704) (O + 896) (some d)) := a.own.same (begun_same (a := O + 896) (now := now) (.inl (by rw [dealWords_length]; omega)))
   have a2 := a.first.imp fun u a => a.same (begun_same (a := O + 896) (now := now) (.inl (by rw [roundWords_length])))
   have a3 := begun_row (m := m.extend (O + 128 + 512) 32) (p := O + 896) (now := now)
-  change Enter prog ctx 271 ⟨_, begunAt _ (O + 896) now⟩ Q
+  change Enter prog ctx 288 ⟨_, begunAt _ (O + 896) now⟩ Q
   generalize begunAt _ (O + 896) now = m at *
   have T' := T.poke w.low w.clear (a := O + 128 + 544) (w := signer.toNat.toU256) (by omega) (by omega)
   have o1 : Row _ (O + 128) (dealWords (O + 704) (O + 896) (some { d with appeal := some (.begin now, signer) })) :=
     (a1.set 17 (v := signer.toNat) rfl).to rfl
   have A : DealAt (m.write (O + 128 + 544) signer.toNat.toU256.toBytes) (O + 128) (O + 704) (O + 896) (some { d with appeal := some (.begin now, signer) }) :=
     ⟨o1, a2.imp fun _ a => a.other (by rw [roundWords_length]; omega), a3.imp fun _ a => a.other (by rw [roundWords_length]; omega)⟩
-  steps_mem [code 271, low64 ls, hp]
+  steps_mem [code 288, low64 ls, hp]
   refine rewrite_enter w hv10 (A.same .extend .extend .extend) T'.extend rfl bd hf fun M f' P' p T l1 l2 _ => ?_
   steps_mem []
   exact hQ _ _ _ (T.to (by rw [hv]; exact values_deal)) l2
@@ -131,10 +131,10 @@ theorem appealed_enter {a b : U256} (w : Desk m f C P v O c) (hv : v = c.values)
 /-- **The bond** is seven times a juror's pay. -/
 theorem bond_stage {bond : Amount} (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (hx : BytesIn ctx D xs)
     (hn : Tagged xs 27 6 32 bond) (hf : f < 2 ^ 64)
-    (yes : bond = d.bond → ∀ M, Looked m M → ∀ a b, Enter prog ctx 120 ⟨a :: b :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
+    (yes : bond = d.bond → ∀ M, Looked m M → ∀ a b, Enter prog ctx 138 ⟨a :: b :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : ¬ bond = d.bond → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 119 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_3188_c119 q Q ↔ Enter prog ctx 270 q Q := (code 270).symm
+    Enter prog ctx 137 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_369e_c137 q Q ↔ Enter prog ctx 287 q Q := (code 287).symm
   have := w.low; have := w.high; have := w.table.low
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
@@ -142,12 +142,12 @@ theorem bond_stage {bond : Amount} (w : Desk m f C P v O c) (hd : c.deal = some 
   have g4 : (Nat.toU256 32).ltCheck (Nat.toU256 32) = 0 := by decide +kernel
   have g5 : UInt8.toNat 6 = 6 := rfl
   rw [g5] at g1
-  steps_mem [code 119, at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
+  steps_mem [code 137, at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
   refine (gather270 31 1 rfl).2 ?_
   rw [hg]
   have b1 := hn.1
   have b2 : d.bond < 2 ^ 256 := Nat.lt_trans (bond_lt bd) (by decide)
-  steps_mem [code 270, g4]
+  steps_mem [code 287, g4]
   refine bond_enter w hd bd hf fun M l => ?_
   steps_mem [yes_eq b2 b1, yes_not]
   rw [yes_congr (not_congr (eq_comm (a := d.bond)))]
@@ -156,13 +156,13 @@ theorem bond_stage {bond : Amount} (w : Desk m f C P v O c) (hd : c.deal = some 
 /-- **The resource** is the deal's. -/
 theorem appeal_resource {r : ResourceId} (w : Desk m f C P v O c) (hd : c.deal = some d) (hx : BytesIn ctx D xs)
     (hn : Tagged xs 18 0 8 r.toNat) (hf : f < 2 ^ 64)
-    (yes : r = d.terms.resource → ∀ M, Looked m M → Enter prog ctx 119 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
+    (yes : r = d.terms.resource → ∀ M, Looked m M → Enter prog ctx 137 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : ¬ r = d.terms.resource → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 118 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 136 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have l1 := r.toNat_lt; have l2 := d.terms.resource.toNat_lt
-  steps_mem [code 118]
+  steps_mem [code 136]
   refine (readUint18_at hx hn).2 ?_
   steps_mem [W, low64 l1, low64 l2, low64' l1, low64' l2, yes_eq, yes_not]
   simp only [UInt64.toNat_inj]
@@ -170,12 +170,12 @@ theorem appeal_resource {r : ResourceId} (w : Desk m f C P v O c) (hd : c.deal =
 
 /-- **The deal** has not ended. -/
 theorem appeal_result (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 10 < 2 ^ 64)
-    (yes : d.result now = none → ∀ M, Desk M (f + 96) C P v O c → Enter prog ctx 118 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
+    (yes : d.result now = none → ∀ M, Desk M (f + 96) C P v O c → Enter prog ctx 136 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : ¬ d.result now = none → ∀ M, Desk M (f + 96) C P v O c → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 117 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 135 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have ln := now.toNat_lt
-  steps_mem [code 117, low64 ln]
+  steps_mem [code 135, low64 ln]
   refine result_enter w hd bd hf fun M g r => ?_
   have w' := w.grown g
   have e0 := done_word r
@@ -184,50 +184,50 @@ theorem appeal_result (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal
 
 /-- **Once something is refused**, nothing else is looked at. -/
 theorem refused_side {a b e x y z : U256} :
-    Enter prog ctx 116 ⟨a :: b :: e :: Nat.toU256 1 :: x :: y :: z :: D :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩) := by
-  steps_mem [code 116, code 117, code 118, code 119, code 120, code 28]
+    Enter prog ctx 134 ⟨a :: b :: e :: Nat.toU256 1 :: x :: y :: z :: D :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩) := by
+  steps_mem [code 134, code 135, code 136, code 137, code 138, code 52]
 
 /-- **Only the side that lost** appeals: the payer. -/
 theorem payer_side {j : JuryRound} (w : Desk m f C P v O c) (hd : c.deal = some d) (h1 : d.first = some j) (hf : f < 2 ^ 64)
-    (yes : ∀ t, j.decided = some (t, .payee) → ∀ M, Looked m M → Enter prog ctx 116 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
+    (yes : ∀ t, j.decided = some (t, .payee) → ∀ M, Looked m M → Enter prog ctx 134 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : (∀ x ∈ j.decided, ¬ Side.payer = x.2.other) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 115 ⟨(sideWord .payer).toU256 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 133 ⟨(sideWord .payer).toU256 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   obtain ⟨u1, R⟩ := w.first hd
   rw [h1] at R
   replace R := round_words R
   rcases h3 : j.decided with _ | ⟨t, _ | _⟩ <;> rw [h3] at R
-  · steps_mem [code 115, code 269, W, R, Option.elim, sideWord, sided_enter]
+  · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact refused_side.2 (no (by rw [h3]; exact fun _ h => nomatch h) _ (by only_read))
-  · steps_mem [code 115, code 269, W, R, Option.elim, sideWord, sided_enter]
+  · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact refused_side.2 (no (by rw [h3]; rintro _ ⟨⟩; exact Side.noConfusion) _ (by only_read))
-  · steps_mem [code 115, code 269, W, R, Option.elim, sideWord, sided_enter]
+  · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact yes _ h3 _ (by only_read)
 
 /-- **Only the side that lost** appeals: the payee. -/
 theorem payee_side {j : JuryRound} (w : Desk m f C P v O c) (hd : c.deal = some d) (h1 : d.first = some j) (hf : f < 2 ^ 64)
-    (yes : ∀ t, j.decided = some (t, .payer) → ∀ M, Looked m M → Enter prog ctx 116 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
+    (yes : ∀ t, j.decided = some (t, .payer) → ∀ M, Looked m M → Enter prog ctx 134 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : (∀ x ∈ j.decided, ¬ Side.payee = x.2.other) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 115 ⟨(sideWord .payee).toU256 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 133 ⟨(sideWord .payee).toU256 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   obtain ⟨u1, R⟩ := w.first hd
   rw [h1] at R
   replace R := round_words R
   rcases h3 : j.decided with _ | ⟨t, _ | _⟩ <;> rw [h3] at R
-  · steps_mem [code 115, code 269, W, R, Option.elim, sideWord, sided_enter]
+  · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact refused_side.2 (no (by rw [h3]; exact fun _ h => nomatch h) _ (by only_read))
-  · steps_mem [code 115, code 269, W, R, Option.elim, sideWord, sided_enter]
+  · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact yes _ h3 _ (by only_read)
-  · steps_mem [code 115, code 269, W, R, Option.elim, sideWord, sided_enter]
+  · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact refused_side.2 (no (by rw [h3]; rintro _ ⟨⟩; exact Side.noConfusion) _ (by only_read))
 
 /-- **There is no appeal** yet. -/
 theorem fresh_stage (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f < 2 ^ 64)
-    (yes : d.appeal = none → ∀ M, Looked m M → Enter prog ctx 117 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
+    (yes : d.appeal = none → ∀ M, Looked m M → Enter prog ctx 135 ⟨xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : ¬ d.appeal = none → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 116 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 134 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   obtain ⟨u, R⟩ := w.appeal hd
@@ -236,7 +236,7 @@ theorem fresh_stage (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f < 2 
     cases d.appeal with
     | none => exact (by decide +kernel : ((Nat.toU256 0).eqCheck 0).eqCheck 0 = Nat.toU256 0)
     | some r => exact (by decide +kernel : ((Nat.toU256 1).eqCheck 0).eqCheck 0 = Nat.toU256 1)
-  steps_mem [code 116, W, e]
+  steps_mem [code 134, W, e]
   exact appeal_holds _ (by decide) (fun h => yes h _ (.extend (.extend .refl))) fun h => no h _ (.extend (.extend .refl))
 
 /-- **`_appeal`** is the law. -/
@@ -252,7 +252,7 @@ theorem appeal_enter {deal : DealId} {bond : Amount} {r : ResourceId} (w : Desk 
   have W := w.dealWords hd
   cases h1 : d.sideOf signer with
   | none =>
-    steps_mem [code 115, code 116, code 117, code 118, code 119, code 120, code 28, Option.elim, sided_enter]
+    steps_mem [code 133, code 134, code 135, code 136, code 137, code 138, code 52, Option.elim, sided_enter]
     exact hQ.no (by simp only [dealLaw, hd, h1, Option.bind_eq_bind, Option.bind_some, Option.bind_none]) (hv ▸ w.table) (by omega)
   | some side =>
     obtain ⟨u1, R1⟩ := w.first hd
@@ -265,10 +265,10 @@ theorem appeal_enter {deal : DealId} {bond : Amount} {r : ResourceId} (w : Desk 
         hQ.no (by simp only [dealLaw, hd, h1, h2, Option.bind_eq_bind, Option.bind_some, Option.bind_none]) (hv ▸ w.extend.extend.table) (by omega)
       cases side with
       | payer =>
-        steps_mem [code 115, code 116, code 117, code 118, code 119, code 120, code 28, W, R0, Option.elim, sideWord, sided_enter]
+        steps_mem [code 133, code 134, code 135, code 136, code 137, code 138, code 52, W, R0, Option.elim, sideWord, sided_enter]
         exact no
       | payee =>
-        steps_mem [code 115, code 116, code 117, code 118, code 119, code 120, code 28, W, R0, Option.elim, sideWord, sided_enter]
+        steps_mem [code 133, code 134, code 135, code 136, code 137, code 138, code 52, W, R0, Option.elim, sideWord, sided_enter]
         exact no
     | some j =>
       rw [h2] at R1

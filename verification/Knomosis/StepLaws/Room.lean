@@ -32,13 +32,13 @@ theorem read_run (h : Question ctx k xs signed pos cs n room) (hv : ctx.value = 
     (unfit : ¬ (room ∧ E) → (reply False False fun _ => []).length < 2 ^ 40 → Q (.finished (reply False False fun _ => [])))
     (hQ : room ∧ E → (∀ i < n, 15 ≤ (cs i).1.1.toNat → (cs i).1.1.toNat < 19 → Stored (cs i).1.1.toNat (cs i).2) → ∀ M f P, f ≤ 2 ^ 33 →
       Table M f 128 P (valuesOf cs n) →
-      Enter prog ctx 213 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) (yes True) [], M⟩ (Then prog ctx t_00b5_c0 Q)) :
+      Enter prog ctx 222 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) (yes True) [], M⟩ (Then prog ctx t_00b4_c0 Q)) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
   refine entry_enter h hv hk R hE fun M f w hf t => ?_
   by_cases hr : room ∧ E
   · rw [yes_iff (iff_true_intro hr)]
     refine first_enter ?_
-    refine cells_enter (Q := Then prog ctx t_00b5_c0 Q) h hn hj hlen (fun i hi h1 h2 h3 z => no hr i hi h1 h2 h3 z) (hQ hr) n 0 f _ M rfl (by omega) t (fun _ h => absurd h (Nat.not_lt_zero _))
+    refine cells_enter (Q := Then prog ctx t_00b4_c0 Q) h hn hj hlen (fun i hi h1 h2 h3 z => no hr i hi h1 h2 h3 z) (hQ hr) n 0 f _ M rfl (by omega) t (fun _ h => absurd h (Nat.not_lt_zero _))
   · rw [yes_iff (iff_false_intro hr)]
     exact unfit_enter (answer_enter t (by omega) (fun _ _ => by simp) (unfit hr))
 
@@ -50,18 +50,18 @@ set_option maxRecDepth 8000 in
 /-- **After the last cell**, a room's law or a deal's has the word. -/
 theorem law_enter {signed : Nat} {ew : U256} {l : List U256} {m : Memory} (h : Question ctx k xs signed pos cs n room) (hk : k < 43) (hsw : ¬ (k = 33 ∨ k = 34)) (hpos : pos < 2 ^ 64) (hg : signed < 2 ^ 64)
     (rooms : k < 35 → ∀ (r : U256) (tail : List U256) (Q' : Res → Prop), (∀ z, Q (.reverted z) → Q' (.reverted z)) → (∀ j M, Q (.returned ⟨Nat.toU256 128 :: j :: ew :: l, M⟩) → Q' (.returned ⟨j :: tail, M⟩)) →
-      Enter prog ctx 211 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
+      Enter prog ctx 207 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
         (cellsAt xs.length).toU256 :: n.toU256 :: r :: tail, m⟩ Q')
     (deals : 35 ≤ k → ∀ (r : U256) (tail : List U256) (Q' : Res → Prop), (∀ z, Q (.reverted z) → Q' (.reverted z)) → (∀ j M, Q (.returned ⟨Nat.toU256 128 :: j :: ew :: l, M⟩) → Q' (.returned ⟨j :: tail, M⟩)) →
-      Enter prog ctx 210 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
+      Enter prog ctx 206 ⟨Nat.toU256 128 :: k.toU256 :: Nat.toU256 420 :: xs.length.toU256 :: signed.toU256 :: (turnOf pos).toNat.toU256 ::
         (cellsAt xs.length).toU256 :: n.toU256 :: r :: tail, m⟩ Q') :
-    Enter prog ctx 213 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) ew l, m⟩ Q := by
+    Enter prog ctx 222 ⟨n.toU256 :: asked xs.length n pos (Nat.toU256 181) ew l, m⟩ Q := by
   have hs := h.short
   have hlt : (Nat.toU256 n).ltCheck (Nat.toU256 n) = 0 := by have := h.places; rw [lt_zero (by omega) (by omega)]
   have fields {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := string_enter (ctx := ctx) (m := M) (ret := r) (s := s')
     (Q := Q') (b := 132) (a := 164) (o := 256) hs h.fields (by omega) h.size h.inside
   have at4 {q : St} : Ends prog ctx t_0586_c4 q Q ↔ Enter prog ctx 4 q Q := (code 4).symm
-  steps_mem [code 213, asked, hlt, byte_enter h.kind (by decide) (show k < 256 by omega)]
+  steps_mem [code 222, asked, hlt, byte_enter h.kind (by decide) (show k < 256 by omega)]
   refine isSwap_enter (by omega) ?_
   steps_mem [yes_isnt hsw]
   have kd {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := byte_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q')

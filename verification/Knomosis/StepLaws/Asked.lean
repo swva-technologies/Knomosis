@@ -33,7 +33,7 @@ set_option maxRecDepth 8000 in
 /-- **`actionFields`** gives the letters of the kind. -/
 theorem actionText_enter (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hk : k ∈ lawKinds)
     (hQ : ∀ m' p', Grown m m' p p' → p' ≤ p + 64 → p + 32 + (actionText k).length ≤ p' → Text m' p (actionText k) → Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-    Enter prog ctx 297 ⟨k.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 198 ⟨k.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hroom {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 64) (ret := r) (s := s') (Q := Q') (p := p) (by omega)
@@ -42,7 +42,7 @@ theorem actionText_enter (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hk : k ∈ law
   simp only [lawKinds, List.mem_cons, List.not_mem_nil, or_false] at hk
   rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
-    steps_mem [code 297, code 331, hf.ptr, hroom]
+    steps_mem [code 198, code 302, hf.ptr, hroom]
     try rw [ite_eq_left (by decide +kernel)]
     try rw [ite_eq_right (by decide +kernel)]
     refine (fun gt => hQ _ (p + 64) gt.1 (by omega) (by simp [actionText]) gt.2) (lit ?_ ?_ ?_)
@@ -52,10 +52,10 @@ theorem actionText_enter (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hk : k ∈ law
 
 /-- **`hasEffect`** says whether the kind's fields end with an effect. -/
 theorem hasEffect_enter (hk : k < 256) (hQ : Q (.returned ⟨yes (k = 28 ∨ k = 31) :: s, m⟩)) :
-    Enter prog ctx 298 ⟨k.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 199 ⟨k.toU256 :: ret :: s, m⟩ Q := by
   have e : 255 &&& k = k := by rw [Nat.and_comm, Nat.and_two_pow_sub_one_eq_mod k 8]; exact Nat.mod_eq_of_lt hk
   have flag {p : Prop} [Decidable p] : Nat.toU256 (if p then 1 else 0) = yes p := by unfold StepVMRoot.yes; split <;> rfl
-  steps_mem [code 298, e, yes_eq, yes_not, yes_eq_zero, not_not]
+  steps_mem [code 199, e, yes_eq, yes_not, yes_eq_zero, not_not]
   by_cases h : k = 28
   · rw [ite_eq_left h]
     rwa [flag, yes_iff (show k = 28 ↔ k = 28 ∨ k = 31 by omega)]
@@ -94,17 +94,17 @@ theorem fits_else (hk : k < 256) (h35 : k ≠ 35) (h37 : k ≠ 37) (h : BytesIn 
     (some : k = 28 ∨ k = 31 → ∃ e, Tagged xs 18 0 8 e ∧
       (e = 3 → 27 ≤ xs.length ∧ ∀ {r s'} {Q' : Res → Prop}, Q' (.returned ⟨yes True :: s', m⟩) →
         Enter prog ctx 216 ⟨(Nat.toU256 27 + d) :: (xs.drop 27).length.toU256 :: r :: s', m⟩ Q')) :
-    Enter prog ctx 215 ⟨k.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at9 {q : St} : Ends prog ctx t_07ff_c9 q Q ↔ Enter prog ctx 9 q Q := (code 9).symm
+    Enter prog ctx 224 ⟨k.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at9 {q : St} : Ends prog ctx t_0855_c12 q Q ↔ Enter prog ctx 12 q Q := (code 12).symm
   have hh := h.high; have hs := h.short
   have e : k &&& 255 = k := by rw [Nat.and_two_pow_sub_one_eq_mod k 8]; exact Nat.mod_eq_of_lt hk
-  steps_mem [code 215, e, kind_is, yes_eq, yes_eq_zero, h35, h37, h37.symm, not_false_eq_true, ite_true, ite_false, ↓at9]
+  steps_mem [code 224, e, kind_is, yes_eq, yes_eq_zero, h35, h37, h37.symm, not_false_eq_true, ite_true, ite_false, ↓at9]
   refine hasEffect_enter hk ?_
   by_cases hE : k = 28 ∨ k = 31
   · obtain ⟨e, h1, h3⟩ := some hE
     have l := h1.1
     rw [yes_is hE]
-    steps_mem [readUint18_at h h1, low64 l, yes_eq, code 9]
+    steps_mem [readUint18_at h h1, low64 l, yes_eq, code 12]
     have y1 : (yes True).eqCheck 0 = 0 := by decide +kernel
     have y2 : (yes False).eqCheck 0 = yes True := by decide +kernel
     have y3 : ¬ (yes True) = 0 := by decide +kernel
@@ -120,14 +120,14 @@ theorem fits_else (hk : k < 256) (h35 : k ≠ 35) (h37 : k ≠ 37) (h : BytesIn 
     · steps_mem [h', y1, y2, ite_true]
       exact one
   · rw [yes_isnt hE]
-    steps_mem [code 9]
+    steps_mem [code 12]
     exact one
 
 /-- **`_fits`** on a deal action. -/
 theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = Codec.dealAction.encodeFields a) (ha : InWords (.deal a))
     (hQ : Q (.returned ⟨yes (Holdable (.deal a)) :: s, m⟩)) :
-    Enter prog ctx 215 ⟨a.tag.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at9 {q : St} : Ends prog ctx t_07ff_c9 q Q ↔ Enter prog ctx 9 q Q := (code 9).symm
+    Enter prog ctx 224 ⟨a.tag.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at9 {q : St} : Ends prog ctx t_0855_c12 q Q ↔ Enter prog ctx 12 q Q := (code 12).symm
   have hh := h.high; have hs := h.short
   cases a with
   | openPool p x y =>
@@ -137,7 +137,7 @@ theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = Codec.dealA
     have hy : y < 2 ^ 256 := ha
     rw [yes_congr e] at hQ
     generalize hY : (y : Nat) = Y at *
-    steps_mem [code 215, DealAction.tag, low8 (show 35 < 256 by omega), kind_is]
+    steps_mem [code 224, DealAction.tag, low8 (show 35 < 256 by omega), kind_is]
     refine amount18_enter h g2 ?_
     steps_mem [hl, yes_gt]
     exact hQ
@@ -149,7 +149,7 @@ theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = Codec.dealA
     have h9 := h.from (d' := Nat.toU256 9 + d) (b := 9) (by rw [U256.toNat_add, toNat_word (by omega), Nat.lowBits_eq]; omega) (by omega)
     have sub : ~~~Nat.toU256 8 + xs.length.toU256 = (xs.drop 9).length.toU256 := by
       rw [U256.add_comm, sub_lit (by omega) (by omega), List.length_drop]
-    steps_mem [code 215, DealAction.tag, low8 (show 37 < 256 by omega), kind_is, sub]
+    steps_mem [code 224, DealAction.tag, low8 (show 37 < 256 by omega), kind_is, sub]
     rw [ite_eq_left ((gt_zero (by omega) (by omega)).2 (by omega))]
     refine fit_terms h9 hd ha ?_
     steps_mem []
@@ -161,7 +161,7 @@ theorem fits_deal {a : DealAction} (h : BytesIn ctx d xs) (hx : xs = Codec.dealA
 /-- **`_fits`** on a room action. -/
 theorem fits_room {a : RoomAction} (h : BytesIn ctx d xs) (hx : xs = Encoding.Codec.roomAction.encodeFields a) (ha : Encoding.RoomAction.fieldsBounded a)
     (hQ : Q (.returned ⟨yes True :: s, m⟩)) :
-    Enter prog ctx 215 ⟨a.tag.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 224 ⟨a.tag.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have hk : a.tag < 32 := by cases a <;> simp [RoomAction.tag]
   refine fits_else (by omega) (by omega) (by omega) h hQ fun he => ?_
   have hh := h.high; have hs := h.short

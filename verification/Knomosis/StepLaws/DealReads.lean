@@ -24,8 +24,8 @@ variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U2
 /-- **An amount that a deal may hold**, or no answer. -/
 theorem readCapped_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (¬ ∃ n, Small xs o n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Small xs o n → Q (.returned ⟨(o + 33).toU256 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 235 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  steps [code 235]
+    Enter prog ctx 253 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
+  steps [code 253]
   refine readAmount_enter h ho (fun hc => ?_) fun n hn => ?_
   · steps []
     exact no fun ⟨n, hn⟩ => hc ⟨n, hn.1⟩
@@ -36,8 +36,8 @@ theorem readCapped_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (¬
     fun h1 => yes n ⟨hn, by omega⟩
 
 /-- The loop over the bytes of an option's head. -/
-theorem gather319 {w c : U256} (k : Nat) : ∀ i, i + k = 8 → (Enter prog ctx 327 ⟨w :: gather w i :: i.toU256 :: c :: s, m⟩ Q ↔
-    Enter prog ctx 327 ⟨w :: gather w 8 :: Nat.toU256 8 :: c :: s, m⟩ Q) := by
+theorem gather319 {w c : U256} (k : Nat) : ∀ i, i + k = 8 → (Enter prog ctx 337 ⟨w :: gather w i :: i.toU256 :: c :: s, m⟩ Q ↔
+    Enter prog ctx 337 ⟨w :: gather w 8 :: Nat.toU256 8 :: c :: s, m⟩ Q) := by
   induction k with
   | zero =>
     intro i hi
@@ -46,7 +46,7 @@ theorem gather319 {w c : U256} (k : Nat) : ∀ i, i + k = 8 → (Enter prog ctx 
     exact Iff.rfl
   | succ k ih =>
     intro i hi
-    rw [← ih (i + 1) (by omega), gather, code 327]
+    rw [← ih (i + 1) (by omega), gather, code 337]
     generalize gather w i = g
     have hlt : ¬ i.toU256.ltCheck (Nat.toU256 8) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
     have h8 : (i.toU256 <<< 3).toNat = 8 * i := by
@@ -56,8 +56,8 @@ theorem gather319 {w c : U256} (k : Nat) : ∀ i, i + k = 8 → (Enter prog ctx 
 /-- **The head of an option**, or no answer. -/
 theorem readPresent_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (¬ ∃ n ≤ 1, Tagged xs o 4 8 n) → ∀ z, Q (.reverted z))
     (yes_ : ∀ b : Bool, Tagged xs o 4 8 (flagWord b) → Q (.returned ⟨(o + 9).toU256 :: yes (b = true) :: s, m⟩)) :
-    Enter prog ctx 236 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_3f5a_c236 q Q ↔ Enter prog ctx 327 q Q := (code 327).symm
+    Enter prog ctx 254 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_46cf_c254 q Q ↔ Enter prog ctx 337 q Q := (code 337).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := o) (t := 4) (k := 8) h (by omega)).1.mt
@@ -66,7 +66,7 @@ theorem readPresent_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (�
   have p4 : (d + o.toU256 + Nat.toU256 1).toNat = d.toNat + o + 1 := by
     rw [U256.toNat_add, p1, toNat_word (by omega), Nat.lowBits_eq]; omega
   have no' (hc : ¬ ∃ n, Tagged xs o 4 8 n) := no fun ⟨n, _, hn⟩ => hc ⟨n, hn⟩
-  steps [code 236, code 221, ↓at_loop, Nat.toU256_add_toU256, p1, p2, p3, p4]
+  steps [code 254, code 303, ↓at_loop, Nat.toU256_add_toU256, p1, p2, p3, p4]
   refine check (inside_check (by omega) (by omega)) (fun hc => no' (ht (by omega)) _) fun h1 => ?_
   rw [ite_eq_left ((inside_check (by omega) (by omega)).2 h1), tag_word h h1]
   refine check (tag_sub (t := 4)) (fun hc => no' (ht (fun hx => hc hx.2)) _) fun h2 => ?_
@@ -79,7 +79,7 @@ theorem readPresent_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (�
   have hlow := hn.1
   simp only [Nat.reduceMul] at hlow
   rw [show wordOf ctx (d.toNat + o + 1) = _ from rfl] at hg
-  steps [code 327, hlast, ↓reduceIte, hg, low64 hlow]
+  steps [code 337, hlast, ↓reduceIte, hg, low64 hlow]
   refine check (gt_zero (b := 1) (by omega) (by omega)) (fun hc => no (fun ⟨n', h', hn'⟩ => hc (hn.inj hn' ▸ h')) _) fun h4 => ?_
   have h5 : n = 0 ∨ n = 1 := by omega
   rcases h5 with rfl | rfl
@@ -122,8 +122,8 @@ theorem readJury_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (hp : p + 1
     (no : (¬ ∃ r : Option JuryRound, Has xs o (Encodable.encode r)) → ∀ z, Q (.reverted z))
     (yes_ : ∀ (r : Option JuryRound) m', Has xs o (Encodable.encode r) → Row m' p (roundWords 0 r) →
       (∀ a n, a + n ≤ p ∨ p + 192 ≤ a → Same m m' a n) → Q (.returned ⟨(o + (Encodable.encode r).length).toU256 :: s, m'⟩)) :
-    Enter prog ctx 239 ⟨p.toU256 :: d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  steps [code 239]
+    Enter prog ctx 257 ⟨p.toU256 :: d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
+  steps [code 257]
   refine readPresent_enter h ho (fun hc => ?_) fun b hb => ?_
   · steps []
     exact no fun ⟨r, hr⟩ => hc ⟨_, by cases r <;> simp [flagWord], (present_iff.2 hr).1⟩
@@ -132,7 +132,7 @@ theorem readJury_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (hp : p + 1
   | false =>
     have e : (yes (false = true)).eqCheck 0 = Nat.toU256 1 := by decide +kernel
     have e' : (Nat.toU256 1).eqCheck 0 = Nat.toU256 0 := by decide +kernel
-    steps_mem [code 186, e, e']
+    steps_mem [code 190, e, e']
     exact yes_ none _ (present_iff.1 ⟨hb, fun _ hy => nomatch hy⟩) ((h0.set 0 rfl).to rfl) fun a n _ => by same_mem
   | true =>
   have e : (yes True).eqCheck 0 = Nat.toU256 0 := by decide +kernel
@@ -169,7 +169,7 @@ theorem readJury_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (hp : p + 1
   cases b with
   | false =>
     have e0 : (yes (false = true)) = 0 := by decide +kernel
-    steps_mem [code 184, e0]
+    steps_mem [code 188, e0]
     refine Eq.mp ?_ (yes_ (some ⟨start, forPayer, forPayee, none⟩) _ (present_iff.1 ⟨hb, fun _ hy => Option.some.inj hy ▸
       jury_place.1 ⟨hn, hf, hg, present_iff.1 ⟨hd, fun _ hy => nomatch hy⟩⟩⟩)
       (((((h0.set 0 rfl).set 1 rfl).set 2 rfl).set 3 rfl).to rfl) fun a n _ => by same_mem)
@@ -204,12 +204,12 @@ theorem readJury_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (hp : p + 1
     · subst e
       have e1 : Nat.toU256 1 - Nat.toU256 1 = 0 := by decide +kernel
       rw [ite_eq_left e1]
-      steps_mem [code 261, code 185, code 184]
+      steps_mem [code 279, code 189, code 188]
       exact Eq.mp (by congr 5) (last .payee hj)
     · obtain rfl : n = 0 := by omega
       have e1 : ¬ Nat.toU256 1 - Nat.toU256 0 = 0 := by decide +kernel
       rw [ite_eq_right e1]
-      steps_mem [code 261, code 185, code 184]
+      steps_mem [code 279, code 189, code 188]
       exact Eq.mp (by congr 5) (last .payer hj)
 
 /-! ### The terms of a deal -/
@@ -245,7 +245,7 @@ theorem readTerms_enter {q₁ q₂ : Nat} (h : BytesIn ctx d xs) (hp : p + 576 <
     (no : (¬ ∃ t : DealTerms, DealTerms.fieldsBounded t ∧ Has xs 0 (Encodable.encode t)) → ∀ z, Q (.reverted z))
     (yes_ : ∀ (t : DealTerms) m', DealTerms.fieldsBounded t → Has xs 0 (Encodable.encode t) → 194 ≤ xs.length → Row m' p (termWords q₁ q₂ t) →
       (∀ a n, a + n ≤ p ∨ p + 576 ≤ a → Same m m' a n) → Q (.returned ⟨Nat.toU256 194 :: s, m'⟩)) :
-    Enter prog ctx 238 ⟨p.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 256 ⟨p.toU256 :: d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have hs := h.short
   have hh := h.high
   have bad (hc : ¬ ∃ t : DealTerms, t.text.size = 32 ∧ Tagged xs 0 2 8 32 ∧ 0 + 9 + 32 ≤ xs.length ∧ Tagged xs 41 0 8 t.resource.toNat ∧
@@ -257,7 +257,7 @@ theorem readTerms_enter {q₁ q₂ : Nat} (h : BytesIn ctx d xs) (hp : p + 576 <
         show cborHeadEncode _ t.text.size ++ _ = _; rw [h1.1]; rfl
       rwa [this] at g0)
     exact hc ⟨t, h1.1, g10, g11, g1, g2, g3, g4, g5, small_iff.2 ⟨h1.2.1, g6⟩, small_iff.2 ⟨h1.2.2.1, g7⟩, g8, small_iff.2 ⟨h1.2.2.2, g9⟩⟩
-  steps [code 238]
+  steps [code 256]
   refine readHead_enter h (Nat.zero_le _) (fun hc => ?_) fun n hn => ?_
   · steps []
     exact bad fun ⟨t, h⟩ => hc ⟨_, h.2.1⟩

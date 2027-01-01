@@ -37,9 +37,9 @@ set_option maxRecDepth 8000 in
 /-- **An empty round of a jury**, and an empty place. -/
 theorem newRound_enter (hf : Free m f) (ht : f + 192 < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 192) → Row M f (roundWords 0 none) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 332 ⟨ret :: s, m⟩ Q := by
+    Enter prog ctx 343 ⟨ret :: s, m⟩ Q := by
   have h0 := hf.low
-  steps_mem [code 332, hf.ptr, code 247, room_ok ht]
+  steps_mem [code 343, hf.ptr, code 265, room_ok ht]
   refine hQ _ ⟨hf.later ?_ (by omega) ht (by same_mem), by omega, by same_mem⟩ ?_
   · simp (disch := omega) only [wordAt_other, wordAt_same]
   · row 6
@@ -48,9 +48,9 @@ set_option maxRecDepth 8000 in
 /-- **An empty deal**, with two empty rounds. -/
 theorem newDeal_enter (hf : Free m f) (ht : f + 960 < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 960) → DealAt M f (f + 576) (f + 768) none → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 329 ⟨ret :: s, m⟩ Q := by
+    Enter prog ctx 339 ⟨ret :: s, m⟩ Q := by
   have h0 := hf.low
-  steps_mem [code 329, hf.ptr, room_ok (show f + 576 < 2 ^ 64 by omega)]
+  steps_mem [code 339, hf.ptr, room_ok (show f + 576 < 2 ^ 64 by omega)]
   generalize hM : Memory.write _ (f + 448) _ = M0
   have r0 : Row M0 f [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := by rw [← hM]; row 15
   have s0 : Same m M0 96 (f - 96) := by rw [← hM]; same_mem
@@ -129,7 +129,7 @@ theorem readDeals_enter (h : Question ctx k xs signer pos cs N room) (hl : l = x
   have go := dealTurns_enter (m := M4) (ret := ret) h hl hk once ht no (fun M c h1 h2 h3 => hQ M c h1 h2 ⟨⟨(h3 64 32 (by omega)).wordAt (by omega) (by omega) |>.trans w3, by omega, ht,
       (((s6.trans (h3 _ _ (by omega))).wordAt (i := 96) (by omega) (by omega))).trans hf.zero⟩, by omega, s6.trans (h3 _ _ (by omega))⟩)
     N 0 .empty M4 rfl rfl o4 fun _ _ _ => .refl
-  rw [code 241] at go
+  rw [code 259] at go
   revert go
   steps [turned]
   exact id

@@ -24,7 +24,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U
 theorem copy_enter {a n e : Nat} (hf : Free m f) (hn : n < 2 ^ 32) (hp : f + n + 256 < 2 ^ 64) (ha : a + n ≤ e) (he : e < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 32 + (n + 31) / 32 * 32) →
       Held M (f + 32 + (n + 31) / 32 * 32) f (ctx.calldata.sliceD a n 0) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 201 ⟨a.toU256 :: n.toU256 :: e.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 214 ⟨a.toU256 :: n.toU256 :: e.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hg : ¬ (Nat.toU256 n).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) ≠ 0 := by
     rw [ne_eq, not_not, gt_mask64, toNat_word (by omega)]; omega
@@ -36,7 +36,7 @@ theorem copy_enter {a n e : Nat} (hf : Free m f) (hn : n < 2 ^ 32) (hp : f + n +
     room_enter (ctx := ctx) (m := M) (n := 32 + (n + 31) / 32 * 32) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   rw [show f + (32 + (n + 31) / 32 * 32 + 31) / 32 * 32 = f + 32 + (n + 31) / 32 * 32 by omega] at rm
   have hl : (ctx.calldata.sliceD a n 0).length = n := by rw [sliceD_eq_map, List.length_map, List.length_range]
-  steps_mem [code 201, not_not.1 hg, hf.ptr, hw, rm, yes_gt, yes_eq_zero]
+  steps_mem [code 214, not_not.1 hg, hf.ptr, hw, rm, yes_gt, yes_eq_zero]
   rw [ite_eq_left (by omega)]
   clear rm hw hg
   revert hQ hl

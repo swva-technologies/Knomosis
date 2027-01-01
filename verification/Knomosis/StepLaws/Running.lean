@@ -30,11 +30,11 @@ def Running (St : Prop) (now : UInt64) (X Y : Nat) (q q' : Pool) : Prop :=
 
 /-- **A new round** of `x` and `y`. -/
 theorem fresh_enter {l a u rx ox oy x y C source orders : Nat} (hf : Free m f) (hff : f + 128 < 2 ^ 64) (hq : Four m p u rx ox oy) (hp : 128 ≤ p) (hpf : p + 128 ≤ f)
-    (go : ∀ M, Free M (f + 128) → Four M p u f ox oy → Four M f x y 0 0 → Same m M 96 (p - 96) → Enter prog ctx 140 ⟨pricing l a p C source orders ret s, M⟩ Q) :
-    Enter prog ctx 288 ⟨y.toU256 :: x.toU256 :: pricing l a p C source orders ret s, m⟩ Q := by
+    (go : ∀ M, Free M (f + 128) → Four M p u f ox oy → Four M f x y 0 0 → Same m M 96 (p - 96) → Enter prog ctx 39 ⟨pricing l a p C source orders ret s, M⟩ Q) :
+    Enter prog ctx 239 ⟨y.toU256 :: x.toU256 :: pricing l a p C source orders ret s, m⟩ Q := by
   have := hf.low
-  have at52 {M q} : Ends prog ctx t_3970_c140 ⟨q, M⟩ Q ↔ Enter prog ctx 140 ⟨q, M⟩ Q := (code 140).symm
-  steps_mem [code 288, pricing, ↓at52, hf.ptr, four_enter hff]
+  have at52 {M q} : Ends prog ctx t_17f6_c39 ⟨q, M⟩ Q ↔ Enter prog ctx 39 ⟨q, M⟩ Q := (code 39).symm
+  steps_mem [code 239, pricing, ↓at52, hf.ptr, four_enter hff]
   refine go _ ⟨?_, by omega, hff, ?_⟩ ⟨?_, ?_, ?_, ?_⟩ ⟨?_, ?_, ?_, ?_⟩ ?_
   rotate_right
   · unwritten
@@ -45,11 +45,11 @@ theorem started_enter {l a u rx ox oy x Y : Nat} {C source orders : Nat} (h : Qu
     (hj : ∀ i < n, (cs i).1.1.toNat < 256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25) (hY : Owns cs n 1 Y) (hYb : Y < 2 ^ 256) (hoy : oy < 2 ^ 256)
     (hf : Free m f) (hff : f < 2 ^ 36 + 2 ^ 26) (hq : Four m p u rx ox oy) (hp : 128 ≤ p) (hpf : p + 128 ≤ f)
     (go : ∀ M f' r', Free M f' → f' < 2 ^ 37 → p + 128 ≤ r' → r' + 128 ≤ f' → Four M p u r' ox oy → Four M r' x (Y - oy) 0 0 → Same m M 96 (p - 96) →
-      Enter prog ctx 140 ⟨pricing l a p C source orders ret s, M⟩ Q) :
-    Enter prog ctx 139 ⟨n.toU256 :: (cellsAt l).toU256 :: x.toU256 :: pricing l a p C source orders ret s, m⟩ Q := by
+      Enter prog ctx 39 ⟨pricing l a p C source orders ret s, M⟩ Q) :
+    Enter prog ctx 38 ⟨n.toU256 :: (cellsAt l).toU256 :: x.toU256 :: pricing l a p C source orders ret s, m⟩ Q := by
   subst hl
   have := hf.low
-  steps_mem [code 139, pricing]
+  steps_mem [code 38, pricing]
   refine owned_enter h rfl hn hj hY fun j hjn hx => ?_
   have hne : j.toU256.eqCheck (~~~ Nat.toU256 0) = 0 := U256.eqCheck_eq_zero_iff.2 fun e => by
     rw [show ~~~ Nat.toU256 0 = Nat.toU256 (2 ^ 256 - 1) by decide +kernel, word_inj (by omega) (by omega)] at e; omega
@@ -62,11 +62,11 @@ theorem started_enter {l a u rx ox oy x Y : Nat} {C source orders : Nat} (h : Qu
   obtain rfl := Option.some.inj (hx.symm.trans hx')
   have k3 := grown_after hf k2 s3
   have num3 := hq.same (k3.same.part (by omega) (by omega))
-  have at122 {M q} : Ends prog ctx t_394a_c139 ⟨q, M⟩ Q ↔ Enter prog ctx 288 ⟨q, M⟩ Q := (code 288).symm
+  have at122 {M q} : Ends prog ctx t_17d0_c38 ⟨q, M⟩ Q ↔ Enter prog ctx 239 ⟨q, M⟩ Q := (code 239).symm
   steps_mem [num3.four, yes_gt, yes_not, yes_eq_zero, not_not]
   have k4 := k3.free.extend (a := p + 96) (n := 32)
   have done (y : Nat) (e : Y - oy = y) :
-      Enter prog ctx 288 ⟨y.toU256 :: x.toU256 :: pricing xs.length a p C source orders ret s, M3.extend (p + 96) 32⟩ Q :=
+      Enter prog ctx 239 ⟨y.toU256 :: x.toU256 :: pricing xs.length a p C source orders ret s, M3.extend (p + 96) 32⟩ Q :=
     fresh_enter k4.free (by omega) (num3.same Same.extend) hp (by omega) fun M h1 h2 h3 h4 =>
       go M _ _ h1 (by omega) (by omega) (Nat.le_refl _) h2 (e ▸ h3) ((k3.same.part (by omega) (by omega)).trans (Same.extend.trans h4))
   split
@@ -82,19 +82,19 @@ theorem run_enter {St : Prop} [Decidable St] {now : UInt64} {l a C source orders
     (hf : Free m f) (hff : f < 2 ^ 36) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q)
     (no : (∀ q', ¬ Running St now X Y q q') → ∀ M, Free M f → Same m M 96 (p - 96) → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : ∀ q', Running St now X Y q q' → ∀ M f' r', Free M f' → f' < 2 ^ 37 → PoolAt M f' p r' q' → Same m M 96 (p - 96) →
-      Enter prog ctx 140 ⟨pricing l a p C source orders ret s, M⟩ Q) :
-    Enter prog ctx 138 ⟨yes St :: now.toNat.toU256 :: (cellsAt l).toU256 :: n.toU256 :: pricing l a p C source orders ret s, m⟩ Q := by
+      Enter prog ctx 39 ⟨pricing l a p C source orders ret s, M⟩ Q) :
+    Enter prog ctx 37 ⟨yes St :: now.toNat.toU256 :: (cellsAt l).toU256 :: n.toU256 :: pricing l a p C source orders ret s, m⟩ Q := by
   subst hl
   have := now.toNat_lt; have := q.number.toNat_lt
   have := hf.low
   have := hq.low; have := hq.after; have := hq.high
   by_cases hS : St
   swap
-  · steps_mem [code 138, pricing, hS, yes_false, hq.pool.one, low64, sub_zero]
+  · steps_mem [code 37, pricing, hS, yes_false, hq.pool.one, low64, sub_zero]
     refine check (p := ¬ q.number = now) (by rw [U256.eqCheck_eq_zero_iff, ne_eq]; exact not_congr ((sub_zero (by omega) (by omega)).trans UInt64.toNat_inj)) (fun hc => ?_) fun hc => ?_
     · exact go q (.inr ⟨hS, not_not.1 hc, rfl⟩) _ f r hf.extend.free (by omega) (hq.same Same.extend) Same.extend
     · exact no (fun q' h' => h'.elim (fun e => hS e.1) fun e => hc e.2.1) _ hf.extend.free Same.extend
-  steps_mem [code 138, pricing, hS, yes_true]
+  steps_mem [code 37, pricing, hS, yes_true]
   refine shut_enter hf (by omega) hq hb (fun hno M hM => ?_) fun hfit M g1 g2 g3 g4 => ?_
   · steps_mem []
     exact no (fun q' h' => h'.elim (fun e => hno e.2.1) fun e => e.1 hS) M ⟨(hM.wordAt (by omega) (by omega)).trans hf.ptr, hf.low, hf.top, (hM.wordAt (by omega) (by omega)).trans hf.zero⟩
@@ -121,11 +121,11 @@ theorem run_enter {St : Prop} [Decidable St] {now : UInt64} {l a C source orders
   obtain rfl := Option.some.inj (hx.symm.trans hx')
   have k3 := grown_after l1 k2 s3
   have num3 := num.same (k3.same.part (by omega) (by omega))
-  have at51 {M q} : Ends prog ctx t_390b_c139 ⟨q, M⟩ Q ↔ Enter prog ctx 139 ⟨q, M⟩ Q := (code 139).symm
+  have at51 {M q} : Ends prog ctx t_1791_c38 ⟨q, M⟩ Q ↔ Enter prog ctx 38 ⟨q, M⟩ Q := (code 38).symm
   steps_mem [num3.three, yes_gt hXb hfit.1, yes_not, yes_eq_zero, not_not]
   have k4 := k3.free.extend (a := p + 64) (n := 32)
   have done (x : Nat) (e : X - q.close.owedX = x) :
-      Enter prog ctx 139 ⟨n.toU256 :: (cellsAt xs.length).toU256 :: x.toU256 :: pricing xs.length a p C source orders ret s, M3.extend (p + 64) 32⟩ Q :=
+      Enter prog ctx 38 ⟨n.toU256 :: (cellsAt xs.length).toU256 :: x.toU256 :: pricing xs.length a p C source orders ret s, M3.extend (p + 64) 32⟩ Q :=
     started_enter h rfl hn hj hlen hY hYb hfit.2 k4.free (by omega) (num3.same Same.extend) (by omega) (by omega) fun M f' r' h1 h2 h3 h4 h5 h6 h7 =>
       go _ (.inl ⟨hS, hfit, rfl⟩) M f' r' h1 h2 ⟨h5, e ▸ h6, by omega, h3, h4⟩ (l2.trans ((k3.same.part (by omega) (by omega)).trans (Same.extend.trans h7)))
   split

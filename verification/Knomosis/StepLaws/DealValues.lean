@@ -59,11 +59,11 @@ theorem optionHead_enter {b : Bool} (hf : Free m f) (ht : f + 128 < 2 ^ 64)
     hQ _ (hf.grow (by omega) (by omega) ((wordAt_below (by omega)).trans g.free.ptr) (g.same.trans (.trans .extend (.write (.inl (by omega))))))
       (Held.first (z := 4) (h.grown g.free.extend))
   cases b
-  · steps_mem [Bool.false_eq_true, ite_false, code 295]
+  · steps_mem [Bool.false_eq_true, ite_false, code 299]
     refine made_enter hf (by omega) (by decide) fun M g h => ?_
     steps_mem [h.str.1, n9, lowByte_four]
     exact done g h
-  · steps_mem [ite_true, code 328]
+  · steps_mem [ite_true, code 338]
     refine made_enter hf (by omega) (by decide) fun M g h => ?_
     steps_mem [h.str.1, n9, lowByte_four]
     exact done g h
@@ -73,14 +73,14 @@ theorem four_text {a b c d : List UInt8} {A B C D : Nat} (hf : Free m f) (ht : f
     (ha : Held m f A a) (hb : Held m f B b) (hc : Held m f C c) (hd : Held m f D d)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + (a.length + b.length + c.length + d.length) + 63 → Held M f' f (a ++ (b ++ (c ++ d))) →
       Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 244 ⟨A.toU256 :: B.toU256 :: C.toU256 :: D.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 262 ⟨A.toU256 :: B.toU256 :: C.toU256 :: D.toU256 :: ret :: s, m⟩ Q := by
   have h1 := ha.high; have h2 := hb.high; have h3 := hc.high; have h4 := hd.high
   have l0 := hf.low
   obtain ⟨e1, e2⟩ := joined_length (f := f) (n := a.length + b.length + c.length + d.length)
     (e := f + a.length + b.length + 32 + c.length + d.length) (by omega) (by omega)
   have r1 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := room_enter (ctx := ctx) (m := M)
     (n := 32 + (a.length + b.length + c.length + d.length)) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-  steps_mem [code 244, hf.ptr, ha.str.1, hb.str.1, hc.str.1, hd.str.1, wordAt_below, read_below, read_extend, e1, e2, r1, ha.read, hb.read, hc.read, hd.read]
+  steps_mem [code 262, hf.ptr, ha.str.1, hb.str.1, hc.str.1, hd.str.1, wordAt_below, read_below, read_extend, e1, e2, r1, ha.read, hb.read, hc.read, hd.read]
   refine string_made (n := a.length + b.length + c.length + d.length) (xs := a ++ (b ++ (c ++ d))) hf (by omega)
     (by simp only [List.length_append, Nat.add_assoc]) ?_ ?_ ?_ ?_ hQ
   · simp (disch := omega) only [wordAt_same]
@@ -93,13 +93,13 @@ theorem four_text {a b c d : List UInt8} {A B C D : Nat} (hf : Free m f) (ht : f
 theorem poolValue_enter {q : JuryPool} (hf : Free m f) (ht : f + 2 ^ 13 < 2 ^ 64) (h : Row m p (poolWords (some q))) (hp : 128 ≤ p) (hp' : p + 128 ≤ f)
     (hq : JuryPool.fieldsBounded q)
     (hQ : ∀ M f' v, Grown m M f f' → f' ≤ f + 2 ^ 11 → f ≤ v → Held M f' v (Encodable.encode q) → Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 246 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 264 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   have n1 := q.keeper.toNat_lt
   have n2 := q.places.toNat_lt
   have n3 := q.resource.toNat_lt
   have big {n : Nat} (h : n < 2 ^ 112) : n < 2 ^ 256 := by omega
   have w0 : m.wordAt p = q.keeper.toNat.toU256 := h 0 (by simp [poolWords])
-  steps_mem [code 246, w0, low64 n1]
+  steps_mem [code 264, w0, low64 n1]
   refine (Pieces.start hf).number hf (by omega) n1 fun M1 P1 => ?_
   have w1 : M1.wordAt (p + 32) = q.places.toNat.toU256 := (h.same (P1.same (by omega) (by rw [poolWords_length]; omega))) 1 (by simp [poolWords])
   steps_mem [w1, low64 n2]
@@ -123,13 +123,13 @@ theorem poolValue_enter {q : JuryPool} (hf : Free m f) (ht : f + 2 ^ 13 < 2 ^ 64
 theorem two_text {a b : List UInt8} {A B : Nat} (hf : Free m f) (ht : f + (a.length + b.length) + 128 < 2 ^ 64)
     (ha : Held m f A a) (hb : Held m f B b)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + (a.length + b.length) + 63 → Held M f' f (a ++ b) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 285 ⟨A.toU256 :: B.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 202 ⟨A.toU256 :: B.toU256 :: ret :: s, m⟩ Q := by
   have h1 := ha.high; have h2 := hb.high
   have l0 := hf.low
   obtain ⟨e1, e2⟩ := joined_length (f := f) (n := a.length + b.length) (e := f + a.length + b.length + 32) (by omega) (by omega)
   have r1 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := room_enter (ctx := ctx) (m := M)
     (n := 32 + (a.length + b.length)) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
-  steps_mem [code 285, hf.ptr, ha.str.1, hb.str.1, wordAt_below, read_below, read_extend, e1, e2, r1, ha.read, hb.read]
+  steps_mem [code 202, hf.ptr, ha.str.1, hb.str.1, wordAt_below, read_below, read_extend, e1, e2, r1, ha.read, hb.read]
   refine string_made (n := a.length + b.length) (xs := a ++ b) hf (by omega) (by simp only [List.length_append]) ?_ ?_ ?_ ?_ hQ
   · simp (disch := omega) only [wordAt_same]
   · unwritten
@@ -139,18 +139,18 @@ theorem two_text {a b : List UInt8} {A B : Nat} (hf : Free m f) (ht : f + (a.len
 /-- **`_markValue`**: whether something was done, and when. -/
 theorem markValue_enter {x : Option UInt64} {w : U256} (hf : Free m f) (ht : f + 512 < 2 ^ 64) (hw : ∀ t, x = some t → w = t.toNat.toU256)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + 256 → ∀ v, f ≤ v → Held M f' v (Encodable.encode x) → Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 243 ⟨(flagWord x.isSome).toU256 :: w :: ret :: s, m⟩ Q := by
+    Enter prog ctx 261 ⟨(flagWord x.isSome).toU256 :: w :: ret :: s, m⟩ Q := by
   cases x with
   | none =>
     have z : (flagWord (Option.isSome (none : Option UInt64))).toU256.eqCheck 0 = Nat.toU256 1 := by decide +kernel
-    steps_mem [code 243, z, code 187]
+    steps_mem [code 261, z, code 191]
     refine optionHead_enter (b := false) hf (by omega) fun M g h => ?_
     steps_mem []
     exact hQ _ _ g (by omega) _ (Nat.le_refl _) h
   | some t =>
     have z : (flagWord (some t).isSome).toU256.eqCheck 0 = Nat.toU256 0 := by show (Nat.toU256 1).eqCheck 0 = _; decide +kernel
     have n1 := t.toNat_lt
-    steps_mem [code 243, z, hw t rfl]
+    steps_mem [code 261, z, hw t rfl]
     refine optionHead_enter (b := true) hf (by omega) fun M g h => ?_
     have P1 := (Pieces.start hf).next hf g h
     steps_mem [low64 n1, low64' n1]
@@ -181,7 +181,7 @@ macro "place_steps" l:ident hf:ident h:ident hQ:ident : tactic => `(tactic| (
       h 5 (by simp [placeWords])⟩
   have fl (b : Bool) : ((flagWord b).toU256.eqCheck 0).eqCheck 0 = (flagWord b).toU256 := by cases b <;> decide +kernel
   have P0 := Pieces.start $hf
-  steps_mem [code 245, W P0, low64 n1]
+  steps_mem [code 263, W P0, low64 n1]
   refine P0.number $hf (by omega) n1 fun M1 P1 => ?_
   steps_mem [W P1, low64 n2]
   refine P1.number $hf (by omega) n2 fun M2 P2 => ?_
@@ -207,13 +207,13 @@ macro "place_steps" l:ident hf:ident h:ident hQ:ident : tactic => `(tactic| (
 /-- **`_placeValue`**. -/
 theorem placeValue_enter {l : Place} (hf : Free m f) (ht : f + 2 ^ 13 < 2 ^ 64) (h : Row m p (placeWords (some l))) (hp : 128 ≤ p) (hp' : p + 192 ≤ f)
     (hQ : ∀ M f' v, Grown m M f f' → f' ≤ f + 2 ^ 11 → f ≤ v → Held M f' v (Encodable.encode l) → Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 245 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 263 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   place_steps l hf h hQ
 
 /-- The same within function 60. -/
 theorem placeValue_then {l : Place} (hf : Free m f) (ht : f + 2 ^ 13 < 2 ^ 64) (h : Row m p (placeWords (some l))) (hp : 128 ≤ p) (hp' : p + 192 ≤ f)
-    (hQ : ∀ M f' v, Grown m M f f' → f' ≤ f + 2 ^ 11 → f ≤ v → Held M f' v (Encodable.encode l) → Then prog ctx t_1851_c60 Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Ends prog ctx t_22a8_c60 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    (hQ : ∀ M f' v, Grown m M f f' → f' ≤ f + 2 ^ 11 → f ≤ v → Held M f' v (Encodable.encode l) → Then prog ctx t_1f33_c82 Q (.returned ⟨v.toU256 :: s, M⟩)) :
+    Ends prog ctx t_2995_c82 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   place_steps l hf h hQ
 
 /-- The head of an option, made in place of a number's record. -/
@@ -239,8 +239,8 @@ theorem roundHead_then {a1 a2 a3 a4 : List UInt8} {A1 A2 A3 A4 A5 : Nat} {b : Bo
     (k1 : Held ((m.extend A5 32).write (A5 + 32) [4]) f A1 a1) (k2 : Held ((m.extend A5 32).write (A5 + 32) [4]) f A2 a2) (k3 : Held ((m.extend A5 32).write (A5 + 32) [4]) f A3 a3)
     (k4 : Held ((m.extend A5 32).write (A5 + 32) [4]) f A4 a4) (k5 : Held ((m.extend A5 32).write (A5 + 32) [4]) f A5 (optionHead b))
     (hQ : ∀ M f', Grown ((m.extend A5 32).write (A5 + 32) [4]) M f f' → f' ≤ f + (a1.length + a2.length + a3.length + a4.length + 9) + 63 →
-      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ optionHead b)))) → Ends prog ctx t_515e_c291 ⟨x :: y :: z :: f.toU256 :: (f + 32).toU256 :: ret :: s, M⟩ Q) :
-    Ends prog ctx t_50e9_c291 ⟨A5.toU256 :: A4.toU256 :: A2.toU256 :: x :: y :: z :: A3.toU256 :: A1.toU256 :: ret :: s, m⟩ Q := by
+      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ optionHead b)))) → Ends prog ctx t_56d4_c295 ⟨x :: y :: z :: f.toU256 :: (f + 32).toU256 :: ret :: s, M⟩ Q) :
+    Ends prog ctx t_565f_c295 ⟨A5.toU256 :: A4.toU256 :: A2.toU256 :: x :: y :: z :: A3.toU256 :: A1.toU256 :: ret :: s, m⟩ Q := by
   have l5 := optionHead_length b
   have h1 := k1.high; have h2 := k2.high; have h3 := k3.high; have h4 := k4.high; have h5' := k5.high
   have l0 := hf.low
@@ -270,7 +270,7 @@ theorem roundHead_then {a1 a2 a3 a4 : List UInt8} {A1 A2 A3 A4 A5 : Nat} {b : Bo
 theorem decided_then {a b c : List UInt8} {A B C : Nat} (hf : Free m f) (ht : f + (a.length + b.length + c.length) + 128 < 2 ^ 64)
     (ha : Held m f A a) (hb : Held m f B b) (hc : Held m f C c)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + (a.length + b.length + c.length) + 63 → Held M f' f (a ++ (b ++ c)) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Ends prog ctx t_51a7_c291 ⟨C.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: B.toU256 :: Nat.toU256 32 :: A.toU256 :: Nat.toU256 2086 :: (A + 32).toU256 :: ret :: s, m⟩ Q := by
+    Ends prog ctx t_571d_c295 ⟨C.toU256 :: Nat.toU256 32 :: Nat.toU256 32 :: B.toU256 :: Nat.toU256 32 :: A.toU256 :: Nat.toU256 2086 :: (A + 32).toU256 :: ret :: s, m⟩ Q := by
   have h1 := ha.high; have h2 := hb.high; have h3 := hc.high
   have l0 := hf.low
   obtain ⟨e1, e2⟩ := joined_length (f := f) (n := a.length + b.length + c.length) (e := f + a.length + b.length + 32 + c.length) (by omega) (by omega)
@@ -286,12 +286,12 @@ theorem decided_then {a b c : List UInt8} {A B C : Nat} (hf : Free m f) (ht : f 
 /-- **`_roundValue`**. -/
 theorem roundValue_enter {r : Option JuryRound} (hf : Free m f) (ht : f + 2 ^ 13 < 2 ^ 64) {u : Nat} (h : Row m p (roundWords u r)) (hp : 128 ≤ p) (hp' : p + 192 ≤ f)
     (hQ : ∀ M f' v, Grown m M f f' → f' ≤ f + 2 ^ 11 → f ≤ v → Held M f' v (Encodable.encode r) → Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 291 ⟨p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 295 ⟨p.toU256 :: ret :: s, m⟩ Q := by
   have hl := hf.low
   cases r with
   | none =>
     have w0 : m.wordAt p = Nat.toU256 0 := h 0 (by rw [roundWords_length]; omega)
-    steps_mem [code 291, w0, code 187]
+    steps_mem [code 295, w0, code 191]
     refine optionHead_enter (b := false) hf.extend.free (by omega) fun M g h => ?_
     steps_mem []
     exact hQ _ _ _ (hf.extend.trans hf g) (by omega) (Nat.le_refl _) h
@@ -305,15 +305,15 @@ theorem roundValue_enter {r : Option JuryRound} (hf : Free m f) (ht : f + 2 ^ 13
       ⟨h 0 (by simp [roundWords]), h 1 (by simp [roundWords]), h 2 (by simp [roundWords]), h 3 (by simp [roundWords]), h 4 (by simp [roundWords]),
         h 5 (by simp [roundWords])⟩
     have P0 := Pieces.start hf
-    have c261 {v : Nat} (hv : v < 3) {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop} : Enter prog ctx 261 ⟨v.toU256 :: ret :: s, m⟩ Q ↔
+    have c261 {v : Nat} (hv : v < 3) {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop} : Enter prog ctx 279 ⟨v.toU256 :: ret :: s, m⟩ Q ↔
         Q (.returned ⟨s, m⟩) := by
       have hg : ((Nat.toU256 3).gtCheck v.toU256).eqCheck 0 = 0 := by
         match v, hv with
         | 0, _ | 1, _ | 2, _ => decide +kernel
-      steps_mem [code 261, hg]
+      steps_mem [code 279, hg]
     have hc {a : Side} : sideWord a < 3 ∧ sideWord a ≠ 0 := by cases a <;> simp [sideWord]
     have hz {a : Side} : (sideWord a).toU256.eqCheck 0 = Nat.toU256 0 := by cases a <;> decide +kernel
-    have cs {a : Side} {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop} : Enter prog ctx 261 ⟨(sideWord a).toU256 :: ret :: s, m⟩ Q ↔
+    have cs {a : Side} {ret : U256} {s : List U256} {m : Memory} {Q : Res → Prop} : Enter prog ctx 279 ⟨(sideWord a).toU256 :: ret :: s, m⟩ Q ↔
         Q (.returned ⟨s, m⟩) := c261 hc.1
     have n9 (n : Nat) : (Nat.toU256 (num n).length).eqCheck 0 = 0 := by rw [num_length]; decide +kernel
     have l1 := optionHead_length true; have l2 := num_length start.toNat; have l3 := num_length x.toNat; have l4 := num_length y.toNat
@@ -323,7 +323,7 @@ theorem roundValue_enter {r : Option JuryRound} (hf : Free m f) (ht : f + 2 ^ 13
       (P4.next hf g h5).head (a := f + 64 + 64 + 64 + 64) (k := 32) hf (by omega) (by
         simp only [List.nil_append, List.cons_append, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
         omega)
-    rcases dec with _ | ⟨t, side⟩ <;> simp only [Option.elim] at W <;> steps_mem [code 291, W P0, c261, cs, hz]
+    rcases dec with _ | ⟨t, side⟩ <;> simp only [Option.elim] at W <;> steps_mem [code 295, W P0, c261, cs, hz]
     all_goals
       refine optionHead_enter (b := true) ((P0.extend hf).extend hf).grown.free (by omega) fun M1 g h1 => ?_
       have P1 := ((P0.extend hf).extend hf).next hf g h1
@@ -333,7 +333,7 @@ theorem roundValue_enter {r : Option JuryRound} (hf : Free m f) (ht : f + 2 ^ 13
       refine P2.number hf (by omega) n2 fun M3 P3 => ?_
       steps_mem [W P3, low64 n3]
       refine P3.number hf (by omega) n3 fun M4 P4 => ?_
-      steps_mem [W P4, c261, cs, hz, code 268]
+      steps_mem [W P4, c261, cs, hz, code 285]
       refine made_enter P4.grown.free (by omega) (by decide) fun M5 g h5 => ?_
       have P5 := by first | exact head (b := true) P4 g h5 | exact head (b := false) P4 g h5
       have k := P5.held
@@ -353,7 +353,7 @@ theorem roundValue_enter {r : Option JuryRound} (hf : Free m f) (ht : f + 2 ^ 13
       have l6 := num_length 0; have l7 := num_length 1
       have g7' := G7.le
       have P8' := P8.extend (a := p + 160) (k := 32) hf
-      cases side <;> steps_mem [sideWord, code 268]
+      cases side <;> steps_mem [sideWord, code 285]
       all_goals
         refine made_enter P8'.grown.free (by omega) (by decide) fun M9 g9 h9 => ?_
         have P9 := P8'.next hf g9 h9
@@ -372,8 +372,8 @@ theorem dealHead_then {a1 a2 a3 a4 a5 a6 a7 a8 a9 : List UInt8} {A1 A2 A3 A4 A5 
     (k1 : Held m f A1 a1) (k2 : Held m f A2 a2) (k3 : Held m f A3 a3) (k4 : Held m f A4 a4) (k5 : Held m f A5 a5) (k6 : Held m f A6 a6)
     (k7 : Held m f A7 a7) (k8 : Held m f A8 a8) (k9 : Held m f A9 a9)
     (hQ : ∀ M f', Grown m M f f' → f' ≤ f + (a1.length + a2.length + a3.length + a4.length + a5.length + a6.length + a7.length + a8.length + a9.length) + 63 →
-      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ (a5 ++ (a6 ++ (a7 ++ (a8 ++ a9)))))))) → Ends prog ctx t_41c0_c160 ⟨w :: p.toU256 :: f.toU256 :: ret :: s, M⟩ Q) :
-    Ends prog ctx t_4125_c160 ⟨A9.toU256 :: A4.toU256 :: A5.toU256 :: A6.toU256 :: A7.toU256 :: A8.toU256 :: A3.toU256 :: A1.toU256 :: w ::
+      Held M f' f (a1 ++ (a2 ++ (a3 ++ (a4 ++ (a5 ++ (a6 ++ (a7 ++ (a8 ++ a9)))))))) → Ends prog ctx t_48d1_c168 ⟨w :: p.toU256 :: f.toU256 :: ret :: s, M⟩ Q) :
+    Ends prog ctx t_4836_c168 ⟨A9.toU256 :: A4.toU256 :: A5.toU256 :: A6.toU256 :: A7.toU256 :: A8.toU256 :: A3.toU256 :: A1.toU256 :: w ::
       p.toU256 :: A2.toU256 :: ret :: s, m⟩ Q := by
   have h1 := k1.high; have h2 := k2.high; have h3 := k3.high; have h4 := k4.high; have h5 := k5.high; have h6 := k6.high; have h7 := k7.high; have h8 := k8.high; have h9 := k9.high
   have l0 := hf.low
@@ -410,7 +410,7 @@ theorem dealParts_enter {d : Deal} {q₁ q₂ T f₀ A₂ A₃ : Nat} {m₀ : Me
     (hp : 128 ≤ p) (hp' : p + 576 ≤ f₀) (h1 : 128 ≤ q₁) (h1' : q₁ + 192 ≤ f₀) (h2 : 128 ≤ q₂) (h2' : q₂ + 192 ≤ f₀) (hd : Deal.fieldsBounded d)
     (ht' : d.terms.text.size = 32) (hb : b.toU256.and c.toU256 = (flagWord d.accepted).toU256)
     (hQ : ∀ M f' v, Grown m₀ M f₀ f' → f' ≤ f₀ + 2 ^ 13 → f₀ ≤ v → Held M f' v (Encodable.encode d) → Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 160 ⟨b.toU256 :: c.toU256 :: T.toU256 :: A₃.toU256 :: p.toU256 :: A₂.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 168 ⟨b.toU256 :: c.toU256 :: T.toU256 :: A₃.toU256 :: p.toU256 :: A₂.toU256 :: ret :: s, m⟩ Q := by
   subst hf₀
   have W {M : Memory} {f' : Nat} {ps : List (Nat × List UInt8)} (P : Pieces m₀ M f₀ f' ps) : M.wordAt (p + 384) = (offerWord d.byPayer).toU256 ∧
       M.wordAt (p + 416) = (offerWord d.byPayee).toU256 ∧ M.wordAt (p + 448) = d.offered.toNat.toU256 ∧ M.wordAt (p + 480) = q₁.toU256 ∧
@@ -426,7 +426,7 @@ theorem dealParts_enter {d : Deal} {q₁ q₂ T f₀ A₂ A₃ : Nat} {m₀ : Me
     | none => exact Nat.two_pow_pos _
     | some x => exact Nat.lt_trans (Nat.succ_lt_succ (ho x rfl)) (by decide +kernel)
   have o1 := ob hd.2.1; have o2 := ob hd.2.2
-  steps_mem [code 160, hb]
+  steps_mem [code 168, hb]
   refine made_enter P2.grown.free (by omega) (by cases d.accepted <;> decide) fun M3 g3 k3 => ?_
   have P3 := P2.next hf g3 k3
   steps_mem [W P3]
@@ -500,7 +500,7 @@ theorem dealValue_enter {d : Deal} {q₁ q₂ T : Nat} (hf : Free m f) (ht : f +
     (a1 : T + 32 ≤ p ∨ p + 576 ≤ T) (a2 : T + 32 ≤ q₁ ∨ q₁ + 192 ≤ T) (a3 : T + 32 ≤ q₂ ∨ q₂ + 192 ≤ T)
     (hQ : ∀ M f' v, Grown (m.write T (Nat.toU256 194).toBytes) M f f' → f' ≤ f + 2 ^ 13 → f ≤ v → Held M f' v (Encodable.encode d) →
       Q (.returned ⟨v.toU256 :: s, M⟩)) :
-    Enter prog ctx 249 ⟨p.toU256 :: T.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 267 ⟨p.toU256 :: T.toU256 :: ret :: s, m⟩ Q := by
   have hh := hT.high; have := hf.low
   have F : Free (m.write T (Nat.toU256 194).toBytes) f :=
     ⟨by rw [wordAt_other (by omega)]; exact hf.ptr, hf.low, hf.top, by rw [wordAt_other (by omega)]; exact hf.zero⟩
@@ -512,7 +512,7 @@ theorem dealValue_enter {d : Deal} {q₁ q₂ T : Nat} (hf : Free m f) (ht : f +
     ⟨h 9 (by simp [dealWords]), h 10 (by simp [dealWords]), h 11 (by simp [dealWords])⟩
   have P0 : Pieces (m.write T (Nat.toU256 194).toBytes) (m.write T (Nat.toU256 194).toBytes) f f [(T, Encodable.encode d.terms)] :=
     ⟨⟨F, Nat.le_refl _, .refl⟩, fun x hx => by obtain rfl := List.mem_singleton.1 hx; exact hT⟩
-  steps_mem [code 249, W P0, low64 n1]
+  steps_mem [code 267, W P0, low64 n1]
   refine P0.number F (by omega) n1 fun M1 P1 => ?_
   steps_mem [W P1, low64 n2]
   refine P1.number F (by omega) n2 fun M2 P2 => ?_
@@ -530,7 +530,7 @@ theorem dealValue_enter {d : Deal} {q₁ q₂ T : Nat} (hf : Free m f) (ht : f +
     rw [ha] at w go
     steps_mem [w, f1]
     replace go := go (b := 1) (c := 255) rfl
-    rw [code 160] at go
+    rw [code 168] at go
     revert go
     steps_mem []
     exact id

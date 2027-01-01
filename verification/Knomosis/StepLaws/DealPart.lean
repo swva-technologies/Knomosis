@@ -50,8 +50,8 @@ theorem half {n : Nat} (h : n < 2 ^ 180) : n.toU256 >>> 1 = (n / 2).toU256 := by
 /-- **What the payer has left**, before its part of the jury's pay. -/
 theorem change_enter {a p A S H : Nat} (h1 : m.wordAt a = A.toU256) (h2 : m.wordAt (p + 32) = S.toU256) (ha : a < 2 ^ 65) (hp : p < 2 ^ 65)
     (hA : A < 2 ^ 112) (hS : S < 2 ^ 112) (hH : H < 2 ^ 114)
-    (hQ : ∀ M, Looked m M → Q (.returned ⟨(A - S + H).toU256 :: s, M⟩)) : Enter prog ctx 293 ⟨a.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: ret :: s, m⟩ Q := by
-  steps_mem [code 293, h1, h2, yes_gt, yes_not, yes_eq_zero, not_not]
+    (hQ : ∀ M, Looked m M → Q (.returned ⟨(A - S + H).toU256 :: s, M⟩)) : Enter prog ctx 297 ⟨a.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: ret :: s, m⟩ Q := by
+  steps_mem [code 297, h1, h2, yes_gt, yes_not, yes_eq_zero, not_not]
   by_cases h : S < A
   · rw [ite_eq_left h]
     refine (minus_enter (by omega) (by omega)).2 ?_
@@ -67,10 +67,10 @@ theorem change_enter {a p A S H : Nat} (h1 : m.wordAt a = A.toU256) (h2 : m.word
 theorem owing_enter {a p A S H L : Nat} (h1 : m.wordAt a = A.toU256) (h2 : m.wordAt (p + 32) = S.toU256) (ha : a < 2 ^ 65) (hp : p < 2 ^ 65)
     (hA : A < 2 ^ 112) (hS : S < 2 ^ 112) (hH : H < 2 ^ 114) (hL : L < 2 ^ 180)
     (hQ : ∀ M, Looked m M → Q (.returned ⟨(A - S + H - L).toU256 :: s, M⟩)) :
-    Enter prog ctx 294 ⟨L.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: Nat.toU256 0x4701 :: a.toU256 :: ret :: s, m⟩ Q := by
-  steps_mem [code 294]
+    Enter prog ctx 298 ⟨L.toU256 :: Nat.toU256 32 :: p.toU256 :: H.toU256 :: Nat.toU256 0x4701 :: a.toU256 :: ret :: s, m⟩ Q := by
+  steps_mem [code 298]
   refine change_enter h1 h2 ha hp hA hS hH fun M l => ?_
-  steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 44]
+  steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 65]
   by_cases h : L < A - S + H
   · rw [ite_eq_left h]
     refine (minus_enter (by omega) (by omega)).2 ?_
@@ -85,14 +85,14 @@ theorem payer_part {p A S H F B : Nat} {l : Option Side} (w1 : m.wordAt (O + 128
     (h1 : m.wordAt (p + 32) = S.toU256) (h2 : m.wordAt (p + 64) = (l.elim 0 sideWord).toU256) (ho : O < 2 ^ 64) (hp : p < 2 ^ 64) (hB : B < 2 ^ 112)
     (hA : A < 2 ^ 112) (hS : S < 2 ^ 112) (hF : F < 2 ^ 180) (eH : H = 3 * max B (A / 30))
     (hQ : ∀ M, Looked m M → Q (.returned ⟨(A - S + H - owed l F .payer).toU256 :: s, M⟩)) :
-    Enter prog ctx 173 ⟨Nat.toU256 0 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 181 ⟨Nat.toU256 0 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
   have hH := deposit_lt hA hB
   rw [← eH] at hH
-  have at290 {q : St} : Ends prog ctx t_4742_c173 q Q ↔ Enter prog ctx 294 q Q := (code 294).symm
+  have at290 {q : St} : Ends prog ctx t_4e53_c181 q Q ↔ Enter prog ctx 298 q Q := (code 298).symm
   cases l with
   | none =>
     replace h2 : m.wordAt (p + 64) = Nat.toU256 0 := h2
-    steps_mem [code 173, deposit_enter hA hB, ← eH, w1, w2, h1, h2, half hF, sided_enter]
+    steps_mem [code 181, deposit_enter hA hB, ← eH, w1, w2, h1, h2, half hF, sided_enter]
     refine (minus_enter (by omega) (by omega)).2 ?_
     steps_mem [↓at290]
     exact owing_enter (by simp only [wordAt_extend]; exact w1) (by simp only [wordAt_extend]; exact h1) (by omega) (by omega) hA hS hH (by omega) fun M l => hQ M (.trans (by only_read) l)
@@ -101,7 +101,7 @@ theorem payer_part {p A S H F B : Nat} {l : Option Side} (w1 : m.wordAt (O + 128
     | payer =>
       replace h2 : m.wordAt (p + 64) = Nat.toU256 1 := h2
       have last {M : Memory} (l : Looked m M) : if F < A - S + H then
-          Enter prog ctx 263 ⟨(A - S + H).toU256 :: F.toU256 :: Nat.toU256 2086 :: ret :: s, M⟩ (Then prog ctx t_0826_c173 Q)
+          Enter prog ctx 233 ⟨(A - S + H).toU256 :: F.toU256 :: Nat.toU256 2086 :: ret :: s, M⟩ (Then prog ctx t_087c_c181 Q)
           else Q (.returned ⟨Nat.toU256 0 :: s, M⟩) := by
         have hQ : Q (.returned ⟨(A - S + H - F).toU256 :: s, M⟩) := hQ M l
         split
@@ -109,22 +109,22 @@ theorem payer_part {p A S H F B : Nat} {l : Option Side} (w1 : m.wordAt (O + 128
           steps_mem []
           exact hQ
         · rwa [show A - S + H - F = 0 by omega] at hQ
-      steps_mem [code 173, deposit_enter hA hB, ← eH, w1, w2, h1, h2, half hF, sided_enter, yes_gt, yes_not, yes_eq_zero, not_not]
+      steps_mem [code 181, deposit_enter hA hB, ← eH, w1, w2, h1, h2, half hF, sided_enter, yes_gt, yes_not, yes_eq_zero, not_not]
       by_cases h : S < A
       · rw [ite_eq_left h]
         refine (minus_enter (by omega) (by omega)).2 ?_
         steps_mem []
         refine (sum_enter (by omega)).2 ?_
-        steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 44]
+        steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 65]
         exact last (by only_read)
       · rw [ite_eq_right h]
         refine (sum_enter (by omega)).2 ?_
-        steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 44]
+        steps_mem [yes_gt, yes_not, yes_eq_zero, not_not, code 65]
         rw [show A - S = 0 by omega] at last
         exact last (by only_read)
     | payee =>
       replace h2 : m.wordAt (p + 64) = Nat.toU256 2 := h2
-      steps_mem [code 173, deposit_enter hA hB, ← eH, w1, w2, h1, h2, half hF, sided_enter, ↓at290]
+      steps_mem [code 181, deposit_enter hA hB, ← eH, w1, w2, h1, h2, half hF, sided_enter, ↓at290]
       exact owing_enter (L := 0) (by simp only [wordAt_extend]; exact w1) (by simp only [wordAt_extend]; exact h1) (by omega) (by omega) hA hS hH (by omega) fun M l => hQ M (.trans (by only_read) l)
 
 /-- **The payee's part.** -/
@@ -133,7 +133,7 @@ theorem payee_part {p A S H F B W : Nat} {l : Option Side} (w1 : m.wordAt (O + 1
     (h1 : m.wordAt (p + 32) = S.toU256) (h2 : m.wordAt (p + 64) = (l.elim 0 sideWord).toU256) (ho : O < 2 ^ 64) (hp : p < 2 ^ 64) (hB : B < 2 ^ 112)
     (hA : A < 2 ^ 112) (hS : S < 2 ^ 112) (hF : F < 2 ^ 180) (eH : H = 3 * max B (A / 30))
     (hQ : ∀ M, Looked m M → Q (.returned ⟨(S + (if W = 0 then 0 else H) - owed l F .payee).toU256 :: s, M⟩)) :
-    Enter prog ctx 173 ⟨Nat.toU256 1 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 181 ⟨Nat.toU256 1 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, m⟩ Q := by
   have hH := deposit_lt hA hB
   rw [← eH] at hH
   have z (n : Nat) (hn : n < 2 ^ 256) : (Nat.toU256 0).eqCheck (n.toU256.eqCheck 0) = 0 ↔ n = 0 := by
@@ -141,26 +141,26 @@ theorem payee_part {p A S H F B W : Nat} {l : Option Side} (w1 : m.wordAt (O + 1
     by_cases h : n = 0
     · simp only [h, StepVMRoot.yes, ite_true, iff_true]; decide +kernel
     · simp only [h, StepVMRoot.yes, ite_false, iff_false]; decide +kernel
-  have at165 {q : St} : Ends prog ctx t_4559_c171 q Q ↔ Enter prog ctx 171 q Q := (code 171).symm
+  have at165 {q : St} : Ends prog ctx t_4c6a_c179 q Q ↔ Enter prog ctx 179 q Q := (code 179).symm
   have tail {M : Memory} {T : Nat} (l' : Looked m M) (hT : T < 2 ^ 115) (hh : T = S + (if W = 0 then 0 else H)) :
-      Ends prog ctx t_4666_c173 ⟨T.toU256 :: Nat.toU256 64 :: F.toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
+      Ends prog ctx t_4d77_c181 ⟨T.toU256 :: Nat.toU256 64 :: F.toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
     have h2 := (l'.wordAt _).trans h2
     rw [← hh] at hQ
     cases l with
     | none =>
       replace h2 : M.wordAt (p + 64) = Nat.toU256 0 := h2
-      steps_mem [h2, half hF, sided_enter, ↓at165, code 172]
+      steps_mem [h2, half hF, sided_enter, ↓at165, code 180]
       exact (less_enter (by omega) (by omega)).2 (hQ _ (l'.trans (by only_read)))
     | some b =>
       cases b with
       | payer =>
         replace h2 : M.wordAt (p + 64) = Nat.toU256 1 := h2
-        steps_mem [h2, half hF, sided_enter, ↓at165, code 172]
+        steps_mem [h2, half hF, sided_enter, ↓at165, code 180]
         exact (less_enter (by omega) (by omega)).2 (hQ _ (l'.trans (by only_read)))
       | payee =>
         replace h2 : M.wordAt (p + 64) = Nat.toU256 2 := h2
         have hQ : ∀ M, Looked m M → Q (.returned ⟨(T - F).toU256 :: s, M⟩) := hQ
-        steps_mem [h2, half hF, sided_enter, yes_gt, yes_not, yes_eq_zero, not_not, code 44]
+        steps_mem [h2, half hF, sided_enter, yes_gt, yes_not, yes_eq_zero, not_not, code 65]
         by_cases h : F < T
         · rw [ite_eq_left h]
           refine (minus_enter (by omega) (by omega)).2 ?_
@@ -169,7 +169,7 @@ theorem payee_part {p A S H F B W : Nat} {l : Option Side} (w1 : m.wordAt (O + 1
         · rw [ite_eq_right h]
           rw [show T - F = 0 by omega] at hQ
           exact hQ _ (l'.trans (by only_read))
-  steps_mem [code 173, deposit_enter hA hB, ← eH, w1, w2, w3, h1, sided_enter, z W hW]
+  steps_mem [code 181, deposit_enter hA hB, ← eH, w1, w2, w3, h1, sided_enter, z W hW]
   by_cases h : W = 0
   · rw [ite_eq_left h]
     refine (sum_enter (by omega)).2 (tail (by only_read) (by omega) (by rw [ite_eq_left h]))
@@ -179,9 +179,9 @@ theorem payee_part {p A S H F B W : Nat} {l : Option Side} (w1 : m.wordAt (O + 1
 /-- **`_part`** for what is left of the bond. -/
 theorem bond_part {p : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 10 < 2 ^ 64)
     (hQ : ∀ M, Looked m M → Q (.returned ⟨d.bondLeft.toU256 :: s, M⟩)) :
-    Enter prog ctx 275 ⟨(O + 128).toU256 :: p :: Nat.toU256 2 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 290 ⟨(O + 128).toU256 :: p :: Nat.toU256 2 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
-  steps_mem [code 275]
+  steps_mem [code 290]
   refine pay_enter w hd bd (by omega) fun M l => ?_
   obtain ⟨u, R⟩ := (l.desk w).appeal hd
   have W := (l.desk w).dealWords hd
@@ -189,7 +189,7 @@ theorem bond_part {p : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (bd
   | none =>
     rw [h] at R
     replace R : M.wordAt (O + 896) = Nat.toU256 0 := R 0 (by rw [roundWords_length]; omega)
-    steps_mem [W, R, sided_enter, code 44]
+    steps_mem [W, R, sided_enter, code 65]
     refine cast (congrArg (fun n : Nat => Q (.returned ⟨n.toU256 :: s, _⟩)) ?_) (hQ _ (l.trans (by only_read)))
     simp only [Deal.bondLeft, h, Option.elim_none]
   | some r =>
@@ -212,7 +212,7 @@ theorem bond_part {p : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (bd
     have b3 : d.bond / 15 * r.1.cast < 2 ^ 180 := Nat.lt_of_lt_of_le (Nat.mul_lt_mul'' (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) b1) (cast_lt r.1)) (by decide)
     have b3 : d.bond / 15 * r.1.cast < 2 ^ 256 := Nat.lt_trans b3 (by decide)
     refine (mul_enter b3 (sz (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) b1))).2 ?_
-    steps_mem [yes_gt (sz b1) b3, yes_not, yes_eq_zero, not_not, code 44]
+    steps_mem [yes_gt (sz b1) b3, yes_not, yes_eq_zero, not_not, code 65]
     have e : d.bondLeft = d.bond - d.bond / 15 * r.1.cast := by simp only [Deal.bondLeft, h, Option.elim_some]; rfl
     rw [e] at hQ
     have hQ := hQ _ (l3.trans (.trans (by only_read) l4))
@@ -228,13 +228,13 @@ theorem bond_part {p : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (bd
 theorem party_part {r : Deal.Result} {p : Nat} (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 10 < 2 ^ 64)
     (h1 : m.wordAt (p + 32) = r.share.toU256) (h2 : m.wordAt (p + 64) = (r.loser.elim 0 sideWord).toU256) (hp : p < 2 ^ 64) (hr : r.share < 2 ^ 112) {i : Nat} (hi : i < 2)
     (hQ : ∀ M, Looked m M → Q (.returned ⟨(if i = 0 then (d.split r).1 else (d.split r).2.1).toU256 :: s, M⟩)) :
-    Enter prog ctx 275 ⟨(O + 128).toU256 :: p.toU256 :: i.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 290 ⟨(O + 128).toU256 :: p.toU256 :: i.toU256 :: ret :: s, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have hA : d.terms.amount < 2 ^ 112 := bd.1.2.1
   have hB : d.terms.minPay < 2 ^ 112 := bd.1.2.2.2
-  have at164 {q : St} : Ends prog ctx t_4620_c173 q Q ↔ Enter prog ctx 173 q Q := (code 173).symm
+  have at164 {q : St} : Ends prog ctx t_4d31_c181 q Q ↔ Enter prog ctx 181 q Q := (code 181).symm
   have go {M : Memory} (l : Looked m M) {F : Nat} (e : F = d.firstFee) (hF : F < 2 ^ 180) :
-      Enter prog ctx 173 ⟨i.toU256 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
+      Enter prog ctx 181 ⟨i.toU256 :: (O + 128).toU256 :: F.toU256 :: p.toU256 :: ret :: s, M⟩ Q := by
     have W := (l.desk w).dealWords hd
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     · refine payer_part W.2.2.2.2.2.1 W.2.2.2.2.2.2.2.2.1 ((l.wordAt _).trans h1) ((l.wordAt _).trans h2) (by omega) hp hB hA hr hF rfl fun M' l' => ?_
@@ -254,7 +254,7 @@ theorem party_part {r : Deal.Result} {p : Nat} (w : Desk m f C P v O c) (hd : c.
           cases d.byPayee <;> rfl
         rw [← e]
         exact hQ
-  steps_mem [code 275]
+  steps_mem [code 290]
   refine pay_enter w hd bd (by omega) fun M l => ?_
   obtain ⟨u, R⟩ := (l.desk w).first hd
   have W := (l.desk w).dealWords hd

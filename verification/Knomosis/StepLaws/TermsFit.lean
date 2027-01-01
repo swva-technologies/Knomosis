@@ -52,9 +52,9 @@ theorem termsFit_enter {a b c : Nat} (h : BytesIn ctx d xs) (ha : Tagged xs 86 6
     (hc : Tagged xs 161 6 32 c) (hQ : Q (.returned ⟨yes (a < 2 ^ 112 ∧ b < 2 ^ 112 ∧ c < 2 ^ 112) :: s, m⟩)) :
     Enter prog ctx 216 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have at_first {q : St} : Ends prog ctx t_124a_c216 q Q ↔ Enter prog ctx 323 q Q := (code 323).symm
-  have at_second {q : St} : Ends prog ctx t_12ff_c323 q Q ↔ Enter prog ctx 322 q Q :=
-    (Enter.of (show prog[322]? = some t_12ff_c323 from rfl)).symm
-  have at_third {q : St} : Ends prog ctx t_12a1_c20 q Q ↔ Enter prog ctx 224 q Q := (code 224).symm
+  have at_second {q : St} : Ends prog ctx t_12ff_c323 q Q ↔ Enter prog ctx 328 q Q :=
+    (Enter.of (show prog[328]? = some t_12ff_c323 from rfl)).symm
+  have at_third {q : St} : Ends prog ctx t_12a1_c20 q Q ↔ Enter prog ctx 349 q Q := (code 349).symm
   have hs := h.short
   have hh := h.high
   obtain ⟨l1, w1, g1⟩ := amount_there h ha
@@ -84,12 +84,12 @@ theorem termsFit_enter {a b c : Nat} (h : BytesIn ctx d xs) (ha : Tagged xs 86 6
   · rw [ite_eq_right (by rw [yes_eq_zero]; exact not_not.2 ha)]
     steps [↓at_second, ↓reduceIte, inside (show 119 < xs.length by omega), p2, p2', w2, before (show 152 ≤ xs.length by omega)]
     refine (gather313 32 0 rfl).2 ?_
-    steps [code 322, code 20, ↓at_third, last, ↓reduceIte, g2, fb]
+    steps [code 328, code 229, ↓at_third, last, ↓reduceIte, g2, fb]
     by_cases hb : b < 2 ^ 112
     · rw [ite_eq_right (by rw [yes_eq_zero]; exact not_not.2 hb)]
       steps [↓at_third, ↓reduceIte, inside (show 161 < xs.length by omega), p3, p3', w3, before (show 194 ≤ xs.length by omega)]
       refine (gather223 32 0 rfl).2 ?_
-      steps [code 224, last, ↓reduceIte, g3, fc]
+      steps [code 349, last, ↓reduceIte, g3, fc]
       rwa [yes_congr (p := a < 2 ^ 112 ∧ b < 2 ^ 112 ∧ c < 2 ^ 112) (q := c < 2 ^ 112) ⟨fun h => h.2.2, fun h => ⟨ha, hb, h⟩⟩] at hQ
     · rw [yes_congr (p := a < 2 ^ 112 ∧ b < 2 ^ 112 ∧ c < 2 ^ 112) (q := b < 2 ^ 112) (by simp only [hb, false_and, and_false])] at hQ
       simp only [ite_eq_left (yes_eq_zero.2 hb)]
