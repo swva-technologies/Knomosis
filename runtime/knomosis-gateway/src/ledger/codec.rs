@@ -567,9 +567,9 @@ impl<'a> Cursor<'a> {
 }
 
 /// Decode a whole buffer with `read`, refusing trailing bytes.
-fn decode_all<T>(
-    bytes: &[u8],
-    read: impl FnOnce(&mut Cursor) -> Result<T, DecodeError>,
+fn decode_all<'a, T>(
+    bytes: &'a [u8],
+    read: impl FnOnce(&mut Cursor<'a>) -> Result<T, DecodeError>,
 ) -> Result<T, DecodeError> {
     let mut cursor = Cursor::new(bytes);
     let value = read(&mut cursor)?;
@@ -1352,8 +1352,8 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::{
-        decode_event, encode_event, DecodeError, CBE_TAG_AMOUNT, CBE_TAG_UINT, ETH_ADDRESS_BYTES,
-        HARD_MAX_BYTE_STRING_LEN, HEAD_LEN,
+        decode_event, encode_event, DecodeError, CBE_TAG_AMOUNT, CBE_TAG_UINT,
+        HARD_MAX_BYTE_STRING_LEN,
     };
     use crate::ledger::event::Event;
     use knomosis_amount::Amount;

@@ -8,8 +8,9 @@
 //! The cells of the ledger's state, as the kernel sends them.
 //!
 //! The kernel names a cell by its kind and two 32-byte numbers, of which the
-//! first can be a pair of 8-byte ones (Lean `cellKeyPreimage`).  The index has the second number before the first, so that what an
-//! account holds lies together:
+//! first can be a pair of 8-byte ones (Lean `cellKeyPreimage`).  The index has
+//! the second number before the first, so that what an account holds lies
+//! together:
 //!
 //! | Key | Holds |
 //! |-----|-------|
