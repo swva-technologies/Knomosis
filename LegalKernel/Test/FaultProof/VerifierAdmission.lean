@@ -39,7 +39,7 @@ def opens (c : GenCase) (ts : List CellTag) : CellValueReader :=
 def tests : List TestCase :=
   [ { name := "the opened cells decide admission as the runtime does"
     , body := do
-        let cases := (genCases 20261223 2000).filter (FaultProofAdjudicable ·.st.action)
+        let cases := genCases 20261223 2000
         let mut verdicts : List StepVerdict := []
         for c in cases do
           let cells := admissionCells c.st
@@ -51,15 +51,10 @@ def tests : List TestCase :=
     }
   , { name := "a cell left out admits nothing"
     , body := do
-        for c in (genCases 7 300).filter (FaultProofAdjudicable ·.st.action) do
+        for c in genCases 7 300 do
           let cells := (admissionCells c.st).eraseDups
           for t in cells do
             assertThat (!check c (opens c (cells.erase t))) s!"without {repr t}"
-    }
-  , { name := "a bulk action is never admitted"
-    , body := do
-        for c in (genCases 11 600).filter (!FaultProofAdjudicable ·.st.action) do
-          assertThat (!check c fun t => some (getCellValue c.es t)) s!"kind {c.st.action.tag}"
     }
   , { name := "API stability: verifierAdmissible_iff"
     , body := do
@@ -69,7 +64,6 @@ def tests : List TestCase :=
             (b : MultiBundle),
             StateCellsWellFormed es → ExtendedState.CanonicalBounds es →
             CollisionFreeOn (verifierPreimages H es st b) (cutHash H) →
-            FaultProofAdjudicable st.action = true →
             bundleShapeOk H (commitExtendedStateWith H es) st b = true →
             (verifierAdmissible verify T d (bundleValueAt b) st idx = true ↔
               BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true) :=

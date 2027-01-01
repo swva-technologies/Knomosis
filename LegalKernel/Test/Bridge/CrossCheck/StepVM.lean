@@ -224,17 +224,15 @@ def balanceWriteGoldens : List Test.Bridge.CrossCheck.Json :=
   let transferSelf := pair (deriveTransferBalances read r 7 7 30) (bal 7) (bal 7)
   let transferNoop :=
     pair (deriveTransferBalances read r 7 8 999999) (bal 7) (bal 8)
-  let mintOk := pair (deriveCreditBalance read r 8 5) (bal 8) 0
-  let burnOk := pair (deriveBurnBalance read r 8 5) (bal 8) 0
-  let burnNoop := pair (deriveBurnBalance read r 8 999999) (bal 8) 0
+  let withdrawOk := pair (deriveWithdrawBalance read r 8 5) (bal 8) 0
+  let withdrawNoop := pair (deriveWithdrawBalance read r 8 999999) (bal 8) 0
   let depositOk := pair (deriveDepositBalance read r 8 0) (bal 8) 0
   [ balanceGolden "transfer" (bal 7) (bal 8) 7 8 30 0 transferOk.1 transferOk.2
   , balanceGolden "transfer" (bal 7) (bal 7) 7 7 30 0 transferSelf.1 transferSelf.2
   , balanceGolden "transfer" (bal 7) (bal 8) 7 8 999999 0
       transferNoop.1 transferNoop.2
-  , balanceGolden "credit" (bal 8) 0 8 0 5 0 mintOk.1 mintOk.2
-  , balanceGolden "debit" (bal 8) 0 8 0 5 0 burnOk.1 burnOk.2
-  , balanceGolden "debit" (bal 8) 0 8 0 999999 0 burnNoop.1 burnNoop.2
+  , balanceGolden "debit" (bal 8) 0 8 0 5 0 withdrawOk.1 withdrawOk.2
+  , balanceGolden "debit" (bal 8) 0 8 0 999999 0 withdrawNoop.1 withdrawNoop.2
   , balanceGolden "deposit" (bal 8) 0 8 0 0 0 depositOk.1 depositOk.2 ]
 
 /-! ### Registry / policy / bridge cell goldens

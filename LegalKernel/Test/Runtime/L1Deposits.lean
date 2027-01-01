@@ -112,15 +112,15 @@ def limits : TestCase := {
 def apiPins : TestCase := {
   name := "API pins"
   body := do
-    let _ : ∀ {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List ResourceId}
+    let _ : ∀ {cfg : RuntimeConfig} {bridged : List ResourceId}
         {genesis : ExtendedState} {record : List L1Deposit} {list : List (Nat × ListEntry)},
-        DepositsFromL1 cfg T bridged genesis → BridgeAccepts bridged record →
+        DepositsFromL1 bridged genesis → BridgeAccepts bridged record →
         ∀ id entry, (runList cfg record genesis list).bridge.consumed[id]? = some entry →
           id ∈ depositIds list ∧ record[id]?.map L1Deposit.entry = some entry :=
       @only_recorded_deposits_credited
-    let _ : ∀ {cfg : RuntimeConfig} {T : PolicyTable} {bridged : List ResourceId}
+    let _ : ∀ {cfg : RuntimeConfig} {bridged : List ResourceId}
         {genesis : ExtendedState} {record : List L1Deposit} {list : List (Nat × ListEntry)},
-        DepositsFromL1 cfg T bridged genesis → BridgeAccepts bridged record →
+        DepositsFromL1 bridged genesis → BridgeAccepts bridged record →
         (depositIds list).Nodup →
         ∀ (before after : List (Nat × ListEntry)) (idx : Nat) (id : DepositId) (d : L1Deposit),
           list = before ++ (idx, .deposit id) :: after → record[id]? = some d →

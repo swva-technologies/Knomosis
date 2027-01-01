@@ -55,10 +55,9 @@ def fullTable : PolicyTable where
           , { signer := 0xFFFFFFFFFFFFFFFF, rule := .deny } ]
   default := { grants := [{ kind := 25, selfBound := true, counterparties := some [3] }]
              , otherKinds := true }
-  faultProofOnly := true
 
 /-- A one-row table with `scope` resources and `caps` amount caps, to
-    reach a chosen encoded size: 117 bytes, 9 per resource and 42 per
+    reach a chosen encoded size: 108 bytes, 9 per resource and 42 per
     cap. -/
 def sizedTable (scope caps : Nat) : PolicyTable :=
   { rows := [{ signer := 1,
@@ -83,9 +82,8 @@ def corpusTables : List (String × PolicyTable) :=
   , ("binary", Bridge.binaryTable) ]
 
 /-- The bytes of a table with arbitrary rows and default. -/
-def rawTable (rows : List PolicyRow) (default : PolicyRule := .allowAll)
-    (faultProofOnly : Bool := false) : ByteArray :=
-  ⟨(PolicyTable.encode { rows, default, faultProofOnly }).toArray⟩
+def rawTable (rows : List PolicyRow) (default : PolicyRule := .allowAll) : ByteArray :=
+  ⟨(PolicyTable.encode { rows, default }).toArray⟩
 
 /-- A one-row table whose row holds the given grants. -/
 def rawGrants (grants : List KindGrant) : ByteArray :=
@@ -107,7 +105,7 @@ def rejects : List (String × ByteArray) :=
   , ("caps not ascending", rawGrants [{ kind := 0, amountCaps := [(1, 1), (0, 1)] }])
   , ("bool out of range",
       ⟨(Encodable.encode (T := List PolicyRow) [] ++ cborHeadEncode cbeTagArray 0 ++
-        cborHeadEncode cbeTagUint 2 ++ Encodable.encode (T := Bool) false).toArray⟩)
+        cborHeadEncode cbeTagUint 2).toArray⟩)
   , ("option of length two",
       ⟨(cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := UInt64) 1 ++
         cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := Nat) 0 ++
@@ -115,8 +113,7 @@ def rejects : List (String × ByteArray) :=
         cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) false ++
         cborHeadEncode cbeTagArray 0 ++ cborHeadEncode cbeTagArray 0 ++
         Encodable.encode (T := Bool) false ++
-        cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true ++
-        Encodable.encode (T := Bool) false).toArray⟩)
+        cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true).toArray⟩)
   , ("cap in a uint head",
       ⟨(cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := UInt64) 1 ++
         cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := Nat) 0 ++
@@ -125,8 +122,7 @@ def rejects : List (String × ByteArray) :=
         cborHeadEncode cbeTagArray 1 ++ Encodable.encode (T := UInt64) 0 ++
         Encodable.encode (T := Nat) 5 ++
         Encodable.encode (T := Bool) false ++
-        cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true ++
-        Encodable.encode (T := Bool) false).toArray⟩)
+        cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true).toArray⟩)
   , ("over the size limit", PolicyTable.encodeAsBytes (sizedTable 210 1))
   , ("trailing byte",
       ⟨(PolicyTable.encode unrestrictedTable ++ [0]).toArray⟩)
@@ -168,7 +164,6 @@ def tableJson (name : String) (t : PolicyTable) : Json :=
                             .obj [("signer", .str (toString row.signer)),
                                   ("rule", ruleJson row.rule)]))
     , ("default",        ruleJson t.default)
-    , ("faultProofOnly", .bool t.faultProofOnly)
     , ("encodingHex",    .str (hexFromBytes (PolicyTable.encodeAsBytes t)))
     , ("hashHex",        .str (hexFromBytes (PolicyTable.hash t))) ]
 
@@ -204,9 +199,9 @@ def tests : List TestCase :=
     }
   , { name := "policy-table: the size cases sit on either side of the limit"
     , body := do
-        assertEq (expected := 2046) (actual := (PolicyTable.encode (sizedTable 205 2)).length)
+        assertEq (expected := 2037) (actual := (PolicyTable.encode (sizedTable 205 2)).length)
           "largest"
-        assertEq (expected := 2049) (actual := (PolicyTable.encode (sizedTable 210 1)).length)
+        assertEq (expected := 2040) (actual := (PolicyTable.encode (sizedTable 210 1)).length)
           "over the limit"
     }
   , { name := "policy-table: every reject is refused"

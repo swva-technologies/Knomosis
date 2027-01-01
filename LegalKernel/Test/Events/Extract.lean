@@ -145,19 +145,19 @@ def replaceKeyTwoEvents : TestCase := {
     assertEq (3 : Nat) evs.length "event count"
 }
 
-/-- `mint` of 50 to actor 1 emits balanceChanged + nonceAdvanced +
-    a budgetConsumed event for the non-bridge signer. -/
-def mintTwoEvents : TestCase := {
-  name := "mint emits balance + nonce + budgetConsumed events"
+/-- `withdraw` of 50 by actor 1 emits withdrawalRequested + balanceChanged + nonceAdvanced +
+    a budgetConsumed event for the signer. -/
+def withdrawFourEvents : TestCase := {
+  name := "withdraw emits request + balance + nonce + budgetConsumed events"
   body := do
     let post : ExtendedState :=
-      { base := setBalance preStateOneHundred.base 1 1 150
+      { base := setBalance preStateOneHundred.base 1 1 50
       , nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 }
       , registry := KeyRegistry.empty }
-    let st := charged ⟨.mint 1 1 50, 1, 0, dummySig, {}⟩
+    let st := charged ⟨.withdraw 1 1 50 Bridge.EthAddress.zero 0, 1, 0, dummySig, {}⟩
     let evs := extractEvents preStateOneHundred post st
-    -- 3 = balanceChanged + budgetConsumed + nonceAdvanced.
-    assertEq (3 : Nat) evs.length "event count"
+    -- 4 = withdrawalRequested + balanceChanged + budgetConsumed + nonceAdvanced.
+    assertEq (4 : Nat) evs.length "event count"
 }
 
 /-- Self-transfer (sender = receiver, amount > 0) emits no balance
@@ -396,7 +396,7 @@ def revokeEmitsAPI : TestCase := {
 /-- All tests. -/
 def tests : List TestCase :=
   [transferEmitsThreeEvents, sellBudgetEmitsSold, freezeOneEvent, replaceKeyTwoEvents,
-   mintTwoEvents,
+   withdrawFourEvents,
    selfTransferOneEvent,
    determinism, nonemptyAPI,
    depositEmitsCredited, withdrawEmitsRequested,
