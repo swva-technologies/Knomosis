@@ -326,6 +326,10 @@ when nothing else moved. -/
 def stepCellWrites (pre post : ExtendedState) (st : LedgerAction) : List CellWrite :=
   (st.writeCellsAt pre).map (fun t => (t, getCellValue post t))
 
+/-- Those that change a cell, each once. -/
+def changedCells (pre post : ExtendedState) (st : LedgerAction) : List CellWrite :=
+  (stepCellWrites pre post st).eraseDups.filter fun w => getCellValue pre w.1 ≠ w.2
+
 /-- **The declared write set is complete for a step.**
 
     The obligation each per-variant proof

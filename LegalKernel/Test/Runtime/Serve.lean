@@ -673,9 +673,12 @@ def eventsFrom (entries : Array LogEntry) (count final : Nat) : String :=
     | .ok (cs, _) => cs.state
     | .error _ => ExtendedState.empty
   let line (k : Nat) (e : LogEntry) : String :=
-    let events := Events.extractEvents (stateBehind k) (stateBehind (k + 1)) e.action
+    let (before, after) := (stateBehind k, stateBehind (k + 1))
+    let events := Events.extractEvents before after e.action
     let texts := events.map fun e => HexFormat.bytesHex ⟨(Encodable.encode e).toArray⟩
-    s!"\n{e.position} {HexFormat.bytesHex e.hash} {",".intercalate texts}"
+    let cells := (FaultProof.changedCells before after e.action).map fun (tag, value) =>
+      s!"{HexFormat.bytesHex (FaultProof.cellKeyPreimage tag)}={HexFormat.bytesHex value}"
+    s!"\n{e.position} {HexFormat.bytesHex e.hash} {",".intercalate texts} {",".intercalate cells}"
   let rest := (entries.extract count (count + eventEntries)).toList
   let lines := (List.range rest.length).zipWith (fun i e => line (count + i) e) rest
   s!"{count} {final} {HexFormat.bytesHex (history.prevHashAt count)}" ++ String.join lines

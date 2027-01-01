@@ -135,9 +135,7 @@ import LegalKernel.Test.Bridge.CrossCheck.WithdrawalClaim
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalSale
 import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
-import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
-import LegalKernel.Test.Bridge.CrossCheck.DealRecords
-import LegalKernel.Test.Bridge.CrossCheck.SwapRecords
+import LegalKernel.Test.Bridge.CrossCheck.LedgerRuns
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
@@ -206,9 +204,7 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)
   failed := failed + (← runAll "crosscheck-claim-watch" Bridge.CrossCheck.ClaimWatch.tests)
   failed := failed + (← runAll "crosscheck-dear-segments" Gen.DearSegments.tests)
-  failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
-  failed := failed + (← runAll "crosscheck-swap-records" Bridge.CrossCheck.SwapRecords.tests)
-  failed := failed + (← runAll "crosscheck-deal-records" Bridge.CrossCheck.DealRecords.tests)
+  failed := failed + (← runAll "crosscheck-ledger-runs" Bridge.CrossCheck.LedgerRuns.tests)
   failed := failed + (← runAll "crosscheck-exit-claim" Bridge.CrossCheck.ExitClaim.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-claim"
     Bridge.CrossCheck.WithdrawalClaim.tests)
