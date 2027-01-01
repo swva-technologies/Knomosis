@@ -46,10 +46,9 @@ theorem search_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (h
       ((h.cellKind i hin).trans (toU256_toNat _).symm) (by omega) (hj i hin)
     have kA : wordOf ctx (cellPlace xs.length cs n i + 32) = _ := h.keyA i hin
     have kB : wordOf ctx (cellPlace xs.length cs n i + 64) = _ := h.keyB i hin
-    have nx {r' : U256} {s' : List U256} {Q' : Res → Prop} := next_enter (ctx := ctx) (m := m) (ret := r') (s := s') (Q := Q') (i := i) (by omega)
     steps [code 300]
     rw [ite_eq_right (by rw [lt_zero (by omega) (by omega)]; omega)]
-    steps_mem [h.opened hin, kind, kind_byte' (hj i hin), kA, kB, nx]
+    steps_mem [Nat.toU256_add_toU256, h.opened hin, kind, kind_byte' (hj i hin), kA, kB]
     rw [Nat.add_comm 1 i]
     have z0 : Nat.toU256 0 = (0 : U256) := by decide +kernel
     have next (hr : ¬ Reserved cs r i) := ih (i + 1) (by omega) fun j hj' => (Nat.lt_succ_iff_lt_or_eq.1 hj').elim (hi j) fun e => e ▸ hr
@@ -59,12 +58,12 @@ theorem search_enter {r l : Nat} (h : Question ctx k xs signer pos cs n room) (h
     · simp only [h0, z0, ite_eq_right same]
       by_cases h1 : (cs i).1.2.1 = r.toU256
       · by_cases h2 : (cs i).1.2.2 = Nat.toU256 3
-        · steps_mem [code 192, code 193, code 190, h.opened hin, kB, nx, h1, h2, ite_eq_right same]
+        · steps_mem [Nat.toU256_add_toU256, code 192, code 193, code 190, h.opened hin, kB, h1, h2, ite_eq_right same]
           exact yes i hin ⟨h0, h1, h2⟩ hi
-        · steps_mem [code 192, code 193, h.opened hin, kB, nx, h1, other h2, ite_eq_right same, ite_true]
+        · steps_mem [Nat.toU256_add_toU256, code 192, code 193, h.opened hin, kB, h1, other h2, ite_eq_right same, ite_true]
           rw [Nat.add_comm 1 i]
           exact next fun h => h2 h.2.2
-      · steps_mem [code 192, code 193, h.opened hin, kB, nx, other h1, ite_true]
+      · steps_mem [Nat.toU256_add_toU256, code 192, code 193, h.opened hin, kB, other h1, ite_true]
         rw [Nat.add_comm 1 i]
         exact next fun h => h1 h.2.1
     · have hk : (cs i).1.1.toNat.toU256.eqCheck 0 = 0 :=

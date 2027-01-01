@@ -22,35 +22,31 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret : U
 
 /-- The stack once an order is priced. -/
 def priced (paid a p C r orders : Nat) (ret : U256) (s : List U256) : List U256 :=
-  paid.toU256 :: a.toU256 :: p.toU256 :: (C + 128).toU256 :: C.toU256 :: r.toU256 :: orders.toU256 :: Nat.toU256 0 :: ret :: s
+  paid.toU256 :: a.toU256 :: (C + 128).toU256 :: C.toU256 :: p.toU256 :: r.toU256 :: orders.toU256 :: ret :: s
 
 /-- The stack once an order's round is known to be small. -/
-def parked (l paid a p C r orders : Nat) (ret : U256) (s : List U256) : List U256 :=
-  l.toU256 :: Nat.toU256 420 :: priced paid a p C r orders ret s
+def parked (w paid a p C r orders : Nat) (ret : U256) (s : List U256) : List U256 :=
+  w.toU256 :: priced paid a p C r orders ret s
 
 set_option maxRecDepth 4000 in
 /-- **The sizes** of a round and an order. -/
-theorem sizes_enter {number source paid least C a orders x y tx ty u ox oy : Nat} (hx : BytesIn ctx (Nat.toU256 420) xs)
-    (F : OrderFields xs number source paid least) (hpd : paid < 2 ^ 256) (hq : Four m p u r ox oy) (hr : Four m r x y tx ty)
+theorem sizes_enter {source paid w C a orders x y tx ty u ox oy : Nat} (hw : w < 2 ^ 63) (w16 : m.wordAt (w + 96) = paid.toU256) (hpd : paid < 2 ^ 256) (hq : Four m p u r ox oy) (hr : Four m r x y tx ty)
     (bx : x < 2 ^ 256) (by' : y < 2 ^ 256) (hp : p < 2 ^ 36) (hrf : r < 2 ^ 37)
     (no : ¬ (x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112) → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : x < 2 ^ 112 → y < 2 ^ 112 → paid < 2 ^ 112 → ∀ M, Like m M →
-      Enter prog ctx 41 ⟨e0 :: source.toU256 :: parked xs.length paid a p C r orders ret s, M⟩ Q) :
-    Enter prog ctx 39 ⟨pricing xs.length a p C source orders ret s, m⟩ Q := by
-  have hw : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
-  have w16 := word_field hx F.paid hpd
-  have hl := F.size
-  rw [toNat_word (by omega)] at w16
+      Enter prog ctx 41 ⟨yes False :: source.toU256 :: parked w paid a p C r orders ret s, M⟩ Q) :
+    Enter prog ctx 39 ⟨pricing w a p C source orders ret s, m⟩ Q := by
+  have hw' : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
   have at54 {M q} : Ends prog ctx t_1819_c41 ⟨q, M⟩ Q ↔ Enter prog ctx 41 ⟨q, M⟩ Q := (code 41).symm
   have r32 : m.wordAt (32 + r) = y.toU256 := by rw [Nat.add_comm]; exact hr.two
-  steps_mem [code 39, pricing, hl, hq.two, hr.one, r32, w16, hw, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, code 40, ↓at54, not_false_eq_true, ite_true]
+  steps_mem [code 39, pricing, hq.two, hr.one, r32, w16, hw', yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, code 40, ↓at54, not_false_eq_true, ite_true]
   have last (c : Prop) [Decidable c] (hc : c → ¬ (x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112)) (hc' : ¬ c → x < 2 ^ 112 ∧ y < 2 ^ 112 ∧ paid < 2 ^ 112)
       {M : Memory} (hL : Like m M) :
-      Enter prog ctx 41 ⟨e0 :: source.toU256 :: parked 80 paid a p C r orders ret s, M⟩ Q := by
+      Enter prog ctx 41 ⟨yes False :: source.toU256 :: parked w paid a p C r orders ret s, M⟩ Q := by
     by_cases h : c
     · steps_mem [code 41, code 45, parked, priced, h, yes_eq_zero, not_true, ite_false]
       exact no (hc h) M hL
-    · rw [yes_iff (iff_false_intro h), ← hl]
+    · rw [yes_iff (iff_false_intro h)]
       exact go (hc' h).1 (hc' h).2.1 (hc' h).2.2 M hL
   split
   · next h =>
@@ -62,13 +58,13 @@ theorem sizes_enter {number source paid least C a orders x y tx ty u ox oy : Nat
 
 set_option maxRecDepth 4000 in
 /-- **The order in its round.** -/
-theorem payIn_enter {l paid a C orders u ox oy : Nat} {source : LegalKernel.ResourceId} {R : Round} (hf : Free m f) (hff : f < 2 ^ 37) (hp : 128 ≤ p) (hpr : p + 128 ≤ r) (hrf : r + 128 ≤ f)
+theorem payIn_enter {w paid a C orders u ox oy : Nat} {source : LegalKernel.ResourceId} {R : Round} (hf : Free m f) (hff : f < 2 ^ 37) (hp : 128 ≤ p) (hpr : p + 128 ≤ r) (hrf : r + 128 ≤ f)
     (hq : Four m p u r ox oy) (hr : Four m r R.x R.y R.tx R.ty)
     (btx : R.tx < 2 ^ 112) (bty : R.ty < 2 ^ 112) (bp : paid < 2 ^ 112)
     (go : ∀ M, Free M f → Four M p u r ox oy → Four M r (R.payIn source paid).x (R.payIn source paid).y (R.payIn source paid).tx (R.payIn source paid).ty →
       Same m M 96 (p - 96) →
-      Enter prog ctx 42 ⟨yes (source.toNat = 0) :: parked l paid a p C r orders ret s, M⟩ Q) :
-    Enter prog ctx 41 ⟨e0 :: source.toNat.toU256 :: parked l paid a p C r orders ret s, m⟩ Q := by
+      Enter prog ctx 42 ⟨yes (source.toNat = 0) :: parked w paid a p C r orders ret s, M⟩ Q) :
+    Enter prog ctx 41 ⟨yes False :: source.toNat.toU256 :: parked w paid a p C r orders ret s, m⟩ Q := by
   have := source.toNat_lt
   have at55 {M q} : Ends prog ctx t_1836_c42 ⟨q, M⟩ Q ↔ Enter prog ctx 42 ⟨q, M⟩ Q := (code 42).symm
   steps_mem [code 41, parked, priced, yes_eq_zero, not_not, not_false_eq_true, ite_true, zero_test, yes_not, hr.three, hr.four, sum_enter, ↓at55]
@@ -97,42 +93,37 @@ theorem payIn_enter {l paid a C orders u ox oy : Nat} {source : LegalKernel.Reso
     · unwritten
 
 set_option maxRecDepth 4000 in
-/-- **The least that the order accepts**, against the least `w` that it can be paid. -/
-theorem floor_enter {number source paid least a C orders w : Nat} (hx : BytesIn ctx (Nat.toU256 420) xs)
-    (F : OrderFields xs number source paid least) (hls : least < 2 ^ 256) (hw : w < 2 ^ 256) (h1 : Like m m')
-    (no : ¬ max 1 least ≤ w → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
-    (go : max 1 least ≤ w → ∀ M g1 g2 g3 g4, Like m M → Enter prog ctx 43 ⟨g1 :: g2 :: g3 :: g4 :: yes False :: priced paid a p C r orders ret s, M⟩ Q) :
-    Enter prog ctx 241 ⟨w.toU256 :: parked xs.length paid a p C r orders ret s, m'⟩ Q := by
-  have hl := F.size
+/-- **The least that the order accepts**, against the least `g` that it can be paid. -/
+theorem floor_enter {paid least a C orders w g : Nat} (hwb : w < 2 ^ 63) (w48 : m'.wordAt (w + 128) = least.toU256) (hls : least < 2 ^ 256) (hw : g < 2 ^ 256) (h1 : Like m m')
+    (no : ¬ max 1 least ≤ g → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
+    (go : max 1 least ≤ g → ∀ M g1 g2 g3 g4, Like m M → Enter prog ctx 43 ⟨g1 :: g2 :: g3 :: g4 :: yes False :: priced paid a p C r orders ret s, M⟩ Q) :
+    Enter prog ctx 241 ⟨g.toU256 :: parked w paid a p C r orders ret s, m'⟩ Q := by
   have at57 {M q} : Ends prog ctx t_1880_c43 ⟨q, M⟩ Q ↔ Enter prog ctx 43 ⟨q, M⟩ Q := (code 43).symm
-  have w48 := word_field hx F.least hls
-  rw [toNat_word (by omega)] at w48
-  steps_mem [code 241, parked, priced, hl, zero_test, w48, yes_not, yes_eq_zero, yes_gt, not_not, ↓at57]
+  have w48' : m'.wordAt (128 + w) = least.toU256 := by rw [Nat.add_comm]; exact w48
+  steps_mem [code 241, parked, priced, w48', zero_test, w48, yes_not, yes_eq_zero, yes_gt, not_not, ↓at57]
   split
   · next h =>
     rw [yes_iff (iff_true_intro h)]
     steps_mem [code 43, yes_eq_zero, not_true, ite_false]
-    exact no (by omega) m' h1
+    exact no (by omega) _ (fun i a b => h1 i a b)
   · next h =>
     rw [ite_eq_left not_false]
-    by_cases h' : w < least
+    by_cases h' : g < least
     · rw [yes_iff (iff_true_intro h')]
       steps_mem [code 43, yes_eq_zero, not_true, ite_false]
-      exact no (by omega) m' h1
+      exact no (by omega) _ (fun i a b => h1 i a b)
     · rw [yes_iff (iff_false_intro h')]
-      exact go (by omega) m' _ _ _ _ h1
+      exact go (by omega) _ _ _ (fun i a b => h1 i a b)
 
 set_option maxRecDepth 4000 in
 /-- **The band, and the least that the order can be paid.** -/
-theorem banded_enter {number paid least a C orders : Nat} {source : LegalKernel.ResourceId} {R : Round} (hx : BytesIn ctx (Nat.toU256 420) xs)
-    (F : OrderFields xs number source.toNat paid least) (hls : least < 2 ^ 256) (hrf : r < 2 ^ 38) (hr : Four m r R.x R.y R.tx R.ty)
+theorem banded_enter {w paid least a C orders : Nat} {source : LegalKernel.ResourceId} {R : Round} (hwb : w < 2 ^ 63) (h64 : 64 ≤ w) (w48 : m.wordAt (w + 128) = least.toU256) (hls : least < 2 ^ 256) (hrf : r < 2 ^ 38) (hr : Four m r R.x R.y R.tx R.ty)
     (bx : R.x < 2 ^ 112) (by' : R.y < 2 ^ 112) (btx : R.tx < 2 ^ 113) (bty : R.ty < 2 ^ 113) (bp : paid < 2 ^ 112)
     (no : ¬ (R.sound ∧ max 1 least ≤ R.least source paid) → ∀ M, Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
-    (go : R.sound → max 1 least ≤ R.least source paid → ∀ M g1 g2 g3 g4, Like m M →
-      Enter prog ctx 43 ⟨g1 :: g2 :: g3 :: g4 :: yes False :: priced paid a p C r orders ret s, M⟩ Q) :
-    Enter prog ctx 42 ⟨yes (source.toNat = 0) :: parked xs.length paid a p C r orders ret s, m⟩ Q := by
+    (go : R.sound → max 1 least ≤ R.least source paid → ∀ M g1 g2, Like m M →
+      Enter prog ctx 43 ⟨g1 :: g2 :: yes False :: priced paid a p C r orders ret s, M⟩ Q) :
+    Enter prog ctx 42 ⟨yes (source.toNat = 0) :: parked w paid a p C r orders ret s, m⟩ Q := by
   have := source.toNat_lt
-  have hl := F.size
   steps_mem [code 42, parked, priced, priced]
   refine sound_enter hr (by omega) bx by' btx bty fun M1 h1 => ?_
   have r1 := hr.like h1 (by omega)
@@ -154,12 +145,12 @@ theorem banded_enter {number paid least a C orders : Nat} {source : LegalKernel.
   split
   · next h' =>
     rw [ite_eq_left z, ite_eq_left z]
-    refine floor_enter hx F hls (payment_lt (a := paid) (num := 98 * R.y) bp (by omega) |>.trans (by omega)) h1.extend.extend (fun hc M hM => no (fun e => hc ?_) M hM) fun hc M g1 g2 g3 g4 hM => go h ?_ M g1 g2 g3 g4 hM
+    refine floor_enter hwb ((h1.extend.extend.part (Nat.zero_le _) (by omega) |>.wordAt (Nat.zero_le _) (Nat.le_refl (w + 128 + 32))).trans w48) hls (payment_lt (a := paid) (num := 98 * R.y) bp (by omega) |>.trans (by omega)) h1.extend.extend (fun hc M hM => no (fun e => hc ?_) M hM) fun hc M g1 g2 hM => go h ?_ M g1 g2 hM
     · have := e.2; rwa [Round.least, ite_eq_left (hz.2 h')] at this
     · rwa [Round.least, ite_eq_left (hz.2 h')]
   · next h' =>
     rw [ite_eq_left z, ite_eq_left z]
-    refine floor_enter hx F hls (payment_lt (a := paid) (num := 100 * R.x) bp (by omega) |>.trans (by omega)) h1.extend.extend (fun hc M hM => no (fun e => hc ?_) M hM) fun hc M g1 g2 g3 g4 hM => go h ?_ M g1 g2 g3 g4 hM
+    refine floor_enter hwb ((h1.extend.extend.part (Nat.zero_le _) (by omega) |>.wordAt (Nat.zero_le _) (Nat.le_refl (w + 128 + 32))).trans w48) hls (payment_lt (a := paid) (num := 100 * R.x) bp (by omega) |>.trans (by omega)) h1.extend.extend (fun hc M hM => no (fun e => hc ?_) M hM) fun hc M g1 g2 hM => go h ?_ M g1 g2 hM
     · have := e.2; rwa [Round.least, ite_eq_right (mt hz.1 h')] at this
     · rwa [Round.least, ite_eq_right (mt hz.1 h')]
 
