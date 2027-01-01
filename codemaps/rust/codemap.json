@@ -15,7 +15,7 @@
       "**/*.rs"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "201fda78774142dbfac6c6dd7bf9a9a634d97be8997270308800c7b86cd9f907"
+    "source_digest": "2fbe076f666d816d504f244b86074cd2c459fe417ea618ce6d455b4e7697a7f3"
   },
   "summary": {
     "module_count": 200,
@@ -48240,6 +48240,7 @@
             "Err",
             "Rpc",
             "Value",
+            "_",
             "answer",
             "call",
             "node"

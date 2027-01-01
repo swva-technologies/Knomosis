@@ -15,11 +15,11 @@
       "**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "51e3c540c494cd53b0c02fd3799ead8b3a6830207845aaa89510a82e9c7bf319"
+    "source_digest": "43a291f1a74eb3ab2583dee6ac8a3cdbda3d41a61f95e0e1cbc11e7164e21263"
   },
   "summary": {
     "module_count": 475,
-    "declaration_count": 7820
+    "declaration_count": 7822
   },
   "modules": [
     {
@@ -48752,7 +48752,7 @@
     {
       "module": "LegalKernel.Test.Bridge.CrossCheck.BlobSlots",
       "path": "LegalKernel/Test/Bridge/CrossCheck/BlobSlots.lean",
-      "declaration_count": 14,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "namespace",
@@ -48816,17 +48816,45 @@
         },
         {
           "kind": "def",
-          "name": "windows",
+          "name": "dealAmounts",
           "line": 61,
           "called": [
+            "Action",
+            "amount",
+            "payee",
+            "pool",
+            "terms"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "dealWindows",
+          "line": 69,
+          "called": [
+            "PostedAction.encode",
             "Stream",
+            "action",
+            "dealAmounts",
+            "limits",
+            "slotToElements",
+            "toSlots",
+            "wireSignatureSize"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "windows",
+          "line": 76,
+          "called": [
+            "Stream",
+            "dealWindows",
             "readsPerKind"
           ]
         },
         {
           "kind": "def",
           "name": "readWindow",
-          "line": 65,
+          "line": 81,
           "called": [
             "PostedAction",
             "Stream",
@@ -48838,7 +48866,7 @@
         {
           "kind": "def",
           "name": "lengthPrefixed",
-          "line": 69,
+          "line": 85,
           "called": [
             "Stream"
           ]
@@ -48846,7 +48874,7 @@
         {
           "kind": "def",
           "name": "reading",
-          "line": 76,
+          "line": 92,
           "called": [
             "Stream",
             "actionFieldsForL1",
@@ -48858,7 +48886,7 @@
         {
           "kind": "def",
           "name": "hexStream",
-          "line": 84,
+          "line": 100,
           "called": [
             "Json",
             "Stream",
@@ -48868,7 +48896,7 @@
         {
           "kind": "def",
           "name": "buildReadsFixture",
-          "line": 87,
+          "line": 103,
           "called": [
             "Json",
             "hexStream",
@@ -48878,15 +48906,18 @@
         {
           "kind": "def",
           "name": "tests",
-          "line": 93,
+          "line": 109,
           "called": [
             "BlobSlots",
             "LegalKernel.Test.Bridge.CrossCheck",
             "TestCase",
+            "action",
             "assertEq",
             "assertThat",
             "blobDecode",
             "blobEncode",
+            "dealAmounts",
+            "dealWindows",
             "liveActionTags",
             "postedCodec",
             "projectSigned",
