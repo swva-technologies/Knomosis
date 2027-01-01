@@ -171,8 +171,8 @@ theorem one_more {n : UInt64} : (n.toNat + 1).toU256.and (Nat.toU256 1 <<< 64 - 
 theorem vote_enter (hx : BytesIn ctx D xs) (hn : Tagged xs 72 0 8 (sideWord choice - 1)) (w : Desk m f C P v O c) (hv : v = c.values) (hd : c.deal = some d) (hj : d.round on = some j)
     (bd : Deal.fieldsBounded d) (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ M f' P', Table M f' C P' { c with deal := some (d.afterBallot on (j.vote on now choice)), ballot := some choice }.values → f' ≤ f + 2 ^ 14 → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 120 ⟨Nat.toU256 0 :: Nat.toU256 0 :: xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_29d0_c98 q Q ↔ Enter prog ctx 284 q Q := (code 284).symm
+    Enter prog ctx 120 ⟨Nat.toU256 0 :: xs.length.toU256 :: D :: now.toNat.toU256 :: (roundAt O on).toU256 :: (O + 128).toU256 :: (jurySize on).toU256 :: C.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_305b_c120 q Q ↔ Enter prog ctx 284 q Q := (code 284).symm
   have at89 {q : St} : Ends prog ctx t_3090_c121 q Q ↔ Enter prog ctx 121 q Q := (code 121).symm
   have := w.low; have := w.high; have := w.table.low
   have hp : O + 704 ≤ roundAt O on ∧ roundAt O on + 192 ≤ O + 1088 := by cases on <;> simp [roundAt]

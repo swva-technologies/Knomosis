@@ -95,7 +95,7 @@ theorem second_enter {o : Option Amount} (w : Desk m f C P v O c) (hv : v 10 = E
   cases o with
   | none =>
     rw [ite_eq_left rfl] at hQ
-    have go := back_enter (ctx := ctx) (Q := Q) (s := s) (ret := ret) (d' := { d' with offered := now })
+    have go := back_enter (e2 := Nat.toU256 6391) (ctx := ctx) (Q := Q) (s := s) (ret := ret) (d' := { d' with offered := now })
       (m' := m.write (O + 128 + 448) now.toNat.toU256.toBytes) w hv (w.table.poke w.low w.clear (by omega) (by omega))
       ⟨(a.own.set 14 (v := now.toNat) rfl).to rfl, a.first.imp fun _ a => a.other (by rw [l7]; omega), a.appeal.imp fun _ a => a.other (by rw [l7]; omega)⟩
       ht bd hf hQ
@@ -189,7 +189,7 @@ theorem Desk.grown (w : Desk m f C P v O c) (g : Grown m m' f f') : Desk m' f' C
   exact ⟨w.table.grown g, w.opened.same (g.same.part (by omega) (by omega)), w.low, Nat.le_trans w.high g.le, w.clear⟩
 
 /-- **Once something is refused**, nothing else is looked at. -/
-theorem refused_enter {a b e x y z : U256} : ∀ k ∈ [69, 70, 71, 72, 73, 74],
+theorem refused_enter {a b e x y z : U256} : ∀ k ∈ [91, 92, 93, 94, 95, 96],
     (Enter prog ctx k ⟨a :: b :: Nat.toU256 1 :: e :: x :: y :: z :: D :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
   intro k hk
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
@@ -197,7 +197,7 @@ theorem refused_enter {a b e x y z : U256} : ∀ k ∈ [69, 70, 71, 72, 73, 74],
   all_goals steps_mem [code 91, code 92, code 93, code 94, code 95, code 96, code 53]
 
 /-- **One more thing that must hold.** -/
-theorem holds_enter {p : Prop} [Decidable p] {a b e x y z : U256} (k : Nat) (hk : k ∈ [69, 70, 71, 72, 73, 74])
+theorem holds_enter {p : Prop} [Decidable p] {a b e x y z : U256} (k : Nat) (hk : k ∈ [91, 92, 93, 94, 95, 96])
     (yes : p → Enter prog ctx k ⟨a :: b :: Nat.toU256 0 :: e :: x :: y :: z :: D :: ret :: s, m⟩ Q)
     (no : ¬ p → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
     Enter prog ctx k ⟨a :: b :: StepVMRoot.yes (¬ p) :: e :: x :: y :: z :: D :: ret :: s, m⟩ Q := by

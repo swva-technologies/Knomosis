@@ -21,28 +21,28 @@ open Knomosis.StepVMRoot hiding prog code
 variable {e0 : U256}
 
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {f f' C O : Nat} {P : Nat → Nat}
-  {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal} {on : Bool} {p : Nat} {j : JuryRound} {D' : U256}
+  {v : Nat → List UInt8} {c : DealCells} {now : Turn} {signer : ActorId} {d d' : Deal} {on : Bool} {p : Nat} {j : JuryRound}
 
 set_option quotPrecheck false in
 /-- What the stages keep below what they look at. -/
-local notation "tail" => ((flagWord on).toU256 :: xs.length.toU256 :: D :: D' :: now.toNat.toU256 :: p.toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s)
+local notation "tail" => (xs.length.toU256 :: D :: now.toNat.toU256 :: p.toU256 :: (O + 128).toU256 :: (flagWord on).toU256 :: C.toU256 :: ret :: s)
 
 gather_on 8 274 gather274
 gather_of 32 277 gather277
 
 /-- **Once something is refused**, nothing else is looked at. -/
-theorem refused_ballot {a b e x y z w t g h i : U256} : ∀ k ∈ [82, 83, 84, 85, 86, 87, 88, 89, 90],
-    (Enter prog ctx k ⟨a :: b :: Nat.toU256 1 :: e :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
+theorem refused_ballot {a b x y z w t g h : U256} : ∀ k ∈ [104, 105, 106, 107, 108, 109, 110, 111, 112],
+    (Enter prog ctx k ⟨a :: b :: Nat.toU256 1 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
   intro k hk
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
   obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl := hk
-  all_goals steps_mem [code 104, code 105, code 106, code 107, code 108, code 109, code 110, code 111, code 112, code 113, code 114]
+  all_goals steps_mem [code 104, code 105, code 106, code 107, code 108, code 109, code 110, code 111, code 112, code 113, code 114, code 21]
 
 /-- **One more thing that must hold.** -/
-theorem ballot_holds {q : Prop} [Decidable q] {a b e x y z w t g h i : U256} (k : Nat) (hk : k ∈ [82, 83, 84, 85, 86, 87, 88, 89, 90])
-    (yes : q → Enter prog ctx k ⟨a :: b :: Nat.toU256 0 :: e :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q)
+theorem ballot_holds {q : Prop} [Decidable q] {a b x y z w t g h : U256} (k : Nat) (hk : k ∈ [104, 105, 106, 107, 108, 109, 110, 111, 112])
+    (yes : q → Enter prog ctx k ⟨a :: b :: Nat.toU256 0 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q)
     (no : ¬ q → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
-    Enter prog ctx k ⟨a :: b :: StepVMRoot.yes (¬ q) :: e :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q := by
+    Enter prog ctx k ⟨a :: b :: StepVMRoot.yes (¬ q) :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q := by
   by_cases h : q
   · simpa only [StepVMRoot.yes, h, not_true_eq_false, ite_false] using yes h
   · simpa only [StepVMRoot.yes, h, not_false_eq_true, ite_true] using (refused_ballot k hk).2 (no h)
@@ -117,7 +117,7 @@ theorem ballot_resource {r : ResourceId} (hp : O + 704 ≤ p ∧ p + 192 ≤ O +
     (no : ¬ (r = d.terms.resource) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 108 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low; have := hp.1; have := hp.2
-  have at_loop {q : St} : Ends prog ctx t_2fd2_c86 q Q ↔ Enter prog ctx 274 q Q := (code 274).symm
+  have at_loop {q : St} : Ends prog ctx t_34fe_c108 q Q ↔ Enter prog ctx 274 q Q := (code 274).symm
   have W := w.dealWords hd
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
@@ -140,7 +140,7 @@ theorem ballot_pay {x : Amount} (hp : O + 704 ≤ p ∧ p + 192 ≤ O + 1088) (w
     (no : ¬ (x = d.jurorPay on) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 109 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low; have := hp.1; have := hp.2
-  have at_loop {q : St} : Ends prog ctx t_2f3e_c87 q Q ↔ Enter prog ctx 277 q Q := (code 277).symm
+  have at_loop {q : St} : Ends prog ctx t_3481_c109 q Q ↔ Enter prog ctx 277 q Q := (code 277).symm
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
   have hg := hn.gather hx (by decide)
@@ -190,7 +190,7 @@ theorem flag_up {y : Turn} : (Nat.toU256 (flagWord (some y).isSome)).eqCheck 0 =
 set_option maxRecDepth 8000 in
 /-- **The place** was not left when the round began. -/
 theorem sits_left {l : Place} {q : Prop} [Decidable q] {a : U256} (w : Desk m f C P v O c) (hl : c.place = some l) (hf : f + 2 ^ 10 < 2 ^ 64)
-    (yes : q ∧ (∀ y ∈ l.left, j.start.toNat < y.toNat) → ∀ M, Looked m M → Enter prog ctx 112 ⟨e0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
+    (yes : q ∧ (∀ y ∈ l.left, j.start.toNat < y.toNat) → ∀ M, Looked m M → Enter prog ctx 112 ⟨Nat.toU256 0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ (q ∧ ∀ y ∈ l.left, j.start.toNat < y.toNat) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 127 ⟨e0 :: j.start.toNat.toU256 :: (O + 1216).toU256 :: StepVMRoot.yes q :: signer.toNat.toU256 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
@@ -212,12 +212,12 @@ theorem sits_left {l : Place} {q : Prop} [Decidable q] {a : U256} (w : Desk m f 
         exact not_congr ⟨fun e => ⟨h, fun _ e' => Option.some.inj e' ▸ e⟩, fun e => e.2 y rfl⟩)]
       exact ballot_holds _ (by decide) (fun h => yes h _ (by only_read)) fun h => no h _ (by only_read)
   · steps_mem [code 127, StepVMRoot.yes, h, code 128]
-    exact (refused_ballot 90 (by decide)).2 (no (fun e => h e.1) _ (by only_read))
+    exact (refused_ballot 112 (by decide)).2 (no (fun e => h e.1) _ (by only_read))
 
 set_option maxRecDepth 8000 in
 /-- **The juror** may sit in this round. -/
 theorem ballot_sits {l : Place} (hp : O + 704 ≤ p ∧ p + 192 ≤ O + 1088) (w : Desk m f C P v O c) (hd : c.deal = some d) (hl : c.place = some l) (R : ∃ u, Row m p (roundWords u (some j))) (hf : f + 2 ^ 10 < 2 ^ 64)
-    (yes : l.sits d.opened j.start = true → ∀ M, Looked m M → Enter prog ctx 112 ⟨e0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
+    (yes : l.sits d.opened j.start = true → ∀ M, Looked m M → Enter prog ctx 112 ⟨Nat.toU256 0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ (l.sits d.opened j.start = true) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 111 ⟨O.toU256 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low; have := hp.1; have := hp.2
@@ -234,42 +234,42 @@ theorem ballot_sits {l : Place} (hp : O + 704 ≤ p ∧ p + 192 ≤ O + 1088) (w
   have n1 : (l.since.toNat + 6720 < l.since.toNat) = False := eq_false (by omega)
   by_cases h2 : d.opened.toNat < l.since.toNat + 6720
   · steps_mem [code 111, W, W1, W2, R, low64 l1, low64 l2, low64 l3, n1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, h2, not_true_eq_false, not_false_eq_true]
-    exact (refused_ballot 90 (by decide)).2 (no (fun e => e.1 h2) _ (by only_read))
+    exact (refused_ballot 112 (by decide)).2 (no (fun e => e.1 h2) _ (by only_read))
   · cases h1 : l.removed with
     | none =>
       rw [h1] at W1 yes no
       steps_mem [code 111, flag_down, W, W1, W2, R, low64 l1, low64 l2, low64 l3, n1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, h2, not_true_eq_false, not_false_eq_true]
-      refine sits_left (q := True) (((((w.extend).extend).extend).extend).extend) hl hf (fun h M l => yes ⟨h2, (fun _ h => nomatch h), h.2⟩ M (.trans (by only_read) l))
+      refine sits_left (a := Nat.toU256 0) (q := True) (((((w.extend).extend).extend).extend).extend) hl hf (fun h M l => yes ⟨h2, (fun _ h => nomatch h), h.2⟩ M (.trans (by only_read) l))
         fun h M l => no (fun e => h ⟨trivial, e.2.2⟩) M (.trans (by only_read) l)
     | some y =>
       have l4 := y.toNat_lt
       rw [h1] at W1 yes no
       steps_mem [code 111, flag_up, W, W1, W2, R, Option.elim_some, low64 l1, low64 l2, low64 l3, low64 l4, n1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, h2, not_true_eq_false, not_false_eq_true, code 130]
-      refine sits_left (q := ¬ y.toNat < d.opened.toNat) (((((w.extend).extend).extend).extend).extend.extend) hl hf (fun h M l => yes ⟨h2, (fun _ e => Option.some.inj e ▸ h.1), h.2⟩ M (.trans (by only_read) l))
+      refine sits_left (a := Nat.toU256 0) (q := ¬ y.toNat < d.opened.toNat) (((((w.extend).extend).extend).extend).extend.extend) hl hf (fun h M l => yes ⟨h2, (fun _ e => Option.some.inj e ▸ h.1), h.2⟩ M (.trans (by only_read) l))
         fun h M l => no (fun e => h ⟨e.2.1 y rfl, e.2.2⟩) M (.trans (by only_read) l)
 
 /-- **Once something is refused**, nothing else is looked at. -/
-theorem refused_ballot' {a e x y z w t g h i : U256} : ∀ k ∈ [91, 92],
-    (Enter prog ctx k ⟨a :: Nat.toU256 1 :: e :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
+theorem refused_ballot' {a x y z w t g h : U256} : ∀ k ∈ [113, 114],
+    (Enter prog ctx k ⟨a :: Nat.toU256 1 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
   intro k hk
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
   obtain rfl | rfl := hk
-  all_goals steps_mem [code 113, code 114]
+  all_goals steps_mem [code 113, code 114, code 21]
 
 /-- **One more thing that must hold.** -/
-theorem ballot_holds' {q : Prop} [Decidable q] {a e x y z w t g h i : U256} (k : Nat) (hk : k ∈ [91, 92])
-    (yes : q → Enter prog ctx k ⟨a :: Nat.toU256 0 :: e :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q)
+theorem ballot_holds' {q : Prop} [Decidable q] {a x y z w t g h : U256} (k : Nat) (hk : k ∈ [113, 114])
+    (yes : q → Enter prog ctx k ⟨a :: Nat.toU256 0 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q)
     (no : ¬ q → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
-    Enter prog ctx k ⟨a :: StepVMRoot.yes (¬ q) :: e :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q := by
+    Enter prog ctx k ⟨a :: StepVMRoot.yes (¬ q) :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q := by
   by_cases h : q
   · simpa only [StepVMRoot.yes, h, not_true_eq_false, ite_false] using yes h
   · simpa only [StepVMRoot.yes, h, not_false_eq_true, ite_true] using (refused_ballot' k hk).2 (no h)
 
 /-- **The juror** is on no side. -/
 theorem ballot_side {a : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f + 2 ^ 10 < 2 ^ 64)
-    (yes : d.sideOf signer = none → ∀ M, Desk M f C P v O c → Enter prog ctx 113 ⟨e0 :: Nat.toU256 0 :: tail, M⟩ Q)
+    (yes : d.sideOf signer = none → ∀ M, Desk M f C P v O c → Enter prog ctx 113 ⟨signer.toNat.toU256 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ d.sideOf signer = none → ∀ M, Desk M f C P v O c → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 112 ⟨e0 :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
+    Enter prog ctx 112 ⟨a :: signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   steps_mem [code 112]
   refine sideOf_enter w hd (by omega) fun M w => ?_
   cases h : d.sideOf signer with
@@ -278,13 +278,13 @@ theorem ballot_side {a : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (
     exact yes h _ w
   | some b =>
     cases b <;> steps_mem [Option.elim, sideWord, sided_enter] <;>
-      exact (refused_ballot' 91 (by decide)).2 (no (by rw [h]; exact nofun) _ w)
+      exact (refused_ballot' 113 (by decide)).2 (no (by rw [h]; exact nofun) _ w)
 
 /-- **Nor** does the juror pay for the deal. -/
 theorem ballot_payer (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f + 2 ^ 10 < 2 ^ 64)
     (yes : signer ≠ d.terms.payer → ∀ M, Looked m M → Enter prog ctx 114 ⟨Nat.toU256 0 :: Nat.toU256 0 :: tail, M⟩ Q)
     (no : ¬ signer ≠ d.terms.payer → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 113 ⟨e0 :: Nat.toU256 0 :: tail, m⟩ Q := by
+    Enter prog ctx 113 ⟨signer.toNat.toU256 :: Nat.toU256 0 :: tail, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have l1 := signer.toNat_lt; have l2 := d.terms.payer.toNat_lt

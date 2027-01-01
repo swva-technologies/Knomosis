@@ -18,32 +18,30 @@ open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel LegalKernel
 open LegalKernel.Swaps (sizeLimit)
 open Knomosis.StepVMRoot hiding prog code
 
-variable {e1 : U256}
-
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {ret D : U256} {xs : List UInt8} {C O : Nat} {now : Turn} {on : Bool} {p u f : Nat} {j : JuryRound} {P : Nat → Nat}
   {v : Nat → List UInt8} {c : DealCells} {d : Deal}
 
 set_option quotPrecheck false in
 /-- What the stages keep below what they look at. -/
-local notation "rest" => (xs.length.toU256 :: D :: (jurySize on).toU256 :: now.toNat.toU256 :: p.toU256 :: (O + 128).toU256 :: Nat.toU256 36 :: C.toU256 :: ret :: s)
+local notation "rest" => (xs.length.toU256 :: D :: now.toNat.toU256 :: p.toU256 :: (O + 128).toU256 :: (jurySize on).toU256 :: C.toU256 :: ret :: s)
 
 gather_on 8 280 gather280
-gather_of 8 264 gather264
+gather_of 8 340 gather340
 gather_on 8 283 gather283
 
 /-- **Once something is refused**, nothing else is looked at. -/
-theorem refused_draw {a b e x y z w t g h i : U256} : ∀ n ∈ [94, 95, 96],
-    (Enter prog ctx n ⟨a :: b :: e :: Nat.toU256 1 :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
+theorem refused_draw {a b x y z w t g h : U256} : ∀ n ∈ [116, 117, 118],
+    (Enter prog ctx n ⟨a :: b :: Nat.toU256 1 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
   intro k hk
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
   obtain rfl | rfl | rfl := hk
-  all_goals steps_mem [code 116, code 117, code 118, code 119, code 120]
+  all_goals steps_mem [code 116, code 117, code 118, code 119, code 120, code 21]
 
 /-- **One more thing that must hold.** -/
-theorem draw_holds {q : Prop} [Decidable q] {a b e x y z w t g h i : U256} (k : Nat) (hk : k ∈ [94, 95, 96])
-    (yes : q → Enter prog ctx k ⟨a :: b :: e :: Nat.toU256 0 :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q)
+theorem draw_holds {q : Prop} [Decidable q] {a b x y z w t g h : U256} (k : Nat) (hk : k ∈ [116, 117, 118])
+    (yes : q → Enter prog ctx k ⟨a :: b :: Nat.toU256 0 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q)
     (no : ¬ q → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
-    Enter prog ctx k ⟨a :: b :: e :: StepVMRoot.yes (¬ q) :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q := by
+    Enter prog ctx k ⟨a :: b :: StepVMRoot.yes (¬ q) :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q := by
   by_cases h : q
   · simpa only [StepVMRoot.yes, h, not_true_eq_false, ite_false] using yes h
   · simpa only [StepVMRoot.yes, h, not_false_eq_true, ite_true] using (refused_draw k hk).2 (no h)
@@ -57,11 +55,11 @@ theorem times_ok {x : Nat} (h0 : 0 < x) (h : x < 2 ^ 128) :
 
 /-- **The period** is the one that draws this round, and it is over. -/
 theorem period_stage {period : Nat} {a : U256} (hp : p + 192 < 2 ^ 64) (R : Row m p (roundWords u (some j))) (hx : BytesIn ctx D xs) (hn : Tagged xs 54 0 8 period)
-    (yes : period = j.drawPeriod → j.drawPeriod * 60 ≤ now.toNat → ∀ M, Looked m M → Enter prog ctx 116 ⟨(flagWord on).toU256 :: e1 :: Nat.toU256 0
+    (yes : period = j.drawPeriod → j.drawPeriod * 60 ≤ now.toNat → ∀ M, Looked m M → Enter prog ctx 116 ⟨(flagWord on).toU256 :: (j.drawPeriod * 60).toU256 :: Nat.toU256 0
       :: rest, M⟩ Q)
     (no : ¬ (period = j.drawPeriod ∧ j.drawPeriod * 60 ≤ now.toNat) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 115 ⟨(flagWord on).toU256 :: rest, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_295f_c93 q Q ↔ Enter prog ctx 280 q Q := (code 280).symm
+  have at_loop {q : St} : Ends prog ctx t_2feb_c115 q Q ↔ Enter prog ctx 280 q Q := (code 280).symm
   have at94 {q : St} : Ends prog ctx t_3009_c116 q Q ↔ Enter prog ctx 116 q Q := (code 116).symm
   have R := round_words R
   have l1 := j.start.toNat_lt; have l2 := now.toNat_lt
@@ -74,7 +72,6 @@ theorem period_stage {period : Nat} {a : U256} (hp : p + 192 < 2 ^ 64) (R : Row 
   rw [g5] at g1
   have e : j.drawPeriod = j.start.toNat / 60 + 2 := rfl
   have w1 : j.start.toNat.toU256 / Nat.toU256 60 = (j.start.toNat / 60).toU256 := word_div (by omega) (by decide) (by decide)
-  have e1 : (jurySize on).toU256.and (Nat.toU256 255) = (jurySize on).toU256 := by cases on <;> decide +kernel
   have n1 : (j.start.toNat / 60 + 2 < j.start.toNat / 60) = False := eq_false (by omega)
   have n2 := times_ok (x := j.start.toNat / 60 + 2) (by omega) (by omega)
   have n3 : (j.start.toNat / 60 + 2).toU256 * Nat.toU256 60 = ((j.start.toNat / 60 + 2) * 60).toU256 := Nat.toU256_mul_toU256 ..
@@ -87,13 +84,13 @@ theorem period_stage {period : Nat} {a : U256} (hp : p + 192 < 2 ^ 64) (R : Row 
     rw [yes_congr Nat.not_le.symm]
     exact draw_holds _ (by decide) (fun h' => yes h h' _ (by only_read)) fun h' => no (fun e => h' e.2) _ (by only_read)
   · steps_mem [code 280, ↓at94, g4, low64 l3, low64 l2, yes_eq, yes_gt, yes_not, h, yes_eq_zero, not_false_eq_true, not_true_eq_false]
-    exact (refused_draw 94 (by decide)).2 (no (fun e => h e.1) _ (by only_read))
+    exact (refused_draw 116 (by decide)).2 (no (fun e => h e.1) _ (by only_read))
 
 /-- **There are places.** -/
-theorem place_word {a b e : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f < 2 ^ 64)
-    (yes : d.places ≠ 0 → ∀ M, Looked m M → Enter prog ctx 117 ⟨a :: e1 :: Nat.toU256 0 :: rest, M⟩ Q)
+theorem place_word {a b : U256} (w : Desk m f C P v O c) (hd : c.deal = some d) (hf : f < 2 ^ 64)
+    (yes : d.places ≠ 0 → ∀ M, Looked m M → Enter prog ctx 117 ⟨a :: b :: Nat.toU256 0 :: rest, M⟩ Q)
     (no : ¬ d.places ≠ 0 → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 116 ⟨a :: e1 :: Nat.toU256 0 :: rest, m⟩ Q := by
+    Enter prog ctx 116 ⟨a :: b :: Nat.toU256 0 :: rest, m⟩ Q := by
   have := w.low; have := w.high; have := w.table.low
   have W := w.dealWords hd
   have l1 := d.places.toNat_lt
@@ -102,10 +99,10 @@ theorem place_word {a b e : U256} (w : Desk m f C P v O c) (hd : c.deal = some d
   exact draw_holds _ (by decide) (fun h => yes h _ (by only_read)) fun h => no h _ (by only_read)
 
 /-- **The seats** that are open after `n` turns of spare ones. -/
-theorem spare_enter {n seat : Nat} {a : U256} (hn : n < 2 ^ 65) (hs : seat < 2 ^ 64)
-    (yes : seat < jurySize on + spareSeats on * (n / 120) → ∀ b e, Enter prog ctx 118 ⟨b :: e :: a :: Nat.toU256 0 :: rest, m⟩ Q)
+theorem spare_enter {n seat : Nat} (hn : n < 2 ^ 65) (hs : seat < 2 ^ 64)
+    (yes : seat < jurySize on + spareSeats on * (n / 120) → ∀ b e, Enter prog ctx 118 ⟨b :: e :: Nat.toU256 0 :: rest, m⟩ Q)
     (no : ¬ seat < jurySize on + spareSeats on * (n / 120) → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
-    Enter prog ctx 103 ⟨n.toU256 :: (flagWord on).toU256 :: seat.toU256 :: a :: rest, m⟩ Q := by
+    Enter prog ctx 125 ⟨n.toU256 :: (flagWord on).toU256 :: seat.toU256 :: rest, m⟩ Q := by
   have w1 : n.toU256 / Nat.toU256 120 = (n / 120).toU256 := word_div (by omega) (by decide) (by decide)
   obtain ⟨m1, m2⟩ := lit_mul (c := 3) (a := n / 120) (by decide) (by omega)
   have k1 : n / 120 < 2 ^ 65 := by omega
@@ -115,7 +112,7 @@ theorem spare_enter {n seat : Nat} {a : U256} (hn : n < 2 ^ 65) (hs : seat < 2 ^
     have e2 : jurySize false + spareSeats false * (n / 120) = 3 + n / 120 := by show 3 + 1 * _ = _; omega
     rw [e2] at yes no
     generalize n / 120 = k at *
-    steps_mem [code 103, code 126, w1, e1, gt_zero, yes_lt, yes_not]
+    steps_mem [code 125, code 126, low64 hs, w1, e1, gt_zero, yes_lt, yes_not]
     rw [ite_eq_left (by omega)]
     exact draw_holds _ (by decide) (fun h => yes h _ _) no
   | true =>
@@ -123,29 +120,37 @@ theorem spare_enter {n seat : Nat} {a : U256} (hn : n < 2 ^ 65) (hs : seat < 2 ^
     have e2 : jurySize true + spareSeats true * (n / 120) = 15 + 3 * (n / 120) := rfl
     rw [e2] at yes no
     generalize n / 120 = k at *
-    steps_mem [code 103, code 126, w1, e1, m1, m2, sub_zero, gt_zero, yes_lt, yes_not]
+    steps_mem [code 125, code 126, low64 hs, w1, e1, m1, m2, sub_zero, gt_zero, yes_lt, yes_not]
     rw [ite_eq_left (by omega)]
     exact draw_holds _ (by decide) (fun h => yes h _ _) no
 
-/-- **The seat** is open. -/
-theorem seat_stage {seat : Nat} {a : U256} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 seat) (ht : j.drawPeriod * 60 ≤ now.toNat)
-    (yes : seat < j.seats on now → ∀ b e, Enter prog ctx 118 ⟨b :: e :: a :: Nat.toU256 0 :: rest, m⟩ Q)
-    (no : ¬ seat < j.seats on now → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
-    Enter prog ctx 117 ⟨(flagWord on).toU256 :: e1 :: Nat.toU256 0 :: rest, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_2c6d_c95 q Q ↔ Enter prog ctx 264 q Q := (code 264).symm
-  have at103 {q : St} : Ends prog ctx t_2cb7_c103 q Q ↔ Enter prog ctx 103 q Q := (code 103).symm
+/-- **The number at 36.** -/
+theorem readUint36_enter {n : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 n) (hQ : Q (.returned ⟨Nat.toU256 45 :: n.toU256 :: s, m⟩)) :
+    Enter prog ctx 281 ⟨D :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_3fbc_c281 q Q ↔ Enter prog ctx 340 q Q := (code 340).symm
   have hs := hx.short; have hh := hx.high
   obtain ⟨p1, p2, p3, g1, g2, g3⟩ := field_at hx hn (by decide)
   have hg := hn.gather hx (by decide)
   have g4 : (Nat.toU256 8).ltCheck (Nat.toU256 8) = 0 := by decide +kernel
   have g5 : (UInt8.toNat 0).toU256 = 0 := rfl
   rw [g5] at g1
+  steps_mem [code 281, ↓at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
+  refine (gather340 8 0 rfl).2 ?_
+  rw [hg]
+  steps_mem [code 340, g4, low64 hn.1]
+  exact hQ
+
+/-- **The seat** is open. -/
+theorem seat_stage {seat : Nat} (hx : BytesIn ctx D xs) (hn : Tagged xs 36 0 8 seat) (ht : j.drawPeriod * 60 ≤ now.toNat)
+    (yes : seat < j.seats on now → ∀ b e, Enter prog ctx 118 ⟨b :: e :: Nat.toU256 0 :: rest, m⟩ Q)
+    (no : ¬ seat < j.seats on now → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
+    Enter prog ctx 117 ⟨(flagWord on).toU256 :: (j.drawPeriod * 60).toU256 :: Nat.toU256 0 :: rest, m⟩ Q := by
   have l2 := now.toNat_lt
   have l3 : seat < 2 ^ 64 := hn.1
-  steps_mem [code 117, ↓at_loop, p1, p2, p3, g1, yes_lt, yes_gt, yes_not, yes_eq_zero, not_not, g2, g3, not_false_eq_true]
-  refine (gather264 8 0 rfl).2 ?_
-  rw [hg]
-  steps_mem [code 264, ↓at103, g4, low64 l3, low64 l2, low64' l2]
+  have at125 {q : St} : Ends prog ctx t_3296_c125 q Q ↔ Enter prog ctx 125 q Q := (code 125).symm
+  steps_mem [code 117]
+  refine readUint36_enter hx hn ?_
+  steps_mem [low64 l2, low64' l2]
   refine (minus_enter (Nat.lt_trans l2 (by decide)) ht).2 ?_
   have e {n : Nat} (hn : n = now.toNat + 120 - (j.drawPeriod * 60 + 1680)) : j.seats on now = jurySize on + spareSeats on * (n / 120) := by rw [hn]; rfl
   have k0 : now.toNat + 120 - (j.drawPeriod * 60 + 1680) = now.toNat - j.drawPeriod * 60 + 120 - 1680 := by omega
@@ -153,37 +158,37 @@ theorem seat_stage {seat : Nat} {a : U256} (hx : BytesIn ctx D xs) (hn : Tagged 
   have k1 : now.toNat - j.drawPeriod * 60 < 2 ^ 64 := by omega
   generalize now.toNat - j.drawPeriod * 60 = k at *
   have n1 : (k + 120 < k) = False := eq_false (by omega)
-  have go {n : Nat} (hn : n = k + 120 - 1680) : Enter prog ctx 103 ⟨n.toU256 :: (flagWord on).toU256 :: seat.toU256 :: a :: rest, m⟩ Q :=
+  have go {n : Nat} (hn : n = k + 120 - 1680) : Enter prog ctx 125 ⟨n.toU256 :: (flagWord on).toU256 :: seat.toU256 :: rest, m⟩ Q :=
     spare_enter (by omega) l3 (fun h => yes (by rw [e hn]; exact h)) fun h => no (by rw [e hn]; exact h)
   by_cases h : 1680 < k + 120
   · have n2 : (k + 120 < k + 120 - (1679 + 1)) = False := eq_false (by omega)
-    steps_mem [↓at103, yes_gt, yes_not, n1, n2, sub_lit (n := k + 120) (k := 1679) (by omega) (by omega), h, yes_eq_zero, not_true_eq_false, not_false_eq_true]
+    steps_mem [↓at125, yes_gt, yes_not, n1, n2, sub_lit (n := k + 120) (k := 1679) (by omega) (by omega), h, yes_eq_zero, not_true_eq_false, not_false_eq_true]
     exact go rfl
-  · steps_mem [↓at103, yes_gt, yes_not, n1, h, yes_eq_zero, not_true_eq_false, not_false_eq_true]
+  · steps_mem [↓at125, yes_gt, yes_not, n1, h, yes_eq_zero, not_true_eq_false, not_false_eq_true]
     exact go (by omega)
 
 /-- **Once something is refused**, nothing else is looked at. -/
-theorem refused_pick {a x y z w t g h i : U256} : ∀ n ∈ [97, 98],
-    (Enter prog ctx n ⟨a :: Nat.toU256 1 :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
+theorem refused_pick {x y z w t g h : U256} : ∀ n ∈ [119, 120],
+    (Enter prog ctx n ⟨Nat.toU256 1 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
   intro k hk
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
   obtain rfl | rfl := hk
-  all_goals steps_mem [code 119, code 120]
+  all_goals steps_mem [code 119, code 120, code 21]
 
 /-- **One more thing that must hold.** -/
-theorem pick_holds {q : Prop} [Decidable q] {a x y z w t g h i : U256} (k : Nat) (hk : k ∈ [97, 98])
-    (yes : q → Enter prog ctx k ⟨a :: Nat.toU256 0 :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q)
+theorem pick_holds {q : Prop} [Decidable q] {x y z w t g h : U256} (k : Nat) (hk : k ∈ [119, 120])
+    (yes : q → Enter prog ctx k ⟨Nat.toU256 0 :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q)
     (no : ¬ q → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
-    Enter prog ctx k ⟨a :: StepVMRoot.yes (¬ q) :: x :: y :: z :: w :: t :: g :: h :: i :: ret :: s, m⟩ Q := by
+    Enter prog ctx k ⟨StepVMRoot.yes (¬ q) :: x :: y :: z :: w :: t :: g :: h :: ret :: s, m⟩ Q := by
   by_cases h : q
   · simpa only [StepVMRoot.yes, h, not_true_eq_false, ite_false] using yes h
   · simpa only [StepVMRoot.yes, h, not_false_eq_true, ite_true] using (refused_pick k hk).2 (no h)
 
 /-- **The round** still takes votes. -/
-theorem cast_stage {a b e : U256} (hp : p + 192 < 2 ^ 64) (R : Row m p (roundWords u (some j)))
+theorem cast_stage {a b : U256} (hp : p + 192 < 2 ^ 64) (R : Row m p (roundWords u (some j)))
     (yes : j.cast < jurySize on → ∀ M, Looked m M → Enter prog ctx 119 ⟨Nat.toU256 0 :: rest, M⟩ Q)
     (no : ¬ j.cast < jurySize on → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
-    Enter prog ctx 118 ⟨a :: b :: e :: Nat.toU256 0 :: rest, m⟩ Q := by
+    Enter prog ctx 118 ⟨a :: b :: Nat.toU256 0 :: rest, m⟩ Q := by
   have l1 := j.forPayer.toNat_lt; have l2 := j.forPayee.toNat_lt
   have l3 : j.cast < 2 ^ 256 := by show _ + _ < _; omega
   have sz : jurySize on < 16 := by cases on <;> decide
@@ -218,7 +223,7 @@ theorem drawn_bytes {f : Nat} {xa xb xc : List UInt8} (hf : Free m f) (ht : f + 
 theorem pick_stage {pl : Nat} {xa xb xc : List UInt8} (w : Desk m f C P v O c) (hd : c.deal = some d) (ht : f + 256 < 2 ^ 64)
     (h0 : d.places ≠ 0) (hx : BytesIn ctx D xs) (hn : Tagged xs 45 0 8 pl) (hl : 72 ≤ xs.length)
     (ha : ctx.calldata.sliceD (D.toNat + 63) 9 0 = xa) (hb : ctx.calldata.sliceD D.toNat 18 0 = xb) (hc : ctx.calldata.sliceD (D.toNat + 27) 18 0 = xc)
-    (yes : (keccakBytes (xa ++ (xb ++ xc))).toNat % d.places.toNat = pl → ∀ M, Grown m M f (f + 96) → Enter prog ctx 120 ⟨Nat.toU256 0 :: Nat.toU256 0 :: rest, M⟩ Q)
+    (yes : (keccakBytes (xa ++ (xb ++ xc))).toNat % d.places.toNat = pl → ∀ M, Grown m M f (f + 96) → Enter prog ctx 120 ⟨Nat.toU256 0 :: rest, M⟩ Q)
     (no : ¬ (keccakBytes (xa ++ (xb ++ xc))).toNat % d.places.toNat = pl → ∀ M, Grown m M f (f + 96) → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 119 ⟨Nat.toU256 0 :: rest, m⟩ Q := by
   have hf := w.table.free

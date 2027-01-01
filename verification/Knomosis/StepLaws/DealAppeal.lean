@@ -82,7 +82,7 @@ theorem bond_enter (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal.fi
   exact hQ _ l
 
 /-- **Once something is refused**, nothing else is looked at. -/
-theorem refused_appeal {a b x y z : U256} : ∀ k ∈ [117, 118, 119, 120],
+theorem refused_appeal {a b x y z : U256} : ∀ k ∈ [135, 136, 137, 138],
     (Enter prog ctx k ⟨a :: b :: Nat.toU256 1 :: x :: y :: z :: D :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) := by
   intro k hk
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
@@ -90,7 +90,7 @@ theorem refused_appeal {a b x y z : U256} : ∀ k ∈ [117, 118, 119, 120],
   all_goals steps_mem [code 135, code 136, code 137, code 138, code 52]
 
 /-- **One more thing that must hold.** -/
-theorem appeal_holds {p : Prop} [Decidable p] {a b x y z : U256} (k : Nat) (hk : k ∈ [117, 118, 119, 120])
+theorem appeal_holds {p : Prop} [Decidable p] {a b x y z : U256} (k : Nat) (hk : k ∈ [135, 136, 137, 138])
     (yes : p → Enter prog ctx k ⟨a :: b :: Nat.toU256 0 :: x :: y :: z :: D :: ret :: s, m⟩ Q)
     (no : ¬ p → Q (.returned ⟨Nat.toU256 0 :: s, m⟩)) :
     Enter prog ctx k ⟨a :: b :: StepVMRoot.yes (¬ p) :: x :: y :: z :: D :: ret :: s, m⟩ Q := by
@@ -186,12 +186,12 @@ theorem appeal_result (w : Desk m f C P v O c) (hd : c.deal = some d) (bd : Deal
 
 /-- **Once something is refused**, nothing else is looked at. -/
 theorem refused_side {a b e x y z : U256} :
-    Enter prog ctx 134 ⟨e0 :: b :: e :: Nat.toU256 1 :: x :: y :: z :: D :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩) := by
+    Enter prog ctx 134 ⟨a :: b :: e :: Nat.toU256 1 :: x :: y :: z :: D :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 0 :: s, m⟩) := by
   steps_mem [code 134, code 135, code 136, code 137, code 138, code 52]
 
 /-- **Only the side that lost** appeals: the payer. -/
 theorem payer_side {j : JuryRound} (w : Desk m f C P v O c) (hd : c.deal = some d) (h1 : d.first = some j) (hf : f < 2 ^ 64)
-    (yes : ∀ t, j.decided = some (t, .payee) → ∀ M, Looked m M → Enter prog ctx 134 ⟨e0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 ::
+    (yes : ∀ t, j.decided = some (t, .payee) → ∀ a M, Looked m M → Enter prog ctx 134 ⟨a :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 ::
       signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : (∀ x ∈ j.decided, ¬ Side.payer = x.2.other) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 133 ⟨(sideWord .payer).toU256 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
@@ -206,11 +206,11 @@ theorem payer_side {j : JuryRound} (w : Desk m f C P v O c) (hd : c.deal = some 
   · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact refused_side.2 (no (by rw [h3]; rintro _ ⟨⟩; exact Side.noConfusion) _ (by only_read))
   · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
-    exact yes _ h3 _ (by only_read)
+    exact yes _ h3 _ _ (by only_read)
 
 /-- **Only the side that lost** appeals: the payee. -/
 theorem payee_side {j : JuryRound} (w : Desk m f C P v O c) (hd : c.deal = some d) (h1 : d.first = some j) (hf : f < 2 ^ 64)
-    (yes : ∀ t, j.decided = some (t, .payer) → ∀ M, Looked m M → Enter prog ctx 134 ⟨e0 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 ::
+    (yes : ∀ t, j.decided = some (t, .payer) → ∀ a M, Looked m M → Enter prog ctx 134 ⟨a :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 ::
       signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M⟩ Q)
     (no : (∀ x ∈ j.decided, ¬ Side.payee = x.2.other) → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩)) :
     Enter prog ctx 133 ⟨(sideWord .payee).toU256 :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, m⟩ Q := by
@@ -223,7 +223,7 @@ theorem payee_side {j : JuryRound} (w : Desk m f C P v O c) (hd : c.deal = some 
   · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact refused_side.2 (no (by rw [h3]; exact fun _ h => nomatch h) _ (by only_read))
   · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
-    exact yes _ h3 _ (by only_read)
+    exact yes _ h3 _ _ (by only_read)
   · steps_mem [code 133, code 286, W, R, Option.elim, sideWord, sided_enter]
     exact refused_side.2 (no (by rw [h3]; rintro _ ⟨⟩; exact Side.noConfusion) _ (by only_read))
 
@@ -285,8 +285,8 @@ theorem appeal_enter {deal : DealId} {bond : Amount} {r : ResourceId} (w : Desk 
           | some x =>
             simp only [dealLaw, hd, h1, h2, h3, Option.bind_eq_bind, Option.bind_some, guard, h x h3, false_and, ite_false]
             rfl) (hv ▸ T) (by omega)
-      have rest (t) (h3 : j.decided = some (t, side.other)) (M') (l : Looked ((M.extend (O + 128 + 480) 32).extend (O + 704) 32) M') : Enter prog ctx 116
-          ⟨Nat.toU256 0 :: e1 :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: (O + 128).toU256 :: ret :: e7 :: now.toNat.toU256 :: s, M'⟩ Q := by
+      have rest (t) (h3 : j.decided = some (t, side.other)) (a) (M') (l : Looked ((M.extend (O + 128 + 480) 32).extend (O + 704) 32) M') : Enter prog ctx 134
+          ⟨a :: xs.length.toU256 :: D :: Nat.toU256 0 :: C.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (O + 128).toU256 :: ret :: s, M'⟩ Q := by
         have eq : dealLaw now signer c (.appeal deal r bond) = if d.appeal = none ∧ d.result now = none ∧ r = d.terms.resource ∧ bond = d.bond then
             some { c with deal := some { d with appeal := some (.begin now, signer) } } else none := by
           have e : side = side.other.other := by cases side <;> rfl
