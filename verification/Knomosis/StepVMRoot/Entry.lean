@@ -51,14 +51,15 @@ theorem check {c p t e : Prop} [Decidable c] (h : c ↔ p) (no : ¬ p → e) (ye
 
 /-- The entry point's own checks. -/
 theorem frame_enter {a : U256} {m : Memory} (hl : ctx.calldata.length < 2 ^ 32) (h : ¬ Framed ctx → ∀ z, Q (.reverted z))
-    (hok : Framed ctx → Ends prog ctx t_0ea7_c276 ⟨wordOf ctx 100 :: wordOf ctx 36 :: a :: [], m⟩ Q) :
-    Ends prog ctx t_023d_c1 ⟨[a], m⟩ Q := by
+    (hok : Framed ctx → Ends prog ctx t_0129_c283 ⟨(wordOf ctx 132 + Nat.toU256 4) :: (ctx.calldata.length.toU256 - wordOf ctx 132) ::
+      wordOf ctx 100 :: wordOf ctx 36 :: wordOf ctx 132 :: wordOf ctx 4 :: a :: [], m⟩ Q) :
+    Enter prog ctx 283 ⟨[a], m⟩ Q := by
   have n3 : (~~~ Nat.toU256 3).toNat = 2 ^ 256 - 4 := by decide
   have hw (o : U256) : (Nat.toU256 ctx.calldata.length - o + ~~~ Nat.toU256 3).toNat =
       (2 ^ 257 + ctx.calldata.length - o.toNat - 4) % 2 ^ 256 := by
     have := o.toNat_lt
     rw [U256.toNat_add, U256.toNat_sub, n3, toNat_word (by omega), Nat.lowBits_eq, Nat.lowBits_eq]; omega
-  steps []
+  steps [code 283]
   refine check Iff.rfl (fun hc => h (fun F => hc F.value) _) fun hv => ?_
   refine check (room_check (l := ctx.calldata.length) (o := 0) (by omega) (by omega) (by omega)
     (by rw [U256.toNat_add, n3, toNat_word (by omega), Nat.lowBits_eq]; omega))
@@ -85,7 +86,7 @@ theorem frame_enter {a : U256} {m : Memory} (hl : ctx.calldata.length < 2 ^ 32) 
     omega
   refine check e7 (fun hc => h (fun F => hc F.count.2) _) fun h7 => ?_
   refine check (gt_mask64 _) (fun hc => h (fun F => hc F.proof.1) _) fun (h8 : (wordOf ctx 132).toNat < 2 ^ 64) => ?_
-  refine check (room_check (l := ctx.calldata.length) (by omega) h8 (by omega) (by rw [U256.add_comm]; exact hw _))
+  refine check (room_check (l := ctx.calldata.length) (by omega) h8 (by omega) (hw _))
     (fun hc => h (fun F => hc (by have := F.proof.2; omega)) _) fun h9 => ?_
   have := hok ⟨hv, by omega, ⟨h2, by omega⟩, ⟨h4, h5⟩, ⟨h6, h7⟩, h8, by omega⟩
   revert this
@@ -95,14 +96,12 @@ theorem frame_enter {a : U256} {m : Memory} (hl : ctx.calldata.length < 2 ^ 32) 
 /-- **From the first byte** to the entry point of a step. -/
 theorem select_enter (hl : ctx.calldata.length < 2 ^ 32) (h4 : 4 ≤ ctx.calldata.length)
     (hsel : wordOf ctx 0 >>> 224 = Nat.toU256 0x3c651d8e)
-    (h : Ends prog ctx t_023d_c1 ⟨[Nat.toU256 0x3c651d8e], Memory.empty.write 64 (Nat.toU256 288).toBytes⟩ Q) :
+    (h : Enter prog ctx 283 ⟨[Nat.toU256 0x3c651d8e], Memory.empty.write 64 (Nat.toU256 160).toBytes⟩ Q) :
     Enter prog ctx 0 ⟨[], .empty⟩ Q := by
-  have e : ((Nat.toU256 ctx.calldata.length).ltCheck (Nat.toU256 4)).eqCheck 0 ≠ 0 := by
-    rw [ne_eq, U256.eqCheck_eq_zero_iff, not_not, U256.ltCheck_eq_zero_iff, U256.lt_iff_toNat_lt_toNat, toNat_word (by omega),
-      toNat_word (by omega)]
+  have e : (Nat.toU256 ctx.calldata.length).gtCheck (Nat.toU256 3) ≠ 0 := by
+    rw [ne_eq, U256.gtCheck_eq_zero_iff, U256.lt_iff_toNat_lt_toNat, toNat_word (by omega), toNat_word (by omega)]
     omega
-  steps_lit [code 0, hsel, ite_eq_right e]
-  rw [ite_eq_right (by decide)]
-  exact (Enter.of (show prog[1]? = some t_023d_c1 from rfl)).2 h
+  steps_lit [code 0, hsel, e]
+  exact h
 
 end Knomosis.StepVMRoot
