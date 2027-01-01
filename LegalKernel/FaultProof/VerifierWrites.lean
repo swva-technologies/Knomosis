@@ -430,7 +430,7 @@ theorem deriveTransferBalances_correct
 /-- **`deposit`'s balance write** — an UNCONDITIONAL credit.
 
     `Laws.deposit.pre` is `True`: a bridge deposit's admissibility is
-    settled by the bridge gate (the consumed-deposit cell, the attested
+    settled by the bridge gate (the deposit counter, the attested
     receipt), not by the kernel transition, so there is no branch here
     and a zero-amount deposit credits zero rather than being refused. -/
 def deriveDepositBalance (read : BalanceReader)
@@ -865,8 +865,8 @@ theorem deriveRevokedPolicyCellValue_correct
 
 /-! ## Bridge cells
 
-Three variants write them: `deposit` and `depositWithFee` mark a
-deposit consumed; `withdraw` appends a pending withdrawal and bumps the
+Three variants write them: `deposit` and `depositWithFee` count a
+deposit; `withdraw` appends a pending withdrawal and bumps the
 counter.
 
 `withdraw` is the one whose write set is not a function of
@@ -877,40 +877,9 @@ exists and why `bridgeNextWdId` is in the write set alongside the
 pending entry rather than being an implementation detail.
 -/
 
-/-- **`deposit` / `depositWithFee`'s consumed-deposit write.**
-
-    The record is built entirely from the action's own fields, so a
-    verifier needs no proven cell. -/
-def deriveConsumedCellValue (rec : LegalKernel.Bridge.DepositRecord) : ByteArray :=
-  ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
-
 /-- **`withdraw`'s pending-withdrawal write.** -/
 def derivePendingCellValue (wd : LegalKernel.Bridge.PendingWithdrawal) : ByteArray :=
   ByteArray.mk (Encoding.Bridge.PendingWithdrawal.encode wd).toArray
-
-/-- The verifier's consumed-cell write is the sequencer's, for both
-    deposit actions. -/
-theorem deriveConsumedCellValue_correct
-    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-    (d : LegalKernel.Bridge.DepositId) (rec : LegalKernel.Bridge.DepositRecord)
-    (h_act : Bridge.applyActionToBridgeState es.bridge st.action idx = es.bridge.markConsumed d rec) :
-    deriveConsumedCellValue rec
-      = getCellValue (productionApplyBudget es st idx) (.bridgeConsumed d) := by
-  show _ = (if (productionApplyBudget es st idx).bridge.consumed.contains d then
-              match (productionApplyBudget es st idx).bridge.consumed[d]? with
-              | some rec => ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
-              | none     => ByteArray.empty
-            else ByteArray.empty)
-  rw [productionApplyBudget_bridge, h_act]
-  unfold LegalKernel.Bridge.BridgeState.markConsumed
-  show _ = (if (es.bridge.consumed.insert d _).contains d then
-              match (es.bridge.consumed.insert d _)[d]? with
-              | some rec => ByteArray.mk (Encoding.Bridge.DepositRecord.encode rec).toArray
-              | none     => ByteArray.empty
-            else ByteArray.empty)
-  rw [Std.TreeMap.contains_insert_self, ite_eq_left rfl,
-    LegalKernel.RBMap.find?_insert_self _ d _]
-  rfl
 
 /-- The verifier's `withdraw` pending-cell write is the sequencer's —
     at the cell the PRE-state's counter names. -/
@@ -942,6 +911,18 @@ theorem derivePendingCellValue_correct
                            (Encoding.Bridge.PendingWithdrawal.encode pw).toArray
             | none    => ByteArray.empty)
   rw [LegalKernel.RBMap.find?_insert_self _ es.bridge.nextWdId _]
+  rfl
+
+/-- The verifier's deposit-counter write is the sequencer's, for both
+    deposit actions. -/
+theorem deriveCounterCellValue_correct_nextDeposit
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
+    (h_act : Bridge.applyActionToBridgeState es.bridge st.action idx = es.bridge.countDeposit)
+    (h_bound : es.bridge.nextDeposit < 256 ^ 8) :
+    deriveCounterCellValue (getCellValue es .bridgeNextDeposit)
+      = some (getCellValue (productionApplyBudget es st idx) .bridgeNextDeposit) := by
+  show (decodeNatCellValue (natCellValue _)).map _ = some (natCellValue _)
+  rw [decodeNatCellValue_natCellValue _ h_bound, productionApplyBudget_bridge, h_act]
   rfl
 
 /-- The verifier's `withdraw` counter write is the sequencer's. -/

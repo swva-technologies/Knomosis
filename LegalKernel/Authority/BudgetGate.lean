@@ -248,10 +248,12 @@ def registeredKeyFits (action : Action) : Bool :=
   | .replaceKey _ pk => decide (pk.size = compressedKeySize ∨ pk.size = 0)
   | _ => true
 
-/-- The withdrawal counter still fits its 8-byte head after the bump. -/
-def withdrawalIdFits (action : Action) (nextWdId : Nat) : Bool :=
+/-- The bridge's counters still fit their 8-byte heads after the step.  A
+    deposit that is admitted has the number the other counter has. -/
+def countersFit (action : Action) (nextWdId : Nat) : Bool :=
   match action with
   | .withdraw _ _ _ _ _ => decide (nextWdId + 1 < 256 ^ 8)
+  | .deposit _ _ _ d | .depositWithFee _ _ _ d _ => decide (d + 1 < 256 ^ 8)
   | _ => true
 
 /-- The width gate, from the values it reads: the withdrawal counter
@@ -260,7 +262,7 @@ def withdrawalIdFits (action : Action) (nextWdId : Nat) : Bool :=
 def widthGateAt (st : LedgerAction) (nextWdId : Nat) (budgetOf : ActorId → Nat) : Bool :=
   decide (Encoding.Action.fieldsBounded st.action) &&
   registeredKeyFits st.action &&
-  withdrawalIdFits st.action nextWdId &&
+  countersFit st.action nextWdId &&
   budgetCreditFits st budgetOf
 
 /-- **The width gate**: every field the action writes stays under the

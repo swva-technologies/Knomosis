@@ -62,33 +62,16 @@ open LegalKernel.Governance
 /-! ## applyActionToBridgeState
 
 The bridge-side state-update helper.  For most actions this is the
-identity (the bridge state is unchanged).  For `deposit` and
-`depositWithFee`, the deposit-id is recorded in `consumed` with its
-resource and the amount it credited.  For
-`withdraw`, a new `PendingWithdrawal` entry is inserted at `nextWdId`
+identity (the bridge state is unchanged).  `deposit` and
+`depositWithFee` count the deposit.  For `withdraw`, a new `PendingWithdrawal` entry is inserted at `nextWdId`
 and the counter is bumped. -/
 
-/-- The bridge-state effect of an action, with explicit per-action
-    closure over the L2 log index.  Most actions are bridge-state-
-    identity; only `deposit`, `depositWithFee`, and `withdraw` mutate
-    it.
-
-    Workstream GP closure: `.depositWithFee` also carries a `depositId`
-    sourced from an L1 attestation; recording it in `consumed` is
-    required to prevent bridge-aware replay of the same L1 deposit
-    payload (`BridgeAdmissibleWith` conjunct 7 enforces freshness
-    at admission time, and this function persists the consumption at
-    apply time so subsequent admissions reject duplicates).  The
-    `consumed` entry records the whole amount the deposit credited to
-    L2 balances, so for `.depositWithFee` it is
-    `userAmount + poolAmount`: the seed is a part of `poolAmount`. -/
+/-- The bridge-state effect of an action at a place in L1's list.  Only
+    `deposit`, `depositWithFee` and `withdraw` have one. -/
 def applyActionToBridgeState (bs : BridgeState) (action : Action)
     (position : Nat) : BridgeState :=
   match action with
-  | .deposit r _recipient amount d =>
-    bs.markConsumed d { resource := r, amount := amount }
-  | .depositWithFee _recipient userAmount poolAmount d _seedAmount =>
-    bs.markConsumed d { resource := 0, amount := userAmount + poolAmount }
+  | .deposit .. | .depositWithFee .. => bs.countDeposit
   | .withdraw r _sender amount rcp maxFee =>
     bs.appendWithdrawal
       { resource    := r
@@ -101,21 +84,6 @@ def applyActionToBridgeState (bs : BridgeState) (action : Action)
         -- the construction site rather than leaving a placeholder.
         wdId        := bs.nextWdId }
   | _ => bs
-
-/-- A `.depositWithFee` admission persists the `depositId` in
-    `bridge.consumed`.  Companion to `applyActionToBridgeState`'s
-    new `.depositWithFee` arm: the `consumed` cell becomes `true`,
-    so any subsequent `.depositWithFee` (or `.deposit`) carrying
-    the same `depositId` is rejected by `BridgeAdmissibleWith`'s
-    deposit-id-uniqueness conjuncts. -/
-@[simp] theorem applyActionToBridgeState_depositWithFee_consumed
-    (bs : BridgeState) (recipient : ActorId) (userAmount poolAmount : Amount)
-    (d : DepositId) (seedAmount : Amount) (idx : Nat) :
-    (applyActionToBridgeState bs
-      (.depositWithFee recipient userAmount poolAmount d seedAmount)
-      idx).consumed.contains d = true := by
-  unfold applyActionToBridgeState BridgeState.markConsumed
-  simp
 
 /-! ## BridgeAdmissibleWith
 
@@ -132,8 +100,8 @@ def BridgeAdmissibleWith
   -- (6) A deposit comes from L1's record of them, and nothing else does.
   -- So no signature and no entry of the queue can credit one.
   (st.origin = .deposited ↔ st.depositId?.isSome = true) ∧
-  -- (7) It is credited once.
-  (∀ id, st.depositId? = some id → es.bridge.consumed.contains id = false)
+  -- (7) It is the next one, so each is credited once.
+  (∀ id, st.depositId? = some id → es.bridge.nextDeposit = id)
 
 /-- Projection: bridge admissibility implies kernel admissibility.
     Direct consequence of `BridgeAdmissibleWith`'s definition: the
@@ -163,14 +131,14 @@ def _root_.LegalKernel.Authority.LedgerAction.certify
     (h : BridgeAdmissibleWith verify P d es st) :
     (LedgerAction.certify h).t = Action.toTransition st.action st.signer := rfl
 
-/-- A deposit that is admitted has not been credited. -/
-theorem BridgeAdmissibleWith.depositIdFresh
+/-- A deposit that is admitted is the next one. -/
+theorem BridgeAdmissibleWith.nextDeposit_eq
     {verify : PublicKey → ByteArray → Signature → Bool}
     {P : AuthorityPolicy} {d : ByteArray}
     {es : ExtendedState} {st : LedgerAction}
     (h : BridgeAdmissibleWith verify P d es st)
     {id : DepositId} (h_id : st.depositId? = some id) :
-    es.bridge.consumed.contains id = false :=
+    es.bridge.nextDeposit = id :=
   h.2.2 id h_id
 
 /-- The policy authorised it, or it is a deposit. -/
@@ -297,10 +265,9 @@ theorem apply_admissible_preserves_bridge
 After a successful `apply_bridge_admissible_with` call, the
 `bridge` field reflects the action's effect:
 
-  * Deposit: the depositId IS in `consumed` (so a replay attempt
-    fails conjunct 6).  Along a whole trace this is
-    `Runtime.deposit_never_reapplied`: a malicious bridge cannot
-    credit the same L1 deposit twice on L2.
+  * Deposit: the next deposit is the one after it, so it is admitted
+    no more.  Along a whole trace this is
+    `Runtime.deposit_never_reapplied`.
   * Withdraw: a new `PendingWithdrawal` is at `nextWdId`, and
     `nextWdId` is bumped.  Closes the L2-withdraw-replay
     attack: distinct withdrawals get distinct ids.

@@ -50,11 +50,8 @@ structure ExtendedState.CanonicalBounds (es : ExtendedState) : Prop where
   registry_size : ∀ p ∈ es.registry.toList, p.2.size < 256 ^ 8
   /-- Each per-actor policy satisfies `fieldsBounded`. -/
   lp_pol : ∀ p ∈ es.localPolicies.toList, LocalPolicy.fieldsBounded p.2
-  /-- Each per-deposit-id fits. -/
-  bs_cons_id : ∀ p ∈ es.bridge.consumed.toList, p.1 < 256 ^ 8
-  /-- Each deposit record's fields fit. -/
-  bs_cons_rec : ∀ p ∈ es.bridge.consumed.toList,
-                p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32
+  /-- The bridge nextDeposit fits. -/
+  bs_dep : es.bridge.nextDeposit < 256 ^ 8
   /-- Each per-withdrawal-id fits. -/
   bs_pend_id : ∀ p ∈ es.bridge.pending.toList, p.1 < 256 ^ 8
   /-- Each pending withdrawal's fields fit. -/
@@ -120,14 +117,6 @@ theorem localPolicy_bounded_of_canonicalBounds (es : ExtendedState) (a : ActorId
     (p : Authority.LocalPolicy) (h_p : es.localPolicies[a]? = some p)
     (h : ExtendedState.CanonicalBounds es) : LocalPolicy.fieldsBounded p :=
   h.lp_pol (a, p) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_p)
-
-/-- A live consumed-deposit record's fields are bounded. -/
-theorem depositRecord_bounded_of_canonicalBounds (es : ExtendedState)
-    (d : Bridge.DepositId) (rec : Bridge.DepositRecord)
-    (h_d : es.bridge.consumed[d]? = some rec)
-    (h : ExtendedState.CanonicalBounds es) :
-    rec.resource.toNat < 256 ^ 8 ∧ rec.amount < 256 ^ 32 :=
-  h.bs_cons_rec (d, rec) (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_d)
 
 /-- A live pending withdrawal's fields are bounded. -/
 theorem pendingWithdrawal_bounded_of_canonicalBounds (es : ExtendedState)

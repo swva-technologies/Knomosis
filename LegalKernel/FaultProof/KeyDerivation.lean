@@ -152,8 +152,8 @@ canonical bounds instead of re-deriving it. -/
 
 /-- A cell tag whose key components fit the 256-bit words the
     pre-image layout gives them.  Automatic for every tag keyed by a
-    `UInt64`-backed id; a real obligation only for `bridgeConsumed`
-    and `bridgePending`, whose ids are `Nat`. -/
+    `UInt64`-backed id; a real obligation only for
+    `bridgePending`, whose ids are `Nat`. -/
 def CellTag.KeyBounded (t : CellTag) : Prop :=
   t.keyParts.1 < 256 ^ 32 ∧ t.keyParts.2 < 256 ^ 32
 
@@ -164,20 +164,18 @@ theorem CellTag.kindIndex_lt (t : CellTag) : t.kindIndex < 256 := by
   | record k => exact k.kind_range.2
   | _ => simp [CellTag.kindIndex]
 
-/-- Only the two bridge maps have keys a word may not hold: every other
+/-- Only a pending withdrawal has a key a word may not hold: every other
     key part is made of one or two `UInt64`s. -/
 theorem CellTag.keyBounded_of_bridge {t : CellTag}
-    (h_consumed : ∀ d, t = .bridgeConsumed d → d < 256 ^ 32)
     (h_pending : ∀ w, t = .bridgePending w → w < 256 ^ 32) : t.KeyBounded := by
   have key (u : UInt64) : u.toNat < 256 ^ 32 := Nat.lt_of_lt_of_le u.toNat_lt (by decide)
   have zero : 0 < 256 ^ 32 := by decide
   cases t with
-  | bridgeConsumed d => exact ⟨h_consumed d rfl, zero⟩
   | bridgePending w => exact ⟨h_pending w rfl, zero⟩
   | balance r a => exact ⟨key r, key a⟩
   | nonce a | registry a | localPolicy a | budget a => exact ⟨key a, zero⟩
   | record k => exact k.parts_lt
-  | bridgeNextWdId => exact ⟨zero, zero⟩
+  | bridgeNextDeposit | bridgeNextWdId => exact ⟨zero, zero⟩
 
 /-- `(kindIndex, keyA, keyB)` determines the tag.  The kind index
     picks the constructor and the key parts carry its fields, so the

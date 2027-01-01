@@ -75,75 +75,14 @@ namespace Bridge
 
 /-! ## DepositId / WithdrawalId scalar types -/
 
-/-- An L1 deposit-receipt identifier — the canonical numeric
-    form of the 32-byte L1 deposit-receipt hash.
-
-    Implemented as `Nat` (rather than `ByteArray`) so that the
-    deposit-id index in `BridgeState.consumed` can be a
-    `Std.TreeMap` keyed on Lean core's lawful `compare : Nat → Nat
-    → Ordering`.  The runtime adaptor performs the BE-byte → Nat
-    conversion at the bridge boundary; conversion is injective on
-    fixed-length 32-byte inputs (the natural number value of the
-    32 bytes interpreted big-endian uniquely identifies the
-    underlying byte array).
-
-    **Wire-encoding bound (§8.8.5).**  The Phase-4 CBE encoder
-    encodes `Nat` as a 1-byte tag + 8-byte LE payload; values
-    `≥ 2^64` are not roundtrip-safe.  An `Action.deposit` with a
-    full 32-byte (256-bit) hash thus does NOT round-trip through
-    `Encoding.Action.encode/decode`; the runtime adaptor must
-    project the L1 hash into a 64-bit *deployment-canonical* form
-    before it crosses the wire.  Practical projections include:
-
-      * `keccak256(blockHash ‖ logIdx)[0:8]` — 64-bit deterministic
-        identifier; collision-resistant for the lifetime of a
-        single deployment under standard cryptographic assumptions.
-      * Sequential numbering by the L1 contract (`uint64`
-        per-event counter), bounded by the contract's lifetime.
-
-    The `BridgeAdmissibleWith` conjunct 6 (deposit-id uniqueness
-    against the `consumed` set) protects against replay regardless
-    of which projection the deployment chooses; injectivity of the
-    projection is the deployment's correctness obligation.  The
-    Lean side simply requires the deposit-id to be unique within
-    the bridge's lifetime.
-
-    **Deployment-correctness obligation (AR.13.3).**  The L1
-    `(receiptHash, blockNum, logIdx)` tuple must inject into a
-    64-bit `DepositId` for the per-actor uniqueness gate to hold
-    end-to-end.  The L1 contract — not the Lean kernel — is
-    responsible for the projection.  Lean cannot enforce this; a
-    collision in the 64-bit projection space would let an
-    adversary replay a deposit credited under a different L1
-    event.  The cross-stack F-corpus (Workstream F) verifies the
-    obligation operationally; production deployments must surface
-    the projection function in their auditor packet.
-
-    Documented as a Lean-level encoding deviation from the
-    integration plan §7.1.1's `abbrev DepositId := ByteArray`.
-    Switching to `ByteArray` is a follow-up that would require
-    defining a `byteArrayCompare : ByteArray → ByteArray →
-    Ordering` plus the `TransCmp` / `LawfulEqCmp` instances; the
-    current `Nat` choice keeps proofs lawful by Lean core's
-    built-in `compare : Nat → Nat → Ordering`. -/
+/-- A deposit's number.  The L1 inbox numbers the deposits it takes from 0 on,
+    without gaps. -/
 abbrev DepositId : Type := Nat
 
 /-- A monotonically-increasing per-bridge withdrawal index.  Assigned
     at L2-side `withdraw` time and used as the L1-redemption
     coordinate. -/
 abbrev WithdrawalId : Type := Nat
-
-/-! ## DepositRecord -/
-
-/-- What `BridgeState.consumed` records of one L1 deposit: the resource
-    and the whole amount credited on L2, the fee included.  The bridge
-    accounting theorems (Genesis Plan §7.6) sum it per resource. -/
-structure DepositRecord where
-  /-- The resource that was credited. -/
-  resource : ResourceId
-  /-- The amount credited, over every receiving account. -/
-  amount   : Amount
-  deriving Repr, DecidableEq
 
 /-! ## PendingWithdrawal -/
 
@@ -171,18 +110,13 @@ structure PendingWithdrawal where
 
 /-! ## BridgeState -/
 
-/-- The bridge's L1 ↔ L2 ledger.
+/-- The bridge's ledger on L2.
 
-    `consumed` records which L1 deposit ids have been credited on
-    L2 and the metadata for each (resource + amount).  `pending`
-    records which L2 withdrawals are awaiting L1 redemption.
-    `nextWdId` is the next withdrawal id to assign.
-
-    `BridgeState.empty` is the genesis state: empty ledger, next
-    withdrawal id 0. -/
+    Deposits are credited in the order of their numbers, so the number of the
+    next says which have been.  `BridgeState.empty` is the genesis state. -/
 structure BridgeState where
-  /-- The set of consumed L1 deposit ids and per-deposit metadata. -/
-  consumed : TreeMap DepositId DepositRecord compare
+  /-- The number of the next deposit to credit: how many have been. -/
+  nextDeposit : DepositId
   /-- The set of pending L2 withdrawals awaiting L1 redemption. -/
   pending  : TreeMap WithdrawalId PendingWithdrawal compare
   /-- The next withdrawal id to assign on the next `withdraw`
@@ -192,17 +126,12 @@ structure BridgeState where
 
 namespace BridgeState
 
-/-- The genesis bridge state: empty consumed set, empty pending set,
-    next withdrawal id 0. -/
+/-- The genesis bridge state: nothing credited, nothing pending, next
+    withdrawal id 0. -/
 def empty : BridgeState where
-  consumed := ∅
+  nextDeposit := 0
   pending  := ∅
   nextWdId := 0
-
-/-- §7.1.1 smoke-test: `BridgeState.empty.consumed` is the empty
-    `TreeMap`. -/
-theorem empty_consumed_empty :
-    (empty.consumed : TreeMap DepositId DepositRecord compare) = ∅ := rfl
 
 /-- §7.1.1 smoke-test: `BridgeState.empty.pending` is the empty
     `TreeMap`. -/
@@ -215,15 +144,12 @@ theorem empty_nextWdId_zero :
 
 /-! ## Convenience accessors / mutators -/
 
-/-- Mark a deposit-id as consumed with the given metadata.  Inserts
-    the record into `consumed`, leaving `pending` and `nextWdId`
-    unchanged. -/
-@[inline] def markConsumed (bs : BridgeState) (depositId : DepositId)
-    (rec : DepositRecord) : BridgeState :=
-  { bs with consumed := bs.consumed.insert depositId rec }
+/-- Count the deposit that was credited. -/
+@[inline] def countDeposit (bs : BridgeState) : BridgeState :=
+  { bs with nextDeposit := bs.nextDeposit + 1 }
 
 /-- Insert a pending withdrawal at `bs.nextWdId` and bump the
-    counter.  Leaves `consumed` unchanged.
+    counter.
 
     The inserted record's `wdId` is OVERWRITTEN with the key rather
     than taken from the caller.  That is what makes "the leaf's claimed
@@ -245,18 +171,6 @@ theorem appendWithdrawal_wdId_eq_key (bs : BridgeState) (wd : PendingWithdrawal)
     ((bs.appendWithdrawal wd).pending[bs.nextWdId]?).map (·.wdId)
       = some bs.nextWdId := by
   simp [appendWithdrawal]
-
-/-- Look up whether a deposit-id has been consumed. -/
-@[inline] def isConsumed (bs : BridgeState) (depositId : DepositId) : Bool :=
-  bs.consumed.contains depositId
-
-/-- Look up whether a deposit-id has been consumed (Prop form, for
-    proofs). -/
-@[inline] def hasConsumed (bs : BridgeState) (depositId : DepositId) : Prop :=
-  bs.consumed.contains depositId = true
-
-instance (bs : BridgeState) (d : DepositId) : Decidable (bs.hasConsumed d) :=
-  inferInstanceAs (Decidable (bs.consumed.contains d = true))
 
 end BridgeState
 

@@ -122,7 +122,7 @@ def Action.fieldsBounded : Action → Prop
   | .declareLocalPolicy p           => LocalPolicy.fieldsBounded p
   | .revokeLocalPolicy              => True
   | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
-      -- The consumed-deposit record holds the sum.
+      -- The two parts of the one amount that L1 took in.
       recipient.toNat < 256 ^ 8 ∧ userAmount + poolAmount < 256 ^ 32 ∧
       depositId < 256 ^ 8 ∧ seedAmount < 256 ^ 32
   | .topUpActionBudget recipient units =>

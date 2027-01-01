@@ -308,7 +308,7 @@ theorem gateChecks_iff (es : ExtendedState) (st : LedgerAction) :
   rw [h_paid]
   unfold gateChecks widthGate widthGateAt
   cases st.action <;>
-    simp [ActionCheck.holds, registeredKeyFits, withdrawalIdFits, topUpGate, and_assoc, and_comm, and_left_comm]
+    simp [ActionCheck.holds, registeredKeyFits, countersFit, topUpGate, and_assoc, and_comm, and_left_comm]
 
 /-- The law's answers are the gate of the records. -/
 theorem lawAnswers_iff (es : ExtendedState) (now : Turn) (signer : ActorId) (a : Action) :

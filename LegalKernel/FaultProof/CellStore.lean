@@ -25,10 +25,9 @@ a *store*, and the step VM cannot use them until they provably do:
   * **Read-back.**  A written value must read back.  This one is not
     unconditional and the exceptions are load-bearing rather than
     incidental: `setCell` decodes the bytes it is handed, so a value
-    outside the arm's encoder image is a no-op, and at the three
-    "append-only within a step" kinds (`registry`, `bridgeConsumed`,
-    `bridgePending`) the canonical ABSENT marker is a no-op too —
-    no action removes a registry entry, un-consumes a deposit, or
+    outside the arm's encoder image is a no-op, and at the two
+    "append-only within a step" kinds (`registry`, `bridgePending`) the canonical ABSENT marker is a no-op too —
+    no action removes a registry entry or
     retires a pending withdrawal inside a single step.  The read-back
     laws below are therefore stated per kind over the canonical
     constructors, which is exactly the form the write set produces.
@@ -79,10 +78,6 @@ def keyCellValue (pk : Authority.PublicKey) : ByteArray :=
 def policyCellValue (p : Authority.LocalPolicy) : ByteArray :=
   ByteArray.mk (Encodable.encode (T := Authority.LocalPolicy) p).toArray
 
-/-- The byte form of a consumed-deposit cell. -/
-def depositCellValue (rec : Bridge.DepositRecord) : ByteArray :=
-  ByteArray.mk (Bridge.DepositRecord.encode rec).toArray
-
 /-- The byte form of a pending-withdrawal cell. -/
 def withdrawalCellValue (pw : Bridge.PendingWithdrawal) : ByteArray :=
   ByteArray.mk (Bridge.PendingWithdrawal.encode pw).toArray
@@ -116,6 +111,10 @@ theorem getCellValue_localPolicy (es : ExtendedState) (a : ActorId) :
        | some p => policyCellValue p
        | none   => ByteArray.empty) := rfl
 
+/-- The next-deposit cell reads the uint head over the counter. -/
+theorem getCellValue_bridgeNextDeposit (es : ExtendedState) :
+    getCellValue es .bridgeNextDeposit = natCellValue es.bridge.nextDeposit := rfl
+
 /-- The next-withdrawal-id cell reads the uint head over the
     counter. -/
 theorem getCellValue_bridgeNextWdId (es : ExtendedState) :
@@ -124,19 +123,6 @@ theorem getCellValue_bridgeNextWdId (es : ExtendedState) :
 /-- A budget cell reads the uint head over the balance. -/
 theorem getCellValue_budget (es : ExtendedState) (a : ActorId) :
     getCellValue es (.budget a) = natCellValue (es.budgets.balance a) := rfl
-
-/-- The consumed-deposit cell's `contains` guard is redundant: a key
-    the map does not hold reads `none` through `getElem?` anyway.
-    Stated so the diagonal locality case reasons about one lookup
-    rather than a lookup and a membership test that must agree. -/
-theorem getCellValue_bridgeConsumed (es : ExtendedState) (d : DepositId) :
-    getCellValue es (.bridgeConsumed d) =
-      (match es.bridge.consumed[d]? with
-       | some rec => depositCellValue rec
-       | none     => ByteArray.empty) := by
-  show (if es.bridge.consumed.contains d then _ else _) = _
-  rw [Std.TreeMap.contains_eq_isSome_getElem?]
-  cases h : es.bridge.consumed[d]? <;> simp [depositCellValue]
 
 /-- A pending-withdrawal cell reads the encoded payload, or the
     absent marker. -/
@@ -162,8 +148,6 @@ inductive CellDatum where
   | key (pk : Option Authority.PublicKey)
   /-- A declared policy, if any. -/
   | policy (p : Option Authority.LocalPolicy)
-  /-- A consumed deposit's record, if any. -/
-  | deposit (rec : Option Bridge.DepositRecord)
   /-- A pending withdrawal, if any. -/
   | withdrawal (pw : Option Bridge.PendingWithdrawal)
   /-- A record, if there is one. -/
@@ -180,7 +164,6 @@ def CellDatum.value : CellDatum → ByteArray
   | .counter n     => natCellValue n
   | .key pk        => pk.elim .empty keyCellValue
   | .policy p      => p.elim .empty policyCellValue
-  | .deposit rec   => rec.elim .empty depositCellValue
   | .withdrawal pw => pw.elim .empty withdrawalCellValue
   | .record _ v    => Records.bytes v
 
@@ -190,7 +173,7 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .nonce a                    => .counter (Authority.expectsNonce es a)
   | .registry a                 => .key es.registry[a]?
   | .localPolicy a              => .policy es.localPolicies[a]?
-  | .bridgeConsumed d           => .deposit es.bridge.consumed[d]?
+  | .bridgeNextDeposit          => .counter es.bridge.nextDeposit
   | .bridgePending w            => .withdrawal es.bridge.pending[w]?
   | .bridgeNextWdId             => .counter es.bridge.nextWdId
   | .budget a                   => .counter (es.budgets.balance a)
@@ -203,8 +186,6 @@ theorem getCellValue_eq_value (es : ExtendedState) (t : CellTag) :
   | registry a => rw [getCellValue_registry]; simp only [cellDatum]; cases es.registry[a]? <;> rfl
   | localPolicy a =>
     rw [getCellValue_localPolicy]; simp only [cellDatum]; cases es.localPolicies[a]? <;> rfl
-  | bridgeConsumed d =>
-    rw [getCellValue_bridgeConsumed]; simp only [cellDatum]; cases es.bridge.consumed[d]? <;> rfl
   | bridgePending w =>
     rw [getCellValue_bridgePending]; simp only [cellDatum]; cases es.bridge.pending[w]? <;> rfl
   | _ => rfl
@@ -293,15 +274,6 @@ theorem cellDatum_setCell_ne (es : ExtendedState) (t t₀ : CellTag) (v : ByteAr
       · split
         · simp only [cellDatum, Authority.LocalPolicies.declare,
             LegalKernel.RBMap.find?_insert_other _ a' a _ hne]
-        · rfl
-    next d d' =>
-      have hne : d' ≠ d := fun he => h (by rw [he])
-      simp only [setCell]
-      split
-      · rfl
-      · split
-        · simp only [cellDatum, Bridge.BridgeState.markConsumed,
-            LegalKernel.RBMap.find?_insert_other _ d' d _ hne]
         · rfl
     next w w' =>
       have hne : w' ≠ w := fun he => h (by rw [he])

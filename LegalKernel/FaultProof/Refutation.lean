@@ -256,35 +256,6 @@ def segmentKeyPreimages (cfg : RuntimeConfig) (record : List L1Deposit) :
     ((e.action? record es).map (actionKeyPreimages es)).getD [] ++
       segmentKeyPreimages cfg record (e.run cfg record es idx) seg
 
-/-- The fields of an action from the queue and of a deposit fit their
-    widths: L1 read them from bytes of those widths, and
-    `Encoding.headResult_fits` says it of a slot. -/
-def _root_.LegalKernel.Runtime.ListEntry.Fits (record : List L1Deposit) : ListEntry → Prop
-  | .posted .. => True
-  | .queued _ action => Action.fieldsBounded action
-  | .deposit id => ∀ d, record[id]? = some d → Action.fieldsBounded (d.action id)
-
-/-- A deposit the bridge took fits. -/
-@[api] theorem fits_of_bridgeAccepts {bridged : List ResourceId} {record : List L1Deposit}
-    (h : BridgeAccepts bridged record) (id : DepositId) : (ListEntry.deposit id).Fits record := by
-  intro d h_d
-  have h_id : id < 2 ^ 64 :=
-    Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h_d).1 h.ids
-  have h_mem := List.mem_of_getElem? h_d
-  have h_amount : d.entry.amountAt d.resource < 256 ^ 32 :=
-    Nat.lt_of_le_of_lt (nat_le_sum_of_mem _ _
-      (List.mem_map_of_mem (f := fun d' : L1Deposit => d'.entry.amountAt d.resource) h_mem))
-      (h.bounded d.resource)
-  have h_sum : d.userAmount + d.poolAmount < 256 ^ 32 := by
-    simpa [L1Deposit.entry, DepositRecord.amountAt] using h_amount
-  unfold L1Deposit.action
-  split
-  · exact ⟨d.resource.toNat_lt, d.recipient.toNat_lt,
-      Nat.lt_of_le_of_lt (Nat.le_add_right _ _) h_sum, h_id⟩
-  · next h_pool =>
-    exact ⟨d.recipient.toNat_lt, h_sum, h_id, Nat.lt_of_le_of_lt
-      (Nat.le_trans (h.fee d h_mem h_pool).2 (Nat.le_add_left _ _)) h_sum⟩
-
 /-! ## The answer is right -/
 
 /-- A root returned for an entry is the root of what the ledger does. -/
@@ -374,7 +345,7 @@ theorem refute_sound (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
 private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
     (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (es : ExtendedState) (idx : Nat) (e : ListEntry)
-    (h_fits : e.Fits record) (h_wf : StateCellsWellFormed es)
+    (h_wf : StateCellsWellFormed es)
     (h_bounds : ExtendedState.CanonicalBounds es)
     (h_cf : CollisionFreeOn (((e.action? record es).map (actionKeyPreimages es)).getD []) H) :
     entryPostRoot H cfg.verify T cfg.deploymentId record (commitExtendedStateWith H es) idx
@@ -390,7 +361,7 @@ private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T 
     simp only [ListEntry.action?, slotKeyPreimages] at h_cf ⊢
     cases h_slot : headResult postedCodec slots <;> simpa [h_slot] using h_cf
   | queued account action =>
-    exact actionPostRoot_complete hH cfg T h_policy es idx _ h_wf h_bounds h_fits h_cf
+    exact actionPostRoot_complete hH cfg T h_policy es idx _ h_wf h_bounds h_cf
   | deposit id =>
     simp only [ListEntry.action?, entryPostRoot, ListEntry.run, entryBundle] at h_cf ⊢
     cases h_rec : record[id]? with
@@ -398,26 +369,25 @@ private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T 
     | some deposit =>
       rw [h_rec] at h_cf
       exact actionPostRoot_complete hH cfg T h_policy es idx (deposit.ledgerAction id) h_wf
-        h_bounds (h_fits deposit h_rec) h_cf
+        h_bounds h_cf
 
 /-- The honest bundles take `advance` to the end of the segment. -/
 @[api] theorem advance_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
     (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (seg : List (Nat × ListEntry)) :
-    ∀ es : ExtendedState, SegmentReady es seg → (∀ e ∈ seg, e.2.Fits record) →
+    ∀ es : ExtendedState, SegmentReady es seg →
       CollisionFreeOn (segmentKeyPreimages cfg record es seg) H →
       advance H cfg.verify T cfg.deploymentId record (commitExtendedStateWith H es) seg
           (segmentBundles H cfg record es seg)
         = some (commitExtendedStateWith H (runList cfg record es seg)) := by
   induction seg with
-  | nil => exact fun _ _ _ _ => rfl
+  | nil => exact fun _ _ _ => rfl
   | cons e seg ih =>
-    intro es h_ready h_fits h_cf
+    intro es h_ready h_cf
     refine Option.bind_eq_some_iff.mpr ⟨_, entryPostRoot_complete hH cfg T h_policy record
-      es e.1 e.2 (h_fits e List.mem_cons_self) h_ready.cells h_ready.bounds
+      es e.1 e.2 h_ready.cells h_ready.bounds
       (h_cf.mono fun _ hx => List.mem_append_left _ hx), ?_⟩
-    exact ih _ (h_ready.step cfg record) (fun x hx => h_fits x (List.mem_cons_of_mem _ hx))
-      (h_cf.mono fun _ hx => List.mem_append_right _ hx)
+    exact ih _ (h_ready.step cfg record)  (h_cf.mono fun _ hx => List.mem_append_right _ hx)
 
 /-- **Every segment has an answer.**  Whoever knows the ledger at a true
     starting root gets one: `upheld` for the true root after the segment, and
@@ -427,7 +397,7 @@ private theorem entryPostRoot_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T 
 theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
     (h_policy : cfg.policy = T.toPolicy)
     (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
-    (post : ByteArray) (h_ready : SegmentReady es seg) (h_fits : ∀ e ∈ seg, e.2.Fits record)
+    (post : ByteArray) (h_ready : SegmentReady es seg)
     (h_cf : CollisionFreeOn (segmentKeyPreimages cfg record es seg) H) :
     refuteSegment H cfg.verify T cfg.deploymentId record seg
         (l1Root (commitExtendedStateWith H es)) post (segmentBundles H cfg record es seg) =
@@ -435,7 +405,7 @@ theorem refute_complete (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
       else .refuted := by
   have h_whole := wholeRoot_l1Root (commit_size hH es)
   unfold refuteSegment refuteFrom
-  rw [h_whole, advance_complete hH cfg T h_policy record seg es h_ready h_fits h_cf]
+  rw [h_whole, advance_complete hH cfg T h_policy record seg es h_ready h_cf]
   by_cases h_eq : post = l1Root (commitExtendedStateWith H (runList cfg record es seg))
   · rw [ite_eq_left h_eq, h_eq, ite_eq_right (by rw [isL1Root_l1Root (commit_size hH _)]; decide)]
     exact ite_eq_left rfl

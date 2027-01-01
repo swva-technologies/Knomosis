@@ -356,7 +356,7 @@ abbrev oneTransferCells : List CellTag :=
     keys. -/
 theorem oneTransfer_keyInjective :
     KeyInjectiveOn checksumHash (stepCells oneHolder oneTransfer oneHolder.bridge.nextWdId) :=
-  stepCells_keyInjective _ _ _ oneHolder_wellFormed.1 (by decide) (by decide) oneTransfer_keys
+  stepCells_keyInjective _ _ _ oneHolder_wellFormed.1 (by decide) oneTransfer_keys
 
 /-- The transfer, applied to the pre-state's tree. -/
 @[witness_for incrementalRoot_eq_commitExtendedState]
@@ -487,7 +487,7 @@ theorem of_checks (wellFormed : StateCellsWellFormed es) (canonical : ExtendedSt
   action := action
   keys := keys
   collisionFree := honestTerminate_collisionFree
-    (stepCells_keyInjective _ _ _ wellFormed action canonical.bs_nxt keys) h_n h
+    (stepCells_keyInjective _ _ _ wellFormed canonical.bs_nxt keys) h_n h
 
 variable (idx : Nat) (h : HonestStep es st)
 include idx h
@@ -725,7 +725,7 @@ theorem transferSegment_keys : CollisionFreeOn
 @[witness_for refute_complete]
 theorem refute_complete_witness : witness_type% refute_complete :=
   ⟨checksumHash, checksumHash_size, openConfig, unrestrictedTable, rfl, [], oneHolder,
-   transferSegment, .empty, transferSegment_ready, by simp [transferSegment, ListEntry.Fits],
+   transferSegment, .empty, transferSegment_ready,
    transferSegment_keys, trivial⟩
 
 /-- No strings of the transfer's honest bundles collide. -/
@@ -749,7 +749,7 @@ theorem refute_sound_witness : witness_type% refute_sound :=
    transferSegment_collisionFree,
    by
      rw [refute_complete checksumHash_size openConfig unrestrictedTable rfl [] oneHolder
-       transferSegment _ transferSegment_ready (by simp [transferSegment, ListEntry.Fits])
+       transferSegment _ transferSegment_ready
        transferSegment_keys, ite_eq_left rfl]
      decide,
    trivial⟩

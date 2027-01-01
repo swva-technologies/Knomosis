@@ -8,18 +8,18 @@
 -/
 
 import LegalKernel.Bridge.State
-import LegalKernel.Authority.Nonce
+import LegalKernel.Authority.SignedAction
 
 /-!
 LegalKernel.Bridge.Accounting: what the bridge ledger adds up to
 (Genesis Plan §7.6.1).
 
-`totalDeposited` and `totalWithdrawn` sum the bridge's `consumed` and
-`pending` maps at one resource, and `ledgerSum_insert_absent` gives the
-effect of one new entry on either.  `Bridge/ChainAccounting.lean` turns
-that into one delta per bridge action, and
-`Bridge/RuntimeAccounting.lean` carries
-`totalWithdrawn + TotalSupply = totalDeposited` along the runtime trace.
+`totalWithdrawn` sums the bridge's `pending` map at one resource, and
+`ledgerSum_insert_absent` gives the effect of one new entry on it.
+`Action.credited` is what an action brings from L1.
+`Bridge/ChainAccounting.lean` turns both into one delta per bridge action,
+and `Bridge/RuntimeAccounting.lean` carries
+`totalWithdrawn + TotalSupply = deposited` along the runtime trace.
 
 This module is **not** part of the trusted computing base.
 -/
@@ -36,22 +36,23 @@ open LegalKernel.Authority
     (r : ResourceId) : Nat :=
   if wd.resource = r then wd.amount else 0
 
-/-- The amount a deposit credited at resource `r`. -/
-@[inline] def DepositRecord.amountAt (rec : DepositRecord)
-    (r : ResourceId) : Nat :=
-  if rec.resource = r then rec.amount else 0
+/-- What an action credits of resource `r` that L1 took in: all of a deposit,
+    its fee included. -/
+def _root_.LegalKernel.Authority.Action.credited (action : Action) (r : ResourceId) : Nat :=
+  match action with
+  | .deposit r₀ _ amount _ => if r₀ = r then amount else 0
+  | .depositWithFee _ userAmount poolAmount _ _ => if 0 = r then userAmount + poolAmount else 0
+  | _ => 0
+
+/-- What a list of actions credits of it. -/
+def credited (log : List LedgerAction) (r : ResourceId) : Nat :=
+  (log.map (·.action.credited r)).sum
 
 /-- Total amount withdrawn at resource `r`: every withdrawal ever
     recorded, redeemed on L1 or not, because `pending` only grows. -/
 def totalWithdrawn (es : ExtendedState) (r : ResourceId) : Nat :=
   es.bridge.pending.foldl
     (fun acc _ wd => acc + PendingWithdrawal.amountAt wd r) 0
-
-/-- Total amount deposited at resource `r`, over every deposit the
-    bridge has consumed. -/
-def totalDeposited (es : ExtendedState) (r : ResourceId) : Nat :=
-  es.bridge.consumed.foldl
-    (fun acc _ rec => acc + DepositRecord.amountAt rec r) 0
 
 /-! ## One new ledger entry -/
 
@@ -93,17 +94,17 @@ theorem ledgerSum_insert_absent {V : Type} (f : V → Nat)
 
 /-! ## The escrow behind a resource -/
 
-/-- The L1 escrow backing resource `r`, as L2 sees it: what came in
-    minus what has left. -/
-def bridgeEscrowBalance (es : ExtendedState) (r : ResourceId) : Nat :=
-  totalDeposited es r - totalWithdrawn es r
+/-- The L1 escrow behind a resource of which `deposited` came in: what has not
+    left. -/
+def bridgeEscrowBalance (deposited : Nat) (es : ExtendedState) (r : ResourceId) : Nat :=
+  deposited - totalWithdrawn es r
 
 /-- **§7.6.4 accounting equation.**  While no more has left than came
     in, deposits equal withdrawals plus escrow.  Every runtime trace
     satisfies the hypothesis (`chain_solvent`). -/
-theorem bridge_accounting_equation (es : ExtendedState) (r : ResourceId)
-    (h : totalWithdrawn es r ≤ totalDeposited es r) :
-    totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r := by
+theorem bridge_accounting_equation {deposited : Nat} (es : ExtendedState) (r : ResourceId)
+    (h : totalWithdrawn es r ≤ deposited) :
+    deposited = totalWithdrawn es r + bridgeEscrowBalance deposited es r := by
   unfold bridgeEscrowBalance
   omega
 

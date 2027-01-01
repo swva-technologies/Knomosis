@@ -161,34 +161,20 @@ theorem productionApplyBudget_localPolicies_of_ne
 
 /-! ## The bridge maps
 
-`applyActionToBridgeState` writes `consumed` at a deposit's id,
-`pending` at the pre-state's `nextWdId`, and the counter itself.  Each
+`applyActionToBridgeState` writes the deposit counter,
+`pending` at the pre-state's `nextWdId`, and that counter itself.  Each
 key is one the write set declares — the pending one only since
 `LedgerAction.writeCellsAt`, which is the whole reason that function
 exists. -/
 
-/-- A consumed-deposit cell moves only at the action's own deposit
-    id. -/
-theorem productionApplyBudget_bridgeConsumed_of_ne
-    (es : ExtendedState) (st : LedgerAction) (idx : Nat) (d : Bridge.DepositId)
-    (h_dep : ∀ r recipient amount d', st.action = .deposit r recipient amount d' → d ≠ d')
-    (h_dwf : ∀ recipient ua pa d' sa,
-      st.action = .depositWithFee recipient ua pa d' sa → d ≠ d') :
-    (productionApplyBudget es st idx).bridge.consumed[d]? = es.bridge.consumed[d]? := by
+/-- The deposit counter moves only on a deposit. -/
+theorem productionApplyBudget_bridgeNextDeposit_of_ne
+    (es : ExtendedState) (st : LedgerAction) (idx : Nat)
+    (h_dep : st.depositId? = none) :
+    (productionApplyBudget es st idx).bridge.nextDeposit = es.bridge.nextDeposit := by
   rw [productionApplyBudget_bridge]
-  unfold applyActionToBridgeState
-  cases hact : st.action with
-  | deposit r recipient amount d' =>
-    show (es.bridge.markConsumed d' _).consumed[d]? = _
-    unfold Bridge.BridgeState.markConsumed
-    exact LegalKernel.RBMap.find?_insert_other _ d' d _
-      (fun he => h_dep r recipient amount d' hact (he ▸ rfl))
-  | depositWithFee recipient ua pa d' sa =>
-    show (es.bridge.markConsumed d' _).consumed[d]? = _
-    unfold Bridge.BridgeState.markConsumed
-    exact LegalKernel.RBMap.find?_insert_other _ d' d _
-      (fun he => h_dwf recipient ua pa d' sa hact (he ▸ rfl))
-  | _ => rfl
+  unfold LedgerAction.depositId? at h_dep
+  cases hact : st.action <;> rw [hact] at h_dep <;> first | rfl | cases h_dep
 
 /-- A pending-withdrawal cell moves only at the pre-state's
     `nextWdId` — the key `Action.writeCells` could not name. -/
@@ -494,11 +480,10 @@ theorem writeSetComplete_stepFunction
           subst he; exact h (mem_writeCellsAt (by simp [hact, Action.writeCells])))
       (by intro hact he
           subst he; exact h (mem_writeCellsAt (by simp [hact, Action.writeCells]))))
-    (fun d h => productionApplyBudget_bridgeConsumed_of_ne es st idx d
-      (by intro r recipient amount d' hact he
-          subst he; exact h (mem_writeCellsAt (by simp [hact, Action.writeCells])))
-      (by intro recipient ua pa d' sa hact he
-          subst he; exact h (mem_writeCellsAt (by simp [hact, Action.writeCells]))))
+    (fun h => productionApplyBudget_bridgeNextDeposit_of_ne es st idx (by
+      unfold LedgerAction.depositId?
+      cases hact : st.action <;>
+        first | rfl | exact absurd (mem_writeCellsAt (by simp [hact, Action.writeCells])) h))
     (fun w h => productionApplyBudget_bridgePending_of_ne es st idx w
       (by intro r sender amount rcp maxFee hact he
           subst he; exact h (mem_writeCellsAt_pending_withdraw hact)))
@@ -553,13 +538,11 @@ theorem localPolicy_cases (a : Action) (signer x : ActorId)
     x = signer ∧ ((∃ p, a = .declareLocalPolicy p) ∨ a = .revokeLocalPolicy) := by
   cases a <;> simp_all [Action.writeCells]
 
-/-- A consumed cell in the write set carries the action's own deposit
-    id, so the derivation's record is the action's own fields rather
-    than a lookup. -/
-theorem bridgeConsumed_cases (a : Action) (signer : ActorId) (d : LegalKernel.Bridge.DepositId)
-    (h : CellTag.bridgeConsumed d ∈ a.writeCells signer) :
-    (∃ r rcp amt, a = .deposit r rcp amt d) ∨
-      (∃ rcp ua pam sa, a = .depositWithFee rcp ua pam d sa) := by
+/-- The deposit counter is written by the two deposits alone. -/
+theorem bridgeNextDeposit_cases (a : Action) (signer : ActorId)
+    (h : CellTag.bridgeNextDeposit ∈ a.writeCells signer) :
+    (∃ r rcp amt d, a = .deposit r rcp amt d) ∨
+      (∃ rcp ua pam d sa, a = .depositWithFee rcp ua pam d sa) := by
   cases a <;> simp_all [Action.writeCells]
 
 /-- The next-withdrawal-id counter is written by `withdraw` alone. -/

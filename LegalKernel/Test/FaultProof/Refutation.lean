@@ -103,7 +103,7 @@ def tests : List TestCase :=
         let _ : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (cfg : RuntimeConfig)
             (T : PolicyTable), cfg.policy = T.toPolicy →
             ∀ (record : List L1Deposit) (es : ExtendedState) (seg : List (Nat × ListEntry))
-            (post : ByteArray), SegmentReady es seg → (∀ e ∈ seg, e.2.Fits record) →
+            (post : ByteArray), SegmentReady es seg →
             CollisionFreeOn (segmentKeyPreimages cfg record es seg) H →
             refuteSegment H cfg.verify T cfg.deploymentId record seg
                 (l1Root (commitExtendedStateWith H es)) post (segmentBundles H cfg record es seg) =

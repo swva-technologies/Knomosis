@@ -300,7 +300,7 @@ contract KnomosisInboxTest is InboxTestBase {
                 ++writes;
             }
         }
-        assertEq(writes, 2, "the posting and its period");
+        assertEq(writes, 3, "the posting, twice, and its period");
     }
 
     // ------------------------------------------------- With the claim chain

@@ -30,35 +30,6 @@ namespace LegalKernel.Runtime
 
 open LegalKernel.Authority LegalKernel.Bridge LegalKernel.Encoding LegalKernel.FaultProof
 
-/-! ## The terms of an entry -/
-
-/-- How many slots the action takes that the first of `slots` starts, or 0. -/
-def claimedSlots (slots : List Stream) : Nat :=
-  ((headResult postedCodec slots).map PostedAction.slots).getD 0
-
-/-- What an entry costs its signer and pays the poster if it runs.  Only what
-    is posted costs budget. -/
-def ListEntry.terms : ListEntry → Terms
-  | .posted rates slots => rates.terms (claimedSlots slots)
-  | .queued .. | .deposit _ => {}
-
-/-- The action of an entry runs under the entry's terms, up to who is paid
-    nothing. -/
-@[api] theorem ListEntry.action_terms (record : List L1Deposit) (es : ExtendedState)
-    (e : ListEntry) (st : LedgerAction) (h : e.action? record es = some st) :
-    st.terms = e.terms := by
-  cases e with
-  | posted rates slots =>
-    simp only [ListEntry.action?, Option.map_eq_some_iff] at h
-    obtain ⟨p, h_p, rfl⟩ := h
-    simp [ListEntry.terms, claimedSlots, h_p, PostedAction.toLedger, SignedAction.toLedger,
-      LedgerAction.terms]
-  | queued => cases h; rfl
-  | deposit id =>
-    simp only [ListEntry.action?, Option.map_eq_some_iff] at h
-    obtain ⟨d, _, rfl⟩ := h
-    rfl
-
 /-! ## No slot is claimed twice -/
 
 /-- From slot `s` on, the actions of a posting claim at most the slots there

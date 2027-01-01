@@ -111,9 +111,9 @@ def _root_.LegalKernel.Authority.Action.supplyClass : Action → SupplyClass
     (idx : Nat) (h : BridgeAdmissibleWith verify P d es st)
     (hc : st.action.supplyClass = .bridgeBacked) (r : ResourceId)
     (hmono : WithdrawalsMonotonic es)
-    (hcons : totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r) :
+    {deposited : Nat} (hcons : totalWithdrawn es r + TotalSupply es.base r = deposited) :
     let es' := apply_bridge_admissible_with verify P d es st idx h
-    totalWithdrawn es' r + TotalSupply es'.base r = totalDeposited es' r := by
+    totalWithdrawn es' r + TotalSupply es'.base r = deposited + st.action.credited r := by
   obtain ⟨ba, hba⟩ := exists_bridgeAction_of_bridgeBacked st.action hc
   exact bridgeConserves_step_at hba h hmono r hcons
 

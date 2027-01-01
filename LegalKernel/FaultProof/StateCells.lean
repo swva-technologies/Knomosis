@@ -50,7 +50,7 @@ open LegalKernel.Bridge
 /-- The singleton cells: present in every state regardless of which
     map entries are live. -/
 def singletonCellTags : List CellTag :=
-  [.bridgeNextWdId]
+  [.bridgeNextDeposit, .bridgeNextWdId]
 
 /-- Every cell tag of a state: one per live map entry, plus the
     singletons.
@@ -66,7 +66,6 @@ def stateCellTags (es : ExtendedState) : List CellTag :=
   (es.nonces.next.toList.map (fun an => CellTag.nonce an.1)) ++
   (es.registry.toList.map (fun ak => CellTag.registry ak.1)) ++
   (es.localPolicies.toList.map (fun ap => CellTag.localPolicy ap.1)) ++
-  (es.bridge.consumed.toList.map (fun dr => CellTag.bridgeConsumed dr.1)) ++
   (es.bridge.pending.toList.map (fun wp => CellTag.bridgePending wp.1)) ++
   (es.budgets.toList.map (fun ab => CellTag.budget ab.1)) ++
   es.records.keys.map .record ++
@@ -165,8 +164,8 @@ theorem balance_tag_enumerated
   -- and the witness discharges the first disjunct.
   unfold stateCellTags
   simp only [List.mem_append, List.mem_flatMap, List.mem_map]
-  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl
-    ⟨(r, bm), h_outer, (a, v), h_inner, rfl⟩)))))))
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl
+    ⟨(r, bm), h_outer, (a, v), h_inner, rfl⟩))))))
 
 /-- A live budget entry is enumerated.  Stated separately
     because this is the sub-state whose omission from the cell space

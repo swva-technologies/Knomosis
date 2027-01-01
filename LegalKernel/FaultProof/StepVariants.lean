@@ -133,8 +133,8 @@ def Action.writeCells : Action → ActorId → List CellTag
       [.balance r sender, .balance r receiver, .nonce signer, .budget signer]
   | .replaceKey actor _,           signer =>
       [.registry actor, .nonce signer, .budget signer]
-  | .deposit r recipient _ d,      signer =>
-      [.balance r recipient, .nonce signer, .budget signer, .bridgeConsumed d]
+  | .deposit r recipient _ _,      signer =>
+      [.balance r recipient, .nonce signer, .budget signer, .bridgeNextDeposit]
   -- Withdraw: action-level writes are the signer's balance, the
   -- signer's nonce, and the `bridgeNextWdId` counter.  The newly-
   -- allocated `bridgePending <nextWdId>` cell is emitted by the
@@ -150,11 +150,11 @@ def Action.writeCells : Action → ActorId → List CellTag
       [.localPolicy signer, .nonce signer, .budget signer]
   -- `depositWithFee` writes three ETH balances (the recipient, the gas
   -- pool, and the swap pool's reserve, which takes the seed), the
-  -- consumed deposit, and the recipient's budget.  The three balance
+  -- deposit counter, and the recipient's budget.  The three balance
   -- cells lead (plan slots 0..2 on the Solidity mirror).
-  | .depositWithFee recipient _ _ d _, signer =>
+  | .depositWithFee recipient _ _ _ _, signer =>
       [.balance 0 recipient, .balance 0 Bridge.gasPoolActor,
-       .balance 0 Bridge.ammReserveActor, .bridgeConsumed d,
+       .balance 0 Bridge.ammReserveActor, .bridgeNextDeposit,
        .nonce signer, .budget signer, .budget recipient]
   -- `topUpActionBudget` pays the gas pool ETH from the signer and
   -- credits the recipient's budget.
