@@ -166,15 +166,15 @@ library StepPlan {
             rest -= credits[i];
         }
         // Where a cell first stands among the balances.
-        uint256[4] memory at;
+        uint256[4] memory source;
         uint256[4] memory left = [rest, balances[1], balances[2], balances[3]];
         for (uint256 i = 1; i <= receivers; ++i) {
-            while (cells[at[i] + 1].keyB != cells[i + 1].keyB) ++at[i];
-            uint256 before = left[at[i]];
+            while (cells[source[i] + 1].keyB != cells[i + 1].keyB) ++source[i];
+            uint256 before = left[source[i]];
             if (!StepWrites.creditFits(before, credits[i])) return false;
-            left[at[i]] = before + credits[i];
+            left[source[i]] = before + credits[i];
         }
-        for (uint256 i = 0; i <= receivers; ++i) balances[i] = left[at[i]];
+        for (uint256 i = 0; i <= receivers; ++i) balances[i] = left[source[i]];
         return true;
     }
 
