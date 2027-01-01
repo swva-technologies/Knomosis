@@ -66,8 +66,7 @@ def tests : List TestCase :=
         let mut tried := 0
         for g in genSegments 12 80 do
           for ((_, e), i) in g.seg.zipIdx do
-            -- A kind no dispute settles is refused before any cell is read.
-            if (e.action? g.record g.es).any (fun _ => true) then
+            if (e.action? g.record g.es).isSome then
               let b := g.bundles.getD i emptyBundle
               let bad := g.bundles.set i { b with cells := b.cells.drop 1 }
               tried := tried + 1

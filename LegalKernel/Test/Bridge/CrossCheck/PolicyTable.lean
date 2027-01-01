@@ -77,7 +77,7 @@ def corpusTables : List (String × PolicyTable) :=
                            , otherKinds := false } }]
         default := .allowAll })
   , ("full", fullTable)
-  , ("largest", sizedTable 205 2)
+  , ("largest", sizedTable 206 2)
   , ("emptyDeny", { rows := [], default := .deny })
   , ("binary", Bridge.binaryTable) ]
 
@@ -123,7 +123,7 @@ def rejects : List (String × ByteArray) :=
         Encodable.encode (T := Nat) 5 ++
         Encodable.encode (T := Bool) false ++
         cborHeadEncode cbeTagArray 0 ++ Encodable.encode (T := Bool) true).toArray⟩)
-  , ("over the size limit", PolicyTable.encodeAsBytes (sizedTable 210 1))
+  , ("over the size limit", PolicyTable.encodeAsBytes (sizedTable 211 1))
   , ("trailing byte",
       ⟨(PolicyTable.encode unrestrictedTable ++ [0]).toArray⟩)
   , ("truncated",
@@ -199,9 +199,9 @@ def tests : List TestCase :=
     }
   , { name := "policy-table: the size cases sit on either side of the limit"
     , body := do
-        assertEq (expected := 2037) (actual := (PolicyTable.encode (sizedTable 205 2)).length)
+        assertEq (expected := 2046) (actual := (PolicyTable.encode (sizedTable 206 2)).length)
           "largest"
-        assertEq (expected := 2040) (actual := (PolicyTable.encode (sizedTable 210 1)).length)
+        assertEq (expected := 2049) (actual := (PolicyTable.encode (sizedTable 211 1)).length)
           "over the limit"
     }
   , { name := "policy-table: every reject is refused"

@@ -139,9 +139,9 @@ def queuedPolicy : TestCase := {
   name := "a queued action is held to its account's own policy and to the width gate"
   body := do
     let es ← step nonceWitnessGenesis
-      ⟨.declareLocalPolicy { clauses := [.denyTags [3]] }, 7, .queued⟩
-    assertThat (refuses es ⟨.revokeLocalPolicy, 7, .queued⟩) "the policy denies it"
-    assertThat (refuses es ⟨.replaceKey 7 ⟨#[1, 2]⟩, 7, .queued⟩) "a key of two bytes"
+      ⟨.declareLocalPolicy { clauses := [.denyTags [4]] }, 7, .queued⟩
+    assertThat (refuses es ⟨.replaceKey 7 ⟨Array.replicate 33 3⟩, 7, .queued⟩) "the policy denies it"
+    assertThat (refuses nonceWitnessGenesis ⟨.replaceKey 7 ⟨#[1, 2]⟩, 7, .queued⟩) "a key of two bytes"
     assertThat (! refuses es ⟨.revokeLocalPolicy, 7, .queued⟩) "the owner can take the policy back"
 }
 

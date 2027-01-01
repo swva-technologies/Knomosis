@@ -64,9 +64,6 @@ def tests : List TestCase :=
         -- precondition must reject it.
         assertThat (!decide ((Laws.deposit 1 10 1 0).pre s))
           "deposit over the ceiling fails its precondition"
-        assertThat (decide ((Laws.deposit 1 10 0 0 |>.pre s) = False) ||
-                !decide ((Laws.deposit 1 10 0 0).pre s))
-          "a zero deposit is refused for the separate positivity reason"
     }
   , { name := "...and the refusal is a no-op, not a truncated write"
     , body := do

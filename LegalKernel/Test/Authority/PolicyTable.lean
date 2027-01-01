@@ -9,8 +9,7 @@
 
 /-
 LegalKernel.Test.Authority.PolicyTable — tests for policy as data
-(remediation plan PT.1): `PolicyTable` decisions, the decidable
-shipped tables'
+(remediation plan PT.1): `PolicyTable` decisions, the shipped tables'
 agreement with the hand-written policies they re-express, and API pins
 for every theorem.
 -/

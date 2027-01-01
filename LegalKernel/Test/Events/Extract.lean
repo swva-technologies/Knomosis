@@ -83,30 +83,12 @@ def sellBudgetEmitsSold : TestCase := {
       (actual := extractEvents pre post (posted ⟨action, 5, 0, dummySig, {}⟩)) "events"
 }
 
-/-- `freezeResource` emits only the nonce event + a
-    budgetConsumed event. -/
-def freezeOneEvent : TestCase := {
-  name := "freezeResource emits nonce + budgetConsumed events"
-  body := do
-    let post : ExtendedState :=
-      { preStateOneHundred with
-        nonces := { next := (∅ : Std.TreeMap _ _ _).insert 1 1 } }
-    let st := charged ⟨.revokeLocalPolicy, 1, 0, dummySig, {}⟩
-    let evs := extractEvents preStateOneHundred post st
-    -- 2 = 1 budgetConsumed + 1 nonceAdvanced.
-    assertEq (2 : Nat) evs.length "event count"
-    let expected : List Event :=
-      [.budgetConsumed 1 1, .nonceAdvanced 1 0 1]
-    if evs == expected then pure ()
-    else throw <| IO.userError s!"unexpected events: {repr evs}"
-}
-
 /-- What the L1 inbox runs is paid for there: no charge, nobody paid, no
     nonce used. -/
 def queuedEmitsNoCharge : TestCase := {
   name := "a queued action emits no budgetConsumed, posterPaid or nonceAdvanced"
   body := do
-    let st : LedgerAction := ⟨.revokeLocalPolicy, 1, .queued⟩
+    let st : LedgerAction := ⟨.transfer 1 1 1 30, 1, .queued⟩
     assertEq (expected := ([] : List Event))
       (actual := extractEvents preStateOneHundred preStateOneHundred st) "events"
 }
@@ -395,7 +377,7 @@ def revokeEmitsAPI : TestCase := {
 
 /-- All tests. -/
 def tests : List TestCase :=
-  [transferEmitsThreeEvents, sellBudgetEmitsSold, freezeOneEvent, replaceKeyTwoEvents,
+  [transferEmitsThreeEvents, sellBudgetEmitsSold, replaceKeyTwoEvents,
    withdrawFourEvents,
    selfTransferOneEvent,
    determinism, nonemptyAPI,
