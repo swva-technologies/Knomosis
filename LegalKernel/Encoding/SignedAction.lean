@@ -95,13 +95,6 @@ theorem signedAction_roundtrip (st : SignedAction) (rest : Stream)
     Encodable.decode (T := SignedAction) (Encodable.encode st ++ rest) = .ok (st, rest) :=
   Codec.signedAction.roundtrip st rest h
 
-/-- Empty-suffix round-trip for `SignedAction`. -/
-theorem signedAction_roundtrip_empty (st : SignedAction)
-    (h : SignedAction.fieldsBounded st) :
-    Encodable.decode (T := SignedAction) (Encodable.encode st) = .ok (st, []) := by
-  have := signedAction_roundtrip st [] h
-  simpa using this
-
 /-- `SignedAction` injectivity (bounded). -/
 @[headline "Phase 4" "CBE injectivity"]
 theorem signedAction_encode_injective (st₁ st₂ : SignedAction)

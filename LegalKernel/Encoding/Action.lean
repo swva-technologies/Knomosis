@@ -171,49 +171,6 @@ def Action.readAmountField (s : Stream) :
 
 /-! ## Helper round-trip lemmas -/
 
-/-- Reading a `UInt64` field that was encoded via `encode (T := Nat)
-    n.toNat` recovers the original `UInt64`.
-
-    Public (not `private`) so the `SignedAction` encoder can re-use
-    the same lemma for its `signer` field — both fields go through
-    `Action.readUInt64Field` after the encoder writes a `Nat` head. -/
-theorem readUInt64Field_roundtrip (n : UInt64) (rest : Stream) :
-    Action.readUInt64Field (Encodable.encode (T := Nat) n.toNat ++ rest) = .ok (n, rest) := by
-  unfold Action.readUInt64Field
-  have hbound : n.toNat < 256 ^ 8 := by
-    have : n.toNat < 2 ^ 64 := UInt64.toNat_lt n
-    have h256 : (256 : Nat) ^ 8 = 2 ^ 64 := by decide
-    omega
-  rw [nat_roundtrip n.toNat rest hbound]
-  dsimp only
-  have hp : n.toNat < 18446744073709551616 := by
-    have : (2 : Nat) ^ 64 = 18446744073709551616 := by decide
-    have : n.toNat < 2 ^ 64 := UInt64.toNat_lt n
-    omega
-  rw [dite_eq_left hp]
-  congr 1
-  congr 1
-  show UInt64.ofNat n.toNat = n
-  exact UInt64.ofNat_toNat
-
-/-- Reading a `Nat` field that was encoded via `encode (T := Nat) n`
-    recovers `n`, given the canonical-encoding bound.
-
-    Public (not `private`) so the `SignedAction` encoder can re-use
-    the same lemma for its `nonce` field. -/
-theorem readNatField_roundtrip (n : Nat) (rest : Stream) (h : n < 256 ^ 8) :
-    Action.readNatField (Encodable.encode (T := Nat) n ++ rest) = .ok (n, rest) := by
-  unfold Action.readNatField
-  exact nat_roundtrip n rest h
-
-/-- Reading an `Amount` field that was encoded via `encodeAmount n`
-    recovers `n`, given the 128-bit canonical-encoding bound.  The
-    amount counterpart of `readNatField_roundtrip`. -/
-theorem readAmountField_roundtrip (n : Nat) (rest : Stream) (h : n < 256 ^ 32) :
-    Action.readAmountField (encodeAmount n ++ rest) = .ok (n, rest) := by
-  unfold Action.readAmountField
-  exact amount_roundtrip n rest h
-
 /-! ## The actions, in one table -/
 
 /-- A policy. -/

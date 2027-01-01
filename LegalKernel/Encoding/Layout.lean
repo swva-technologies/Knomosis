@@ -446,24 +446,22 @@ def typeString (c : Layout α) (s : Shape) : String :=
 
 /-! What the long form holds, member by member. -/
 
-@[simp] theorem id_fits (n : String) (x : UInt64) : (id n).long.Fits x ↔ True := Iff.rfl
-@[simp] theorem count_fits (n : String) (x : Nat) : (count n).long.Fits x ↔ x < 256 ^ 8 := Iff.rfl
-@[simp] theorem amount_fits (n : String) (x : Nat) : (amount n).long.Fits x ↔ x < 256 ^ 32 := Iff.rfl
-@[simp] theorem bool_fits (n : String) (b : Bool) : (bool n).long.Fits b ↔ True := Iff.rfl
-@[simp] theorem address_fits (n : String) (a : EthAddress) : (address n).long.Fits a ↔ True := Iff.rfl
-@[simp] theorem hash_fits (n : String) (h : ByteArray) : (hash n).long.Fits h ↔ h.size = 32 := Iff.rfl
-@[simp] theorem key_fits (n : String) (k : PublicKey) : (key n).long.Fits k ↔ k.size < 256 ^ 8 :=
+@[simp, api] theorem id_fits (n : String) (x : UInt64) : (id n).long.Fits x ↔ True := Iff.rfl
+@[simp, api] theorem count_fits (n : String) (x : Nat) : (count n).long.Fits x ↔ x < 256 ^ 8 := Iff.rfl
+@[simp, api] theorem amount_fits (n : String) (x : Nat) : (amount n).long.Fits x ↔ x < 256 ^ 32 := Iff.rfl
+@[simp, api] theorem bool_fits (n : String) (b : Bool) : (bool n).long.Fits b ↔ True := Iff.rfl
+@[simp, api] theorem address_fits (n : String) (a : EthAddress) : (address n).long.Fits a ↔ True := Iff.rfl
+@[simp, api] theorem hash_fits (n : String) (h : ByteArray) : (hash n).long.Fits h ↔ h.size = 32 := Iff.rfl
+@[simp, api] theorem key_fits (n : String) (k : PublicKey) : (key n).long.Fits k ↔ k.size < 256 ^ 8 :=
   (Nat.lt_iff_le_pred (by decide)).symm
-@[simp] theorem none_fits : none.long.Fits () ↔ True := Iff.rfl
-@[simp] theorem choice_fits (n : String) (l : List α) (p t h h') (a : α) :
+@[simp, api] theorem none_fits : none.long.Fits () ↔ True := Iff.rfl
+@[simp, api] theorem choice_fits (n : String) (l : List α) (p t h h') (a : α) :
     (choice n l p t h h').long.Fits a ↔ True := Iff.rfl
-@[simp] theorem seq_fits (c : Layout α) (d : Layout β) (p : α × β) :
+@[simp, api] theorem seq_fits (c : Layout α) (d : Layout β) (p : α × β) :
     (c ⊕ d).long.Fits p ↔ c.long.Fits p.1 ∧ d.long.Fits p.2 := Iff.rfl
-@[simp] theorem record_fits (c : Layout β) (s : α → β) (j F h h' f) (a : α) :
+@[simp, api] theorem record_fits (c : Layout β) (s : α → β) (j F h h' f) (a : α) :
     (record c s j F h h' f).long.Fits a ↔ F a := Iff.rfl
-@[simp] theorem only_fits (c : Layout α) (P : α → Prop) [DecidablePred P] (e f) (a : α) :
-    (c.only P e f).long.Fits a ↔ P a := Iff.rfl
-@[simp] theorem plain_fits (c : Layout α) (a : α) : c.plain.long.Fits a ↔ c.long.Fits a := Iff.rfl
+@[simp, api] theorem plain_fits (c : Layout α) (a : α) : c.plain.long.Fits a ↔ c.long.Fits a := Iff.rfl
 
 end Layout
 
@@ -658,18 +656,9 @@ def layout : Layout α where
     obtain rfl := c.find_unique hv hw hn
     exact congrArg v.join (v.layout.words_inj ha hb hs hcf h)
 
-@[simp] theorem layout_fits (a : α) : c.layout.long.Fits a ↔ c.Fits a := Iff.rfl
+@[simp, api] theorem layout_fits (a : α) : c.layout.long.Fits a ↔ c.Fits a := Iff.rfl
 
-/-- The fields read back. -/
-theorem roundtrip (a : α) (rest : Stream) (h : c.Fits a) :
-    c.decodeFields (c.tag a) (c.encodeFields a ++ rest) = .ok (a, rest) := by
-  obtain ⟨v, f, hv, _, rfl⟩ := c.exists_join a
-  unfold Fits at h
-  rw [c.on_join hv] at h
-  simp [encodeFields, decodeFields, c.on_join hv, v.tag_join, hv, v.layout.long.roundtrip f rest h, bind,
-    Except.bind]
-
-/-- And take no more bytes than their constructor's can. -/
+/-- The fields take no more bytes than their constructor's can. -/
 theorem length_le (a : α) (h : c.Fits a) :
     (c.encodeFields a).length ≤ c.on a 0 fun v _ => v.layout.long.maxLength := by
   obtain ⟨v, f, hv, _, rfl⟩ := c.exists_join a

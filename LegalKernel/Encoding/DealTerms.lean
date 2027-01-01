@@ -47,7 +47,7 @@ def Layout.smallAmount (name : String) : Layout Amount :=
   (Layout.amount name).only (· < sizeLimit) "no round or deal holds this much"
     fun _ h => Nat.lt_trans h (by decide)
 
-@[simp] theorem Layout.smallAmount_fits (n : String) (x : Amount) :
+@[simp, api] theorem Layout.smallAmount_fits (n : String) (x : Amount) :
     (smallAmount n).long.Fits x ↔ x < sizeLimit := Iff.rfl
 
 open scoped Layout in
@@ -62,7 +62,7 @@ def Layout.dealTerms : Layout DealTerms :=
     fun _ => ⟨fun ⟨h1, h2, h3, h4⟩ => ⟨h1, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩, h2, h3, ⟨⟩, h4⟩,
       fun ⟨h1, _, _, _, _, _, h2, h3, _, h4⟩ => ⟨h1, h2, h3, h4⟩⟩
 
-@[simp] theorem Layout.dealTerms_fits (t : DealTerms) :
+@[simp, api] theorem Layout.dealTerms_fits (t : DealTerms) :
     dealTerms.long.Fits t ↔ DealTerms.fieldsBounded t := Iff.rfl
 
 /-- Terms in the long form. -/

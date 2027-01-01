@@ -398,7 +398,7 @@ theorem nat_encode_length (n : Nat) :
   cborHeadEncode_length _ _
 
 /-- An amount's canonical encoding is one 33-byte amount head. -/
-theorem encodeAmount_length (n : Nat) : (encodeAmount n).length = 33 := by
+@[api] theorem encodeAmount_length (n : Nat) : (encodeAmount n).length = 33 := by
   simp [encodeAmount, cborAmountHeadEncode, natToBytesLE_length]
 
 /-- A byte string's canonical encoding is one CBE head and its bytes. -/

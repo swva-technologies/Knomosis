@@ -56,13 +56,6 @@ theorem shortFits_iff (a : Action) :
   | room a | swap a | deal a => cases a <;> exact ⟨fun _ => rfl, fun _ => nofun⟩
   | _ => exact ⟨fun _ => rfl, fun _ => nofun⟩
 
-/-- Read back an action, whatever follows it. -/
-theorem readShortAction_encode (a : Action) (rest : Stream) (hb : Action.fieldsBounded a)
-    (hkey : registeredKeyFits a = true) :
-    readShortAction (encodeShortAction a ++ rest) = some (a, rest) := by
-  rw [readShortAction, encodeShortAction, actionKinds.short.roundtrip a rest ((shortFits_iff a).mpr ⟨hb, hkey⟩)]
-  rfl
-
 /-! ## Posted actions -/
 
 /-- A signed action without its nonce, as a blob holds it. -/
