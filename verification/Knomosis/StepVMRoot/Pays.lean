@@ -83,15 +83,15 @@ structure Planned (m M : Memory) (f p f' r : Nat) (bal : Nat → Nat) (fits appl
   /-- What the code keeps beside it. -/
   aside : Aside M len n o
   /-- That is before all of it. -/
-  base : 288 ≤ f
+  base : 160 ≤ f
   /-- It is past what was in use. -/
   low : f ≤ p
   /-- It is in use. -/
-  high : p + 1056 ≤ f'
+  high : p + 1184 ≤ f'
   /-- Its words. -/
-  plan : PlanAt M p (p + 160) (p + 864) r bal fits applies
+  plan : PlanAt M p (p + 160) (p + 992) r bal fits applies
   /-- Its budget moves. -/
-  moves : MovesAt M (p + 864) recipient units signer charge poster pay
+  moves : MovesAt M (p + 992) recipient units signer charge poster pay
   /-- Its records. -/
   records : RecordsAt M (p + 480) f' r rs
 
@@ -107,7 +107,7 @@ theorem Planned.over
   have h0 := h.base
   have h3 := h.low
   have h4 := h.high
-  have w {a : Nat} {w : U256} (e : M.wordAt a = w) (ha : p ≤ a) (ha' : a + 32 ≤ p + 1056) : M'.wordAt a = w :=
+  have w {a : Nat} {w : U256} (e : M.wordAt a = w) (ha : p ≤ a) (ha' : a + 32 ≤ p + 1184) : M'.wordAt a = w :=
     (h2.wordAt (by omega) (by omega)).trans e
   obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h.plan
   obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h.moves
@@ -141,15 +141,15 @@ theorem Planned.grow
 /-- Other words, and other records.  One of the words set aside may change, too. -/
 theorem Planned.set {bal' : Nat → Nat} {fits' applies' r' : Nat} {rs' : Nat → List UInt8}
     (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
-    (h1 : Same M M' 64 160) (h1' : Same M M' 256 (p - 256)) (h2 : Same M M' (p + 288) (f' - (p + 288)))
+    (h1 : Same M M' 64 160) (h1' : Same M M' 256 (p - 256)) (h2 : Same M M' (p + 160) (f' - (p + 160)))
     (hr : RecordsAt M (p + 480) f' r' rs')
-    (hp : PlanAt M' p (p + 160) (p + 864) r' bal' fits' applies') :
+    (hp : PlanAt M' p (p + 160) (p + 992) r' bal' fits' applies') :
     Planned m M' f p f' r' bal' fits' applies' recipient units signer charge poster pay rs' len no oo := by
   have c0 := h.base
   have c1 := h.low
   have c2 := h.high
   have c3 := h.spilled.free
-  have w {a : Nat} {w : U256} (e : M.wordAt a = w) (ha : p + 288 ≤ a) (ha' : a + 32 ≤ p + 1056) :
+  have w {a : Nat} {w : U256} (e : M.wordAt a = w) (ha : p + 160 ≤ a) (ha' : a + 32 ≤ p + 1184) :
       M'.wordAt a = w := (h2.wordAt (by omega) (by omega)).trans e
   obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h.moves
   obtain ⟨d1, d2, d3, d4⟩ := h.aside
@@ -175,7 +175,7 @@ theorem Planned.word {a : Nat} {w : U256} {fits' applies' r' : Nat} {rs' : Nat �
     (h : Planned m M f p f' r bal fits applies recipient units signer charge poster pay rs len no oo)
     (h1 : p + 32 ≤ a) (h2 : a + 32 ≤ p + 160) (hr : RecordsAt M (p + 480) f' r' rs')
     (hp : (M.write a w.toBytes).wordAt p = (p + 160).toU256 → Four (M.write a w.toBytes) (p + 160) bal →
-      PlanAt (M.write a w.toBytes) p (p + 160) (p + 864) r' bal fits' applies') :
+      PlanAt (M.write a w.toBytes) p (p + 160) (p + 992) r' bal fits' applies') :
     Planned m (M.write a w.toBytes) f p f' r' bal fits' applies' recipient units signer charge poster pay rs' len no oo := by
   have c0 := h.base
   have c1 := h.low

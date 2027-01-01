@@ -244,7 +244,7 @@ fill_of 255 t_3918_c255 fill255 fun i n p y0 y1 y2 s => i :: n :: y0 :: y1 :: y2
 /-- The array is there when the loop is done. -/
 theorem Making.filled {n : Nat} (hf : Free m f) (ht : f + 32 + 128 * n < 2 ^ 64)
     (h : m'.wordAt 64 = (f + 32 + 128 * n).toU256) (hl : m'.wordAt f = n.toU256)
-    (hs : Same m m' 96 (f - 96)) (hb : 288 ≤ f := by omega) :
+    (hs : Same m m' 96 (f - 96)) (hb : 160 ≤ f := by omega) :
     Making m f m' (f + 32 + 128 * n) f (List.replicate n none) := by
   have h0 := hf.low
   refine Making.new (hf.grow ht (by omega) h hs)

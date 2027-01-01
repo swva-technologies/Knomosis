@@ -158,7 +158,7 @@ def FitsAs (ctx : Env) (k : Nat) (d : U256) (len : Nat) (o : U256) (n : Nat) (W 
 
 /-- The write set's cells stand in memory at `q`, below `p`. -/
 def CellsIn (m : Memory) (p q : Nat) (cells : List Raw) : Prop :=
-  ∃ m₀ f₀, ListAt m₀ f₀ q cells ∧ Same m₀ m 288 (f₀ - 288) ∧ f₀ ≤ p
+  ∃ m₀ f₀, ListAt m₀ f₀ q cells ∧ Same m₀ m 160 (f₀ - 160) ∧ f₀ ≤ p
 
 /-- An action of a deal's. -/
 def IsDeal (k : Nat) : Prop := 35 ≤ k ∧ k ≤ 42
@@ -173,7 +173,7 @@ structure BalancesAs (ctx : Env) (k : Nat) (d : U256) (len signer : Nat) (cells 
   /-- An action of a deal's pays from the first balance to the others. -/
   deal : IsDeal k → ∀ b, (∀ i < 4, b i < 2 ^ 256) →
     ∀ {Q : Res → Prop} {m : Memory} {f g C : Nat} {ret : U256} {s : List U256}, Free m f → f + 384 < 2 ^ 64 →
-      288 ≤ g → g + 128 ≤ f → CellsIn m g C cells → Four m g b → Paid m f g (F b).2 Q (F b).1 s →
+      160 ≤ g → g + 128 ≤ f → CellsIn m g C cells → Four m g b → Paid m f g (F b).2 Q (F b).1 s →
       Enter prog ctx 187 ⟨k.toU256 :: d :: len.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q
   /-- Any other makes three balances. -/
   plain : ¬ IsDeal k → ∀ b, (∀ i < 4, b i < 2 ^ 256) → (F b).2 3 = b 3 ∧
@@ -188,7 +188,7 @@ def BalancesAre (ctx : CallContext) (o : U256) (n : Nat) (cells : List Raw) (v :
 
 /-- **`planStep` before the call of the laws' contract.** -/
 theorem plan_start {laws a pos ret : U256} {k acc sold : Nat} {d : U256} {xs : List UInt8} {W R : Prop} [Decidable W]
-    (hf : Free m f) (h0 : 288 ≤ f) (ht : f + 2 ^ 36 < 2 ^ 64) (hn : n < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32)
+    (hf : Free m f) (h0 : 160 ≤ f) (ht : f + 2 ^ 36 < 2 ^ 64) (hn : n < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32)
     (hA : ActionIn ctx a k d xs signer charge poster pay)
     (hb : Buys ctx k d xs.length acc units) (hacc : acc < 2 ^ 64) (hun : units < 2 ^ 256)
     (hsold : Sells ctx k d xs.length sold) (hsum : charge + sold < 2 ^ 256)
@@ -203,7 +203,7 @@ theorem plan_start {laws a pos ret : U256} {k acc sold : Nat} {d : U256} {xs : L
       Fitted ctx Q (AllFit W acc units poster pay v1 v2) k f q laws pos d a ret s M') :
     Enter prog ctx 162 ⟨laws :: a :: pos :: q.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q := by
   refine plan_new hf h0 (by omega) hA hb hacc hsold hsum (by omega) fun M1 g1 ha1 hp1 hrec hm1 => ?_
-  have P1 : Planned m M1 f f (f + 1056) (f + 480) (fun _ => 0) 0 0 acc units signer (charge + sold) poster pay
+  have P1 : Planned m M1 f f (f + 1184) (f + 480) (fun _ => 0) 0 0 acc units signer (charge + sold) poster pay
       (fun _ => []) xs.length n.toU256 o :=
     ⟨g1, ha1, h0, Nat.le_refl _, Nat.le_refl _, hp1, hm1, Nat.le_refl _, by omega, fun i hi =>
       ⟨96, hrec i hi, g1.free.empty, .inl ⟨rfl, rfl⟩⟩⟩

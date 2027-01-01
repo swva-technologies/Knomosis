@@ -32,12 +32,12 @@ structure CellsAt (m : Memory) (f p : Nat) (cs : List (Option Raw)) : Prop where
   /-- Its length. -/
   len : m.wordAt p = cs.length.toU256
   /-- It is past the words that the compiler keeps for itself. -/
-  low : 288 ≤ p
+  low : 160 ≤ p
   /-- It ends before free memory. -/
   high : p + 32 + 32 * cs.length ≤ f
   /-- Each place written holds the place of a cell, outside the array. -/
   cells : ∀ i < cs.length, ∀ c, cs[i]? = some (some c) → ∃ q, m.wordAt (p + 32 + 32 * i) = q.toU256 ∧
-    (288 ≤ q ∧ (p + 32 + 32 * cs.length ≤ q ∨ q + 96 ≤ p)) ∧ q + 96 ≤ f ∧ Holds m q c.1 c.2.1 c.2.2
+    (160 ≤ q ∧ (p + 32 + 32 * cs.length ≤ q ∨ q + 96 ≤ p)) ∧ q + 96 ≤ f ∧ Holds m q c.1 c.2.1 c.2.2
 
 /-- An array in use stays. -/
 theorem CellsAt.grown {f f' p : Nat} {cs : List (Option Raw)} (h : CellsAt m f p cs)
@@ -155,7 +155,7 @@ local macro "array_of" n:num fn:num loop:num head:ident name:ident : command => 
   theorem $name {p : Nat} {ret : U256} (hf : Free m p) (hp : p + 32 + 128 * $n < 2 ^ 64)
       (h : ∀ m', Grown m m' p (p + 32 + 128 * $n) →
         CellsAt m' (p + 32 + 128 * $n) p (List.replicate $n none) →
-        Q (.returned ⟨p.toU256 :: s, m'⟩)) (hb : 288 ≤ p := by omega) :
+        Q (.returned ⟨p.toU256 :: s, m'⟩)) (hb : 160 ≤ p := by omega) :
       Enter prog ctx $fn ⟨ret :: s, m⟩ Q := by
     have h0 := hf.low
     have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
@@ -238,7 +238,7 @@ theorem arraySize_less {n : Nat} (hn : n < 2 ^ 58) :
 theorem newArray {n p : Nat} {ret : U256} (hf : Free m p) (hp : p + 32 + 128 * n < 2 ^ 64)
     (h : ∀ m', Grown m m' p (p + 32 + 128 * n) →
       CellsAt m' (p + 32 + 128 * n) p (List.replicate n none) →
-      Q (.returned ⟨p.toU256 :: s, m'⟩)) (hb : 288 ≤ p := by omega) :
+      Q (.returned ⟨p.toU256 :: s, m'⟩)) (hb : 160 ≤ p := by omega) :
     Enter prog ctx 134 ⟨n.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   have hr {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=

@@ -287,7 +287,7 @@ theorem reply_enter {E ok : Prop} [Decidable E] [Decidable ok] {rs rs' : Nat →
       ⟨1 :: p.toU256 :: z2 :: z3 :: z4 :: Nat.toU256 384 :: a :: ret :: p.toU256 :: s, m⟩ Q := by
   have hf := P.spilled.free
   have h0 := hf.low
-  have h288 : 288 ≤ f := by have := P.base; have := P.low; have := P.high; omega
+  have h288 : 160 ≤ f := by have := P.base; have := P.low; have := P.high; omega
   refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.zero (by rfl) ?_))))
   unfold t_2c06_c194
   refine .next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl (.next nofun rfl
@@ -388,7 +388,7 @@ theorem law_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Res
       ⟨yes V :: laws :: pos :: Nat.toU256 384 :: p.toU256 :: z2 :: d :: k.toU256 :: Nat.toU256 1 :: a :: ret ::
         p.toU256 :: s, m⟩ Q' := by
   have hf := P.spilled.free
-  have h288 : 288 ≤ f := by have := P.base; have := P.low; have := P.high; omega
+  have h288 : 160 ≤ f := by have := P.base; have := P.low; have := P.high; omega
   refine question_enter hf h288 P.aside (by omega) hn hcd hA hF hr' fun m' q hshort hq hw hs hs' h224 hlen => ?_
   have e1 : f.toU256.toNat = f := toNat_word (by omega)
   have e2 : q.length.toU256.toNat = q.length := toNat_word (by omega)
@@ -427,7 +427,7 @@ theorem plan_enter {answers : U256 → Bytes → Option Bytes → Prop} {Q' : Re
     {laws a pos o ret : U256} {k acc units sold : Nat} {d : U256} {xs : List UInt8} {queued relayed : Bool}
     {cells : List Raw} {W R : Prop} [Decidable W] {F : (Nat → Nat) → Nat × (Nat → Nat)}
     {Law : Prop → Prop → Prop → (Nat → Bytes) → Prop} (hQ : Asking prog ctx answers Q' Q) (hQ' : ∀ r, Q r → Q' r)
-    (hl : ListAt m f q cells) (h288 : 288 ≤ f) (ht : f < 2 ^ 60) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
+    (hl : ListAt m f q cells) (h288 : 160 ≤ f) (ht : f < 2 ^ 60) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
     (hA : ActionIn ctx a k d xs signer charge poster pay) (hFl : FlagsIn ctx a queued relayed)
     (hb : Buys ctx k d xs.length acc units) (hacc : acc < 2 ^ 64) (hun : units < 2 ^ 256)
     (hsold : Sells ctx k d xs.length sold) (hsum : charge + sold < 2 ^ 256)

@@ -299,7 +299,7 @@ theorem cellBytes_length (cs : Nat → Raw × Bytes) {n b : Nat} (h : ∀ j < n,
 
 /-- **The opened cells handed over**, from cell `i` on, and then the question. -/
 theorem question_loop {laws : U256} {n e f : Nat} {o : U256} {V : Prop} [Decidable V] (m0 : Memory) (hn : n < 2 ^ 20)
-    (he : e < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32) (h288 : 288 ≤ f) (hfe : f + 132 ≤ e)
+    (he : e < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32) (h288 : 160 ≤ f) (hfe : f + 132 ≤ e)
     (w1 : m0.wordAt 160 = Nat.toU256 128) (w2 : m0.wordAt 192 = n.toU256) (w3 : m0.wordAt 224 = f.toU256)
     (w4 : m0.wordAt 256 = o)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
@@ -398,7 +398,7 @@ theorem Wrote.left {p : Nat} {xs ys : Bytes} (h : Wrote m p (xs ++ ys)) : Wrote 
 
 /-- How long an action is. -/
 theorem actionArg_length {k signer charge poster pay : Nat} {xs : Bytes} {queued relayed : Bool} :
-    (actionArg k xs signer queued charge poster pay relayed).length = 288 + (xs.length + 31) / 32 * 32 := by
+    (actionArg k xs signer queued charge poster pay relayed).length = 160 + (xs.length + 31) / 32 * 32 := by
   simp only [actionArg, List.length_append, U256.length_toBytes, bytesArg_length]
   omega
 
@@ -416,7 +416,7 @@ theorem Wrote.alike {p : Nat} {xs : Bytes} (h : Wrote m p xs) (ha : Alike m m') 
 /-- **What `planStep` asks the laws of rooms and swaps**: `question`, and with it the step's own
 memory. -/
 theorem question_enter {laws a pos o ret p d z1 z2 z3 z4 : U256} {k signer charge poster pay n f : Nat} {xs : List UInt8}
-    {queued relayed : Bool} {V : Prop} [Decidable V] (hf : Free m f) (h288 : 288 ≤ f) (hS : Aside m xs.length n.toU256 o)
+    {queued relayed : Bool} {V : Prop} [Decidable V] (hf : Free m f) (h288 : 160 ≤ f) (hS : Aside m xs.length n.toU256 o)
     (hf' : f < 2 ^ 62) (hn : n < 2 ^ 20) (hcd : ctx.calldata.length < 2 ^ 32)
     (hA : ActionIn ctx a k d xs signer charge poster pay) (hF : FlagsIn ctx a queued relayed)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
@@ -455,7 +455,7 @@ theorem question_enter {laws a pos o ret p d z1 z2 z3 z4 : U256} {k signer charg
   rw [e2]
   generalize hM : Memory.extend _ 256 32 = M
   have hlen : (actionArg k xs signer queued charge poster pay relayed).length =
-    288 + (xs.length + 31) / 32 * 32 := actionArg_length
+    160 + (xs.length + 31) / 32 * 32 := actionArg_length
   have key (m0 : Memory) : Wrote (((m0.write (f + 388) xs.length.toU256.toBytes).write (f + 420) xs).write
       (f + (420 + xs.length)) (Nat.toU256 0).toBytes) (f + 388) (bytesArg xs) := by
     simpa only [Nat.add_assoc, Nat.reduceAdd] using Wrote.bytesArg (m := m0) (p := f + 388) (xs := xs) rfl

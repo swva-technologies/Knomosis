@@ -110,7 +110,7 @@ structure ReadyToWrite (ctx : CallContext) (m : Memory) (f : Nat) (d : U256) (xs
   /-- Where free memory begins. -/
   free : Free m f
   /-- It is past the words that the compiler keeps, and there is room. -/
-  room : 288 ≤ f ∧ f + 4096 < 2 ^ 64
+  room : 160 ≤ f ∧ f + 4096 < 2 ^ 64
   /-- The action's fields. -/
   fields : BytesIn ctx d xs
   /-- The signer. -/

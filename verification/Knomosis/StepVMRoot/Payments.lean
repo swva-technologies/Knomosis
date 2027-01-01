@@ -61,9 +61,9 @@ structure Payees (m : Memory) (f C n : Nat) (acc : Nat → Nat) : Prop where
   /-- The step writes them. -/
   len : ∃ N, m.wordAt C = N.toU256 ∧ n + 1 < N ∧ C + 32 + 32 * N ≤ f
   /-- They are past the words that the compiler keeps for itself. -/
-  low : 288 ≤ C
+  low : 160 ≤ C
   /-- Each is at a place in use, and names an account. -/
-  cell : ∀ i ≤ n, ∃ q, m.wordAt (C + 64 + 32 * i) = q.toU256 ∧ 288 ≤ q ∧ q + 96 ≤ f ∧
+  cell : ∀ i ≤ n, ∃ q, m.wordAt (C + 64 + 32 * i) = q.toU256 ∧ 160 ≤ q ∧ q + 96 ≤ f ∧
     m.wordAt (q + 64) = (acc i).toU256
   /-- An account is a number of few bytes. -/
   small : ∀ i ≤ n, acc i < 2 ^ 256
@@ -89,7 +89,7 @@ def Paid (m : Memory) (f g : Nat) (v : Nat → Nat) (Q : Res → Prop) (r : Nat)
     (∀ a k, 96 ≤ a → a + k ≤ f → a + k ≤ g ∨ g + 128 ≤ a → Same m M a k) → Q (.returned ⟨r.toU256 :: s, M⟩)
 
 /-- The last loop: each balance is what is left where its account first stands. -/
-theorem store_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f) (hn : n < 4)
+theorem store_loop (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f) (hn : n < 4)
     (hp : ∀ i ≤ n, p i = firstPlace acc i)
     (hQ : Paid m f g (fun i => if i ≤ n then l (firstPlace acc i) else b i) Q 1 s) :
     ∀ (k i : Nat) (M : Memory), i + k = n + 1 → Free M (f + 384) → Four M (f + 128) p → Four M (f + 256) l →
@@ -265,7 +265,7 @@ theorem credit_loop {i : Nat} (hf : f + 384 < 2 ^ 64) (hC : Payees m f C n acc) 
       · exact hj j (by omega)
 
 /-- What a payment that does not apply leaves. -/
-theorem Paying.none (h : Paying m M f p l) (h288 : 288 ≤ g) (hg : g + 128 ≤ f) (hb : Four m g b)
+theorem Paying.none (h : Paying m M f p l) (h288 : 160 ≤ g) (hg : g + 128 ≤ f) (hb : Four m g b)
     (hQ : Paid m f g b Q 0 s) : Q (.returned ⟨Nat.toU256 0 :: s, M⟩) :=
   hQ M _ h.free (by omega) (by omega) (fun i hi => (h.same.wordAt (by omega) (by omega)).trans (hb i hi))
     fun a k h1 h2 _ => h.same.part (by omega) (by omega)
@@ -279,7 +279,7 @@ theorem update_fits (bl : ∀ i < 4, l i < 2 ^ 256) {a v : Nat} (hv : v < 2 ^ 25
   · rw [Function.update_of_ne h]; exact bl i hi
 
 /-- **The loop over the receivers**, and then the one that stores the balances. -/
-theorem receivers_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f) (hC : Payees m f C n acc)
+theorem receivers_loop (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f) (hC : Payees m f C n acc)
     (hn : n < 4) (hc : Four m f cr) (bc : ∀ i < 4, cr i < 2 ^ 256) (hb : Four m g b) :
     ∀ (k i : Nat) (l : Nat → Nat) (M : Memory), i + k = n + 1 → 1 ≤ i → (∀ i < 4, l i < 2 ^ 256) →
       Paying m M f (fun j => if j < i then firstPlace acc j else 0) l →
@@ -321,7 +321,7 @@ theorem receivers_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 
       rw [this]; exact h
 
 /-- **The loop over the debits**, and all that follows it. -/
-theorem debits_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f) (hC : Payees m f C n acc)
+theorem debits_loop (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f) (hC : Payees m f C n acc)
     (hn : n < 4) (hc : Four m f cr) (bc : ∀ i < 4, cr i < 2 ^ 256) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256)
     (hl : ctx.calldata.length < 2 ^ 256) (hQ : ∀ v, paidOut n acc cr b = v → Paid m f g v.2 Q v.1 s) :
     ∀ (k i rest : Nat) (M : Memory), i + k = n + 1 → 1 ≤ i → rest < 2 ^ 256 → Grown m M (f + 128) (f + 128) →
@@ -386,7 +386,7 @@ theorem debits_loop (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤
       exact ih (i + 1) _ _ (by omega) (by omega) (by omega) h.extend.extend he
 
 /-- **The payment itself**, once the credits are known. -/
-theorem pay_enter (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f) (hC : Payees m f C n acc)
+theorem paying_enter (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f) (hC : Payees m f C n acc)
     (hn : n < 4) (hc : Four m f cr) (bc : ∀ i < 4, cr i < 2 ^ 256) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256)
     (hl : ctx.calldata.length < 2 ^ 256) (hF : Free m (f + 128))
     (hQ : Paid m f g (paidOut n acc cr b).2 Q (paidOut n acc cr b).1 s) :
@@ -403,7 +403,7 @@ theorem pay_enter (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f
 def credits (cs : List Nat) (i : Nat) : Nat := (0 :: cs).getD i 0
 
 /-- **The payment**, once the credits are written behind what was in use. -/
-theorem pay_from {cs : List Nat} (h1 : Grown m M f (f + 128)) (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f)
+theorem pay_from {cs : List Nat} (h1 : Grown m M f (f + 128)) (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f)
     (hC : Payees m f C cs.length acc) (hn : cs.length < 4) (hc : Four M f (credits cs))
     (bc : ∀ c ∈ cs, c < 2 ^ 256) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut cs.length acc (credits cs) b).2 Q (paidOut cs.length acc (credits cs) b).1 s) :
@@ -414,7 +414,7 @@ theorem pay_from {cs : List Nat} (h1 : Grown m M f (f + 128)) (hf : f + 384 < 2 
     refine ⟨⟨N, (h1.same.wordAt (by omega) (by omega)).trans a1, a2, a3⟩, a4, fun i hi => ?_, hC.small⟩
     obtain ⟨q, a, b, c, e⟩ := hC.cell i hi
     exact ⟨q, (h1.same.wordAt (by omega) (by omega)).trans a, b, c, (h1.same.wordAt (by omega) (by omega)).trans e⟩
-  refine pay_enter hf h288 hg hC' hn hc (fun i _ => ?_) (fun i hi => (h1.same.wordAt (by omega) (by omega)).trans (hb i hi))
+  refine paying_enter hf h288 hg hC' hn hc (fun i _ => ?_) (fun i hi => (h1.same.wordAt (by omega) (by omega)).trans (hb i hi))
     bb hl h1.free fun M' f' a b c d e => hQ M' f' a b c d fun a k h2 h3 h4 =>
       (h1.same.part (by omega) (by omega)).trans (e a k h2 h3 h4)
   match i with
@@ -472,7 +472,7 @@ theorem credits_one : Function.update (fun _ => 0) 1 amt = credits [amt] := by
 /-- **An offer, a ballot and an appeal** pay one receiver. -/
 theorem payOut_one {k o : Nat} (hk : (k = 39 ∧ o = 101) ∨ (k = 40 ∧ o = 90) ∨ (k = 41 ∧ o = 27)) (h : BytesIn ctx d xs)
     (hx : Has xs o (encodeAmount amt)) (ha : amt < 2 ^ 256) (hF : Free m f)
-    (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f)
+    (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f)
     (hC : Payees m f C 1 acc) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut 1 acc (credits [amt]) b).2 Q (paidOut 1 acc (credits [amt]) b).1 s) :
     Enter prog ctx 187 ⟨k.toU256 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
@@ -492,7 +492,7 @@ theorem payOut_open {res amount minPay : Nat} (h : BytesIn ctx d xs)
     (h1 : Has xs 50 (Encodable.encode (T := Nat) res)) (b1 : res < 2 ^ 64)
     (h2 : Has xs 95 (encodeAmount amount)) (b2 : amount < LegalKernel.Swaps.sizeLimit)
     (h3 : Has xs 170 (encodeAmount minPay)) (b3 : minPay < LegalKernel.Swaps.sizeLimit) (hF : Free m f)
-    (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f)
+    (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f)
     (hC : Payees m f C 1 acc) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut 1 acc (credits [amount + 3 * max minPay (amount / 30)]) b).2 Q
       (paidOut 1 acc (credits [amount + 3 * max minPay (amount / 30)]) b).1 s) :
@@ -529,7 +529,7 @@ end One
 /-- **A deal's closing** pays the payee, the payer and the court's pool. -/
 theorem payOut_close {x y z : Nat} (h : BytesIn ctx d xs) (h1 : Has xs 45 (encodeAmount x)) (b1 : x < 2 ^ 256)
     (h2 : Has xs 78 (encodeAmount y)) (b2 : y < 2 ^ 256) (h3 : Has xs 111 (encodeAmount z)) (b3 : z < 2 ^ 256)
-    (hF : Free m f) (hf : f + 384 < 2 ^ 64) (h288 : 288 ≤ g) (hg : g + 128 ≤ f)
+    (hF : Free m f) (hf : f + 384 < 2 ^ 64) (h288 : 160 ≤ g) (hg : g + 128 ≤ f)
     (hC : Payees m f C 3 acc) (hb : Four m g b) (bb : ∀ i < 4, b i < 2 ^ 256) (hl : ctx.calldata.length < 2 ^ 256)
     (hQ : Paid m f g (paidOut 3 acc (credits [x, y, z]) b).2 Q (paidOut 3 acc (credits [x, y, z]) b).1 s) :
     Enter prog ctx 187 ⟨Nat.toU256 42 :: d :: xs.length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by

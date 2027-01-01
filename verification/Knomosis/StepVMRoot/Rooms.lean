@@ -39,14 +39,14 @@ theorem Holds.grown {q f' : Nat} {x y z : U256} (h : Holds m q x y z) (g : Grown
 
 /-- **One place written** with a cell that was there before. -/
 theorem Making.place {k q : Nat} (h : Making m₀ f₀ m f p cs) (i : Nat) (c : Raw)
-    (hi : i < cs.length) (hq : Holds m q c.1 c.2.1 c.2.2) (h1 : 288 ≤ q)
+    (hi : i < cs.length) (hq : Holds m q c.1 c.2.1 c.2.2) (h1 : 160 ≤ q)
     (h2 : p + 32 + 32 * cs.length ≤ q ∨ q + 96 ≤ p) (h3 : q + 96 ≤ f)
     (h64 : m'.wordAt 64 = m.wordAt 64)
     (hw : m'.wordAt (p + 32 + 32 * i) = q.toU256)
     (hs : Same m m' 96 (p + 32 + 32 * i - 96))
     (hs' : Same m m' (p + 64 + 32 * i) (f - (p + 64 + 32 * i)))
     (hP : ∀ m', Making m₀ f₀ m' f p (cs.set i (some c)) →
-      (∀ {q : Nat} {x y z : U256}, Holds m q x y z → 288 ≤ q →
+      (∀ {q : Nat} {x y z : U256}, Holds m q x y z → 160 ≤ q →
         (p + 32 + 32 * cs.length ≤ q ∨ q + 96 ≤ p) → q + 96 ≤ f → Holds m' q x y z) →
       Enter prog ctx k ⟨s, m'⟩ Q) :
     Enter prog ctx k ⟨s, m'⟩ Q := by
@@ -54,7 +54,7 @@ theorem Making.place {k q : Nat} (h : Making m₀ f₀ m f p cs) (i : Nat) (c : 
   have b2 := h.cells.high
   have b3 := h.base
   have hf := h.grown.free
-  have hh {q : Nat} {x y z : U256} (g : Holds m q x y z) (h1 : 288 ≤ q)
+  have hh {q : Nat} {x y z : U256} (g : Holds m q x y z) (h1 : 160 ≤ q)
       (h2 : p + 32 + 32 * cs.length ≤ q ∨ q + 96 ≤ p) (h3 : q + 96 ≤ f) : Holds m' q x y z := by
     rcases h2 with h2 | h2
     · exact g.same (hs'.part (by omega) (by omega))
