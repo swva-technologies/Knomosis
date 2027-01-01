@@ -71,7 +71,7 @@ inductive ProcessError where
   /-- The submitted `SignedAction` failed the base
       `BridgeAdmissibleWith` check (signature, nonce, authority, or a
       bridge conjunct), or the rooms, the swap rounds or the deals
-      refused it (`nextGovernance`, `nextSwaps`, `nextDeals`).  The specific clause is not distinguished
+      refused it (`Records.accepts`).  The specific clause is not distinguished
       here; a deployment can compute the failing clause via the
       per-clause extractors in `Authority/SignedAction.lean`. -/
   | notAdmissible
@@ -101,12 +101,9 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
             es st idx h with
     | some es' => .ok es'
     | none     =>
-      match limitsGate st (turnOf idx), nextGovernance (turnOf idx) st.action st.signer es.governance,
-          nextSwaps (turnOf idx) st.action st.signer es.base es.swaps,
-          nextDeals (turnOf idx) st.action st.signer es.deals with
-      | false, _, _, _               => .error .pastLimits
-      | true, some _, some _, some _ => .error .budgetRejected
-      | true, _, _, _                => .error .notAdmissible
+      if ¬ limitsGate st (turnOf idx) then .error .pastLimits
+      else if es.records.accepts (turnOf idx) st.action st.signer es.base then .error .budgetRejected
+      else .error .notAdmissible
   else
     .error .notAdmissible
 
@@ -126,10 +123,10 @@ def runtimeStep (cfg : RuntimeConfig) (es : ExtendedState) (idx : Nat)
     split
     · rename_i happ; simp [happ, h]
     · rename_i happ
-      cases limitsGate st (turnOf idx) <;>
-        cases nextGovernance (turnOf idx) st.action st.signer es.governance <;>
-        cases nextSwaps (turnOf idx) st.action st.signer es.base es.swaps <;>
-        cases nextDeals (turnOf idx) st.action st.signer es.deals <;> simp [happ]
+      simp only [happ, reduceCtorEq, exists_false, iff_false]
+      split
+      · nofun
+      · split <;> nofun
   · rename_i h; simp [h]
 
 /-! ## The fold -/

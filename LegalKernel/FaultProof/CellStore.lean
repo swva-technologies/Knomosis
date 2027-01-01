@@ -166,20 +166,6 @@ inductive CellDatum where
   | deposit (rec : Option Bridge.DepositRecord)
   /-- A pending withdrawal, if any. -/
   | withdrawal (pw : Option Bridge.PendingWithdrawal)
-  /-- A room, if any. -/
-  | room (r : Option Room)
-  /-- The turn a member's role was written, if it is a member. -/
-  | role (since : Option Turn)
-  /-- A proposal, if any. -/
-  | proposal (p : Option Proposal)
-  /-- A vote, if any. -/
-  | vote (c : Option Choice)
-  /-- The swap pool, if it had an order. -/
-  | pool (p : Option Swaps.Pool)
-  /-- A swap round, if it has unpaid orders. -/
-  | round (r : Option Swaps.RoundRecord)
-  /-- A swap order, if any. -/
-  | order (o : Option Swaps.Order)
   /-- A record, if there is one. -/
   | record (k : RecordKey) (v : Option k.Value)
 
@@ -196,13 +182,6 @@ def CellDatum.value : CellDatum → ByteArray
   | .policy p      => p.elim .empty policyCellValue
   | .deposit rec   => rec.elim .empty depositCellValue
   | .withdrawal pw => pw.elim .empty withdrawalCellValue
-  | .room r        => entryCellValue r
-  | .role since    => entryCellValue since
-  | .proposal p    => entryCellValue p
-  | .vote c        => entryCellValue c
-  | .pool p        => entryCellValue p
-  | .round r       => entryCellValue r
-  | .order o       => entryCellValue o
   | .record _ v    => Records.bytes v
 
 /-- What a state holds at a cell. -/
@@ -215,13 +194,6 @@ def cellDatum (es : ExtendedState) : CellTag → CellDatum
   | .bridgePending w            => .withdrawal es.bridge.pending[w]?
   | .bridgeNextWdId             => .counter es.bridge.nextWdId
   | .budget a                   => .counter (es.budgets.balance a)
-  | .room r                     => .room (es.governance.room? r)
-  | .role r a                   => .role (es.governance.role? r a)
-  | .proposal r n               => .proposal (es.governance.proposal? r n)
-  | .vote r n a                 => .vote (es.governance.vote? r n a)
-  | .swapPool                   => .pool es.swaps.pool
-  | .swapRound n                => .round (es.swaps.round? n)
-  | .swapOrder n r a            => .order (es.swaps.order? n r a)
   | .record k                   => .record k (es.records.get k)
 
 /-- A cell's bytes encode what it holds. -/
@@ -250,18 +222,6 @@ The store law the fold consumes.  Note the hypothesis is tag
 disequality, not key disequality: `smtCellKey t ≠ smtCellKey t₀`
 implies `t ≠ t₀` by congruence, so a caller holding the key form can
 use this without any injectivity assumption. -/
-
-/-- Writing one entry leaves the others alone. -/
-theorem getElem?_writeEntry_ne {κ α : Type} {cmp : κ → κ → Ordering} [Std.TransCmp cmp]
-    [Std.LawfulEqCmp cmp] [Encodable α] (m : Std.TreeMap κ α cmp) {k k' : κ} (value : ByteArray)
-    (h : k' ≠ k) : (writeEntry m k' value)[k]? = m[k]? := by
-  have hc : cmp k' k ≠ .eq := fun he => h (Std.LawfulEqCmp.eq_of_compare he)
-  unfold writeEntry
-  split
-  · rw [Std.TreeMap.getElem?_erase, ite_eq_right hc]
-  · split
-    · rw [Std.TreeMap.getElem?_insert, ite_eq_right hc]
-    · rfl
 
 set_option linter.unusedSimpArgs false in
 /-- **Writing one cell leaves what every other cell holds alone.**

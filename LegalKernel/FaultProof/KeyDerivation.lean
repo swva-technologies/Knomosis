@@ -170,18 +170,14 @@ theorem CellTag.keyBounded_of_bridge {t : CellTag}
     (h_consumed : ∀ d, t = .bridgeConsumed d → d < 256 ^ 32)
     (h_pending : ∀ w, t = .bridgePending w → w < 256 ^ 32) : t.KeyBounded := by
   have key (u : UInt64) : u.toNat < 256 ^ 32 := Nat.lt_of_lt_of_le u.toNat_lt (by decide)
-  have pair (u v : UInt64) : u.toNat * 2 ^ 64 + v.toNat < 256 ^ 32 := by
-    have := u.toNat_lt; have := v.toNat_lt; omega
   have zero : 0 < 256 ^ 32 := by decide
   cases t with
   | bridgeConsumed d => exact ⟨h_consumed d rfl, zero⟩
   | bridgePending w => exact ⟨h_pending w rfl, zero⟩
-  | balance r a | role r a => exact ⟨key r, key a⟩
-  | nonce a | registry a | localPolicy a | budget a | room a | swapRound a => exact ⟨key a, zero⟩
-  | proposal r n => exact ⟨pair r n, zero⟩
+  | balance r a => exact ⟨key r, key a⟩
+  | nonce a | registry a | localPolicy a | budget a => exact ⟨key a, zero⟩
   | record k => exact k.parts_lt
-  | vote r n a | swapOrder r n a => exact ⟨pair r n, key a⟩
-  | _ => exact ⟨zero, zero⟩
+  | bridgeNextWdId => exact ⟨zero, zero⟩
 
 /-- `(kindIndex, keyA, keyB)` determines the tag.  The kind index
     picks the constructor and the key parts carry its fields, so the
@@ -193,7 +189,7 @@ theorem CellTag.flatKey_injective (t₁ t₂ : CellTag)
   cases t₁ <;> cases t₂ <;> first
     | exact congrArg _ (RecordKey.ext hk hp)
     | (rename RecordKey => k; have := k.kind_range; simp only [CellTag.kindIndex] at hk; omega)
-    | simp_all [CellTag.kindIndex, CellTag.keyParts, Prod.ext_iff, UInt64.toNat_inj, halves_inj]
+    | simp_all [CellTag.kindIndex, CellTag.keyParts, Prod.ext_iff, UInt64.toNat_inj]
 
 /-- Pre-image injectivity for bounded tags: the hypothesis
     `smtCellKey_injective_under_collision_free` asks for, discharged
