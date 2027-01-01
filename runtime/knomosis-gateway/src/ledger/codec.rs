@@ -36,6 +36,7 @@
 use knomosis_amount::AMOUNT_BYTES;
 use knomosis_indexer::cells::encode_count;
 
+use crate::ledger::agent::{Agent, AgentAction, Allowance, AllowanceTerms, Shares, TradeLimits};
 use crate::ledger::deal::{
     Deal, DealAction, DealId, JuryPool, JuryRound, Place, Side, Terms, SIZE_LIMIT,
 };
@@ -356,7 +357,7 @@ impl<'a> Cursor<'a> {
     }
 
     fn read_effect(&mut self) -> Result<Effect, DecodeError> {
-        Ok(match self.read_case(&[0, 1, 2, 3])? {
+        Ok(match self.read_case(&[0, 1, 2, 3, 4, 5, 6])? {
             0 => Effect::Charter(self.read_charter()?),
             1 => Effect::Officers {
                 registrar: self.read_uint()?,
@@ -367,7 +368,79 @@ impl<'a> Cursor<'a> {
                 recipient: self.read_uint()?,
                 amount: self.read_amount()?,
             },
-            _ => Effect::Deal(self.read_terms()?),
+            3 => Effect::Deal(self.read_terms()?),
+            4 => Effect::Agent {
+                account: self.read_uint()?,
+                trades: self.read_trade_limits()?,
+            },
+            5 => Effect::Allowance {
+                number: self.read_uint()?,
+                terms: self.read_allowance_terms()?,
+            },
+            _ => Effect::Shares {
+                resource: self.read_uint()?,
+                each: self.read_amount()?,
+                count: self.read_uint()?,
+                window: self.read_uint()?,
+            },
+        })
+    }
+
+    fn read_trade_limits(&mut self) -> Result<TradeLimits, DecodeError> {
+        Ok(TradeLimits {
+            most_eth: self.read_amount()?,
+            most_bold: self.read_amount()?,
+            keep_eth: self.read_amount()?,
+            keep_bold: self.read_amount()?,
+            interval: self.read_uint()?,
+        })
+    }
+
+    fn read_allowance_terms(&mut self) -> Result<AllowanceTerms, DecodeError> {
+        Ok(AllowanceTerms {
+            resource: self.read_uint()?,
+            recipient: self.read_uint()?,
+            per_payment: self.read_amount()?,
+            per_period: self.read_amount()?,
+            period: self.read_uint()?,
+            last: self.read_uint()?,
+        })
+    }
+
+    /// Read the fields of the agent event with this tag, 43 to 47.
+    fn read_agent_event(&mut self, tag: u64) -> Result<Event, DecodeError> {
+        let signer = self.read_uint()?;
+        let room = self.read_uint()?;
+        let action = match tag {
+            43 => AgentAction::Spend {
+                allowance: self.read_uint()?,
+                resource: self.read_uint()?,
+                recipient: self.read_uint()?,
+                amount: self.read_amount()?,
+            },
+            44 => AgentAction::Trade {
+                round: self.read_uint()?,
+                from_resource: self.read_uint()?,
+                amount: self.read_amount()?,
+                min_amount_out: self.read_amount()?,
+            },
+            45 => AgentAction::Pause {
+                paused: self.read_case(&[false, true])?,
+            },
+            46 => AgentAction::PayShare {
+                member: self.read_uint()?,
+                resource: self.read_uint()?,
+                amount: self.read_amount()?,
+            },
+            _ => AgentAction::ReturnShares {
+                resource: self.read_uint()?,
+                amount: self.read_amount()?,
+            },
+        };
+        Ok(Event::Agent {
+            signer,
+            room,
+            action,
         })
     }
 
@@ -717,6 +790,56 @@ pub fn decode_deal(bytes: &[u8]) -> Result<Deal, DecodeError> {
     })
 }
 
+/// Decode the kernel's bytes for a room's agent.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_agent(bytes: &[u8]) -> Result<Agent, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Agent {
+            account: c.read_uint()?,
+            paused: c.read_case(&[false, true])?,
+            trades: c.read_trade_limits()?,
+            traded: c.read_uint()?,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for a budget.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_allowance(bytes: &[u8]) -> Result<Allowance, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Allowance {
+            terms: c.read_allowance_terms()?,
+            since: c.read_uint()?,
+            number: c.read_uint()?,
+            spent: c.read_amount()?,
+        })
+    })
+}
+
+/// Decode the kernel's bytes for a payment to all members.
+///
+/// # Errors
+///
+/// See [`DecodeError`].
+pub fn decode_shares(bytes: &[u8]) -> Result<Shares, DecodeError> {
+    decode_all(bytes, |c| {
+        Ok(Shares {
+            proposal: c.read_uint()?,
+            resource: c.read_uint()?,
+            each: c.read_amount()?,
+            opened: c.read_uint()?,
+            left: c.read_uint()?,
+            last: c.read_uint()?,
+        })
+    })
+}
+
 /// Decode an event from its CBE-encoded payload.
 ///
 /// # Errors
@@ -803,6 +926,7 @@ pub fn decode_event(payload: &[u8]) -> Result<Event, DecodeError> {
         },
         33 | 34 => cursor.read_swap_event(tag)?,
         35..=42 => cursor.read_deal_event(tag)?,
+        43..=47 => cursor.read_agent_event(tag)?,
         other => return Err(DecodeError::UnknownTag { tag: other }),
     };
     // Reject trailing bytes — the encoder is supposed to produce a
@@ -900,6 +1024,90 @@ fn write_effect(out: &mut Vec<u8>, effect: &Effect) {
         Effect::Deal(terms) => {
             write_uint(out, 3);
             write_terms(out, terms);
+        }
+        Effect::Agent { account, trades } => {
+            write_uint(out, 4);
+            write_uint(out, *account);
+            write_trade_limits(out, trades);
+        }
+        Effect::Allowance { number, terms } => {
+            write_uint(out, 5);
+            write_uint(out, *number);
+            write_allowance_terms(out, terms);
+        }
+        Effect::Shares {
+            resource,
+            each,
+            count,
+            window,
+        } => {
+            write_uint(out, 6);
+            write_uint(out, *resource);
+            write_amount(out, *each);
+            write_uint(out, *count);
+            write_uint(out, *window);
+        }
+    }
+}
+
+fn write_trade_limits(out: &mut Vec<u8>, trades: &TradeLimits) {
+    for amount in [
+        trades.most_eth,
+        trades.most_bold,
+        trades.keep_eth,
+        trades.keep_bold,
+    ] {
+        write_amount(out, amount);
+    }
+    write_uint(out, trades.interval);
+}
+
+fn write_allowance_terms(out: &mut Vec<u8>, terms: &AllowanceTerms) {
+    write_uint(out, terms.resource);
+    write_uint(out, terms.recipient);
+    write_amount(out, terms.per_payment);
+    write_amount(out, terms.per_period);
+    write_uint(out, terms.period);
+    write_uint(out, terms.last);
+}
+
+fn write_agent_action(out: &mut Vec<u8>, action: &AgentAction) {
+    match *action {
+        AgentAction::Spend {
+            allowance,
+            resource,
+            recipient,
+            amount,
+        } => {
+            for n in [allowance, resource, recipient] {
+                write_uint(out, n);
+            }
+            write_amount(out, amount);
+        }
+        AgentAction::Trade {
+            round,
+            from_resource,
+            amount,
+            min_amount_out,
+        } => {
+            write_uint(out, round);
+            write_uint(out, from_resource);
+            write_amount(out, amount);
+            write_amount(out, min_amount_out);
+        }
+        AgentAction::Pause { paused } => write_uint(out, u64::from(paused)),
+        AgentAction::PayShare {
+            member,
+            resource,
+            amount,
+        } => {
+            write_uint(out, member);
+            write_uint(out, resource);
+            write_amount(out, amount);
+        }
+        AgentAction::ReturnShares { resource, amount } => {
+            write_uint(out, resource);
+            write_amount(out, amount);
         }
     }
 }
@@ -1202,6 +1410,42 @@ pub fn encode_deal(deal: &Deal) -> Vec<u8> {
     out
 }
 
+/// The kernel's bytes for a room's agent.  Inverse of [`decode_agent`].
+#[must_use]
+pub fn encode_agent(agent: &Agent) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, agent.account);
+    write_uint(&mut out, u64::from(agent.paused));
+    write_trade_limits(&mut out, &agent.trades);
+    write_uint(&mut out, agent.traded);
+    out
+}
+
+/// The kernel's bytes for a budget.  Inverse of [`decode_allowance`].
+#[must_use]
+pub fn encode_allowance(allowance: &Allowance) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_allowance_terms(&mut out, &allowance.terms);
+    write_uint(&mut out, allowance.since);
+    write_uint(&mut out, allowance.number);
+    write_amount(&mut out, allowance.spent);
+    out
+}
+
+/// The kernel's bytes for a payment to all members.  Inverse of
+/// [`decode_shares`].
+#[must_use]
+pub fn encode_shares(shares: &Shares) -> Vec<u8> {
+    let mut out = Vec::new();
+    write_uint(&mut out, shares.proposal);
+    write_uint(&mut out, shares.resource);
+    write_amount(&mut out, shares.each);
+    for n in [shares.opened, shares.left, shares.last] {
+        write_uint(&mut out, n);
+    }
+    out
+}
+
 /// Re-encode an event back to bytes.  Inverse of [`decode_event`].
 ///
 /// **Public** because it is cross-checked **byte-for-byte** against the
@@ -1331,6 +1575,15 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
         Event::Deal { signer, action } => {
             write_uint(&mut out, *signer);
             write_deal_action(&mut out, action);
+        }
+        Event::Agent {
+            signer,
+            room,
+            action,
+        } => {
+            write_uint(&mut out, *signer);
+            write_uint(&mut out, *room);
+            write_agent_action(&mut out, action);
         }
         Event::PosterPaid { poster, units } => {
             write_uint(&mut out, *poster);

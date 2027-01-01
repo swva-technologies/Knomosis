@@ -194,7 +194,7 @@ pub enum CellError {
 /// # Errors
 ///
 /// See [`CellError`].
-pub(crate) fn put_cell(tx: &mut dyn StorageTransaction, cell: &[u8]) -> Result<(), CellError> {
+pub fn put_cell(tx: &mut dyn StorageTransaction, cell: &[u8]) -> Result<(), CellError> {
     let (name, value) = cell
         .split_first_chunk::<KERNEL_KEY_BYTES>()
         .ok_or(CellError::Malformed)?;

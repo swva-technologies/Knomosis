@@ -406,7 +406,7 @@ mod tests {
         // The indexer schema version is reported when reads are enabled.
         assert_eq!(
             v["indexerSchemaVersion"],
-            knomosis_storage::migration::target_schema_version()
+            knomosis_storage::schema::SCHEMA_VERSION
         );
         drop(writer);
     }

@@ -11,6 +11,7 @@
 //! The field order is the kernel's encoding order
 //! (`LegalKernel/Encoding/Governance.lean`).
 
+use crate::ledger::agent::{AllowanceTerms, TradeLimits};
 use crate::ledger::deal::Terms;
 use crate::ledger::event::{ActorId, Amount, EthAddress, ResourceId};
 
@@ -77,6 +78,31 @@ pub enum Effect {
     },
     /// Open a deal that the room's treasury pays.
     Deal(Terms),
+    /// Appoint the agent that acts for the room.
+    Agent {
+        /// The account whose signature is the agent's; 0 for none.
+        account: ActorId,
+        /// How it may trade.
+        trades: TradeLimits,
+    },
+    /// Set a budget.
+    Allowance {
+        /// The budget's number.
+        number: u64,
+        /// What it allows.
+        terms: AllowanceTerms,
+    },
+    /// Pay every member the same.
+    Shares {
+        /// What is paid.
+        resource: ResourceId,
+        /// One member's share.
+        each: Amount,
+        /// How many shares are set aside.
+        count: u64,
+        /// Turns in which a share is paid.
+        window: u64,
+    },
 }
 
 /// A vote.

@@ -872,7 +872,6 @@ dependencies = [
 name = "knomosis-storage"
 version = "0.14.74"
 dependencies = [
- "knomosis-amount",
  "proptest",
  "rusqlite",
  "tempfile",

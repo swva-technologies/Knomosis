@@ -5,7 +5,7 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! The indexer's event decoder and Lean's accept the same bytes and read the
+//! The gateway's event decoder and Lean's accept the same bytes and read the
 //! same event in them.  The bytes are the events of the Lean-written corpus
 //! with random damage.  The stable-toolchain twin of the
 //! `event_decode_lean_differential` fuzz target.
@@ -48,7 +48,7 @@ enum Damage {
 fn damage() -> impl Strategy<Value = Damage> {
     prop_oneof![
         3 => (any::<Index>(), any::<u8>()).prop_map(|(at, byte)| Damage::Set(at, byte)),
-        1 => (0u8..33).prop_map(Damage::SetTag),
+        1 => (0u8..50).prop_map(Damage::SetTag),
         1 => any::<Index>().prop_map(Damage::Cut),
         1 => (any::<Index>(), prop::collection::vec(any::<u8>(), 1..12))
             .prop_map(|(at, bytes)| Damage::Insert(at, bytes)),

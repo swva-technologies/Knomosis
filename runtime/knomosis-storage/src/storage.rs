@@ -74,32 +74,6 @@ pub enum StorageError {
     #[error("storage backend error: {0}")]
     Backend(String),
 
-    /// A migration failed to apply or is missing from the current
-    /// binary's [`crate::migration::MIGRATIONS`] table.
-    ///
-    /// `expected` is the schema version the binary expects;
-    /// `found` is the version the on-disk database reports.  A
-    /// `found > expected` mismatch indicates the database was
-    /// written by a newer binary and is forward-incompatible.
-    #[error("storage migration mismatch: expected schema {expected}, found {found}")]
-    MigrationMismatch {
-        /// Schema version this binary knows about.
-        expected: u32,
-        /// Schema version recorded on disk.
-        found: u32,
-    },
-
-    /// A migration body returned an error during execution.
-    /// `index` is the migration that failed; `reason` is the
-    /// backend's diagnostic.
-    #[error("storage migration {index} failed: {reason}")]
-    MigrationFailed {
-        /// Index of the failed migration (1-indexed).
-        index: u32,
-        /// Backend's error message.
-        reason: String,
-    },
-
     /// A transaction commit failed.  The transaction has been
     /// rolled back by the backend.
     #[error("transaction commit failed: {reason}")]
@@ -129,20 +103,15 @@ pub enum StorageError {
         path: String,
     },
 
-    /// A [`crate::sqlite::SqliteStorage::open_read_only`] call found
-    /// an on-disk `_meta.schema_version` that is not a member of the
-    /// caller's explicit supported set.  Unlike the migration
-    /// runner's `>` forward-incompat check, the read-only path
-    /// requires an EXACT membership match: a consumer built against
-    /// schema `{2}` must refuse a future schema `3` database (whose
-    /// table *semantics* may have changed) rather than silently
-    /// misreading it.
-    #[error("read-only open: on-disk schema version {found} not in supported set {supported:?}")]
+    /// The database has another version than this program's
+    /// [`crate::schema::SCHEMA_VERSION`].  Nothing converts it: whoever runs
+    /// the program deletes the database, and it is filled again from the log.
+    #[error("the database has schema version {found}, not {supported}: delete it, and it is filled again")]
     SchemaVersionUnsupported {
         /// The schema version recorded on disk.
         found: u32,
-        /// The versions the caller declared support for.
-        supported: Vec<u32>,
+        /// The program's version.
+        supported: u32,
     },
 
     /// A [`crate::sqlite::SqliteStorage::open_read_only`] call's
@@ -371,19 +340,6 @@ mod tests {
         let backend = StorageError::Backend("disk full".to_string());
         assert!(backend.to_string().starts_with("storage backend error: "));
 
-        let mm = StorageError::MigrationMismatch {
-            expected: 2,
-            found: 3,
-        };
-        assert!(mm.to_string().contains("expected schema 2"));
-        assert!(mm.to_string().contains("found 3"));
-
-        let mf = StorageError::MigrationFailed {
-            index: 4,
-            reason: "syntax error near FOO".to_string(),
-        };
-        assert!(mf.to_string().contains("migration 4 failed"));
-
         let cf = StorageError::CommitFailed {
             reason: "constraint violated".to_string(),
         };
@@ -418,10 +374,10 @@ mod tests {
 
         let sv = StorageError::SchemaVersionUnsupported {
             found: 3,
-            supported: vec![2],
+            supported: 2,
         };
         assert!(sv.to_string().contains("schema version 3"));
-        assert!(sv.to_string().contains("[2]"));
+        assert!(sv.to_string().contains("not 2"));
 
         let rc = StorageError::RequiredCellMismatch {
             key: "c/identifier".to_string(),

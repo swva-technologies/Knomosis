@@ -84,7 +84,7 @@ use std::sync::Mutex;
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 
-use crate::migration::apply_migrations;
+use crate::schema;
 use crate::storage::{KeyValuePairs, Storage, StorageError, StorageSnapshot, StorageTransaction};
 
 /// Pragma value for SQLite's `synchronous` setting.
@@ -201,14 +201,6 @@ impl SqliteOpenOptions {
 ///
 /// A read-only consumer (e.g. the Knomosis gateway) declares:
 ///
-///   * `supported_schema_versions` — the EXACT set of on-disk
-///     `_meta.schema_version` values it understands.  The open fails
-///     with [`StorageError::SchemaVersionUnsupported`] if the
-///     database's version is not a member.  This is a membership
-///     test, NOT a `>=` lower bound: a consumer built against `{2}`
-///     refuses a future `3` database (whose table *semantics* may
-///     have changed) rather than silently misreading it.  Defaults
-///     to exactly the binary's [`crate::migration::target_schema_version`].
 ///   * `required_kv` — an optional `(key, expected_value)` cell the
 ///     open verifies after connecting (e.g. the indexer's deployment
 ///     identity, `c/identifier`), failing with
@@ -220,7 +212,6 @@ impl SqliteOpenOptions {
 ///     connection (absorbs a brief WAL checkpoint by the writer).
 #[derive(Clone, Debug)]
 pub struct ReadOnlyOpenOptions {
-    supported_schema_versions: Vec<u32>,
     required_kv: Option<(Vec<u8>, Vec<u8>)>,
     busy_timeout_ms: u32,
 }
@@ -228,7 +219,6 @@ pub struct ReadOnlyOpenOptions {
 impl Default for ReadOnlyOpenOptions {
     fn default() -> Self {
         Self {
-            supported_schema_versions: vec![crate::migration::target_schema_version()],
             required_kv: None,
             busy_timeout_ms: 5_000,
         }
@@ -236,19 +226,10 @@ impl Default for ReadOnlyOpenOptions {
 }
 
 impl ReadOnlyOpenOptions {
-    /// Default options: support exactly the binary's target schema
-    /// version, no required cell, 5-second busy timeout.
+    /// Default options: no required cell, 5-second busy timeout.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Replace the supported-schema-version set.  In practice this
-    /// must be non-empty — an empty set rejects every database.
-    #[must_use]
-    pub fn with_supported_schema_versions(mut self, versions: impl Into<Vec<u32>>) -> Self {
-        self.supported_schema_versions = versions.into();
-        self
     }
 
     /// Require an exact `(key, value)` cell to be present after open
@@ -322,7 +303,7 @@ impl SqliteStorage {
     /// # Errors
     ///
     /// Returns [`StorageError::Io`] (or [`StorageError::Backend`])
-    /// if the file cannot be opened or the migrations fail.
+    /// if the file cannot be opened or the tables are of another version.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StorageError> {
         Self::open_with_options(path, &SqliteOpenOptions::default())
     }
@@ -346,7 +327,7 @@ impl SqliteStorage {
             conn: Mutex::new(conn),
             path: Some(path_ref.to_path_buf()),
         };
-        storage.configure_and_migrate(options)?;
+        storage.configure(options)?;
         Ok(storage)
     }
 
@@ -376,7 +357,7 @@ impl SqliteStorage {
             conn: Mutex::new(conn),
             path: None,
         };
-        storage.configure_and_migrate(options)?;
+        storage.configure(options)?;
         Ok(storage)
     }
 
@@ -387,12 +368,8 @@ impl SqliteStorage {
     ///   * opens with `SQLITE_OPEN_READ_ONLY` (never `CREATE`) — a
     ///     missing file fails with [`StorageError::DatabaseNotFound`]
     ///     rather than being created;
-    ///   * runs **no migrations** — the database is consumed as-is
-    ///     (a read-only consumer must never mutate the writer's
-    ///     schema);
-    ///   * verifies the on-disk `_meta.schema_version` is a member of
-    ///     `options.supported_schema_versions` (an EXACT membership
-    ///     test — see [`ReadOnlyOpenOptions`]);
+    ///   * creates no tables, and refuses a database whose version is not
+    ///     [`schema::SCHEMA_VERSION`];
     ///   * optionally verifies a required `(key, value)` cell
     ///     (`options.required_kv`).
     ///
@@ -420,8 +397,8 @@ impl SqliteStorage {
     /// # Errors
     ///
     /// * [`StorageError::DatabaseNotFound`] — `path` does not exist.
-    /// * [`StorageError::SchemaVersionUnsupported`] — on-disk schema
-    ///   is not in the supported set.
+    /// * [`StorageError::SchemaVersionUnsupported`] — the database has
+    ///   another version, or no tables yet.
     /// * [`StorageError::RequiredCellMismatch`] — a required cell is
     ///   absent or mismatched.
     /// * [`StorageError::Backend`] — the open or a pragma failed.
@@ -464,16 +441,7 @@ impl SqliteStorage {
             conn: Mutex::new(conn),
             path: Some(path_ref.to_path_buf()),
         };
-        // Verify the schema version is EXACTLY supported (membership,
-        // not a `>=` lower bound — finding #9: a v2 consumer must
-        // refuse a future v3 DB rather than misread it).
-        let found = storage.schema_version()?;
-        if !options.supported_schema_versions.contains(&found) {
-            return Err(StorageError::SchemaVersionUnsupported {
-                found,
-                supported: options.supported_schema_versions.clone(),
-            });
-        }
+        schema::check_version(storage.schema_version()?)?;
         // Verify the required deployment-identity cell, if requested.
         if let Some((key, expected)) = &options.required_kv {
             let found_val = storage.get(key)?;
@@ -490,9 +458,9 @@ impl SqliteStorage {
         Ok(storage)
     }
 
-    /// Apply pragmas + run migrations.  Internal helper called by
+    /// Apply pragmas and create the tables.  Internal helper called by
     /// both `open` and `open_in_memory`.
-    fn configure_and_migrate(&mut self, options: &SqliteOpenOptions) -> Result<(), StorageError> {
+    fn configure(&mut self, options: &SqliteOpenOptions) -> Result<(), StorageError> {
         let conn = self
             .conn
             .get_mut()
@@ -518,9 +486,7 @@ impl SqliteStorage {
         conn.pragma_update(None, "temp_store", "MEMORY")
             .map_err(|e| StorageError::Backend(format!("set temp_store: {e}")))?;
 
-        // Apply migrations to bring the schema up to current.
-        apply_migrations(conn)?;
-        Ok(())
+        schema::ensure_schema(conn)
     }
 
     /// The filesystem path the database was opened from.  `None`
@@ -540,15 +506,14 @@ impl SqliteStorage {
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// Direct access to the schema version after open.  Mainly for
-    /// tests; production code uses the trait surface.
+    /// The version of the database's tables; 0 before there are any.
     ///
     /// # Errors
     ///
     /// See [`StorageError`].
     pub fn schema_version(&self) -> Result<u32, StorageError> {
         let conn = self.lock();
-        crate::migration::current_schema_version(&conn)
+        Ok(schema::recorded_version(&conn)?.unwrap_or(0))
     }
 }
 
@@ -1174,6 +1139,7 @@ impl Drop for SqliteTransaction<'_> {
 #[cfg(test)]
 mod tests {
     use super::{next_prefix, JournalMode, SqliteOpenOptions, SqliteStorage, SynchronousMode};
+    use crate::schema;
     use crate::storage::{Storage, StorageError};
 
     /// `next_prefix` mathematical contract.
@@ -1231,22 +1197,22 @@ mod tests {
     /// Open an in-memory database; schema_version equals the
     /// target after open.
     #[test]
-    fn open_in_memory_runs_migrations() {
+    fn open_in_memory_creates_the_tables() {
         let s = SqliteStorage::open_in_memory().unwrap();
         let v = s.schema_version().unwrap();
-        assert_eq!(v, crate::migration::target_schema_version());
+        assert_eq!(v, schema::SCHEMA_VERSION);
         assert!(s.path().is_none());
     }
 
     /// Open a database from a tempfile; schema_version equals
     /// target after open.
     #[test]
-    fn open_from_tempfile_runs_migrations() {
+    fn open_from_tempfile_creates_the_tables() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("test.db");
         let s = SqliteStorage::open(&path).unwrap();
         let v = s.schema_version().unwrap();
-        assert_eq!(v, crate::migration::target_schema_version());
+        assert_eq!(v, schema::SCHEMA_VERSION);
         assert_eq!(s.path().map(std::path::Path::to_path_buf), Some(path));
     }
 
@@ -1540,23 +1506,6 @@ mod tests {
         assert_eq!(s2.get(b"persist").unwrap(), Some(b"yes".to_vec()));
     }
 
-    /// Reopen-after-migration is a no-op (idempotent).
-    #[test]
-    fn reopen_does_not_re_migrate() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("reopen.db");
-        let v1 = {
-            let s = SqliteStorage::open(&path).unwrap();
-            s.schema_version().unwrap()
-        };
-        let v2 = {
-            let s = SqliteStorage::open(&path).unwrap();
-            s.schema_version().unwrap()
-        };
-        assert_eq!(v1, v2);
-        assert_eq!(v2, crate::migration::target_schema_version());
-    }
-
     // ---- open_read_only (gateway G1.6a) -----------------------------
 
     use super::ReadOnlyOpenOptions;
@@ -1639,45 +1588,12 @@ mod tests {
         assert!(!path.exists(), "read-only open must not create the file");
     }
 
-    /// On-disk schema version outside the supported set is refused —
-    /// EXACT membership, not a `>=` lower bound.
+    /// A database of another version is refused rather than misread.
     #[test]
     fn read_only_schema_version_must_match_exactly() {
         let dir = tempfile::tempdir().unwrap();
         let (writer, path) = seed_live_writer(&dir);
-        let target = crate::migration::target_schema_version();
-        // On-disk version is `target`.  Supported = {target + 1} →
-        // reject.  Derived rather than hardcoded: a literal here names
-        // whatever the NEXT migration will be, so it silently stops
-        // testing rejection the moment that migration lands.
-        let unsupported = target + 1;
-        let opts = ReadOnlyOpenOptions::new().with_supported_schema_versions([unsupported]);
-        match SqliteStorage::open_read_only(&path, &opts) {
-            Err(StorageError::SchemaVersionUnsupported { found, supported }) => {
-                assert_eq!(found, target);
-                assert_eq!(supported, vec![unsupported]);
-            }
-            other => panic!("expected SchemaVersionUnsupported, got {other:?}"),
-        }
-        // Supported set that includes the on-disk version → accepted.
-        let ok = ReadOnlyOpenOptions::new().with_supported_schema_versions([1u32, target]);
-        assert!(SqliteStorage::open_read_only(&path, &ok).is_ok());
-        drop(writer);
-    }
-
-    /// A future-versioned DB (on-disk version greater than the
-    /// supported set) is refused rather than silently misread
-    /// (finding #9).
-    #[test]
-    fn read_only_future_schema_rejected() {
-        let dir = tempfile::tempdir().unwrap();
-        let (writer, path) = seed_live_writer(&dir);
-        // Simulate a FUTURE writer bumping the on-disk schema one past
-        // what this binary knows.  Derived from the target for the same
-        // reason as the sibling case: a hardcoded version stops being
-        // "the future" as soon as a migration reaches it.
-        let target = crate::migration::target_schema_version();
-        let future = target + 1;
+        let future = schema::SCHEMA_VERSION + 1;
         writer
             .lock()
             .execute(
@@ -1685,12 +1601,10 @@ mod tests {
                 rusqlite::params![future.to_string()],
             )
             .unwrap();
-        let opts = ReadOnlyOpenOptions::new().with_supported_schema_versions([target]);
-        match SqliteStorage::open_read_only(&path, &opts) {
+        match SqliteStorage::open_read_only(&path, &ReadOnlyOpenOptions::new()) {
             Err(StorageError::SchemaVersionUnsupported { found, .. }) => assert_eq!(found, future),
             other => panic!("expected SchemaVersionUnsupported, got {other:?}"),
         }
-        drop(writer);
     }
 
     /// The required-cell guard accepts a matching identity and

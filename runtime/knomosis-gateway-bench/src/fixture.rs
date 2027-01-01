@@ -21,7 +21,7 @@
 use std::path::PathBuf;
 
 use knomosis_amount::Amount;
-use knomosis_indexer::balance::balance_key;
+use knomosis_indexer::cells::{balance_key, encode_amount};
 use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
 use knomosis_indexer::INDEXER_IDENTIFIER;
 use knomosis_storage::sqlite::SqliteStorage;
@@ -118,7 +118,7 @@ pub fn build(config: FixtureConfig) -> Result<Fixture, FixtureError> {
             let amount = balance_amount(config.seed, actor, resource);
             tx.put(
                 &balance_key(actor, resource),
-                &Amount::from(amount).to_be_bytes(),
+                &encode_amount(Amount::from(amount)),
             )
             .map_err(|e| FixtureError::Storage(e.to_string()))?;
         }
@@ -144,8 +144,9 @@ pub fn build(config: FixtureConfig) -> Result<Fixture, FixtureError> {
 mod tests {
     use super::{balance_amount, build, FixtureConfig, FixtureError};
     use knomosis_amount::Amount;
-    use knomosis_indexer::balance::BalanceView;
+    use knomosis_indexer::cells::{balance_key, decode_amount};
     use knomosis_storage::sqlite::{ReadOnlyOpenOptions, SqliteStorage};
+    use knomosis_storage::storage::Storage;
 
     fn config(actors: usize, resources: usize) -> FixtureConfig {
         FixtureConfig {
@@ -170,15 +171,15 @@ mod tests {
         // fixture writer is still alive.
         let ro = SqliteStorage::open_read_only(&fx.db_path, &ReadOnlyOpenOptions::new())
             .expect("read-only open");
-        let view = BalanceView::new(&ro);
+        let read = |actor, resource| ro.get(&balance_key(actor, resource)).expect("read");
         for actor in 0..5u64 {
             for resource in 0..2u64 {
-                let got = view.get(actor, resource).expect("read balance");
-                assert_eq!(got, Amount::from(balance_amount(7, actor, resource)));
+                let got = decode_amount(&read(actor, resource).expect("seeded"));
+                let seeded = Amount::from(balance_amount(7, actor, resource));
+                assert_eq!(got, Some(seeded));
             }
         }
-        // An unseeded actor reads back the kernel's "no cell ⇒ zero".
-        assert_eq!(view.get(99, 0).expect("read"), Amount::from_u64(0));
+        assert_eq!(read(99, 0), None);
     }
 
     #[test]

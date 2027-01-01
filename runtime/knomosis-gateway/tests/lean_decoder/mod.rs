@@ -6,7 +6,7 @@
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! The Lean event decoder as a child process, and the comparison of the
-//! indexer's decoder with it.  Shared by the `lean_decoder_agrees` test and
+//! gateway's decoder with it.  Shared by the `lean_decoder_agrees` test and
 //! the `event_decode_lean_differential` fuzz target.
 
 use std::io::{Read, Write};
@@ -71,7 +71,7 @@ impl LeanDecoder {
     /// Check that both decoders read the same event in `payload`, or both
     /// refuse it.
     ///
-    /// They differ in one place by design: the indexer keeps a declared
+    /// They differ in one place by design: the gateway keeps a declared
     /// policy as opaque bytes, where Lean also decodes them.
     pub(crate) fn check(&mut self, payload: &[u8]) {
         let lean = self.decode(payload);

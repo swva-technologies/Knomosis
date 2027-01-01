@@ -176,7 +176,7 @@ jobs:
 
       - name: lake build the binaries the tests run
         # `knomosis` for the real_knomosis_* tests, `event_decode_oracle`
-        # for the indexer's comparison with the Lean event decoder.
+        # for the gateway's comparison with the Lean event decoder.
         working-directory: .
         run: lake build knomosis event_decode_oracle
 

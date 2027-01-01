@@ -46,6 +46,7 @@
 //! | 32  | `BudgetSold`                   | `seller, units, amount`                                           |
 //! | 33, 34 | `Swap`                      | `signer`, then the swap action's fields ([`crate::ledger::swap`])         |
 //! | 35 to 42 | `Deal`                    | `signer`, then the deal action's fields ([`crate::ledger::deal`])         |
+//! | 43 to 47 | `Agent`                   | `signer`, then the action's fields ([`crate::ledger::agent`])      |
 //!
 //! Tags 16, 17 and 31 credit an actor's action budget, 20 and 32 debit
 //! it, so together they carry the budget exactly.  The decoder refuses a
@@ -68,6 +69,7 @@
 //!   * `Bridge.EthAddress` (Fin 2^160) → 20-byte `[u8; 20]`.
 //!   * `Nat` (general) → `u64` at the encoding boundary.
 
+use crate::ledger::agent::AgentAction;
 use crate::ledger::deal::DealAction;
 use crate::ledger::room::{RoomAction, RoomId};
 use crate::ledger::swap::SwapAction;
@@ -287,6 +289,16 @@ pub enum Event {
         /// What was done.
         action: DealAction,
     },
+    /// `signer` did this under the votes of a room.  Tags 43 to 47, one for
+    /// each kind of agent action.
+    Agent {
+        /// Who signed the action.
+        signer: ActorId,
+        /// The room.
+        room: RoomId,
+        /// What was done.
+        action: AgentAction,
+    },
 }
 
 impl Event {
@@ -313,6 +325,7 @@ impl Event {
             Self::BudgetSold { .. } => 32,
             Self::Swap { action, .. } => action.event_tag(),
             Self::Deal { action, .. } => action.event_tag(),
+            Self::Agent { action, .. } => action.event_tag(),
         }
     }
 }

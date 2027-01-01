@@ -17,6 +17,7 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::ledger::agent::{AgentAction, AllowanceTerms, TradeLimits};
 use crate::ledger::codec::{decode_event, DecodeError};
 use crate::ledger::deal::{DealAction, DealId, Side, Terms};
 use crate::ledger::event::Event;
@@ -318,6 +319,27 @@ fn render_event(event: &Event) -> Rendered {
                 payload,
             }
         }
+        Event::Agent {
+            signer,
+            room,
+            ref action,
+        } => {
+            let mut payload = agent_action(action);
+            payload["signer"] = signer.to_string().into();
+            payload["room"] = room.to_string().into();
+            Rendered {
+                name: match action {
+                    AgentAction::Spend { .. } => "budgetSpent",
+                    AgentAction::Trade { .. } => "agentTraded",
+                    AgentAction::Pause { .. } => "agentPaused",
+                    AgentAction::PayShare { .. } => "sharePaid",
+                    AgentAction::ReturnShares { .. } => "sharesReturned",
+                },
+                actor: Some(signer.to_string()),
+                resource: action.resource().map(|r| r.to_string()),
+                payload,
+            }
+        }
     }
 }
 
@@ -360,6 +382,91 @@ pub(crate) fn effect(effect: &Effect) -> Value {
             "amount": amount.to_string(),
         }),
         Effect::Deal(of) => json!({ "kind": "deal", "terms": terms(of) }),
+        Effect::Agent { account, trades } => json!({
+            "kind": "agent",
+            "account": account.to_string(),
+            "trades": trade_limits(trades),
+        }),
+        Effect::Allowance { number, terms } => json!({
+            "kind": "allowance",
+            "allowance": number.to_string(),
+            "terms": allowance_terms(terms),
+        }),
+        Effect::Shares {
+            resource,
+            each,
+            count,
+            window,
+        } => json!({
+            "kind": "shares",
+            "resource": resource.to_string(),
+            "each": each.to_string(),
+            "count": count.to_string(),
+            "window": window.to_string(),
+        }),
+    }
+}
+
+pub(crate) fn trade_limits(limits: &TradeLimits) -> Value {
+    json!({
+        "mostEth": limits.most_eth.to_string(),
+        "mostBold": limits.most_bold.to_string(),
+        "keepEth": limits.keep_eth.to_string(),
+        "keepBold": limits.keep_bold.to_string(),
+        "interval": limits.interval.to_string(),
+    })
+}
+
+pub(crate) fn allowance_terms(terms: &AllowanceTerms) -> Value {
+    json!({
+        "resource": terms.resource.to_string(),
+        "recipient": terms.recipient.to_string(),
+        "perPayment": terms.per_payment.to_string(),
+        "perPeriod": terms.per_period.to_string(),
+        "period": terms.period.to_string(),
+        "last": terms.last.to_string(),
+    })
+}
+
+/// An agent action's own payload fields, named as its signed form names them.
+fn agent_action(action: &AgentAction) -> Value {
+    match *action {
+        AgentAction::Spend {
+            allowance,
+            resource,
+            recipient,
+            amount,
+        } => json!({
+            "allowance": allowance.to_string(),
+            "resource": resource.to_string(),
+            "recipient": recipient.to_string(),
+            "amount": amount.to_string(),
+        }),
+        AgentAction::Trade {
+            round,
+            from_resource,
+            amount,
+            min_amount_out,
+        } => json!({
+            "round": round.to_string(),
+            "fromResource": from_resource.to_string(),
+            "amount": amount.to_string(),
+            "minAmountOut": min_amount_out.to_string(),
+        }),
+        AgentAction::Pause { paused } => json!({ "paused": paused }),
+        AgentAction::PayShare {
+            member,
+            resource,
+            amount,
+        } => json!({
+            "member": member.to_string(),
+            "resource": resource.to_string(),
+            "amount": amount.to_string(),
+        }),
+        AgentAction::ReturnShares { resource, amount } => json!({
+            "resource": resource.to_string(),
+            "amount": amount.to_string(),
+        }),
     }
 }
 
@@ -549,6 +656,7 @@ fn room_action(action: &RoomAction) -> Value {
 #[cfg(test)]
 mod tests {
     use super::{render_entry, DecodeError, EventJson};
+    use crate::ledger::agent::{AgentAction, AllowanceTerms, TradeLimits};
     use crate::ledger::codec::encode_event;
     use crate::ledger::deal::{DealAction, Side, Terms};
     use crate::ledger::event::Event;
@@ -814,6 +922,53 @@ mod tests {
                 json!({"signer":"7","payer":"6","deal":"3","resource":"1","payee":"5",
                     "appellant":"6","toPayer":"31","toPayee":"41","toAppellant":"8"}),
             ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","proposal":"2","effect":{"kind":"agent",
+                    "account":"7","trades":{"mostEth":"1","mostBold":"2","keepEth":"3",
+                    "keepBold":"4","interval":"5"}}}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","proposal":"3","effect":{"kind":"allowance",
+                    "allowance":"2","terms":{"resource":"1","recipient":"9","perPayment":"5",
+                    "perPeriod":"6","period":"7","last":"8"}}}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","proposal":"4","effect":{"kind":"shares",
+                    "resource":"1","each":"6","count":"4","window":"8"}}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","room":"1","allowance":"2","resource":"1","recipient":"9",
+                    "amount":"5"}),
+            ),
+            (
+                Some("7"),
+                Some("0"),
+                json!({"signer":"7","room":"1","round":"6","fromResource":"0","amount":"9",
+                    "minAmountOut":"4"}),
+            ),
+            (
+                Some("7"),
+                None,
+                json!({"signer":"7","room":"1","paused":true}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","room":"1","member":"8","resource":"1","amount":"6"}),
+            ),
+            (
+                Some("7"),
+                Some("1"),
+                json!({"signer":"7","room":"1","resource":"1","amount":"18"}),
+            ),
         ]
     }
 
@@ -912,6 +1067,7 @@ mod tests {
             },
         ])
         .chain(sample_deal_events())
+        .chain(sample_agent_events())
         .collect()
     }
 
@@ -982,6 +1138,75 @@ mod tests {
         ]
         .into_iter()
         .map(|action| Event::Deal { signer: 7, action })
+    }
+
+    /// One enactment of each effect an agent needs, and one event of each
+    /// agent kind.
+    fn sample_agent_events() -> impl Iterator<Item = Event> {
+        let n = Amount::from_u64;
+        let effects = [
+            Effect::Agent {
+                account: 7,
+                trades: TradeLimits {
+                    most_eth: n(1),
+                    most_bold: n(2),
+                    keep_eth: n(3),
+                    keep_bold: n(4),
+                    interval: 5,
+                },
+            },
+            Effect::Allowance {
+                number: 2,
+                terms: AllowanceTerms {
+                    resource: 1,
+                    recipient: 9,
+                    per_payment: n(5),
+                    per_period: n(6),
+                    period: 7,
+                    last: 8,
+                },
+            },
+            Effect::Shares {
+                resource: 1,
+                each: n(6),
+                count: 4,
+                window: 8,
+            },
+        ];
+        let enacted = (2..).zip(effects).map(|(proposal, effect)| Event::Room {
+            signer: 7,
+            room: 1,
+            action: RoomAction::Enact { proposal, effect },
+        });
+        let actions = [
+            AgentAction::Spend {
+                allowance: 2,
+                resource: 1,
+                recipient: 9,
+                amount: n(5),
+            },
+            AgentAction::Trade {
+                round: 6,
+                from_resource: 0,
+                amount: n(9),
+                min_amount_out: n(4),
+            },
+            AgentAction::Pause { paused: true },
+            AgentAction::PayShare {
+                member: 8,
+                resource: 1,
+                amount: n(6),
+            },
+            AgentAction::ReturnShares {
+                resource: 1,
+                amount: n(18),
+            },
+        ];
+        enacted.chain(actions.into_iter().map(|action| Event::Agent {
+            signer: 7,
+            room: 1,
+            action,
+        }))
     }
 
     /// One event of each room kind.

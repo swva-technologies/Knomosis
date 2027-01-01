@@ -10,6 +10,7 @@
 //! price of its round.  The records themselves come from the kernel, so no
 //! rule here changes one.
 
+pub mod agent;
 pub mod codec;
 pub mod deal;
 pub mod event;

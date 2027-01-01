@@ -6,19 +6,26 @@
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 //! `GET /v1/rooms/{room}` and `GET /v1/rooms/{room}/proposals/{proposal}`
-//! — a governed room's charter, rules and officers, and a proposal with
-//! its tally.  The index has the kernel's own records.
+//! — a governed room's charter, rules and officers with what its votes let
+//! its agent do, and a proposal with its tally.  The index has the kernel's
+//! own records.
 //!
 //! A proposal says which turn it opened in and `turn` is the turn now, so
 //! a reader can tell whether its vote is open or its effect may be
 //! enacted.
 
-use crate::ledger::codec::{decode_proposal, decode_room};
+use crate::ledger::agent::{Agent, Allowance, Shares};
+use crate::ledger::codec::{
+    decode_agent, decode_allowance, decode_proposal, decode_room, decode_shares, DecodeError,
+};
 use crate::ledger::room::{Outcome, TREASURY_BIT};
-use knomosis_indexer::cells::{proposal_key, room_key};
-use serde_json::json;
+use knomosis_indexer::cells::{
+    agent_key, allowance_key, of_room, pair, proposal_key, room_key, shares_key,
+};
+use knomosis_storage::storage::StorageSnapshot;
+use serde_json::{json, Value};
 
-use crate::events::decode::{charter, effect, vote_rule};
+use crate::events::decode::{allowance_terms, charter, effect, trade_limits, vote_rule};
 use crate::http::RouteOutcome;
 use crate::index::Index;
 use crate::reads::{absent, cell, open_turn, read_failed, view};
@@ -26,11 +33,17 @@ use crate::reads::{absent, cell, open_turn, read_failed, view};
 /// `GET /v1/rooms/{room}`, or `404` where no such room was opened.
 #[must_use]
 pub fn room_view(index: &Index, room: u64) -> RouteOutcome {
-    view(index, |snap, _| {
+    let turn = open_turn(index);
+    view(index, |snap, marks| {
         let bytes =
             cell(snap, &room_key(room))?.ok_or_else(|| absent(format!("no room {room}")))?;
         let r = decode_room(&bytes).map_err(|e| read_failed("corrupt room", &e))?;
+        let turn = turn(marks);
         Ok(json!({
+            "turn": turn.to_string(),
+            "agent": record(snap, &agent_key(room), decode_agent)?.as_ref().map(agent),
+            "allowances": allowances(snap, room, turn)?,
+            "shares": record(snap, &shares_key(room), decode_shares)?.as_ref().map(shares),
             "room": room.to_string(),
             "treasury": (TREASURY_BIT | room).to_string(),
             "registrar": r.registrar.to_string(),
@@ -38,6 +51,56 @@ pub fn room_view(index: &Index, room: u64) -> RouteOutcome {
             "members": r.members.to_string(),
             "charter": charter(&r.charter),
         }))
+    })
+}
+
+/// Read a record that a room may not have.
+fn record<T>(
+    snap: &dyn StorageSnapshot,
+    key: &[u8],
+    decode: impl FnOnce(&[u8]) -> Result<T, DecodeError>,
+) -> Result<Option<T>, RouteOutcome> {
+    let bytes = cell(snap, key)?;
+    let record = bytes.map(|bytes| decode(&bytes)).transpose();
+    record.map_err(|e| read_failed("corrupt room", &e))
+}
+
+fn agent(agent: &Agent) -> Value {
+    json!({
+        "account": agent.account.to_string(),
+        "paused": agent.paused,
+        "trades": trade_limits(&agent.trades),
+        "traded": agent.traded.to_string(),
+    })
+}
+
+/// The room's budgets, by number, with what each still pays in turn `now`.
+fn allowances(snap: &dyn StorageSnapshot, room: u64, now: u64) -> Result<Vec<Value>, RouteOutcome> {
+    let corrupt = |detail: &dyn std::fmt::Display| read_failed("corrupt allowance", detail);
+    snap.scan(of_room(&allowance_key(room, 0)))
+        .map_err(|e| read_failed("allowance scan failed", &e))?
+        .iter()
+        .map(|(key, value)| {
+            let (_, number) = pair(key).ok_or_else(|| corrupt(&"not a key"))?;
+            let held: Allowance = decode_allowance(value).map_err(|e| corrupt(&e))?;
+            Ok(json!({
+                "allowance": number.to_string(),
+                "terms": allowance_terms(&held.terms),
+                "since": held.since.to_string(),
+                "left": held.left(now).to_string(),
+            }))
+        })
+        .collect()
+}
+
+fn shares(shares: &Shares) -> Value {
+    json!({
+        "proposal": shares.proposal.to_string(),
+        "resource": shares.resource.to_string(),
+        "each": shares.each.to_string(),
+        "opened": shares.opened.to_string(),
+        "left": shares.left.to_string(),
+        "last": shares.last.to_string(),
     })
 }
 
@@ -74,12 +137,15 @@ pub fn proposal_view(index: &Index, room: u64, proposal: u64) -> RouteOutcome {
 mod tests {
     use super::{proposal_view, room_view};
     use crate::index::testing::until;
-    use crate::ledger::codec::{encode_proposal, encode_room};
+    use crate::ledger::agent::{Agent, Allowance, AllowanceTerms, Shares, TradeLimits};
+    use crate::ledger::codec::{
+        encode_agent, encode_allowance, encode_proposal, encode_room, encode_shares,
+    };
     use crate::ledger::room::{Charter, Effect, Outcome, Proposal, Room, VoteRule};
     use crate::mock_events::MockEvents;
     use crate::reads::testing::{body, index};
     use knomosis_amount::Amount;
-    use knomosis_indexer::cells::{proposal_key, room_key};
+    use knomosis_indexer::cells::{agent_key, allowance_key, proposal_key, room_key, shares_key};
     use serde_json::json;
     use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
@@ -137,6 +203,10 @@ mod tests {
                 "registrar": "7",
                 "steward": "8",
                 "members": "4",
+                "turn": "0",
+                "agent": null,
+                "allowances": [],
+                "shares": null,
                 "charter": {
                     "charterHash": format!("0x{}", "ab".repeat(32)),
                     "exitAddress": format!("0x{}", "cd".repeat(20)),
@@ -174,5 +244,81 @@ mod tests {
         assert_eq!(room_view(&reads, 9).status, 404);
         assert_eq!(proposal_view(&reads, 1, 4).status, 404);
         assert_eq!(room_view(&reads, 2).status, 500);
+    }
+
+    #[test]
+    fn a_room_shows_what_its_votes_let_the_agent_do() {
+        let n = Amount::from_u64;
+        let room = Room {
+            registrar: 7,
+            steward: 8,
+            charter: Charter {
+                charter_hash: [0; 32],
+                exit_address: [0; 20],
+                charter_rule: RULE,
+                payout_rule: RULE,
+            },
+            members: 4,
+        };
+        let agent = Agent {
+            account: 5,
+            paused: true,
+            trades: TradeLimits {
+                most_eth: n(1),
+                most_bold: n(2),
+                keep_eth: n(3),
+                keep_bold: n(4),
+                interval: 6,
+            },
+            traded: 9,
+        };
+        let allowance = |last| Allowance {
+            terms: AllowanceTerms {
+                resource: 1,
+                recipient: 0,
+                per_payment: n(5),
+                per_period: n(20),
+                period: 10,
+                last,
+            },
+            since: 0,
+            number: 0,
+            spent: n(7),
+        };
+        let shares = Shares {
+            proposal: 3,
+            resource: 0,
+            each: n(6),
+            opened: 2,
+            left: 4,
+            last: 11,
+        };
+        let (_dir, _writer, reads) = index(&[
+            (&room_key(1), &encode_room(&room)),
+            (&agent_key(1), &encode_agent(&agent)),
+            (&allowance_key(1, 0), &encode_allowance(&allowance(50))),
+            (&allowance_key(1, 300), &encode_allowance(&allowance(0))),
+            (&allowance_key(2, 0), &[1]),
+            (&shares_key(1), &encode_shares(&shares)),
+        ]);
+        let view = body(&room_view(&reads, 1));
+        let terms = |last: &str| {
+            json!({"resource": "1", "recipient": "0", "perPayment": "5", "perPeriod": "20",
+                   "period": "10", "last": last})
+        };
+        assert_eq!(
+            [&view["agent"], &view["allowances"], &view["shares"]],
+            [
+                &json!({"account": "5", "paused": true, "traded": "9",
+                    "trades": {"mostEth": "1", "mostBold": "2", "keepEth": "3", "keepBold": "4",
+                               "interval": "6"}}),
+                &json!([
+                    {"allowance": "0", "terms": terms("50"), "since": "0", "left": "13"},
+                    {"allowance": "300", "terms": terms("0"), "since": "0", "left": "13"},
+                ]),
+                &json!({"proposal": "3", "resource": "0", "each": "6", "opened": "2",
+                    "left": "4", "last": "11"}),
+            ]
+        );
     }
 }
