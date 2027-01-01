@@ -238,15 +238,15 @@ fn only_true_roots_settle() {
     until("empty periods do not settle", &|| 5 < marker());
     assert!(bonds.iter().all(|bond| l1.is_locked(*bond)));
 
-    collects(l1);
+    collects(l1, dir);
     everybody_leaves(l1, dir);
 }
 
 /// Somebody that has claimed but does not go on is paid a day later.
-fn collects(l1: &L1) {
+fn collects(l1: &L1, dir: &Path) {
     let pot = || l1.ask("KnomosisInbox", "pot()", &[]);
     let full = pot();
-    l1.mine_to(l1.inbox.head().unwrap() + 4 * PERIOD_BLOCKS);
+    l1.jump_to(dir, l1.inbox.head().unwrap() + 4 * PERIOD_BLOCKS);
     wait_for("nobody collects", || {
         l1.tell("anvil_mine", &json!(["0x1"]));
         pot() != full

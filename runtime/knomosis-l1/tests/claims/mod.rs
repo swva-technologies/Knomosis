@@ -101,7 +101,8 @@ impl L1 {
         let state = json!([hex(state.to_string().as_bytes())]);
         let loaded = self.node.call("anvil_loadState", &state).unwrap();
         assert_eq!(loaded, true);
-        self.tell("evm_increaseTime", &json!([12 * block]));
+        let passed = json!([12 * block]);
+        self.node.call("evm_increaseTime", &passed).unwrap();
     }
 
     /// Lock a bond for a key and return its number.
