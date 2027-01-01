@@ -162,9 +162,13 @@ library AgentSteps {
         bytes32[] memory fields,
         uint64 turn
     ) private pure returns (bool) {
-        // Nothing returns an amount of 0, so what fits no word may be one.
-        if (uint256(p[5]) >= turn || fields[1] != p[1]
-            || uint256(fields[2]) != StepWrites.product(uint256(p[2]), uint256(p[4]))) return false;
+        if (uint256(p[5]) >= turn || fields[1] != p[1]) return false;
+        uint256 left = uint256(p[4]);
+        unchecked {
+            // A product that fits no word is no amount.
+            uint256 total = uint256(p[2]) * left;
+            if (uint256(fields[2]) != total || (left != 0 && total / left != uint256(p[2]))) return false;
+        }
         cells[SHARES] = "";
         return true;
     }

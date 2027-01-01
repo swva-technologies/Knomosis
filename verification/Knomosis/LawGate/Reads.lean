@@ -25,13 +25,13 @@ variable {ctx : Env} {Q : Res → Prop} {m : Memory} {s : List U256} {d ret : U2
 /-- **A number after its tag**, or no answer. -/
 theorem readUint_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (¬ ∃ n, Tagged xs o 0 8 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs o 0 8 n → Q (.returned ⟨(o + 9).toU256 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 56 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q :=
+    Enter prog ctx 55 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q :=
   Iff.mpr as_laws (StepLaws.readUint_enter h ho no yes)
 
 /-- **A string's head**, or no answer. -/
 theorem readHead_enter (h : BytesIn ctx d xs) (ho : o ≤ xs.length) (no : (¬ ∃ n, Tagged xs o 2 8 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs o 2 8 n → Q (.returned ⟨(o + 9).toU256 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 93 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q :=
+    Enter prog ctx 92 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q :=
   Iff.mpr as_laws (StepLaws.readHead_enter h ho no yes)
 
 /-- The compiler's loop over the bytes of an amount, one for each place that inlines it. -/
@@ -54,6 +54,6 @@ macro "gather_loop" fn:num name:ident : command => `(
         rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
       steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)])
 
-gather_loop 95 gather_word
+gather_loop 94 gather_word
 
 end Knomosis.LawGate

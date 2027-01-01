@@ -39,7 +39,7 @@ theorem search_enter {x y : Nat} (h : Question ctx k xs signer pos cs n fit) (hx
     (none_ : (∀ i < n, (cs i).1 ≠ (Nat.toU256 0, x.toU256, y.toU256)) → Q (.returned ⟨(~~~ Nat.toU256 0) :: s, m⟩))
     (some_ : ∀ i, FirstCell cs n (Nat.toU256 0, x.toU256, y.toU256) i → Q (.returned ⟨i.toU256 :: s, m⟩)) :
     ∀ r i, r + i = n → (∀ j < i, (cs j).1 ≠ (Nat.toU256 0, x.toU256, y.toU256)) →
-      Enter prog ctx 96 ⟨i.toU256 :: y.toU256 :: x.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
+      Enter prog ctx 95 ⟨i.toU256 :: y.toU256 :: x.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have hs := h.short
   have hp := h.places
   intro r
@@ -47,7 +47,7 @@ theorem search_enter {x y : Nat} (h : Question ctx k xs signer pos cs n fit) (hx
   | zero =>
     intro i hi before
     obtain rfl : i = n := by omega
-    answer [code 96, yes_lt (show i < 2 ^ 256 by omega) (show i < 2 ^ 256 by omega), Nat.lt_irrefl]
+    answer [code 95, yes_lt (show i < 2 ^ 256 by omega) (show i < 2 ^ 256 by omega), Nat.lt_irrefl]
     exact none_ before
   | succ r ih =>
     intro i hi before
@@ -60,22 +60,22 @@ theorem search_enter {x y : Nat} (h : Question ctx k xs signer pos cs n fit) (hx
       · exact ne
     have hO : cellsAt xs.length ≤ cellPlace xs.length cs n i := by unfold cellPlace; omega
     have kind {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} := byte_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q') ((h.cellKind i hin).trans e) (by omega) hj
-    have at52 {s' : St} : Ends prog ctx t_1f5a_c52 s' Q ↔ Enter prog ctx 52 s' Q := (code 52).symm
-    have at53 {s' : St} : Ends prog ctx t_1f60_c53 s' Q ↔ Enter prog ctx 53 s' Q := (code 53).symm
+    have at52 {s' : St} : Ends prog ctx t_1f6c_c51 s' Q ↔ Enter prog ctx 51 s' Q := (code 51).symm
+    have at53 {s' : St} : Ends prog ctx t_1f72_c52 s' Q ↔ Enter prog ctx 52 s' Q := (code 52).symm
     have a := h.keyA i hin
     have b := h.keyB i hin
-    answer [code 96, hin, cell_opened h hin, kind, kind_byte' hj, ↓at52]
+    answer [code 95, hin, cell_opened h hin, kind, kind_byte' hj, ↓at52]
     by_cases h0 : j = 0
     swap
-    · answer [h0, code 52, code 53, Nat.toU256_add_toU256]
+    · answer [h0, code 51, code 52, Nat.toU256_add_toU256]
       exact next fun e' => h0 (by rw [e'] at e; have := congrArg U256.toNat e; rw [toNat_word (by omega), toNat_word (by omega)] at this; exact this.symm)
     subst h0
-    answer [code 52, cell_opened h hin, a, ↓at53]
+    answer [code 51, cell_opened h hin, a, ↓at53]
     by_cases h1 : (cs i).1.2.1 = x.toU256
     swap
-    · answer [word_eq, h1, code 53, Nat.toU256_add_toU256]
+    · answer [word_eq, h1, code 52, Nat.toU256_add_toU256]
       exact next fun e' => h1 (by rw [e'])
-    answer [word_eq, h1, code 53, cell_opened h hin, b]
+    answer [word_eq, h1, code 52, cell_opened h hin, b]
     by_cases h2 : (cs i).1.2.2 = y.toU256
     swap
     · answer [word_eq, h2, Nat.toU256_add_toU256]
@@ -87,9 +87,9 @@ theorem search_enter {x y : Nat} (h : Question ctx k xs signer pos cs n fit) (hx
 theorem find_enter {x y : Nat} (h : Question ctx k xs signer pos cs n fit) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (hk : ∀ i < n, ∃ j < 256, (cs i).1.1 = j.toU256)
     (none_ : (∀ i < n, (cs i).1 ≠ (Nat.toU256 0, x.toU256, y.toU256)) → Q (.returned ⟨(~~~ Nat.toU256 0) :: s, m⟩))
     (some_ : ∀ i, FirstCell cs n (Nat.toU256 0, x.toU256, y.toU256) i → Q (.returned ⟨i.toU256 :: s, m⟩)) :
-    Enter prog ctx 88 ⟨(cellsAt xs.length).toU256 :: n.toU256 :: x.toU256 :: y.toU256 :: ret :: s, m⟩ Q := by
-  have at96 {s' : St} : Ends prog ctx t_1f31_c88 s' Q ↔ Enter prog ctx 96 s' Q := (code 96).symm
-  steps [code 88, ↓at96]
+    Enter prog ctx 87 ⟨(cellsAt xs.length).toU256 :: n.toU256 :: x.toU256 :: y.toU256 :: ret :: s, m⟩ Q := by
+  have at96 {s' : St} : Ends prog ctx t_1f43_c87 s' Q ↔ Enter prog ctx 95 s' Q := (code 95).symm
+  steps [code 87, ↓at96]
   exact search_enter h hx hy hk none_ some_ n 0 (by omega) fun j hj => absurd hj (Nat.not_lt_zero _)
 
 /-- What a trade may do. -/
@@ -105,7 +105,7 @@ theorem order_enter {room : RoomId} {now : UInt64} {g : Agent} {most keep amount
     (no : ¬ MayTrade g most keep amount held now → ∀ M, Table M f 128 P v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (yes_ : MayTrade g most keep amount held now → ∀ M, Table M f 128 P (upd v 12 (recordBytes (k := .law (.agent room)) (some { g with traded := now }))) →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 35 ⟨held.toU256 :: keep.toU256 :: amount.toU256 :: r.toU256 :: z :: Nat.toU256 128 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 34 ⟨held.toU256 :: keep.toU256 :: amount.toU256 :: r.toU256 :: z :: Nat.toU256 128 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   subst hz
   have er := w.end_ (by omega)
   have hP := (T.held 12 (by decide)).high
@@ -120,20 +120,20 @@ theorem order_enter {room : RoomId} {now : UInt64} {g : Agent} {most keep amount
   have end_ {M : Memory} (T : Table M f 128 P v) (h : ¬ MayTrade g most keep amount held now) :
       Enter prog ctx 15 ⟨Nat.toU256 128 :: now.toNat.toU256 :: ret :: s, M⟩ Q := by
     steps [code 15]; exact no h _ T
-  have at36 {s' : St} : Ends prog ctx t_15b4_c36 s' Q ↔ Enter prog ctx 36 s' Q := (code 36).symm
-  have at37 {s' : St} : Ends prog ctx t_15be_c37 s' Q ↔ Enter prog ctx 37 s' Q := (code 37).symm
+  have at36 {s' : St} : Ends prog ctx t_15c6_c35 s' Q ↔ Enter prog ctx 35 s' Q := (code 35).symm
+  have at37 {s' : St} : Ends prog ctx t_15d0_c36 s' Q ↔ Enter prog ctx 36 s' Q := (code 36).symm
   by_cases h1 : c
-  · answer [code 35, h1, ↓at36, code 36, ↓at37, code 37]
+  · answer [code 34, h1, ↓at36, code 35, ↓at37, code 36]
     refine end_ (by simpa only [table_extend] using T) fun h => ?_
     have := hc.1 h1; have := h.1; have := h.2.1; omega
   have hk : keep ≤ held := Nat.not_lt.1 fun h => h1 (hc.2 (.inr h))
   have ha' : amount ≤ most := Nat.not_lt.1 fun h => h1 (hc.2 (.inl h))
-  answer [code 35, h1, ↓at36, minus_enter, code 36, ↓at37]
+  answer [code 34, h1, ↓at36, minus_enter, code 35, ↓at37]
   by_cases h2 : held - keep < amount
-  · answer [h2, code 37]
+  · answer [h2, code 36]
     refine end_ (by simpa only [table_extend] using T) fun h => ?_
     have := h.2.1; omega
-  answer [h2, code 90, code 91, cr, g6, g7, sum_enter, low64 l3, low64' l3, code 37]
+  answer [h2, code 89, code 90, cr, g6, g7, sum_enter, low64 l3, low64' l3, code 36]
   by_cases h3 : now.toNat < g.traded.toNat + g.trades.interval.toNat
   · answer [h3]
     exact end_ (by simpa only [table_extend] using T) fun h => absurd h.2.2 (Nat.not_le.2 h3)
@@ -163,15 +163,15 @@ theorem value_enter {room : RoomId} {c : Raw} {now : UInt64} {g : Agent} {most k
     (yes_ : ∀ held, amountOf (cs i).2 = some held →
       MayTrade g most keep amount held now → ∀ M f', f' ≤ 2 ^ 34 → Table M f' 128 P (upd v 12 (recordBytes (k := .law (.agent room)) (some { g with traded := now }))) →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Ends prog ctx t_154b_c34 ⟨i.toU256 :: n.toU256 :: (cellsAt xs.length).toU256 :: keep.toU256 :: amount.toU256 :: r.toU256 :: sells.toU256 :: Nat.toU256 128 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
+    Ends prog ctx t_155d_c33 ⟨i.toU256 :: n.toU256 :: (cellsAt xs.length).toU256 :: keep.toU256 :: amount.toU256 :: r.toU256 :: sells.toU256 :: Nat.toU256 128 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have er := w.end_ (by omega)
   have cr : m.wordAt r = Nat.toU256 8 := w.count
   have er : r + 32 + 32 * 8 ≤ f := er
   have g1 : m.wordAt (r + 32 + 32 * sells) = most.toU256 := w.word w1 rfl rfl
   have hc := h.places
-  have bad38 {st : St} (b : ∀ held, amountOf (cs i).2 ≠ some held) : Enter prog ctx 38 st Q := by
+  have bad38 {st : St} (b : ∀ held, amountOf (cs i).2 ≠ some held) : Enter prog ctx 37 st Q := by
     obtain ⟨_, _⟩ := st
-    steps [code 38]
+    steps [code 37]
     exact bad b _
   have hi1 := hi.1
   have hin := h.high i hi.1
@@ -206,7 +206,7 @@ theorem value_enter {room : RoomId} {c : Raw} {now : UInt64} {g : Agent} {most k
   have hhl : held < 2 ^ 256 := by rw [← hh]; exact U256.toNat_lt _
   have TM := T.grown g
   have hg := g.le
-  have at35 {s' : St} : Ends prog ctx t_15ad_c35 s' Q ↔ Enter prog ctx 35 s' Q := (code 35).symm
+  have at35 {s' : St} : Ends prog ctx t_15bf_c34 s' Q ↔ Enter prog ctx 34 s' Q := (code 34).symm
   rw [index_at (show sells < 8 by omega) (by omega) (by simpa only [wordAt_extend] using cM)]
   answer [gM, ↓at35]
   by_cases h1 : most < amount
@@ -231,7 +231,7 @@ theorem sell_enter {room : RoomId} {source : ResourceId} {round least : Nat} {no
     (yes_ : ∀ i held, FirstCell cs n (Nat.toU256 0, source.toNat.toU256, (treasuryOf room).toNat.toU256) i → amountOf (cs i).2 = some held →
       MayTrade g most keep amount held now → ∀ M f', f' ≤ 2 ^ 34 → Table M f' 128 P (upd v 12 (recordBytes (k := .law (.agent room)) (some { g with traded := now }))) →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 34 ⟨sells.toU256 :: Nat.toU256 255 :: q.toU256 :: n.toU256 :: r.toU256 :: (cellsAt xs.length).toU256 :: Nat.toU256 128 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 33 ⟨sells.toU256 :: Nat.toU256 255 :: q.toU256 :: n.toU256 :: r.toU256 :: (cellsAt xs.length).toU256 :: Nat.toU256 128 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have er := w.end_ (by omega)
   have ed := D.end_ (by omega)
   have cq : m.wordAt q = Nat.toU256 5 := D.count
@@ -250,9 +250,9 @@ theorem sell_enter {room : RoomId} {source : ResourceId} {round least : Nat} {no
     (U256.toNat_inj _ _ (by rw [U256.toNat_or, U256.toNat_or, Nat.or_comm]; rfl)).trans (treasury_word room)
   have hc := h.places
   have hn : n < 2 ^ 32 := by have := h.short; omega
-  answer [code 34, code 87, code 83, code 85, cq, f0, f2, f3, kind_byte' (show sells < 256 by omega), show ¬ sells + 2 < sells by omega]
+  answer [code 33, code 86, code 83, code 84, cq, f0, f2, f3, kind_byte' (show sells < 256 by omega), show ¬ sells + 2 < sells by omega]
   rw [index_at (show sells + 2 < 8 by omega) (by omega) (by simpa only [wordAt_extend] using cr)]
-  answer [code 83, code 85, cq, f0, f2, g2, tr, low64 l1]
+  answer [code 83, code 84, cq, f0, f2, g2, tr, low64 l1]
   refine find_enter h (by omega) l3 hk (fun e => ?_) fun i hi => ?_
   · steps []
     exact bad (fun i held hi _ => absurd hi.2.1 (e i hi.1)) _
@@ -278,15 +278,15 @@ theorem trade_enter {room : RoomId} {source : ResourceId} {round least : Nat} {n
     (yes_ : ∀ i held, FirstCell cs n (Nat.toU256 0, source.toNat.toU256, (treasuryOf room).toNat.toU256) i → amountOf (cs i).2 = some held →
       MayTrade g (g.trades.of source).1 (g.trades.of source).2 amount held now → ∀ M f', f' ≤ 2 ^ 34 →
       Table M f' 128 P (upd v 12 (recordBytes (k := .law (.agent room)) (some { g with traded := now }))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 76 ⟨Nat.toU256 128 :: r.toU256 :: q.toU256 :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 75 ⟨Nat.toU256 128 :: r.toU256 :: q.toU256 :: now.toNat.toU256 :: (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have ed := D.end_ (by omega)
   have cq : m.wordAt q = Nat.toU256 5 := D.count
   have ed : q + 32 + 32 * 5 ≤ W := ed
   have f2 : m.wordAt (96 + q) = _ := D.word (k := 2) rfl rfl (by omega)
   have l2 := source.toNat_lt
   obtain ⟨b1, b2, b3, b4⟩ := hg
-  have at34 {s' : St} : Ends prog ctx t_14f5_c34 s' Q ↔ Enter prog ctx 34 s' Q := (code 34).symm
-  answer [code 76, code 83, cq, f2, ↓at34]
+  have at34 {s' : St} : Ends prog ctx t_1507_c33 s' Q ↔ Enter prog ctx 33 s' Q := (code 33).symm
+  answer [code 75, code 83, cq, f2, ↓at34]
   by_cases h0 : source.toNat = 0
   · have e0 : source = 0 := UInt64.toNat_inj.1 h0
     have e : g.trades.of source = (g.trades.mostEth, g.trades.keepEth) := ite_eq_left e0

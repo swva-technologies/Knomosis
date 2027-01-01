@@ -104,10 +104,10 @@ theorem gateValues_mem {i j : Nat} (hj : (cs i).1.1 = j.toU256) (hj' : j < 31) (
   rw [gateValues, hj, toNat_word (by omega), ite_eq_left hk]
 
 /-- **The place of a cell's kind.** -/
-theorem less_enter {j : Nat} (h : 15 ≤ j) (hj : j < 256) : Enter prog ctx 67 ⟨j.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(j - 15).toU256 :: s, m⟩) := by
+theorem less_enter {j : Nat} (h : 15 ≤ j) (hj : j < 256) : Enter prog ctx 66 ⟨j.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(j - 15).toU256 :: s, m⟩) := by
   have e : j.toU256.and (Nat.toU256 255) = j.toU256 := kind_byte' hj
   have e' : (Nat.toU256 255).and j.toU256 = j.toU256 := kind_byte hj
-  steps [code 67, e, e']
+  steps [code 66, e, e']
   rw [show j.toU256 + ~~~ Nat.toU256 14 = (j - 15).toU256 from sub_lit (k := 14) (by omega) (by omega)]
   rw [ite_eq_left ((gt_zero (by omega) (by omega)).2 (by omega))]
 
@@ -118,8 +118,8 @@ theorem cell_enter {i : Nat} (h : Question ctx k xs signer pos cs n room) (hi : 
     (t : Got k xs m f W q P R (gateValues cs i) gs)
     (no : j ∈ cellKinds → (¬ ∃ g, Said j (cs i).2 g) → ∀ z, Q (.reverted z))
     (hQ : (j ∈ cellKinds → ∃ g, Said j (cs i).2 g) → ∀ M f' P' R' gs', f ≤ f' → f' ≤ f + 2 ^ 26 → Got k xs M f' W q P' R' (gateValues cs (i + 1)) gs' →
-      Enter prog ctx 71 ⟨(i + 1).toU256 :: asked xs.length n pos W q ret s, M⟩ Q) :
-    Enter prog ctx 71 ⟨i.toU256 :: asked xs.length n pos W q ret s, m⟩ Q := by
+      Enter prog ctx 70 ⟨(i + 1).toU256 :: asked xs.length n pos W q ret s, M⟩ Q) :
+    Enter prog ctx 70 ⟨i.toU256 :: asked xs.length n pos W q ret s, m⟩ Q := by
   have hs := h.short
   have hc := h.places
   have hin := h.high i hi
@@ -157,7 +157,7 @@ theorem cell_enter {i : Nat} (h : Question ctx k xs signer pos cs n room) (hi : 
     rw [show M3.write (W + 32 * (j - 15)) q3.toU256.toBytes = M3.write (W + 32 * (j - 15)).toU256.toNat q3.toU256.toBytes by rw [eW]]
     rw [eW]
     refine hQ (fun _ => ⟨g, hg⟩) _ p3 _ _ _ (by omega) (by omega) (gateValues_mem hj hj' hk ▸ t.add h15 hj' (by omega) g2 h2 g3 w3 hg)
-  refine (code 71).2 ?_
+  refine (code 70).2 ?_
   steps [asked]
   rw [ite_eq_right hlt]
   steps [cell_opened h hi, kind]
@@ -219,10 +219,10 @@ theorem cells_enter (h : Question ctx k xs signer pos cs n room) (hn : n ≤ 64)
     (hj : ∀ i < n, ∃ j < 31, (cs i).1.1 = j.toU256) (hlen : ∀ i < n, (cs i).2.length < 2 ^ 25)
     (no : ∀ i < n, (cs i).1.1.toNat ∈ cellKinds → (¬ ∃ g, Said (cs i).1.1.toNat (cs i).2 g) → ∀ z, Q (.reverted z))
     (hQ : (∀ i < n, (cs i).1.1.toNat ∈ cellKinds → ∃ g, Said (cs i).1.1.toNat (cs i).2 g) → ∀ M f P R gs, f ≤ 2 ^ 34 → Got k xs M f W q P R (gateValues cs n) gs →
-      Enter prog ctx 71 ⟨n.toU256 :: asked xs.length n pos W q ret s, M⟩ Q) :
+      Enter prog ctx 70 ⟨n.toU256 :: asked xs.length n pos W q ret s, M⟩ Q) :
     ∀ (r i f : Nat) (P R : Nat → Nat) (gs : Nat → List Field) (M : Memory), r + i = n → f ≤ 2 ^ 32 + 2 ^ 26 * i → Got k xs M f W q P R (gateValues cs i) gs →
       (∀ l < i, (cs l).1.1.toNat ∈ cellKinds → ∃ g, Said (cs l).1.1.toNat (cs l).2 g) →
-      Enter prog ctx 71 ⟨i.toU256 :: asked xs.length n pos W q ret s, M⟩ Q := by
+      Enter prog ctx 70 ⟨i.toU256 :: asked xs.length n pos W q ret s, M⟩ Q := by
   intro r
   induction r with
   | zero =>

@@ -27,7 +27,7 @@ variable {off N i j w L p : Nat} {d ret : U256} {xs : List UInt8} {c : UInt8}
 theorem word_enter (hcs : c ∈ letters) (h : BytesIn ctx d xs) (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hx : off ≤ xs.length)
     (no : (¬ ∃ fld, FieldAt xs off c fld) → ∀ z, Q (.reverted z))
     (yes_ : ∀ fld, FieldAt xs off c fld → Worded m p off s Q fld) :
-    Enter prog ctx 102 ⟨d :: xs.length.toU256 :: off.toU256 :: c.toU256 <<< 248 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 101 ⟨d :: xs.length.toU256 :: off.toU256 :: c.toU256 <<< 248 :: ret :: s, m⟩ Q := by
   simp only [letters, List.mem_cons, List.not_mem_nil, or_false] at hcs
   obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl := hcs
   · exact word_num h hf hp hx no yes_
@@ -52,7 +52,7 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
       ((¬ ∃ fs, Fielded xs off cs fs) → ∀ z, Q (.reverted z)) →
       (∀ fs, Fielded xs off cs fs → ∀ m' p', Free m' p' → p ≤ p' → p' ≤ p + 64 * N → Same m m' 96 (w - 96) → Listed m' w (gs ++ tagless fs) → m'.wordAt w = (gs ++ tagless fs).length.toU256 →
         Q (.returned ⟨w.toU256 :: s, m'⟩)) →
-      Enter prog ctx 82 ⟨off.toU256 :: w.toU256 :: xs.length.toU256 :: i.toU256 :: d :: j.toU256 :: L.toU256 ::
+      Enter prog ctx 81 ⟨off.toU256 :: w.toU256 :: xs.length.toU256 :: i.toU256 :: d :: j.toU256 :: L.toU256 ::
         ret :: w.toU256 :: s, m₁⟩ Q := by
   intro cs
   have hh := h.high
@@ -63,7 +63,7 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
     simp only [List.length_nil, Nat.add_zero] at hi
     subst hi
     have hlt : ¬ (yes (i < i)).eqCheck 0 = 0 := by rw [yes_not, yes_eq_zero, not_not]; omega
-    rw [Enter.of (show prog[82]? = some t_121b_c82 from rfl)]
+    rw [Enter.of (show prog[81]? = some t_121b_c81 from rfl)]
     have hlow := hf.low
     have htop := hf.top
     steps_mem [hL, yes_lt (show i < 2 ^ 256 by omega) (show i < 2 ^ 256 by omega), hlt]
@@ -98,8 +98,8 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
       omega
     have item {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} (hM : M.wordAt L = N.toU256) :=
       letter_enter (ctx := ctx) (m := M) (ret := r) (s := s') (Q := Q') (a := L) (i := i) (n := N) (by omega) (by omega) hM
-    have at_loop {q : St} : Ends prog ctx t_121b_c82 q Q ↔ Enter prog ctx 82 q Q := (code 82).symm
-    rw [Enter.of (show prog[82]? = some t_121b_c82 from rfl)]
+    have at_loop {q : St} : Ends prog ctx t_121b_c81 q Q ↔ Enter prog ctx 81 q Q := (code 81).symm
+    rw [Enter.of (show prog[81]? = some t_121b_c81 from rfl)]
     steps_mem [hL, yes_lt (show i < 2 ^ 256 by omega) (show N < 2 ^ 256 by omega), hlt]
     rw [item (by simp only [wordAt_extend, hL])]
     steps_mem [first_byte', hlet]
@@ -113,7 +113,7 @@ theorem fields_loop (h : BytesIn ctx d xs) (hw : 128 ≤ L) (hLw : L + 32 + N �
     have g0 := g.le
     have hs' : Same m₁ m' 96 (p₁ - 96) := (Same.trans (by same_mem) g.same)
     have fin : ∀ M j' gs', gs'.length = j' → Listed M w gs' → gs' ++ [] = gs ++ tagless [fld] → Free M p' → Same m' M 96 (w - 64) → j' ≤ i + 1 →
-        Enter prog ctx 82 ⟨(off + fld.bytes.length).toU256 :: w.toU256 :: xs.length.toU256 :: (i + 1).toU256 :: d ::
+        Enter prog ctx 81 ⟨(off + fld.bytes.length).toU256 :: w.toU256 :: xs.length.toU256 :: (i + 1).toU256 :: d ::
           j'.toU256 :: L.toU256 :: ret :: w.toU256 :: s, M⟩ Q := fun M j' gs' hgl' hgs' hge hf' hsM hj' => by
       have hs2 : Same m₁ M 96 (w - 64) := (hs'.part (by omega) (by omega)).trans hsM
       refine ih M p' (i + 1) j' _ gs' (by omega) hj' hgl' hgs' hf' (by omega) (by omega) (hs.trans hs2) ht hp
@@ -173,7 +173,7 @@ theorem words_enter {cs : List UInt8} (h : BytesIn ctx d xs) (hf : Free m p) (hw
     (hc : ∀ t (ht : t < cs.length), m.byteAt (32 + (t + L)) = cs[t]) (hcs : ∀ c ∈ cs, c ∈ letters)
     (no : (¬ ∃ fs, Fielded xs 0 cs fs) → ∀ z, Q (.reverted z))
     (yes_ : ∀ fs, Fielded xs 0 cs fs → ∀ m' p', Grown m m' p p' → p + 32 + 32 * cs.length ≤ p' → p' ≤ p + 32 + 96 * cs.length → Listed m' p (tagless fs) → m'.wordAt p = (tagless fs).length.toU256 → Q (.returned ⟨p.toU256 :: s, m'⟩)) :
-    Enter prog ctx 59 ⟨d :: xs.length.toU256 :: L.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 58 ⟨d :: xs.length.toU256 :: L.toU256 :: ret :: s, m⟩ Q := by
   have h0 := hf.low
   obtain ⟨n, hn⟩ : ∃ n, cs.length = n := ⟨_, rfl⟩
   rw [hn] at hLp ht hL yes_ hcl
@@ -184,9 +184,9 @@ theorem words_enter {cs : List UInt8} (h : BytesIn ctx d xs) (hf : Free m p) (hw
     rw [U256.toNat_add, toNat_word (by omega), show (~~~ Nat.toU256 31).toNat = 2 ^ 256 - 32 by decide +kernel,
       Nat.lowBits_eq]
     omega
-  have at_loop {q : St} : Ends prog ctx t_121b_c59 q Q ↔ Enter prog ctx 82 q Q :=
-    (Enter.of (show prog[82]? = some t_121b_c59 from rfl)).symm
-  steps_mem [code 59, hL, hf.ptr, size_enter hcl, hr, ↓at_loop]
+  have at_loop {q : St} : Ends prog ctx t_121b_c58 q Q ↔ Enter prog ctx 81 q Q :=
+    (Enter.of (show prog[81]? = some t_121b_c58 from rfl)).symm
+  steps_mem [code 58, hL, hf.ptr, size_enter hcl, hr, ↓at_loop]
   rw [hcd]
   generalize hz : List.sliceD ctx.calldata _ (32 * n) 0 = zs
   have hz : zs.length = 32 * n := by rw [← hz]; exact List.takeD_length _ _ _

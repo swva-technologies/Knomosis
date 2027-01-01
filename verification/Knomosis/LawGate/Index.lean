@@ -40,8 +40,8 @@ theorem Words.end_ (w : Words m a b q gs) (ha : 128 ≤ b) : q + 32 + 32 * gs.le
 
 /-- The place of the word `k`. -/
 theorem index_at {k l : Nat} (hk : k < l) (hl : q + 32 + 32 * l < 2 ^ 64) (h : m.wordAt q = l.toU256) :
-    Enter prog ctx 79 ⟨q.toU256 :: k.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(q + 32 + 32 * k).toU256 :: s, m.extend q 32⟩) := by
-  steps_mem [code 79, h, toNat_word (show q < 2 ^ 256 by omega), Nat.toU256_add_toU256]
+    Enter prog ctx 78 ⟨q.toU256 :: k.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(q + 32 + 32 * k).toU256 :: s, m.extend q 32⟩) := by
+  steps_mem [code 78, h, toNat_word (show q < 2 ^ 256 by omega), Nat.toU256_add_toU256]
   rw [yes_lt (by omega) (by omega), yes_is hk, ite_eq_left (by decide +kernel)]
   rw [show k.toU256 <<< 5 + q.toU256 + Nat.toU256 32 = (q + 32 + 32 * k).toU256 from eq_word (by
     have h1 : (k.toU256 <<< 5).toNat = 32 * k := by
@@ -49,18 +49,18 @@ theorem index_at {k l : Nat} (hk : k < l) (hl : q + 32 + 32 * l < 2 ^ 64) (h : m
     rw [U256.toNat_add, U256.toNat_add, h1, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq, Nat.lowBits_eq]; omega)]
 
 /-- A difference that is not below zero. -/
-theorem minus_enter {x y : Nat} (h : y ≤ x) (hx : x < 2 ^ 256) : Enter prog ctx 89 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(x - y).toU256 :: s, m⟩) := by
+theorem minus_enter {x y : Nat} (h : y ≤ x) (hx : x < 2 ^ 256) : Enter prog ctx 88 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(x - y).toU256 :: s, m⟩) := by
   have e : x.toU256 - y.toU256 = (x - y).toU256 := StepLaws.word_sub h hx
-  steps [code 89, e]
+  steps [code 88, e]
   rw [ite_eq_left ((gt_zero (by omega) hx).2 (by omega))]
 
 /-- **The bytes of a word reversed.** -/
-theorem reverse_bytes {x : U256} : Enter prog ctx 78 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨reverse x :: s, m⟩) := Iff.trans as_laws reverse_enter
+theorem reverse_bytes {x : U256} : Enter prog ctx 77 ⟨x :: ret :: s, m⟩ Q ↔ Q (.returned ⟨reverse x :: s, m⟩) := Iff.trans as_laws reverse_enter
 
 /-- **A number's record**, made in free memory. -/
 theorem made_enter {f v : Nat} (hf : Free m f) (hp : f + 128 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 64) → Held M (f + 64) f (num v) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 80 ⟨v.toU256 :: ret :: s, m⟩ Q := Iff.mpr as_laws (StepLaws.made_enter hf hp hv hQ)
+    Enter prog ctx 79 ⟨v.toU256 :: ret :: s, m⟩ Q := Iff.mpr as_laws (StepLaws.made_enter hf hp hv hQ)
 
 /-- Memory that is only read keeps the values. -/
 theorem table_extend {f C a n : Nat} {P : Nat → Nat} {v : Nat → Bytes} : Table (m.extend a n) f C P v ↔ Table m f C P v :=
