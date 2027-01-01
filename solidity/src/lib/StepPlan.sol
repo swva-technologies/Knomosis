@@ -4,11 +4,10 @@
 //  Copyright (C) 2026  Adam Hall
 pragma solidity 0.8.36;
 
-import {KnomosisStepLaws} from "../contracts/KnomosisStepLaws.sol";
+import {IStepLaws} from "../interfaces/IStepLaws.sol";
 import {CBEDecode} from "./CBEDecode.sol";
 import {DealSteps} from "./DealSteps.sol";
 import {LedgerAction} from "./LedgerAction.sol";
-import {RoomFields} from "./RoomFields.sol";
 import {StepWrites} from "./StepWrites.sol";
 
 /// @title StepPlan
@@ -52,9 +51,9 @@ library StepPlan {
         uint256[4] balances;
         /// @dev What the action does to budgets.
         StepWrites.BudgetMoves budget;
-        /// @dev The room, swap and deal cells after the action, in the order
+        /// @dev The room, swap, deal and agent cells after the action, in the order
         ///      of their kinds; empty where it opens none.
-        bytes[12] records;
+        bytes[16] records;
         /// @dev Whether every field the action writes fits; where one
         ///      does not, the whole step is a no-op, nonce and budget
         ///      included, and nothing else here is set.
@@ -75,18 +74,20 @@ library StepPlan {
     /// @notice Everything one step's cells are derived from, read off the
     ///         action and the cells it opens.
     /// @param  laws       the laws of rooms, swap rounds and deals.
+    /// @param  gate       the laws of the newer records.
     /// @param  action     the action.
     /// @param  logIndex   the step's position in the log.
     /// @param  cells      the step's write set; more may follow it.
     /// @param  opened     the cells with their proven values.
     /// @return plan       the plan.
     function planStep(
-        KnomosisStepLaws laws,
+        IStepLaws laws,
+        IStepLaws gate,
         LedgerAction calldata action,
         uint256 logIndex,
         StepWrites.Cell[] memory cells,
         StepWrites.OpenedCell[] calldata opened
-    ) internal view returns (Plan memory plan) {
+    ) internal pure returns (Plan memory plan) {
         (uint8 kind, bytes calldata fields) = (action.kind, action.fields);
         (uint64 recipient, uint256 units) = planCredit(kind, fields);
         plan.budget = StepWrites.BudgetMoves({
@@ -102,7 +103,20 @@ library StepPlan {
             && _creditsFit(plan.budget, action.poster, action.pay, opened);
         bool lawApplies = true;
         if (kind >= 26 && kind != 32) {
-            (plan.fits, lawApplies, plan.records) = laws.run(action, logIndex, opened, plan.fits);
+            bool gated = StepWrites.isGated(kind, fields);
+            if (!gated || kind == 31 || kind == 44) {
+                (plan.fits, lawApplies, plan.records) =
+                    laws.run(action, logIndex, opened, plan.fits);
+            }
+            if (gated) {
+                bytes[16] memory records;
+                bool gateApplies;
+                (plan.fits, gateApplies, records) = gate.run(action, logIndex, opened, plan.fits);
+                lawApplies = lawApplies && gateApplies;
+                for (uint256 i = StepWrites.CELL_LAW - StepWrites.CELL_ROOM; i < 16; ++i) {
+                    plan.records[i] = records[i];
+                }
+            }
         }
         if (!plan.fits) return plan;
         for (uint256 i = 0; i < 4; ++i) plan.balances[i] = _balancePreAt(cells, opened, i);
@@ -281,12 +295,10 @@ library StepPlan {
             );
         }
         if (StepWrites.isPayment(actionKind, fields)) {
-            // enact, of a payout or a deal: a transfer out of the room's
-            // treasury.
-            (, uint64 recipient, uint256 amount) = StepWrites.payment(fields);
-            (uint64 room,) = CBEDecode.readUint(fields, 0);
+            // A transfer out of an account of a room.
+            (, uint64 payer, uint64 payee) = StepWrites.parties(actionKind, fields);
             return StepWrites.deriveTransferBalances(
-                pre0, pre1, RoomFields.treasuryOf(room), recipient, amount);
+                pre0, pre1, payer, payee, StepWrites.paidAmount(actionKind, fields));
         }
         // The variants that write no balance cell at all: no law of a
         // balance stands in their way.

@@ -6,7 +6,7 @@ pragma solidity 0.8.36;
 
 import {CBEDecode} from "./CBEDecode.sol";
 import {CBEEncode} from "./CBEEncode.sol";
-import {ClaimClock} from "./ClaimClock.sol";
+import {RoomFields} from "./RoomFields.sol";
 import {StepWrites} from "./StepWrites.sol";
 
 /// @title SwapSteps
@@ -63,21 +63,59 @@ library SwapSteps {
         uint256 owedY;
     }
 
-    /// @notice Apply a swap action to the cells it opened.
+    /// @dev An order, or a settlement of one.
+    /// @param  round   the round.
+    /// @param  from    the resource the order paid in.
+    /// @param  account whose order it is.
+    /// @param  amount  what the order pays in, or the settlement pays out.
+    /// @param  least   the least the order accepts.
+    struct Request {
+        uint256 round;
+        uint256 from;
+        uint64 account;
+        uint256 amount;
+        uint256 least;
+    }
+
+    /// @notice What a swap action, or the trade of a room's agent, asks for.
+    /// @param  kind the action's kind, 33, 34 or 44.
+    /// @param  fields a swap action's packed fields.
+    /// @param  words the words of a trade's fields.
+    /// @param  signer the action's signer.
+    function request(uint8 kind, bytes calldata fields, bytes32[] memory words, uint64 signer)
+        internal
+        pure
+        returns (Request memory q)
+    {
+        if (kind == 44) {
+            // A room's number has eight bytes.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            return Request(uint256(words[1]), uint256(words[2]),
+                RoomFields.treasuryOf(uint64(uint256(words[0]))), uint256(words[3]), uint256(words[4]));
+        }
+        bool isOrder = kind == 33;
+        q.round = StepWrites.readFieldUint(fields, 0, 8);
+        q.from = StepWrites.readFieldUint(fields, 8, 8);
+        // The field has eight bytes.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        q.account = isOrder ? signer : uint64(StepWrites.readFieldUint(fields, 16, 8));
+        q.amount = StepWrites.readFieldUint(fields, isOrder ? 16 : 24, 32);
+        if (isOrder) q.least = StepWrites.readFieldUint(fields, 48, 32);
+    }
+
+    /// @notice Apply an order or a settlement to the cells a step opens.
     /// @param  cells the swap cells: their values before the step, and
     ///         after it where the law applies.
-    /// @param  kind the action's kind, 33 or 34.
-    /// @param  fields the action's packed fields.
-    /// @param  signer the action's signer.
-    /// @param  position the step's position in the log.
+    /// @param  isOrder whether it is an order.
+    /// @param  q what it asks for.
+    /// @param  turn the step's turn.
     /// @param  opened every cell the step opens.
     /// @return applies whether the law applies.
     function run(
-        bytes[12] memory cells,
-        uint8 kind,
-        bytes calldata fields,
-        uint64 signer,
-        uint256 position,
+        bytes[16] memory cells,
+        bool isOrder,
+        Request memory q,
+        uint64 turn,
         StepWrites.OpenedCell[] calldata opened
     ) internal pure returns (bool applies) {
         Pool memory pool;
@@ -89,7 +127,8 @@ library SwapSteps {
             uint8 cellKind = opened[i].cellKind;
             bytes calldata value = opened[i].preValue;
             if (cellKind == StepWrites.CELL_BALANCE) StepWrites.decodeAmount(value);
-            if (cellKind < StepWrites.CELL_SWAP || value.length == 0) continue;
+            if (cellKind < StepWrites.CELL_SWAP || cellKind >= StepWrites.CELL_DEAL
+                || value.length == 0) continue;
             uint256 offset;
             if (cellKind == StepWrites.CELL_SWAP) {
                 (pool.number, offset) = CBEDecode.readUint(value, offset);
@@ -104,12 +143,10 @@ library SwapSteps {
             }
             CBEDecode.assertFullyConsumed(value, offset);
         }
-        // Lean's `UInt64` turn wraps too.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        uint64 current = uint64(position / ClaimClock.TURN_SLOTS) / 2;
-        return kind == 33
-            ? _order(cells, pool, orders, amount, fields, signer, current, opened)
-            : _settle(cells, pool, round, orders, amount, fields, current);
+        uint64 current = turn / 2;
+        return isOrder
+            ? _order(cells, pool, orders, amount, q, current, opened)
+            : _settle(cells, pool, round, orders, amount, q, current);
     }
 
     /// @notice What a finished round pays an order: Lean's `Round.out`.
@@ -135,21 +172,20 @@ library SwapSteps {
     /* The two laws                                               */
     /* ---------------------------------------------------------- */
 
-    /// @dev `SwapOrder`: round at 0, resource paid in at 8, amount at 16 (32),
-    ///      the least it accepts at 48 (32).
+    /// @dev An order.
     function _order(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Pool memory pool,
         uint64 orders,
         uint256 amount,
-        bytes calldata fields,
-        uint64 signer,
+        Request memory q,
         uint64 current,
         StepWrites.OpenedCell[] calldata opened
     ) private pure returns (bool) {
-        uint256 from = StepWrites.readFieldUint(fields, 8, 8);
-        if (StepWrites.readFieldUint(fields, 0, 8) != current || from > 1
-            || signer == StepWrites.AMM_RESERVE_ACTOR) return false;
+        uint256 from = q.from;
+        if (q.round != current || from > 1 || q.account == StepWrites.AMM_RESERVE_ACTOR) {
+            return false;
+        }
         if (cells[POOL].length == 0 || pool.number < current) {
             // The first order of a round closes the one before.
             if (!_close(pool)) return false;
@@ -164,7 +200,7 @@ library SwapSteps {
             return false;
         }
 
-        uint256 paid = StepWrites.readFieldUint(fields, 16, 32);
+        uint256 paid = q.amount;
         Round memory r = pool.round;
         if (r.x >= SIZE_LIMIT || r.y >= SIZE_LIMIT || paid >= SIZE_LIMIT) return false;
         if (from == 0) r.tx += paid;
@@ -172,7 +208,7 @@ library SwapSteps {
         if (!_sound(r)) return false;
 
         uint256 least = _least(r, from, paid);
-        if (least == 0 || least < StepWrites.readFieldUint(fields, 48, 32)) return false;
+        if (least == 0 || least < q.least) return false;
         uint256 total = amount + paid;
         if (orders == type(uint64).max || total >= SIZE_LIMIT) return false;
 
@@ -182,26 +218,24 @@ library SwapSteps {
         return true;
     }
 
-    /// @dev `SwapSettle`: round at 0, resource paid in at 8, account at 16,
-    ///      amount paid out at 24 (32).
+    /// @dev A settlement.
     function _settle(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Pool memory pool,
         Round memory round,
         uint64 orders,
         uint256 amount,
-        bytes calldata fields,
+        Request memory q,
         uint64 current
     ) private pure returns (bool) {
-        uint256 number = StepWrites.readFieldUint(fields, 0, 8);
-        if (number >= current
-            || StepWrites.readFieldUint(fields, 16, 8) == StepWrites.AMM_RESERVE_ACTOR
+        uint256 number = q.round;
+        if (number >= current || q.account == StepWrites.AMM_RESERVE_ACTOR
             || cells[POOL].length == 0 || cells[ROUND].length == 0
             || cells[ORDER].length == 0) return false;
         if (pool.number == number && !_close(pool)) return false;
 
-        uint256 from = StepWrites.readFieldUint(fields, 8, 8);
-        uint256 out = StepWrites.readFieldUint(fields, 24, 32);
+        uint256 from = q.from;
+        uint256 out = q.amount;
         if (out != _out(round, from, amount)) return false;
         if (from == 0) {
             if (out > pool.owedY) return false;

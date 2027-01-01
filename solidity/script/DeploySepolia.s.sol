@@ -84,6 +84,9 @@ contract DeploySepolia is Script {
     bytes32 internal constant PROVED_STEP_LAWS =
         0xacd0f3530812e1cb1923fea071c480a6adb18626870f7a616dc88489eab89565;
 
+    /// @notice The same of its law gate.
+    bytes32 internal constant PROVED_LAW_GATE = bytes32(0);
+
     function run() external virtual {
         _deployAll(_readConfig());
     }
@@ -177,8 +180,9 @@ contract DeploySepolia is Script {
         // The code that `make step-verifier` compiled.  What the compiler put
         // into this script for them can have other bytes.
         address laws = vm.deployCode("KnomosisStepLaws.sol:KnomosisStepLaws");
+        address gate = vm.deployCode("KnomosisLawGate.sol:KnomosisLawGate");
         d.stepVM = KnomosisStepVMRoot(
-            vm.deployCode("KnomosisStepVMRoot.sol:KnomosisStepVMRoot", abi.encode(laws))
+            vm.deployCode("KnomosisStepVMRoot.sol:KnomosisStepVMRoot", abi.encode(laws, gate))
         );
         d.admission = new KnomosisAdmission(cfg.policyTableHash, d.bridge.deploymentId());
         d.actionSource = new BlobActionSource();
@@ -194,7 +198,7 @@ contract DeploySepolia is Script {
         require(address(d.claimChain) == address(chainAt), "the inbox names another chain");
         require(address(d.stepVM).codehash == PROVED_STEP_VM, "not the proved step verifier");
         require(address(d.stepVM.laws()).codehash == PROVED_STEP_LAWS, "not the proved laws");
-        d.stepVM.assertConsistent();
+        require(address(d.stepVM.gate()).codehash == PROVED_LAW_GATE, "not the proved law gate");
 
         _writeManifest(cfg, d);
     }
@@ -205,6 +209,7 @@ contract DeploySepolia is Script {
         string memory c = "contracts";
         vm.serializeAddress(c, "KnomosisBridge", address(d.bridge));
         vm.serializeAddress(c, "KnomosisStepLaws", address(d.stepVM.laws()));
+        vm.serializeAddress(c, "KnomosisLawGate", address(d.stepVM.gate()));
         vm.serializeAddress(c, "KnomosisStepVMRoot", address(d.stepVM));
         vm.serializeAddress(c, "KnomosisAdmission", address(d.admission));
         vm.serializeAddress(c, "BlobActionSource", address(d.actionSource));

@@ -9,9 +9,10 @@ import {DealSteps} from "./DealSteps.sol";
 
 /// @title RoomFields
 /// @notice The encodings of the room actions (kinds 26 to 31), of the four
-///         room cells (kinds 15 to 18) and of the deal actions (kinds 35 to
-///         42): Lean's `LegalKernel/Encoding/Governance.lean` and
-///         `Deals.lean`.
+///         room cells (kinds 15 to 18), of the deal actions (kinds 35 to
+///         42), and of the agent actions (kinds 43 to 47) and their cells
+///         (kinds 27 to 30): Lean's `LegalKernel/Encoding/Governance.lean`,
+///         `Deals.lean` and `Agents.lean`.
 ///
 /// @dev    Each is a fixed list of fields, given here as a string with
 ///         one byte for each.  A proposal's list depends on its effect.
@@ -60,9 +61,19 @@ library RoomFields {
     uint64 internal constant PAYOUT = 2;
     /// @notice The fourth effect: a deal that the room pays.
     uint64 internal constant DEAL = 3;
+    /// @notice The fifth effect: the room's agent, and how it may trade.
+    uint64 internal constant AGENT = 4;
+    /// @notice The sixth effect: a budget of the agent.
+    uint64 internal constant ALLOWANCE = 5;
+    /// @notice The seventh effect: an equal payment to every member.
+    uint64 internal constant SHARES = 6;
 
     /// @notice Accounts from here up belong to rooms.
     uint64 internal constant FIRST_TREASURY = 0x8000000000000000;
+
+    /// @notice Rooms are numbered below this, so that each has two accounts.
+    ///         Mirrors `Governance.roomLimit`.
+    uint64 internal constant ROOM_LIMIT = 0x4000000000000000;
 
     /// @notice The account that holds a room's money.  Mirrors
     ///         `Governance.treasuryOf`.
@@ -70,6 +81,22 @@ library RoomFields {
     /// @return the account.
     function treasuryOf(uint64 room) internal pure returns (uint64) {
         return FIRST_TREASURY | room;
+    }
+
+    /// @notice The account that holds what a room has set aside for its
+    ///         members.  Mirrors `Governance.setAsideOf`.
+    /// @param  room the room's number.
+    /// @return the account.
+    function setAsideOf(uint64 room) internal pure returns (uint64) {
+        return treasuryOf(ROOM_LIMIT | room);
+    }
+
+    /// @notice The room that an account from `FIRST_TREASURY` up belongs to.
+    ///         Mirrors `Governance.roomOf`.
+    /// @param  account the account.
+    /// @return the room's number.
+    function roomOf(uint64 account) internal pure returns (uint64) {
+        return account & (ROOM_LIMIT - 1);
     }
 
     /// @notice Where the effect starts in the fields of kinds 28 and 31.
@@ -100,12 +127,15 @@ library RoomFields {
         if (tag == OFFICERS) return "tuu";
         if (tag == PAYOUT) return "tuum";
         if (tag == DEAL) return "thuuuuullul";
+        if (tag == AGENT) return "tummmmu";
+        if (tag == ALLOWANCE) return "tuuummuu";
+        if (tag == SHARES) return "tumuu";
         return "";
     }
 
     /// @notice The fields of a room action, up to the effect of the two
-    ///         kinds that hold one, or of a deal action.
-    /// @param  kind the action's kind, 26 to 31 or 35 to 42.
+    ///         kinds that hold one, or of a deal or agent action.
+    /// @param  kind the action's kind, 26 to 31 or 35 to 47.
     /// @return one byte for each field.
     function actionFields(uint8 kind) internal pure returns (bytes memory) {
         if (kind == 26) return "uuuhauuuuuuuuuuuu";
@@ -118,6 +148,11 @@ library RoomFields {
         if (kind == 40) return "uuubuuuusum";
         if (kind == 41) return "uuum";
         if (kind == 42) return "uuuuummm";
+        if (kind == 43) return "uuuum";
+        if (kind == 44) return "uuumm";
+        if (kind == 45) return "ub";
+        if (kind == 46) return "uuum";
+        if (kind == 47) return "uum";
         return kind == 38 ? bytes("uu") : bytes("uuu");
     }
 
@@ -128,8 +163,9 @@ library RoomFields {
         return kind == 28 || kind == 31;
     }
 
-    /// @notice The EIP-712 word of each field of a room or deal action.
-    /// @param  kind the action's kind, 26 to 31 or 35 to 42.
+    /// @notice The EIP-712 word of each field of a room, deal or agent
+    ///         action.  A number's word is the number.
+    /// @param  kind the action's kind, 26 to 31 or 35 to 47.
     /// @param  fields its fields; refused unless they are an encoding.
     /// @return the words.
     function actionWords(uint8 kind, bytes calldata fields)
@@ -142,17 +178,30 @@ library RoomFields {
         return _words(fields, list);
     }
 
-    /// @notice Refuse a room cell's value that is not an encoding.
-    /// @param  cellKind the cell's kind, 15 to 18.
+    /// @notice The words of a cell's fields; its value is refused where it is
+    ///         not an encoding.
+    /// @param  cellKind the cell's kind, 15 to 18 or 27 to 30.
     /// @param  value its value; empty where the cell is absent.
-    function requireCell(uint8 cellKind, bytes calldata value) internal pure {
-        if (value.length == 0) return;
+    /// @return words as in `actionWords`; none where the cell is absent.
+    function cellWords(uint8 cellKind, bytes calldata value)
+        internal
+        pure
+        returns (bytes32[] memory words)
+    {
+        if (value.length == 0) return words;
         bytes memory list;
         if (cellKind == 15) list = ROOM;
-        else if (cellKind == 16) list = "u";
+        else if (cellKind == 16 || cellKind == 30) list = "u";
+        // An agent: account, paused, its five trade limits, last trade.
+        else if (cellKind == 27) list = "ubmmmmuu";
+        // A budget: its seven terms without the number, the turn it
+        // started in, the period last paid in, and what was paid then.
+        else if (cellKind == 28) list = "uummuuuum";
+        // Shares: proposal, resource, each, opened, left, last.
+        else if (cellKind == 29) list = "uumuuu";
         else if (cellKind == 17) list = bytes.concat(_effect(value, 0), TALLY);
         else list = "c";
-        _words(value, list);
+        words = _words(value, list);
         // The terms of a proposed deal follow the effect's tag.
         if (cellKind == 17 && uint8(value[1]) == DEAL && !DealSteps.termsFit(value[9:])) {
             revert RoomFieldOutOfRange(DEAL);

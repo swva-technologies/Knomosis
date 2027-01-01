@@ -11,6 +11,7 @@ import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
+import {KnomosisLawGate} from "src/contracts/KnomosisLawGate.sol";
 import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -704,7 +705,7 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
     string internal multiDuplicateBase;
 
     function setUp() public {
-        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws());
+        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws(), new KnomosisLawGate());
         raw = readFixture(STEP_VM_FIXTURE);
         _requireKeccakLinked(raw, ".isKeccak256Linked");
         multiDistinctBase = findMultiProbeBase(raw, "transfer");

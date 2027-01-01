@@ -1175,7 +1175,7 @@ contract KnomosisBridge is ReentrancyGuard {
         cell = _open(kind, keyA, keyB, openings[0]);
         if (isRoom) {
             Opening calldata room = openings[cells - 1];
-            _open(StepWrites.CELL_ROOM, account - RoomFields.FIRST_TREASURY, 0, room);
+            _open(StepWrites.CELL_ROOM, RoomFields.roomOf(account), 0, room);
             // The address is behind the registrar, the steward and the hash of
             // the charter.
             if (room.value.length != 0) (to,) = CBEDecode.readAddressExact(room.value, 59);

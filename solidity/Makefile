@@ -160,7 +160,7 @@ e2e:
 # that `verification/` proves.
 .PHONY: step-verifier
 step-verifier:
-	FOUNDRY_PROFILE=deploy forge build --force src/contracts/KnomosisRefuter.sol src/contracts/BlobActionSource.sol
+	FOUNDRY_PROFILE=deploy forge build --force src/contracts/KnomosisRefuter.sol src/contracts/BlobActionSource.sol src/contracts/KnomosisStepLaws.sol src/contracts/KnomosisLawGate.sol
 
 DEPLOY := FOUNDRY_PROFILE=deploy forge script script/
 

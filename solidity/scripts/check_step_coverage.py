@@ -36,18 +36,17 @@ ROOM_FIELDS = "src/lib/RoomFields.sol"
 ROOMS = "src/lib/RoomSteps.sol"
 SWAPS = "src/lib/SwapSteps.sol"
 DEALS = "src/lib/DealSteps.sol"
+AGENTS = "src/lib/AgentSteps.sol"
 LAWS = "src/contracts/KnomosisStepLaws.sol"
+GATE = "src/contracts/KnomosisLawGate.sol"
 ADMISSION = "src/lib/Admission.sol"
 
-DEPLOY = "deploy-time check, not part of a step"
 FRONTIER = "`_requireFrontier` has checked that the cell is opened"
 EXIT = "the bridge's exit asks for it, which `ExitClaim.t.sol` holds to Lean"
 SILENT = "compiles to no instruction of its own; the lines around it are reached"
 
 # (file, a line's text, or a function whose whole body it stands for): reason
 UNREACHED = {
-    (STEP, "function assertConsistent"): DEPLOY,
-    (STEP, "function widestFrontier"): DEPLOY,
     (WRITES, "return type(uint256).max;"): SILENT,
     (WRITES, "if (i == type(uint256).max) revert FrontierMissingCell(i);"): FRONTIER,
     (STEP, "revert WriteSetMismatch(i);"): FRONTIER,
@@ -127,7 +126,7 @@ def main() -> int:
             current.append(record)
 
     failures: list[str] = []
-    for name in (STEP, WALK, PLAN, WRITES, ROOM_FIELDS, ROOMS, SWAPS, DEALS, LAWS, ADMISSION):
+    for name in (STEP, WALK, PLAN, WRITES, ROOM_FIELDS, ROOMS, SWAPS, DEALS, AGENTS, LAWS, GATE, ADMISSION):
         records = reports.get(name, [])
         if not any(re.fullmatch(r"DA:\d+,0*[1-9]\d*", r) for r in records):
             failures.append(f"{name}: the report has no reached line")

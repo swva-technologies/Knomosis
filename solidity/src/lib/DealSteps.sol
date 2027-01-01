@@ -172,7 +172,7 @@ library DealSteps {
     /// @param  opened every cell the step opens.
     /// @return applies whether the law applies.
     function run(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
@@ -194,7 +194,7 @@ library DealSteps {
     }
 
     /// @dev `openPool`: pool at 0, resource at 9, the largest deal at 18.
-    function _openPool(bytes[12] memory cells, bytes calldata fields, uint64 signer)
+    function _openPool(bytes[16] memory cells, bytes calldata fields, uint64 signer)
         private
         pure
         returns (bool)
@@ -208,7 +208,7 @@ library DealSteps {
 
     /// @dev `setPlace`: pool at 0, place at 9, juror at 18.
     function _setPlace(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Opened memory o,
         bytes calldata fields,
         uint64 signer,
@@ -244,7 +244,7 @@ library DealSteps {
 
     /// @dev `openDeal`: number at 0, the terms at 9.
     function _openDeal(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Opened memory o,
         bytes calldata fields,
         uint64 signer,
@@ -267,7 +267,7 @@ library DealSteps {
     /// @param  turn the step's turn.
     /// @return whether the terms are valid, the pool takes them and the deal's
     ///         name is free.
-    function open(bytes[12] memory cells, Pool memory pool, bytes calldata terms, uint64 turn)
+    function open(bytes[16] memory cells, Pool memory pool, bytes calldata terms, uint64 turn)
         internal
         pure
         returns (bool)
@@ -285,7 +285,7 @@ library DealSteps {
         return true;
     }
 
-    function _accept(bytes[12] memory cells, Deal memory d, uint64 signer, uint64 turn)
+    function _accept(bytes[16] memory cells, Deal memory d, uint64 signer, uint64 turn)
         private
         pure
         returns (bool)
@@ -300,7 +300,7 @@ library DealSteps {
     ///      at 92, the deposit at 101.  The second offer begins the case,
     ///      unless the two meet.
     function _offer(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Deal memory d,
         bytes calldata fields,
         uint64 signer,
@@ -326,7 +326,7 @@ library DealSteps {
     ///      resource at 81, the pay at 90.  `KnomosisRefuter` has checked the
     ///      draw.
     function _ballot(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Opened memory o,
         bytes calldata fields,
         uint64 signer,
@@ -363,7 +363,7 @@ library DealSteps {
 
     /// @dev `appeal`: the resource at 18, the bond at 27.
     function _appeal(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Deal memory d,
         bytes calldata fields,
         uint64 signer,
@@ -383,7 +383,7 @@ library DealSteps {
     ///      and what each gets at 45, 78 and 111.  A side may end a deal that
     ///      no jury has by giving it up.
     function _close(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         Deal memory d,
         bytes calldata fields,
         uint64 signer,
@@ -666,7 +666,7 @@ library DealSteps {
         for (uint256 i = 0; i < opened.length; i++) {
             uint8 kind = opened[i].cellKind;
             bytes calldata value = opened[i].preValue;
-            if (kind < StepWrites.CELL_DEAL || value.length == 0) continue;
+            if (kind < StepWrites.CELL_DEAL || kind >= StepWrites.CELL_LAW || value.length == 0) continue;
             if (kind == StepWrites.CELL_DEAL + 3) {
                 _readDeal(o.deal, value);
                 continue;
