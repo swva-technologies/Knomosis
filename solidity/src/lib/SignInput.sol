@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {CBEDecode} from "./CBEDecode.sol";
 import {Limits} from "./LedgerAction.sol";
@@ -38,22 +38,6 @@ library SignInput {
 
     /// @dev A layout entry for the rest of the fields, as one byte string.
     uint8 private constant REST = 0;
-
-    bytes32 private constant DOMAIN_TYPE_HASH =
-        keccak256("EIP712Domain(string name,string version,bytes32 salt)");
-    bytes32 private constant NAME_HASH = keccak256("Knomosis");
-    bytes32 private constant VERSION_HASH = keccak256("1");
-
-    /// @notice The EIP-712 domain separator of a deployment.  Its salt is
-    ///         the hash of the deployment id, which itself commits to the
-    ///         chain and the bridge.
-    /// @param  deploymentId the deployment's id.
-    /// @return the separator.
-    function domainSeparator(bytes memory deploymentId) internal pure returns (bytes32) {
-        return keccak256(
-            abi.encode(DOMAIN_TYPE_HASH, NAME_HASH, VERSION_HASH, keccak256(deploymentId))
-        );
-    }
 
     /// @dev A kind's EIP-712 type hash, and the byte width of each packed
     ///      field in order (`REST` for a trailing byte string).
@@ -178,6 +162,21 @@ library SignInput {
                     "ProposeDeal(uint64 room,uint64 proposal,bytes agreement,uint64 resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,uint256 amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
                 );
             }
+            if (effect == RoomFields.AGENT) {
+                return keccak256(
+                    "ProposeAgent(uint64 room,uint64 proposal,uint64 account,uint256 mostEth,uint256 mostBold,uint256 keepEth,uint256 keepBold,uint64 interval,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                );
+            }
+            if (effect == RoomFields.ALLOWANCE) {
+                return keccak256(
+                    "ProposeAllowance(uint64 room,uint64 proposal,uint64 number,uint64 resource,uint64 recipient,uint256 perPayment,uint256 perPeriod,uint64 period,uint64 last,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                );
+            }
+            if (effect == RoomFields.SHARES) {
+                return keccak256(
+                    "ProposeShares(uint64 room,uint64 proposal,uint64 resource,uint256 each,uint64 count,uint64 window,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+                );
+            }
             return keccak256(
                 "ProposePayout(uint64 room,uint64 proposal,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
@@ -195,6 +194,21 @@ library SignInput {
         if (effect == RoomFields.DEAL) {
             return keccak256(
                 "EnactDeal(uint64 room,uint64 proposal,bytes agreement,uint64 resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,uint256 amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (effect == RoomFields.AGENT) {
+            return keccak256(
+                "EnactAgent(uint64 room,uint64 proposal,uint64 account,uint256 mostEth,uint256 mostBold,uint256 keepEth,uint256 keepBold,uint64 interval,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (effect == RoomFields.ALLOWANCE) {
+            return keccak256(
+                "EnactAllowance(uint64 room,uint64 proposal,uint64 number,uint64 resource,uint64 recipient,uint256 perPayment,uint256 perPeriod,uint64 period,uint64 last,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (effect == RoomFields.SHARES) {
+            return keccak256(
+                "EnactShares(uint64 room,uint64 proposal,uint64 resource,uint256 each,uint64 count,uint64 window,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
             );
         }
         return keccak256(
@@ -244,6 +258,34 @@ library SignInput {
         );
     }
 
+    /// @dev The EIP-712 type hash of an action of a room's agent, or of a
+    ///      payment to its members.
+    function _agentTypeHash(uint8 kind) private pure returns (bytes32) {
+        if (kind == 43) {
+            return keccak256(
+                "Spend(uint64 room,uint64 allowance,uint64 resource,uint64 recipient,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 44) {
+            return keccak256(
+                "Trade(uint64 room,uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 45) {
+            return keccak256(
+                "PauseAgent(uint64 room,bool paused,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        if (kind == 46) {
+            return keccak256(
+                "PayShare(uint64 room,uint64 member,uint64 resource,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+            );
+        }
+        return keccak256(
+            "ReturnShares(uint64 room,uint64 resource,uint256 amount,uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)"
+        );
+    }
+
     /// @dev A packed action's type hash, and one word per field.
     function _packedWords(uint8 kind, bytes calldata fields)
         private
@@ -287,14 +329,17 @@ library SignInput {
         uint64 signer,
         uint64 nonce,
         Limits memory limits,
-        bytes memory deploymentId
+        bytes32 deploymentId
     ) internal pure returns (bytes32) {
         bytes32 typeHash;
         bytes32[] memory words;
+        bool isRoom = StepWrites.isRoomAction(kind);
         bool isDeal = StepWrites.isDealAction(kind);
-        if (isDeal || StepWrites.isRoomAction(kind)) {
+        if (isRoom || isDeal || StepWrites.isAgentAction(kind)) {
             words = RoomFields.actionWords(kind, fields);
-            typeHash = isDeal ? _dealTypeHash(kind) : _roomTypeHash(kind, fields);
+            typeHash = isRoom
+                ? _roomTypeHash(kind, fields)
+                : isDeal ? _dealTypeHash(kind) : _agentTypeHash(kind);
         } else {
             (typeHash, words) = _packedWords(kind, fields);
         }
@@ -302,7 +347,6 @@ library SignInput {
             // Only words, so a string has one reading.
             // forge-lint: disable-next-line(encode-packed-collision)
             abi.encodePacked(typeHash, words, uint256(signer), uint256(nonce), abi.encode(limits)));
-        return keccak256(
-            abi.encodePacked(hex"1901", domainSeparator(deploymentId), structHash));
+        return keccak256(abi.encodePacked(hex"1901", deploymentId, structHash));
     }
 }

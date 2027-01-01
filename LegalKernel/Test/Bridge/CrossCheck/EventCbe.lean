@@ -37,6 +37,7 @@ This module is non-TCB.
 
 import LegalKernel
 import LegalKernel.Test.Framework
+import LegalKernel.Test.Agents.Laws
 import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Swaps.Rounds
@@ -55,7 +56,7 @@ namespace EventCbe
 
 /-- The frozen `Event` tag-space CEILING (mirrors the Rust
     `event_type::KNOWN_EVENT_TAG_COUNT`), retired tags included. -/
-def knownTagCount : Nat := 43
+def knownTagCount : Nat := 48
 
 /-- Encode an `Event` with Lean's canonical `Event.encode` and return
     the `0x`-prefixed lowercase hex of the byte stream — the
@@ -96,6 +97,11 @@ def eventKind : Event → String
   | .deal _ (.ballot ..)           => "ballotCast"
   | .deal _ (.appeal ..)           => "dealAppealed"
   | .deal _ (.close ..)            => "dealClosed"
+  | .agent _ (.spend ..)           => "budgetSpent"
+  | .agent _ (.trade ..)           => "agentTraded"
+  | .agent _ (.pauseAgent ..)      => "agentPaused"
+  | .agent _ (.payShare ..)        => "sharePaid"
+  | .agent _ (.returnShares ..)    => "sharesReturned"
   | .posterPaid ..                 => "posterPaid"
   | .budgetSold ..                 => "budgetSold"
 
@@ -137,6 +143,7 @@ def canonicalEvents : List Event :=
   ++ Governance.Laws.sampleRoomActions.map (.room 9)
   ++ [ .posterPaid 8 3, .budgetSold 7 3 3000000000 ]
   ++ Swaps.Rounds.sampleSwapActions.map (.swap 9) ++ Deals.Laws.sampleDealActions.map (.deal 9)
+  ++ Agents.Laws.sampleAgentActions.map (.agent 9)
 
 /-- The gas-pool-family edge-value events,
     exercising the Rust head peek across field magnitudes. -/

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 import {Test} from "forge-std/Test.sol";
-import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
-import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
+import {expectDeposit} from "test/utils/ExpectDeposit.sol";
 import {
     MockBold,
     FeeOnTransferBold,
@@ -28,7 +27,7 @@ import {boldArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 ///         placed there with `vm.etch` before each deployment.  The etch
 ///         copies runtime code and resets storage, hence `MockBold`'s
 ///         `pure` `symbol()` and the mint after it.
-contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTestSupport {
+contract BoldDepositTest is Test, SettledWithdrawal, BoldTestSupport {
     address private alice = address(0xA1);
 
     /// @dev Mirror of `KnomosisBridge.RESOURCE_ID_BOLD`.
@@ -121,22 +120,17 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         KnomosisBridge bridge = _deployToken(BOLD);
         _mintApprove(bridge, alice, amount);
 
-        vm.recordLogs();
+        expectDeposit(bridge, alice, RESOURCE_BOLD, amount, 0, 0);
         _deposit(bridge, amount, 0);
-        Vm.Log[] memory logs = vm.getRecordedLogs();
 
-        assertEq(_countDeposits(logs, PLAIN_SIG), 1, "one plain deposit");
-        assertEq(_countDeposits(logs, FEE_SIG), 0, "no fee deposit without ETH");
         assertEq(MockBold(BOLD).balanceOf(address(bridge)), amount, "bridge holds the BOLD");
         assertEq(bridge.lockedOf(1), amount, "BOLD is locked");
         assertEq(bridge.lockedOf(0), 0, "and no ETH");
-        assertEq(bridge.depositNonce(alice), 1, "one nonce");
     }
 
     /// @notice ETH sent along is a second deposit, all of it pool fee,
-    ///         so the depositor arrives with action budget.  Each deposit
-    ///         takes its own nonce, and each asset is counted for
-    ///         itself.
+    ///         so the depositor arrives with action budget.  Each asset is
+    ///         counted for itself.
     function testFuzz_deposit_ethAlongBuysBudget(uint256 amount, uint256 value) public {
         amount = (amount % 1e30) + 1;
         value = (value % 1e24) + 1;
@@ -144,24 +138,14 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         _mintApprove(bridge, alice, amount);
         vm.deal(alice, value);
 
-        vm.recordLogs();
+        expectDeposit(bridge, alice, RESOURCE_BOLD, amount, 0, 0);
+        // All of the ETH is fee, and the seed ratio applies as to any.
+        expectDeposit(bridge, alice, 0, 0, value, value / 2);
         _deposit(bridge, amount, value);
-        Vm.Log[] memory logs = vm.getRecordedLogs();
-        assertEq(_countDeposits(logs, PLAIN_SIG), 1, "one plain deposit");
-        assertEq(_countDeposits(logs, FEE_SIG), 1, "one fee deposit");
-
-        DepositReceipt memory r = _findDepositReceipt(logs);
-        assertEq(r.sender, alice, "credited to the depositor");
-        assertEq(r.userAmount, 0, "no ETH credited to the user");
-        assertEq(r.poolAmount, value, "all of it is fee");
-        assertEq(r.ammSeedAmount, value / 2, "the seed ratio applies as to any fee");
-        assertEq(r.nonce, 1, "the BOLD deposit took nonce 0");
-        assertEq(r.receiptHash, _receiptHashOf(bridge.deploymentId(), r), "receipt");
 
         assertEq(address(bridge).balance, value, "bridge holds the ETH");
         assertEq(bridge.lockedOf(0), value, "the ETH is ETH");
         assertEq(bridge.lockedOf(1), amount, "the BOLD is BOLD");
-        assertEq(bridge.depositNonce(alice), 2, "two nonces");
     }
 
     /// @notice The ETH alongside has ETH's limit, and the whole deposit
@@ -189,7 +173,6 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         assertEq(bridge.lockedOf(7), 5, "the token");
         assertEq(bridge.lockedOf(0), 3, "the ETH");
         assertEq(bridge.lockedOf(1), 0, "no BOLD");
-        assertEq(bridge.depositNonce(alice), 2, "two nonces");
     }
 
     /// @notice With BOLD disabled its id is an ordinary unregistered one.
@@ -198,17 +181,6 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         assertFalse(bridge.boldEnabled(), "BOLD disabled");
         vm.expectRevert(KnomosisBridge.UnsupportedResource.selector);
         _deposit(bridge, 1 ether, 0);
-    }
-
-    bytes32 private constant PLAIN_SIG =
-        keccak256("DepositInitiated(address,uint64,address,uint256,uint64,bytes32)");
-    bytes32 private constant FEE_SIG =
-        keccak256("DepositWithFeeInitiated(address,uint256,uint256,uint256,uint64,bytes32)");
-
-    function _countDeposits(Vm.Log[] memory logs, bytes32 sig) private pure returns (uint256 n) {
-        for (uint256 i = 0; i < logs.length; i++) {
-            if (logs[i].topics.length != 0 && logs[i].topics[0] == sig) n++;
-        }
     }
 
     // ------------------------------------------------------------------
@@ -382,9 +354,8 @@ contract BoldDepositTest is Test, DepositEventDecoder, SettledWithdrawal, BoldTe
         vm.expectRevert();
         _deposit(bridge, 1 ether, 0);
 
-        // No state changed: nothing locked, nonce unchanged.
+        // No state changed.
         assertEq(bridge.lockedOf(1), 0, "nothing locked on failed transfer");
-        assertEq(bridge.depositNonce(alice), 0, "no nonce bump on failed transfer");
     }
 
     function test_revert_revokedAllowance() public {

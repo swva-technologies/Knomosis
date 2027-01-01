@@ -23,11 +23,8 @@
 //!     under WAL mode.  Each `transaction()` call wraps a single
 //!     SQLite `BEGIN ... COMMIT` block; `snapshot()` uses
 //!     `BEGIN DEFERRED` to pin a consistent read view.
-//!   * [`migration`] — append-only migration scaffolding.  Schema
-//!     version is recorded in a `_meta(key TEXT PRIMARY KEY, value
-//!     TEXT NOT NULL)` table; new migrations are appended to the
-//!     fixed [`migration::MIGRATIONS`] table and run on first open
-//!     against a database carrying the previous version.
+//!   * [`schema`] — the tables and their version, recorded in
+//!     `_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)`.
 //!
 //! ## Trait surface
 //!
@@ -99,13 +96,10 @@
 //! database file (e.g., `knomosis-gateway` reading
 //! while `knomosis-indexer` writes).
 //!
-//! ## Migration scaffolding
+//! ## One version
 //!
-//! Schema migrations are **append-only**: once a migration index is
-//! published, its body is never modified.  Down-migrations are not
-//! supported in v1 (operators handle rollback via SQLite's online
-//! backup API or a filesystem snapshot).  See [`migration`] for the
-//! per-step contract.
+//! Each release knows one version of the tables ([`schema`]) and refuses a
+//! database of another: it can always be filled again from the log.
 //!
 //! ## Security posture
 //!
@@ -122,14 +116,14 @@
 //!     `*-wal` / `*-shm` sidecars.  A **read-only** consumer (e.g.
 //!     the Knomosis gateway) instead uses
 //!     [`sqlite::SqliteStorage::open_read_only`], which opens with
-//!     `SQLITE_OPEN_READ_ONLY` (never `CREATE`, never migrating) so
+//!     `SQLITE_OPEN_READ_ONLY` (never `CREATE`) so
 //!     the OS/SQLite layer refuses writes STRUCTURALLY — the
 //!     strongest read-isolation guarantee (a logic bug in the
 //!     consumer cannot mutate the writer's database).
 
 #![doc(html_root_url = "https://docs.rs/knomosis-storage/0.2.0")]
 
-pub mod migration;
+pub mod schema;
 pub mod sqlite;
 pub mod storage;
 

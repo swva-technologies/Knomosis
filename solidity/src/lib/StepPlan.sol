@@ -2,13 +2,12 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
-import {KnomosisStepLaws} from "../contracts/KnomosisStepLaws.sol";
+import {IStepLaws} from "../interfaces/IStepLaws.sol";
 import {CBEDecode} from "./CBEDecode.sol";
 import {DealSteps} from "./DealSteps.sol";
 import {LedgerAction} from "./LedgerAction.sol";
-import {RoomFields} from "./RoomFields.sol";
 import {StepWrites} from "./StepWrites.sol";
 
 /// @title StepPlan
@@ -52,9 +51,9 @@ library StepPlan {
         uint256[4] balances;
         /// @dev What the action does to budgets.
         StepWrites.BudgetMoves budget;
-        /// @dev The room, swap and deal cells after the action, in the order
+        /// @dev The room, swap, deal and agent cells after the action, in the order
         ///      of their kinds; empty where it opens none.
-        bytes[12] records;
+        bytes[16] records;
         /// @dev Whether every field the action writes fits; where one
         ///      does not, the whole step is a no-op, nonce and budget
         ///      included, and nothing else here is set.
@@ -75,18 +74,20 @@ library StepPlan {
     /// @notice Everything one step's cells are derived from, read off the
     ///         action and the cells it opens.
     /// @param  laws       the laws of rooms, swap rounds and deals.
+    /// @param  gate       the laws of the newer records.
     /// @param  action     the action.
     /// @param  logIndex   the step's position in the log.
     /// @param  cells      the step's write set; more may follow it.
     /// @param  opened     the cells with their proven values.
     /// @return plan       the plan.
     function planStep(
-        KnomosisStepLaws laws,
+        IStepLaws laws,
+        IStepLaws gate,
         LedgerAction calldata action,
         uint256 logIndex,
         StepWrites.Cell[] memory cells,
         StepWrites.OpenedCell[] calldata opened
-    ) internal view returns (Plan memory plan) {
+    ) internal pure returns (Plan memory plan) {
         (uint8 kind, bytes calldata fields) = (action.kind, action.fields);
         (uint64 recipient, uint256 units) = planCredit(kind, fields);
         plan.budget = StepWrites.BudgetMoves({
@@ -102,7 +103,20 @@ library StepPlan {
             && _creditsFit(plan.budget, action.poster, action.pay, opened);
         bool lawApplies = true;
         if (kind >= 26 && kind != 32) {
-            (plan.fits, lawApplies, plan.records) = laws.run(action, logIndex, opened, plan.fits);
+            bool gated = StepWrites.isGated(kind, fields);
+            if (!gated || kind == 31 || kind == 44) {
+                (plan.fits, lawApplies, plan.records) =
+                    laws.run(action, logIndex, opened, plan.fits);
+            }
+            if (gated) {
+                bytes[16] memory records;
+                bool gateApplies;
+                (plan.fits, gateApplies, records) = gate.run(action, logIndex, opened, plan.fits);
+                lawApplies = lawApplies && gateApplies;
+                for (uint256 i = StepWrites.CELL_LAW - StepWrites.CELL_ROOM; i < 16; ++i) {
+                    plan.records[i] = records[i];
+                }
+            }
         }
         if (!plan.fits) return plan;
         for (uint256 i = 0; i < 4; ++i) plan.balances[i] = _balancePreAt(cells, opened, i);
@@ -152,15 +166,15 @@ library StepPlan {
             rest -= credits[i];
         }
         // Where a cell first stands among the balances.
-        uint256[4] memory at;
+        uint256[4] memory source;
         uint256[4] memory left = [rest, balances[1], balances[2], balances[3]];
         for (uint256 i = 1; i <= receivers; ++i) {
-            while (cells[at[i] + 1].keyB != cells[i + 1].keyB) ++at[i];
-            uint256 before = left[at[i]];
+            while (cells[source[i] + 1].keyB != cells[i + 1].keyB) ++source[i];
+            uint256 before = left[source[i]];
             if (!StepWrites.creditFits(before, credits[i])) return false;
-            left[at[i]] = before + credits[i];
+            left[source[i]] = before + credits[i];
         }
-        for (uint256 i = 0; i <= receivers; ++i) balances[i] = left[at[i]];
+        for (uint256 i = 0; i <= receivers; ++i) balances[i] = left[source[i]];
         return true;
     }
 
@@ -281,12 +295,10 @@ library StepPlan {
             );
         }
         if (StepWrites.isPayment(actionKind, fields)) {
-            // enact, of a payout or a deal: a transfer out of the room's
-            // treasury.
-            (, uint64 recipient, uint256 amount) = StepWrites.payment(fields);
-            (uint64 room,) = CBEDecode.readUint(fields, 0);
+            // A transfer out of an account of a room.
+            (, uint64 payer, uint64 payee) = StepWrites.parties(actionKind, fields);
             return StepWrites.deriveTransferBalances(
-                pre0, pre1, RoomFields.treasuryOf(room), recipient, amount);
+                pre0, pre1, payer, payee, StepWrites.paidAmount(actionKind, fields));
         }
         // The variants that write no balance cell at all: no law of a
         // balance stands in their way.
@@ -335,7 +347,7 @@ library StepPlan {
     ///      refuses the action, so no honest log holds it.
     ///
     ///      Mirrors `Authority.widthGateAt`.  Of `Action.fieldsBounded`
-    ///      only the policy size and the sum a fee deposit records need a
+    ///      only the policy size and the sum of a fee deposit need a
     ///      check here: `KnomosisStepLaws` checks what a deal can hold, and
     ///      `fields` reads every other field at its head's own width.
     function _writesFit(
@@ -352,11 +364,15 @@ library StepPlan {
         if (actionKind == 15) {
             return fields.length <= MAX_POLICY_ENCODE_BYTES;
         }
-        if (actionKind == 14) {
-            return StepWrites.openedNextWdId(opened) < type(uint64).max;
+        // A withdrawal and a deposit each move a counter of the bridge.
+        if (actionKind == 13 || actionKind == 14 || actionKind == 19) {
+            uint8 counter = actionKind == 14
+                ? StepWrites.CELL_BRIDGE_NEXT_WD_ID
+                : StepWrites.CELL_BRIDGE_NEXT_DEPOSIT;
+            if (StepWrites.openedCounter(opened, counter) == type(uint64).max) return false;
         }
         return actionKind != 19 || StepWrites.creditFits(
-            StepWrites.readFieldUint(fields, 8, 32), StepWrites.readFieldUint(fields, 40, 32));
+                StepWrites.readFieldUint(fields, 8, 32), StepWrites.readFieldUint(fields, 40, 32));
     }
 
     /// @dev Whether an actor's budget still fits its cell with `units` more,

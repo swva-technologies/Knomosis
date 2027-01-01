@@ -41,13 +41,10 @@ def populated : ExtendedState :=
   , bridge        :=
       { LegalKernel.Bridge.BridgeState.empty with
           nextWdId    := 5
-          -- `consumed` and `pending` must be LIVE, or the coverage
-          -- test below cannot see kinds 4 and 5.  It caught exactly
-          -- that when this fixture left them empty.
-        , consumed    :=
-            (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
-                   LegalKernel.Bridge.DepositRecord compare).insert 11
-              { resource := 1, amount := 50 }
+          -- `pending` must be LIVE, or the coverage test below cannot
+          -- see kind 5.  It caught exactly that when this fixture left
+          -- it empty.
+        , nextDeposit := 3
         , pending     :=
             (∅ : Std.TreeMap LegalKernel.Bridge.WithdrawalId
                    LegalKernel.Bridge.PendingWithdrawal compare).insert 4
@@ -88,7 +85,7 @@ def tests : List TestCase :=
         assertThat (tags.contains (.registry 7)) "live registry entry enumerated"
         assertThat (tags.contains (.localPolicy 7)) "live policy enumerated"
         assertThat (tags.contains (.budget 7)) "live budget enumerated"
-        assertThat (tags.contains (.bridgeConsumed 11)) "live deposit enumerated"
+        assertThat (tags.contains .bridgeNextDeposit) "deposit counter enumerated"
         assertThat (tags.contains (.bridgePending 4)) "live withdrawal enumerated"
     }
   , { name := "absent entries are not enumerated"

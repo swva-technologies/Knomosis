@@ -2,13 +2,14 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 import {BlobActionSource} from "src/contracts/BlobActionSource.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
+import {KnomosisLawGate} from "src/contracts/KnomosisLawGate.sol";
 import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IActionSource} from "src/interfaces/IActionSource.sol";
@@ -105,7 +106,7 @@ abstract contract RefutationMeter is ClaimTestBase, SegmentCases {
             inbox,
             source,
             new KnomosisAdmission(this.hashOfTable(c.policyTable), c.deploymentId),
-            new KnomosisStepVMRoot(new KnomosisStepLaws())
+            new KnomosisStepVMRoot(new KnomosisStepLaws(), new KnomosisLawGate())
         );
         chain = new KnomosisClaimChain(inbox, refuter, BOND, bytes32((GENESIS << 8) | 2));
         for (uint256 i = 0; i < c.draws.length; ++i) {
@@ -216,7 +217,7 @@ abstract contract RefutationMeter is ClaimTestBase, SegmentCases {
                     c.turn,
                     IKnomosisInbox.Batch(
                         p.kind == 1, keccak256(p.data), uint64(p.account), p.first, p.end,
-                        p.sharing, p.baseFee, p.blobBaseFee, p.placeFee, false
+                        p.sharing, p.gasUsed, p.baseFee, p.blobBaseFee, p.placeFee, false
                     )
                 ),
                 p.kind == 1 ? opening : p.data

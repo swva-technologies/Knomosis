@@ -267,13 +267,13 @@ theorem bundle_none {pf : U256} {t : CellTag} (h : t ∉ (List.range n).map tag)
 
 /-- **The order of the opened cells does not matter to the walk.** -/
 theorem root_perm {pf c : U256} {os os' : List Opened} (hcd : ctx.calldata.length < 2 ^ 63)
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5)
+    (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5)
     (hok : ∀ t ∈ os, t.Ok) (hp : os.Perm os') (h : (proofAt ctx pf).root keccak true (os.map (·.1)) = some (wordBytes c)) :
     (proofAt ctx pf).root keccak true (os'.map (·.1)) = some (wordBytes c) ∧
       (proofAt ctx pf).root keccak false (os'.map (·.2.1)) = (proofAt ctx pf).root keccak false (os.map (·.2.1)) := by
-  obtain ⟨r, h1, h2, h3⟩ := (proof_root hcd hpf hm hs hok (.refl _)).2 _ h
-  have a := (proof_root hcd hpf hm hs hok (.refl _)).1 r h1 h2
-  have b := (proof_root (cs := (os ++ witsAt ctx pf).map (·.2.2)) hcd hpf hm hs (fun t ht => hok t (hp.mem_iff.2 ht))
+  obtain ⟨r, h1, h2, h3⟩ := (proof_root hcd hm hs hok (.refl _)).2 _ h
+  have a := (proof_root hcd hm hs hok (.refl _)).1 r h1 h2
+  have b := (proof_root (cs := (os ++ witsAt ctx pf).map (·.2.2)) hcd hm hs (fun t ht => hok t (hp.mem_iff.2 ht))
     ((hp.append_right _).map _)).1 r h1 h2
   exact ⟨b.1.trans (h3 ▸ rfl), b.2.trans a.2.symm⟩
 
@@ -349,7 +349,7 @@ theorem mapM_some {α β : Type} {f : α → Option β} {g : α → β} {l : Lis
 
 /-- **The specification's test of the bundle** is the walk's, once the cells are the frontier. -/
 theorem shape_ok {st : Authority.LedgerAction} {pf c : U256} {new : Nat → List UInt8} (hcd : ctx.calldata.length < 2 ^ 63)
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5)
+    (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5)
     (hnd : ((List.range n).map tag).Nodup)
     (hf : pathSort keccak ((List.range n).map tag) = frontierOf keccak (frontierCells ctx o pf n tag st))
     (hok : ∀ i < n, (openedOf ctx o tag new i).Ok) :
@@ -374,14 +374,14 @@ theorem shape_ok {st : Authority.LedgerAction} {pf c : U256} {new : Nat → List
     simp [bundleOf]
   rw [hc, hf]
   simp only [BEq.rfl, Bool.true_and, beq_iff_eq]
-  exact ⟨fun h => (root_perm hcd hpf hm hs (hokr h1) (h1.map _) h).1,
-    fun h => (root_perm hcd hpf hm hs (hokr (.refl _)) (h1.symm.map _) h).1⟩
+  exact ⟨fun h => (root_perm hcd hm hs (hokr h1) (h1.map _) h).1,
+    fun h => (root_perm hcd hm hs (hokr (.refl _)) (h1.symm.map _) h).1⟩
 
 /-- **The specification's root after the step**, where it accepts the bundle: the contract's, if it has the same
 new values. -/
 theorem verifier_post {st : Authority.LedgerAction} {pf c : U256} {new : Nat → List UInt8} {position : Nat}
     (hcd : ctx.calldata.length < 2 ^ 63)
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5)
+    (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5)
     (hnd : ((List.range n).map tag).Nodup)
     (hf : pathSort keccak ((List.range n).map tag) = frontierOf keccak (frontierCells ctx o pf n tag st))
     (hok : ∀ i < n, (openedOf ctx o tag new i).Ok)
@@ -394,7 +394,7 @@ theorem verifier_post {st : Authority.LedgerAction} {pf c : U256} {new : Nat →
     verifierPostRootMultiWith keccak (wordBytes c) st position (bundleOf ctx o pf n tag) =
       (proofAt ctx pf).root keccak false (((List.range n).map (openedOf ctx o tag new)).map (·.2.1)) := by
   unfold verifierPostRootMultiWith
-  rw [(shape_ok (st := st) (new := new) hcd hpf hm hs hnd hf hok).2 hroot]
+  rw [(shape_ok (st := st) (new := new) hcd hm hs hnd hf hok).2 hroot]
   simp only [ite_true]
   cases hg : bundleWidthGate st (bundleOf ctx o pf n tag) with
   | false =>
@@ -419,6 +419,6 @@ theorem verifier_post {st : Authority.LedgerAction} {pf c : U256} {new : Nat →
       obtain ⟨i, hi, rfl⟩ := List.mem_map.1 ht
       exact hok i (List.mem_range.1 hi)
     simp only [Bool.not_true, Bool.false_eq_true, ite_false, h1, hsome, Option.bind_eq_bind, Option.bind_some]
-    exact (root_perm hcd hpf hm hs hokr (h3.symm.map _) hroot).2
+    exact (root_perm hcd hm hs hokr (h3.symm.map _) hroot).2
 
 end Knomosis.StepVMRoot

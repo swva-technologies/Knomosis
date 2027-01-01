@@ -26,7 +26,7 @@ mkdir -p "$work"
 
 # What a deployment compiles, and deploys.
 make -C ../solidity step-verifier
-for contract in KnomosisStepVMRoot KnomosisStepLaws; do
+for contract in KnomosisStepVMRoot KnomosisStepLaws KnomosisLawGate; do
     out=Knomosis/Lift/$contract
     mkdir -p "$out"
     digest=$(python3 -I - "../solidity/cache/deploy/out/$contract.sol/$contract.json" "$work/$contract.hex" <<'PY'

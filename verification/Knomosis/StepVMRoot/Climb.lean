@@ -99,16 +99,13 @@ theorem climb_skip {path : U256} {W sib : Nat → U256} :
 /-! ### The code -/
 
 /-- `SmtMultiVerifier._climb`. -/
-abbrev climbFn : Nat := 173
+abbrev climbFn : Nat := 155
 
 /-- The head of its loop. -/
 abbrev climbLoop : Nat := 219
 
 /-- What the walk reads of its call data: the gap mask's words, and the siblings. -/
 structure Reads (ctx : Env) (pf : U256) (W sib : Nat → U256) where
-  /-- The proof's place, as the code reads it again and again: the head of the call's fifth
-  argument, after the four bytes of the selector. -/
-  place : Nat.toU256 4 + Bytes.toU256 (ctx.calldata.sliceD 132 32 0) = pf
   /-- Where the gap mask is. -/
   maskAt : U256
   /-- Where the siblings are. -/
@@ -122,14 +119,14 @@ structure Reads (ctx : Env) (pf : U256) (W sib : Nat → U256) where
   /-- Whether the call data has room for the siblings.  The code asks only when it reads one. -/
   Fits : Prop
   /-- The compiled read of the gap mask's place. -/
-  mask : ∀ {d s m Q}, Enter prog ctx 116 ⟨pf :: pf :: d :: s, m⟩ Q ↔
+  mask : ∀ {d s m Q}, Enter prog ctx 120 ⟨pf :: pf :: d :: s, m⟩ Q ↔
     Q (.returned ⟨maskLen :: maskAt :: s, m⟩)
   /-- The compiled read of the siblings' place. -/
-  sibs : ∀ {d s m Q}, Fits → (Enter prog ctx 172 ⟨pf :: (pf + Nat.toU256 32) :: d :: s, m⟩ Q ↔
+  sibs : ∀ {d s m Q}, Fits → (Enter prog ctx 154 ⟨pf :: (pf + Nat.toU256 32) :: d :: s, m⟩ Q ↔
     Q (.returned ⟨sibsLen :: sibsAt :: s, m⟩))
   /-- It reverts when they do not fit. -/
   unfit : ∀ {d s m Q}, ¬ Fits → (∀ out, Q (.reverted out)) →
-    Enter prog ctx 172 ⟨pf :: (pf + Nat.toU256 32) :: d :: s, m⟩ Q
+    Enter prog ctx 154 ⟨pf :: (pf + Nat.toU256 32) :: d :: s, m⟩ Q
   /-- The gap mask's words, lowest bit first. -/
   word : ∀ b, W b = reverse (Bytes.toU256 (ctx.calldata.sliceD ((32 * b).toU256 + maskAt).toNat 32 0))
   /-- The siblings. -/
@@ -139,17 +136,9 @@ structure Reads (ctx : Env) (pf : U256) (W sib : Nat → U256) where
 def Reads.Unfit {ctx : Env} {pf : U256} {W sib : Nat → U256} (R : Reads ctx pf W sib)
     (Q : Res → Prop) : Prop := ¬ R.Fits → ∀ out, Q (.reverted out)
 
-/-- The proof's place, with the sum the other way round. -/
-theorem Reads.place' {ctx : Env} {pf : U256} {W sib : Nat → U256} (R : Reads ctx pf W sib) :
-    Bytes.toU256 (ctx.calldata.sliceD 132 32 0) + Nat.toU256 4 = pf := by
-  rw [← R.place]
-  exact U256.toNat_inj _ _ (by rw [U256.toNat_add, U256.toNat_add, Nat.add_comm])
-
-/-- The place of the siblings' head, as the code reads it. -/
-theorem Reads.sibsPlace {ctx : Env} {pf : U256} {W sib : Nat → U256}
-    (R : Reads ctx pf W sib) :
-    Bytes.toU256 (ctx.calldata.sliceD 132 32 0) + Nat.toU256 36 = pf + Nat.toU256 32 := by
-  rw [← R.place]
+/-- The place of the siblings' head, as the code reads it: `off` is where the proof is in the call's arguments. -/
+theorem sibs_place {off pf : U256} (h : Nat.toU256 4 + off = pf) : Nat.toU256 36 + off = pf + Nat.toU256 32 := by
+  rw [← h]
   refine U256.toNat_inj _ _ ?_
   simp (disch := omega) only [U256.toNat_add, toNat_word, Nat.lowBits_eq]
   omega
@@ -163,28 +152,28 @@ theorem floats_check_left {h : U256} :
   rw [U256.eqCheck_eq_zero_iff, U256.eqCheck_ne_zero_iff, word_and_comm, Floats, not_not, eq_comm]
 
 /-- The part of the loop that joins, by its number. -/
-theorem at_join {q : St} : Ends prog ctx t_3c58_c82 q Q ↔ Enter prog ctx 82 q Q :=
+theorem at_join {q : St} : Ends prog ctx t_3464_c76 q Q ↔ Enter prog ctx 76 q Q :=
   (Enter.of rfl).symm
 
 /-- The loop's head, where `_climb` runs into it. -/
-theorem at_loop {q : St} : Ends prog ctx t_3bf1_c173 q Q ↔ Enter prog ctx climbLoop q Q :=
-  (Enter.of (show prog[climbLoop]? = some t_3bf1_c173 from rfl)).symm
+theorem at_loop {q : St} : Ends prog ctx t_33fd_c155 q Q ↔ Enter prog ctx climbLoop q Q :=
+  (Enter.of (show prog[climbLoop]? = some t_33fd_c155 from rfl)).symm
 
 /-- The part that goes on to the next level, by its number. -/
-theorem at_advance {q : St} : Ends prog ctx t_3c61_c83 q Q ↔ Enter prog ctx 83 q Q :=
+theorem at_advance {q : St} : Ends prog ctx t_346d_c77 q Q ↔ Enter prog ctx 77 q Q :=
   (Enter.of rfl).symm
 
 /-- The part that skips empty siblings, by its number. -/
-theorem at_skip {q : St} : Ends prog ctx t_3d28_c86 q Q ↔ Enter prog ctx 86 q Q :=
+theorem at_skip {q : St} : Ends prog ctx t_3534_c80 q Q ↔ Enter prog ctx 80 q Q :=
   (Enter.of rfl).symm
 
 /-- **The end of a level**: `run` further, with the gap mask's word for the new place. -/
 theorem advance (R : Reads ctx pf W sib) {lvl g run : Nat} (h2 : g < 2 ^ 64) (h3 : run ≤ 256) :
-    Enter prog ctx 83 ⟨sb :: lvl.toU256 :: g.toU256 :: run.toU256 :: path :: pf :: cur :: t ::
+    Enter prog ctx 77 ⟨sb :: lvl.toU256 :: g.toU256 :: run.toU256 :: path :: pf :: cur :: t ::
       p64 :: W (g / 256) :: pre :: ret :: post :: s, m⟩ Q ↔
     Enter prog ctx climbLoop ⟨(lvl + run).toU256 :: path :: pf :: t :: cur ::
       (g + run).toU256 :: p64 :: W ((g + run) / 256) :: pre :: ret :: post :: s, m⟩ Q := by
-  steps [code 83, code 84, R.mask, reverse_enter, Nat.toU256_add_toU256]
+  steps [code 77, code 78, R.mask, reverse_enter, Nat.toU256_add_toU256]
   have haddr : (Nat.toU256 1 <<< 253 - Nat.toU256 32).and (Nat.toU256 (g + run) >>> 3) =
       Nat.toU256 (32 * ((g + run) / 256)) := by
     refine U256.toNat_inj _ _ ?_
@@ -202,12 +191,12 @@ theorem advance (R : Reads ctx pf W sib) {lvl g run : Nat} (h2 : g < 2 ^ 64) (h3
 /-- **One level**: both hashes joined with `sb`. -/
 theorem join_step (R : Reads ctx pf W sib) {lvl g : Nat} (h1 : lvl < 256) (h2 : g < 2 ^ 64) :
     ∃ m', Kept m m' ∧ (
-      Enter prog ctx 82 ⟨sb :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: path :: pf :: cur ::
+      Enter prog ctx 76 ⟨sb :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: path :: pf :: cur ::
         t :: p64 :: W (g / 256) :: pre :: ret :: post :: s, m⟩ Q ↔
       Enter prog ctx climbLoop ⟨(lvl + 1).toU256 :: path :: pf :: t :: cur :: (g + 1).toU256 ::
         p64 :: W ((g + 1) / 256) :: side path lvl sb pre :: ret :: side path lvl sb post :: s,
         m'⟩ Q) := by
-  steps [code 82, code 85, join_enter, ↓at_advance, U256.eqCheck_eq_zero_iff,
+  steps [code 76, code 79, join_enter, ↓at_advance, U256.eqCheck_eq_zero_iff,
     toNat_word (show lvl < 2 ^ 256 by omega), word_bit]
   by_cases h : path.toNat.testBit lvl
   · refine ⟨_, (Kept.join sb pre m).trans (Kept.join sb post _), ?_⟩
@@ -221,21 +210,21 @@ theorem join_step (R : Reads ctx pf W sib) {lvl g : Nat} (h1 : lvl < 256) (h2 : 
 /-- **Several levels at once** leave both hashes alone. -/
 theorem pass_step (R : Reads ctx pf W sib) {lvl g run : Nat} (h1 : run ≠ 1) (h2 : g < 2 ^ 64)
     (h3 : run ≤ 256) :
-    Enter prog ctx 82 ⟨sb :: lvl.toU256 :: g.toU256 :: run.toU256 :: path :: pf :: cur :: t ::
+    Enter prog ctx 76 ⟨sb :: lvl.toU256 :: g.toU256 :: run.toU256 :: path :: pf :: cur :: t ::
       p64 :: W (g / 256) :: pre :: ret :: post :: s, m⟩ Q ↔
     Enter prog ctx climbLoop ⟨(lvl + run).toU256 :: path :: pf :: t :: cur ::
       (g + run).toU256 :: p64 :: W ((g + run) / 256) :: pre :: ret :: post :: s, m⟩ Q := by
   have h : Nat.toU256 run ≠ Nat.toU256 1 := fun e => h1 (by
     have := congrArg U256.toNat e
     rwa [toNat_word (by omega), toNat_word (by omega)] at this)
-  steps [code 82, ↓at_advance, U256.eqCheck_eq_zero_iff]
+  steps [code 76, ↓at_advance, U256.eqCheck_eq_zero_iff]
   rw [ite_eq_left h, advance R h2 h3]
 
 /-- The code at a clear bit of the gap mask, when one of the hashes is an interior node's. -/
 theorem one_step {x y z u : U256} {lvl g : Nat} :
-    Enter prog ctx 86 ⟨x :: 0 :: y :: z :: lvl.toU256 :: g.toU256 :: u :: s, m⟩ Q ↔
-    Enter prog ctx 82 ⟨u :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: s, m⟩ Q := by
-  steps [code 86, ↓at_join]
+    Enter prog ctx 80 ⟨x :: 0 :: y :: z :: lvl.toU256 :: g.toU256 :: u :: s, m⟩ Q ↔
+    Enter prog ctx 76 ⟨u :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: s, m⟩ Q := by
+  steps [code 80, ↓at_join]
   rw [ite_eq_right (by decide +kernel)]
 
 /-- **The skip** jumps over empty siblings only, and at least one. -/
@@ -243,10 +232,10 @@ theorem skip_step {lvl g t : Nat} {a f x w : U256} (h0 : t ≤ 256) (hl : lvl < 
     (hb : w.toNat.testBit (g % 256) = false) :
     ∃ run, 1 ≤ run ∧ lvl + run ≤ t ∧ g % 256 + run ≤ 256 ∧
       (∀ j < run, w.toNat.testBit (g % 256 + j) = false) ∧
-      (Enter prog ctx 86 ⟨a :: f :: w >>> (g % 256) :: Nat.toU256 (g % 256) :: lvl.toU256 ::
+      (Enter prog ctx 80 ⟨a :: f :: w >>> (g % 256) :: Nat.toU256 (g % 256) :: lvl.toU256 ::
           g.toU256 :: x :: path :: pf :: cur :: t.toU256 :: p64 :: w :: pre :: ret :: post :: s,
           m⟩ Q ↔
-        Enter prog ctx 82 ⟨x :: lvl.toU256 :: g.toU256 :: run.toU256 :: path :: pf :: cur ::
+        Enter prog ctx 76 ⟨x :: lvl.toU256 :: g.toU256 :: run.toU256 :: path :: pf :: cur ::
           t.toU256 :: p64 :: w :: pre :: ret :: post :: s, m⟩ Q) := by
   have hg : g % 256 < 256 := Nat.mod_lt _ (by omega)
   generalize g % 256 = o at hg hb ⊢
@@ -273,7 +262,7 @@ theorem skip_step {lvl g t : Nat} {a f x w : U256} (h0 : t ≤ 256) (hl : lvl < 
       rw [U256.toNat_shiftRight] at this
       rw [← Nat.testBit_shiftRight, this]
       exact Nat.zero_testBit j
-    · steps [code 86, code 87, code 88, ↓at_join, hf0, hz, ite_true, hsub, hsub', hc]
+    · steps [code 80, code 81, code 82, ↓at_join, hf0, hz, ite_true, hsub, hsub', hc]
       split
       · rename_i h; rw [h]
       · rw [show run = t - lvl by omega]
@@ -301,7 +290,7 @@ theorem skip_step {lvl g t : Nat} {a f x w : U256} (h0 : t ≤ 256) (hl : lvl < 
     refine ⟨run, by omega, by omega, by omega, fun j hj => ?_, ?_⟩
     · rw [← Nat.testBit_shiftRight, ← U256.toNat_shiftRight]
       exact hkl j (by omega)
-    · steps [code 86, code 87, code 88, ↓at_join, hf0, hz, ite_true, ite_false,
+    · steps [code 80, code 81, code 82, ↓at_join, hf0, hz, ite_true, ite_false,
         msb_enter hne, hx, Nat.log2_two_pow, hsub, hc]
       split
       · rename_i h; rw [h]
@@ -349,7 +338,7 @@ theorem climb_loop (R : Reads ctx pf W sib) {t cur : Nat} (h0 : t ≤ 256) (h4 :
         m1.wordAt (cur + 32) = i1.toU256 → Rest cur m m1 →
         climb path W sib (k + 1) lvl g i pre post =
           climb path W sib k (lvl + 1) (g + 1) i1 (side path lvl sb pre) (side path lvl sb post) →
-        Enter prog ctx 82 ⟨sb :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: path :: pf ::
+        Enter prog ctx 76 ⟨sb :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: path :: pf ::
           cur.toU256 :: t.toU256 :: (cur + 64).toU256 :: W (g / 256) :: pre :: ret :: post :: s,
           m1⟩ Q := by
       intro sb i1 m1 hi1 hw hr he
@@ -376,10 +365,10 @@ theorem climb_loop (R : Reads ctx pf W sib) {t cur : Nat} (h0 : t ≤ 256) (h4 :
       by_cases hfit : R.Fits
       case neg =>
         exact R.unfit hfit fun out => hunfit hfit out
-      steps [R.sibs hfit, code 80, code 81, ↓at_join, Nat.toU256_add_toU256,
+      steps [R.sibs hfit, code 74, code 75, ↓at_join, Nat.toU256_add_toU256,
         toNat_word (show cur + 32 < 2 ^ 256 by omega), hm, hs, floats_check]
       have go (hn : ¬ (pre = 0 ∧ sib i ≠ 0 ∧ Floats (sib i))) :
-          Enter prog ctx 82 ⟨sib i :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: path :: pf ::
+          Enter prog ctx 76 ⟨sib i :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 :: path :: pf ::
             cur.toU256 :: t.toU256 :: (cur + 64).toU256 :: W (g / 256) :: pre :: ret :: post :: s,
             (m.extend (cur + 32) 32).write (cur + 32) (Nat.toU256 (i + 1)).toBytes⟩ Q := by
         refine one (sib i) (i + 1) _ (by omega) (Memory.wordAt_write_self ..) (fun a _ h2 => ?_) ?_
@@ -397,7 +386,7 @@ theorem climb_loop (R : Reads ctx pf W sib) {t cur : Nat} (h0 : t ≤ 256) (h4 :
         first | exact go | exact stop _
     · -- a clear one takes the empty subtree, or many at once
       have hbit' := Bool.eq_false_iff.2 hbit
-      have go : Enter prog ctx 82 ⟨Nat.toU256 0 :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 ::
+      have go : Enter prog ctx 76 ⟨Nat.toU256 0 :: lvl.toU256 :: g.toU256 :: (1 : Nat).toU256 ::
           path :: pf :: cur.toU256 :: t.toU256 :: (cur + 64).toU256 :: W (g / 256) :: pre :: ret ::
           post :: s, m⟩ Q := by
         refine one (Nat.toU256 0) i m (by omega) hm (fun _ _ _ => rfl) ?_

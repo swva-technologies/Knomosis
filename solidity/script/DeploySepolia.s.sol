@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Script} from "forge-std/Script.sol";
 import {console2 as console} from "forge-std/console2.sol";
@@ -45,7 +45,6 @@ import {PolicyTableChecker} from "./PolicyTableChecker.sol";
 contract DeploySepolia is Script {
     /// @notice What a deployment is made from, read by `_readConfig`.
     struct DeployConfig {
-        bytes32 versionTag;
         KnomosisBridge.Limit ethLimit;
         uint16 minFeeBps;
         uint16 maxFeeBps;
@@ -78,11 +77,15 @@ contract DeploySepolia is Script {
     /// @notice The hash of the step verifier's code that `verification/` proves
     ///         right.  `verification/check.sh` compares it with the proofs.
     bytes32 internal constant PROVED_STEP_VM =
-        0xbe491868ef319ca4d0c303ac912fa9a1585359ee3fdddb87bd8b553050ad92eb;
+        0xf720f8dce7b0227a4c2ff2ef4130e5061bb0ebfb36f2f01781d5b4a40def1ca2;
 
     /// @notice The same of its laws.
     bytes32 internal constant PROVED_STEP_LAWS =
-        0xacd0f3530812e1cb1923fea071c480a6adb18626870f7a616dc88489eab89565;
+        0x85f53b98020b988c5550c0a23abe499595852356cbd2c66dd413283edab76518;
+
+    /// @notice The same of its law gate.
+    bytes32 internal constant PROVED_LAW_GATE =
+        0x51e1ca7492f9d76289d4befbb11b1b6b5b400518b0d21ba457ace23ba505e410;
 
     function run() external virtual {
         _deployAll(_readConfig());
@@ -93,12 +96,11 @@ contract DeploySepolia is Script {
     ///         starts from and what it admits (`knomosis genesis-root`,
     ///         `knomosis policy-table`).
     function _readConfig() internal view returns (DeployConfig memory cfg) {
-        cfg.versionTag = vm.envOr("KNOMOSIS_VERSION_TAG", keccak256("knomosis-sepolia-v1"));
         // docs/deployment_parameters.md §4 derives these: a start, and a tenth
         // of it more with each day of 7,200 blocks.
         cfg.ethLimit = _limit("KNOMOSIS_ETH_LIMIT", 100 ether);
         cfg.minFeeBps = _bps("KNOMOSIS_MIN_FEE_BPS", 0);
-        cfg.maxFeeBps = _bps("KNOMOSIS_MAX_FEE_BPS", 5_000);
+        cfg.maxFeeBps = _bps("KNOMOSIS_MAX_FEE_BPS", 5000);
         cfg.boldToken = vm.envOr("KNOMOSIS_BOLD_TOKEN", address(0));
         cfg.boldLimit = _limit("KNOMOSIS_BOLD_LIMIT", 250_000 ether);
         cfg.ammSeedRatioBps = _bps("KNOMOSIS_AMM_SEED_RATIO_BPS", 0);
@@ -108,9 +110,8 @@ contract DeploySepolia is Script {
         cfg.genesisStateCommit = vm.envBytes32("KNOMOSIS_GENESIS_STATE_COMMIT");
         cfg.policyTable = vm.envBytes("KNOMOSIS_POLICY_TABLE");
         cfg.network = _networkName(block.chainid);
-        cfg.outPath = vm.envOr(
-            "KNOMOSIS_MANIFEST_OUT", string.concat("deployments/", cfg.network, ".json")
-        );
+        cfg.outPath =
+            vm.envOr("KNOMOSIS_MANIFEST_OUT", string.concat("deployments/", cfg.network, ".json"));
     }
 
     function _bps(string memory key, uint256 otherwise) internal view returns (uint16) {
@@ -154,14 +155,13 @@ contract DeploySepolia is Script {
         address deployer = msg.sender;
         vm.startBroadcast();
         uint64 nonce = vm.getNonce(deployer);
-        KnomosisInbox inboxAt = KnomosisInbox(vm.computeCreateAddress(deployer, nonce + 5));
-        ISequencerSeats seatsAt = ISequencerSeats(vm.computeCreateAddress(deployer, nonce + 6));
+        KnomosisInbox inboxAt = KnomosisInbox(vm.computeCreateAddress(deployer, nonce + 6));
+        ISequencerSeats seatsAt = ISequencerSeats(vm.computeCreateAddress(deployer, nonce + 7));
         IKnomosisClaimChain chainAt =
-            IKnomosisClaimChain(vm.computeCreateAddress(deployer, nonce + 8));
+            IKnomosisClaimChain(vm.computeCreateAddress(deployer, nonce + 9));
 
         d.bridge = new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({
-                knomosisVersionTag: cfg.versionTag,
                 ethLimit: cfg.ethLimit,
                 inbox: inboxAt,
                 minFeeBps: cfg.minFeeBps,
@@ -177,8 +177,9 @@ contract DeploySepolia is Script {
         // The code that `make step-verifier` compiled.  What the compiler put
         // into this script for them can have other bytes.
         address laws = vm.deployCode("KnomosisStepLaws.sol:KnomosisStepLaws");
+        address gate = vm.deployCode("KnomosisLawGate.sol:KnomosisLawGate");
         d.stepVM = KnomosisStepVMRoot(
-            vm.deployCode("KnomosisStepVMRoot.sol:KnomosisStepVMRoot", abi.encode(laws))
+            vm.deployCode("KnomosisStepVMRoot.sol:KnomosisStepVMRoot", abi.encode(laws, gate))
         );
         d.admission = new KnomosisAdmission(cfg.policyTableHash, d.bridge.deploymentId());
         d.actionSource = new BlobActionSource();
@@ -189,12 +190,14 @@ contract DeploySepolia is Script {
             new KnomosisClaimChain(d.inbox, d.refuter, cfg.claimBond, cfg.genesisStateCommit);
         vm.stopBroadcast();
 
-        require(d.inbox == inboxAt, "the inbox is not where the bridge looks for it");
+        require(
+            address(d.inbox) == address(inboxAt), "the inbox is not where the bridge looks for it"
+        );
         require(address(d.sequencerBond) == address(seatsAt), "the inbox names another bond");
         require(address(d.claimChain) == address(chainAt), "the inbox names another chain");
         require(address(d.stepVM).codehash == PROVED_STEP_VM, "not the proved step verifier");
         require(address(d.stepVM.laws()).codehash == PROVED_STEP_LAWS, "not the proved laws");
-        d.stepVM.assertConsistent();
+        require(address(d.stepVM.gate()).codehash == PROVED_LAW_GATE, "not the proved law gate");
 
         _writeManifest(cfg, d);
     }
@@ -205,6 +208,7 @@ contract DeploySepolia is Script {
         string memory c = "contracts";
         vm.serializeAddress(c, "KnomosisBridge", address(d.bridge));
         vm.serializeAddress(c, "KnomosisStepLaws", address(d.stepVM.laws()));
+        vm.serializeAddress(c, "KnomosisLawGate", address(d.stepVM.gate()));
         vm.serializeAddress(c, "KnomosisStepVMRoot", address(d.stepVM));
         vm.serializeAddress(c, "KnomosisAdmission", address(d.admission));
         vm.serializeAddress(c, "BlobActionSource", address(d.actionSource));
@@ -218,7 +222,6 @@ contract DeploySepolia is Script {
         vm.serializeString(root, "network", cfg.network);
         vm.serializeUint(root, "chainId", block.chainid);
         vm.serializeBytes32(root, "deploymentId", d.bridge.deploymentId());
-        vm.serializeBytes32(root, "knomosisVersionTag", cfg.versionTag);
         vm.serializeUint(root, "deployedAtBlock", block.number);
         vm.serializeAddress(root, "boldToken", cfg.boldToken);
         vm.serializeBytes(root, "policyTable", cfg.policyTable);

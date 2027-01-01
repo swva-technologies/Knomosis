@@ -23,19 +23,19 @@ variable {ctx : Env} {d o : U256} {n : Nat}
 /-! ### Every kind -/
 
 /-- **What an action writes fits its cells**: the first three conditions of the width gate. -/
-def Fitting (a : Action) (id : Nat) : Prop :=
-  Action.fieldsBounded a ∧ registeredKeyFits a = true ∧ withdrawalIdFits a id = true
+def Fitting (a : Action) (dep wd : Nat) : Prop :=
+  Action.fieldsBounded a ∧ registeredKeyFits a = true ∧ countersFit a dep wd = true
 
-instance (a : Action) (id : Nat) : Decidable (Fitting a id) := by unfold Fitting; infer_instance
+instance (a : Action) (dep wd : Nat) : Decidable (Fitting a dep wd) := by unfold Fitting; infer_instance
 
 /-- What the step contract itself looks at of these conditions: it leaves the amounts of a deal's action to
 the laws' contract. -/
-def Checked (a : Action) (id : Nat) : Prop := match a with | .deal _ => True | _ => Fitting a id
+def Checked (a : Action) (dep wd : Nat) : Prop := match a with | .deal _ => True | _ => Fitting a dep wd
 
-instance (a : Action) (id : Nat) : Decidable (Checked a id) := by unfold Checked; split <;> infer_instance
+instance (a : Action) (dep wd : Nat) : Decidable (Checked a dep wd) := by unfold Checked; split <;> infer_instance
 
 /-- Together they look at all of them. -/
-theorem fitting_iff {a : Action} {id : Nat} (hw : InWords a) : Fitting a id ↔ Checked a id ∧ Holdable a := by
+theorem fitting_iff {a : Action} {dep wd : Nat} (hw : InWords a) : Fitting a dep wd ↔ Checked a dep wd ∧ Holdable a := by
   cases a with
   | deal a =>
     cases a with
@@ -47,26 +47,53 @@ theorem fitting_iff {a : Action} {id : Nat} (hw : InWords a) : Fitting a id ↔ 
 /-- It does. -/
 theorem fits_yes {k len : Nat} {W R : Prop} [Decidable W] (hW : W) (hR : ¬ R)
     (h : ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-      Enter prog ctx 248 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 1 :: s, m⟩)) :
+      Enter prog ctx 233 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨Nat.toU256 1 :: s, m⟩)) :
     FitsAs ctx k d len o n W R := fun hf _ _ _ hQ =>
   h.2 (by have := hQ hR _ _ (Grown.refl hf) (by omega); rwa [yes, ite_eq_left hW] at this)
 
 /-- It does exactly when `P`. -/
 theorem fits_when {k len : Nat} {W P R : Prop} [Decidable W] [Decidable P] (hW : P ↔ W) (hR : ¬ R)
     (h : ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-      Enter prog ctx 248 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨yes P :: s, m⟩)) :
+      Enter prog ctx 233 ⟨k.toU256 :: d :: len.toU256 :: o :: n.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨yes P :: s, m⟩)) :
     FitsAs ctx k d len o n W R := fun hf _ _ _ hQ =>
   h.2 (by rw [yes_congr hW]; exact hQ hR _ _ (Grown.refl hf) (by omega))
 
+/-- **An action that takes the next number** of deposits or of withdrawals, and whose rest fits when `P`. -/
+theorem fits_next {k K c len : Nat} {W P R : Prop} {xs : List UInt8} [Decidable W] [Decidable P]
+    (hk : k = 13 ∧ K = 4 ∨ k = 14 ∧ K = 6 ∨ k = 19 ∧ K = 4) (hl : len = xs.length)
+    (hcd : ctx.calldata.length < 2 ^ 32) (hn : n < 2 ^ 63)
+    (hid : ∃ i < n, kindAt ctx o i = K.toU256 ∧ (∀ j < i, kindAt ctx o j ≠ K.toU256) ∧
+      (decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = none → R) ∧
+      ∀ v, decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some v → v = c ∧ ¬ R)
+    (hP : ∀ {Q : Res → Prop} {M : Memory} {ret : U256} {s : List U256},
+      Enter prog ctx 61 ⟨Nat.toU256 0 :: Nat.toU256 0 :: k.toU256 :: d :: xs.length.toU256 :: ret :: s, M⟩ Q ↔
+        Q (.returned ⟨yes P :: s, M⟩))
+    (hW : c < 2 ^ 64 - 1 ∧ P ↔ W) : FitsAs ctx k d len o n W R := by
+  intro Q m f ret s hf hf' hr hR hQ
+  subst hl
+  obtain ⟨i, hi, h6, hj, hnone, hsome⟩ := hid
+  have at_i {j : Nat} (h6' : kindAt ctx o j = K.toU256) (hjj : ∀ l < j, kindAt ctx o l ≠ K.toU256) : j = i := by
+    rcases Nat.lt_trichotomy j i with h | h | h
+    · exact absurd h6' (hj j h)
+    · exact h
+    · exact absurd h6 (hjj i h)
+  refine fits_numbered hk hn hf hcd (by omega) hP hr (fun h => absurd h6 (h i hi)) (fun j _ h6' hjj hd => ?_)
+    (fun j _ h6' hjj m' p' v hg hp hv hd => ?_)
+  all_goals obtain rfl := at_i h6' hjj
+  · exact hR (hnone hd)
+  · obtain ⟨rfl, hnr⟩ := hsome _ hd
+    rw [yes_congr hW]; exact hQ hnr m' p' hg (by omega)
+
 set_option maxRecDepth 2000 in
 /-- **The contract finds whether it fits.** -/
-theorem fits_of {a : Action} {id : Nat} {R : Prop} (h : BytesIn ctx d (fieldsOf a)) (hl : (fieldsOf a).length < 2 ^ 32)
+theorem fits_of {a : Action} {dep wd : Nat} {R : Prop} (h : BytesIn ctx d (fieldsOf a)) (hl : (fieldsOf a).length < 2 ^ 32)
     (hw : InWords a) (hcd : ctx.calldata.length < 2 ^ 32) (hn : n < 2 ^ 63)
-    (hid : kindOf a = 14 → ∃ i < n, kindAt ctx o i = Nat.toU256 6 ∧ (∀ j < i, kindAt ctx o j ≠ Nat.toU256 6) ∧
+    (hid : ∀ K c, (kindOf a = 13 ∨ kindOf a = 19) ∧ K = 4 ∧ c = dep ∨ kindOf a = 14 ∧ K = 6 ∧ c = wd →
+      ∃ i < n, kindAt ctx o i = Nat.toU256 K ∧ (∀ j < i, kindAt ctx o j ≠ Nat.toU256 K) ∧
       (decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = none → R) ∧
-      ∀ v, decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some v → v = id ∧ ¬ R)
-    (hR0 : kindOf a ≠ 14 → ¬ R) :
-    FitsAs ctx (kindOf a) d (fieldsOf a).length o n (Checked a id) R := by
+      ∀ v, decodeNatCellValue ⟨(valueAt ctx o i).toArray⟩ = some v → v = c ∧ ¬ R)
+    (hR0 : kindOf a ≠ 13 ∧ kindOf a ≠ 14 ∧ kindOf a ≠ 19 → ¬ R) :
+    FitsAs ctx (kindOf a) d (fieldsOf a).length o n (Checked a dep wd) R := by
   cases a with
   | replaceKey x key =>
     refine fits_when (P := (fieldsOf (.replaceKey x key)).length = 41 ∨ (fieldsOf (.replaceKey x key)).length = 8) ?_ (hR0 (of_decide_eq_true rfl)) (fits_key hl)
@@ -74,7 +101,7 @@ theorem fits_of {a : Action} {id : Nat} {R : Prop} (h : BytesIn ctx d (fieldsOf 
       simp only [fieldsOf, actionFieldsForL1, ByteArray.data_append, Array.toList_append, List.length_append,
         show ∀ v, (uint64BE v).data.toList.length = 8 from fun _ => rfl, Array.length_toList]; rfl
     rw [e]
-    simp only [Checked, Fitting, Action.fieldsBounded, registeredKeyFits, withdrawalIdFits, decide_eq_true_eq, and_true,
+    simp only [Checked, Fitting, Action.fieldsBounded, registeredKeyFits, countersFit, decide_eq_true_eq, and_true,
       show compressedKeySize = 33 from rfl]
     have := x.toNat_lt
     constructor
@@ -82,38 +109,29 @@ theorem fits_of {a : Action} {id : Nat} {R : Prop} (h : BytesIn ctx d (fieldsOf 
     · rintro ⟨-, h⟩; omega
   | declareLocalPolicy p =>
     refine fits_when (P := (fieldsOf (.declareLocalPolicy p)).length ≤ 1024) ?_ (hR0 (of_decide_eq_true rfl)) (fits_policy hl)
-    simp only [Checked, Fitting, Action.fieldsBounded, LocalPolicy.fieldsBounded, registeredKeyFits, withdrawalIdFits, and_true]
+    simp only [Checked, Fitting, Action.fieldsBounded, LocalPolicy.fieldsBounded, registeredKeyFits, countersFit, and_true]
     exact ⟨fun h => ⟨hw.1, hw.2, h⟩, fun h => h.2.2⟩
-  | depositWithFee x u p dep q =>
-    refine fits_when (P := u + p < 2 ^ 256) ?_ (hR0 (of_decide_eq_true rfl)) (fits_deposit h (by has) hw.1 (by has) hw.2.1)
-    simp only [Checked, Fitting, Action.fieldsBounded, registeredKeyFits, withdrawalIdFits, and_true]
+  | deposit r x v i =>
+    refine fits_next (.inl ⟨rfl, rfl⟩) rfl hcd hn (hid 4 dep (.inl ⟨.inl rfl, rfl, rfl⟩)) (rest_plain (.inl rfl)) ?_
+    simp only [Checked, Fitting, registeredKeyFits, countersFit, decide_eq_true_eq, true_and, and_true]
+    exact ⟨fun h => ⟨hw, by omega⟩, fun h => by have := h.2; omega⟩
+  | depositWithFee x u p i q =>
+    refine fits_next (.inr (.inr ⟨rfl, rfl⟩)) rfl hcd hn (hid 4 dep (.inl ⟨.inr rfl, rfl, rfl⟩))
+      (rest_deposit h (by has) hw.1 (by has) hw.2.1) ?_
+    simp only [Checked, Fitting, Action.fieldsBounded, registeredKeyFits, countersFit, decide_eq_true_eq, true_and]
     have := x.toNat_lt; have := hw.1; have := hw.2.1; have := hw.2.2.1; have := hw.2.2.2
-    exact ⟨fun h => ⟨by omega, by omega, by omega, by omega⟩, fun h => by have := h.2.1; omega⟩
+    exact ⟨fun h => ⟨⟨by omega, h.2, by omega, by omega⟩, by omega⟩, fun h => ⟨by have := h.2; omega, h.1.2.1⟩⟩
   | withdraw r x v rcp fee =>
-    intro Q m f ret s hf hf' hr hR hQ
-    obtain ⟨i, hi, h6, hj, hnone, hsome⟩ := hid rfl
-    refine fits_withdraw hn hf hcd (by omega) hr (fun h => absurd h6 (h i hi)) (fun j hj' h6' hjj hd => ?_)
-      (fun j hj' h6' hjj m' p' v' hg hp hv hd => ?_)
-    all_goals
-      have hij : j = i := by
-        rcases Nat.lt_trichotomy j i with h | h | h
-        · exact absurd h6' (hj j h)
-        · exact h
-        · exact absurd h6 (hjj i h)
-      subst hij
-    · exact hR (hnone hd)
-    · obtain ⟨e, hnr⟩ := hsome _ hd; subst e
-      have := hQ hnr m' p' hg (by omega)
-      rwa [yes_congr (show Checked (.withdraw r x v rcp fee) v' ↔ v' < 2 ^ 64 - 1 from ?_)] at this
-      simp only [Checked, Fitting, registeredKeyFits, withdrawalIdFits, decide_eq_true_eq, true_and]
-      exact ⟨fun h => by have := h.2; omega, fun h => ⟨hw, by omega⟩⟩
+    refine fits_next (.inr (.inl ⟨rfl, rfl⟩)) rfl hcd hn (hid 6 wd (.inr ⟨rfl, rfl, rfl⟩)) (rest_plain (.inr rfl)) ?_
+    simp only [Checked, Fitting, registeredKeyFits, countersFit, decide_eq_true_eq, true_and, and_true]
+    exact ⟨fun h => ⟨hw, by omega⟩, fun h => by have := h.2; omega⟩
   | deal a =>
     cases a <;> exact fits_yes trivial (hR0 (of_decide_eq_true rfl)) (fits_plain (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
-      (of_decide_eq_true rfl) (of_decide_eq_true rfl))
-  | swap a | room a =>
+      (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl))
+  | swap a | room a | agent a =>
     cases a <;> exact fits_yes ⟨hw, rfl, rfl⟩ (hR0 (of_decide_eq_true rfl)) (fits_plain (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
-      (of_decide_eq_true rfl) (of_decide_eq_true rfl))
+      (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl))
   | _ => exact fits_yes ⟨hw, rfl, rfl⟩ (hR0 (of_decide_eq_true rfl)) (fits_plain (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl)
-      (of_decide_eq_true rfl) (of_decide_eq_true rfl))
+      (of_decide_eq_true rfl) (of_decide_eq_true rfl) (of_decide_eq_true rfl))
 
 end Knomosis.StepVMRoot

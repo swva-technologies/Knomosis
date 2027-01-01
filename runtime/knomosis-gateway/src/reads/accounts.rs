@@ -13,7 +13,7 @@
 //! ledger's keys do not say whose an account is: its owner can have any key
 //! sign for it, a stranger's public one included.
 
-use knomosis_indexer::account::{address_of, nonce_key, public_key_key};
+use knomosis_indexer::cells::{decode_count, decode_signer, nonce_key, signer_key};
 use knomosis_l1::inbox::InboxReader;
 use knomosis_storage::storage::StorageSnapshot;
 use serde_json::{json, Value};
@@ -21,8 +21,9 @@ use serde_json::{json, Value};
 use crate::events::decode::hex;
 use crate::http::RouteOutcome;
 use crate::index::Index;
+use crate::ledger::address_of;
 use crate::problem::Problem;
-use crate::reads::{absent, cell, u64_cell, view};
+use crate::reads::{absent, value, view};
 
 /// `GET /v1/actors/{actor}`.  An account without a key has no signer, and
 /// one that has not acted yet starts at nonce `"0"`.
@@ -59,11 +60,13 @@ pub fn address_account(
 
 /// The OpenAPI `Account` schema.
 fn account(snap: &dyn StorageSnapshot, actor: u64) -> Result<Value, RouteOutcome> {
-    let key = cell(snap, &public_key_key(actor))?;
+    let key = value(snap, &signer_key(actor), |key| {
+        Some(decode_signer(key)?.to_vec())
+    })?;
     Ok(json!({
         "actorId": actor.to_string(),
-        "signerAddress": key.as_deref().and_then(address_of).map(|a| hex(&a)),
-        "nextNonce": u64_cell(snap, &nonce_key(actor))?.to_string(),
+        "signerAddress": address_of(&key).map(|a| hex(&a)),
+        "nextNonce": value(snap, &nonce_key(actor), decode_count)?.to_string(),
     }))
 }
 
@@ -72,7 +75,7 @@ mod tests {
     use super::{actor_account, address_account};
     use crate::mock_l1::MockL1;
     use crate::reads::testing::{body, index};
-    use knomosis_indexer::account::{nonce_key, public_key_key};
+    use knomosis_indexer::cells::{encode_count, encode_signer, nonce_key, signer_key};
     use serde_json::json;
 
     /// The generator, which is the public key of private key 1.
@@ -85,8 +88,9 @@ mod tests {
     #[test]
     fn an_address_finds_its_account_and_who_signs_for_it() {
         let (_dir, _writer, reads) = index(&[
-            (&public_key_key(4), &KEY),
-            (&nonce_key(4), &12u64.to_be_bytes()),
+            (&signer_key(4), &encode_signer(&KEY)),
+            (&nonce_key(4), &encode_count(12)),
+            (&signer_key(6), &encode_signer(&[2; 5])),
         ]);
         let account = json!({
             "actorId": "4",
@@ -102,6 +106,9 @@ mod tests {
             body(&actor_account(&reads, 5)),
             json!({"actorId": "5", "signerAddress": null, "nextNonce": "0", "seq": "42", "finalSeq": "42", "confirming": false})
         );
+        // A key that is no point of the curve is nobody's.
+        let odd = body(&actor_account(&reads, 6));
+        assert_eq!(odd["signerAddress"], serde_json::Value::Null);
         let o = ask([8; 20]);
         assert_eq!(o.status, 404);
         assert!(o.body.contains("0808 has no account"));

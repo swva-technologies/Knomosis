@@ -199,8 +199,16 @@ theorem moved_plan {a : Action} {signer : ActorId} {id : Nat} {x y z : Nat} {b :
       | deal t =>
         exact two (p := Governance.treasuryOf r) (q := Bridge.courtActor) (same := (Governance.treasuryOf r).toNat = 2)
           ⟨fun h => UInt64.toNat_inj.1 h, fun h => h ▸ rfl⟩ rfl rfl nofun rfl ⟨_, rfl⟩
+      | shares => exact two UInt64.toNat_inj rfl rfl nofun rfl ⟨_, rfl⟩
       | _ => exact none nofun nofun nofun rfl
     | _ => exact none nofun nofun nofun rfl
+  | agent a =>
+    cases a with
+    | trade r =>
+      exact two (p := Governance.treasuryOf r) (q := 3) (same := (Governance.treasuryOf r).toNat = 3)
+        ⟨fun h => UInt64.toNat_inj.1 h, fun h => h ▸ rfl⟩ rfl rfl nofun rfl ⟨_, rfl⟩
+    | pauseAgent => exact none nofun nofun nofun rfl
+    | _ => exact two UInt64.toNat_inj rfl rfl nofun rfl ⟨_, rfl⟩
   | deal d => exact absurd rfl (hd d)
   | _ => exact none nofun nofun nofun rfl
 
@@ -361,6 +369,7 @@ theorem plan_of {a : Action} {signer : ActorId} {id : Nat} {b : Nat → Nat}
         | enact r n f => cases f <;> simp [tailCells, Action.writeCells, RoomAction.writeCells] at hc
         | _ => exact nomatch hc
       | swap a => cases a <;> exact nomatch hc
+      | agent a => cases a <;> exact nomatch hc
       | _ => exact nomatch hc
   · obtain ⟨d, rfl⟩ : ∃ d, a = .deal d := by by_contra h'; exact hd fun d e => h' ⟨d, e⟩
     cases hp : d.payment? signer with

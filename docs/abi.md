@@ -267,13 +267,13 @@ Encoded as the concatenation of:
 
 ## 5. The `Action` CBE Encoding
 
-Actions have 25 kinds at frozen tags between 0 and 42.
+Actions have 30 kinds at frozen tags between 0 and 47.
 The wire tag is `Action.tag`
 (`LegalKernel/Authority/LocalPolicySemantics.lean`), mirrored
 constructor-for-constructor by the CBE encoder; it is not the inductive
 position.  Tags 1 to 3, 5 to 12, 17, 18 and 21 to 25 belonged to deleted actions and
 are permanent holes: every decoder refuses them like a never-assigned
-tag, and they are never reused.  A new kind takes the next free tag, 43.
+tag, and they are never reused.  A new kind takes the next free tag, 48.
 
 ```
 Action.transfer            := 0
@@ -316,6 +316,14 @@ DealAction.offer            := 39
 DealAction.ballot           := 40
 DealAction.appeal           := 41
 DealAction.close            := 42
+-- 43 to 47 act under a room's votes, for its agent, its steward and its
+-- members (Genesis Plan §8.14).  Lean holds them in one constructor,
+-- `Action.agent`; on the wire each is a kind of its own.
+AgentAction.spend           := 43
+AgentAction.trade           := 44
+AgentAction.pauseAgent      := 45
+AgentAction.payShare        := 46
+AgentAction.returnShares    := 47
 ```
 
 Each Action is encoded as `<constructor uint> :: <fields>`.  For
@@ -407,6 +415,20 @@ close deal resource payee appellant toPayer toPayee toAppellant  →
   CBE-uint(appellant) ++ CBE-amount(toPayer) ++ CBE-amount(toPayee) ++
   CBE-amount(toAppellant)
 
+spend room allowance resource recipient amount  →
+  CBE-uint(43) ++ CBE-uint(room) ++ CBE-uint(allowance) ++ CBE-uint(resource) ++
+  CBE-uint(recipient) ++ CBE-amount(amount)
+trade room round fromResource amount minOut  →
+  CBE-uint(44) ++ CBE-uint(room) ++ CBE-uint(round) ++ CBE-uint(fromResource) ++
+  CBE-amount(amount) ++ CBE-amount(minOut)
+pauseAgent room paused              →  CBE-uint(45) ++ CBE-uint(room) ++
+                                       CBE-uint(paused: 0 or 1)
+payShare room member resource amount  →
+  CBE-uint(46) ++ CBE-uint(room) ++ CBE-uint(member) ++ CBE-uint(resource) ++
+  CBE-amount(amount)
+returnShares room resource amount   →  CBE-uint(47) ++ CBE-uint(room) ++
+                                       CBE-uint(resource) ++ CBE-amount(amount)
+
 deal    →  CBE-uint(payer) ++ CBE-uint(number)
 terms   →  CBE-bstr(text) ++ CBE-uint(resource) ++ CBE-uint(payer) ++
              CBE-uint(agent) ++ CBE-uint(payee) ++ CBE-uint(pool) ++
@@ -420,6 +442,14 @@ effect  →  CBE-uint(0) ++ CBE-bstr(charterHash) ++ CBE-bstr(exitAddress) ++
         |  CBE-uint(2) ++ CBE-uint(resource) ++ CBE-uint(recipient) ++
              CBE-amount(amount)
         |  CBE-uint(3) ++ terms
+        |  CBE-uint(4) ++ CBE-uint(account) ++ CBE-amount(mostEth) ++
+             CBE-amount(mostBold) ++ CBE-amount(keepEth) ++ CBE-amount(keepBold) ++
+             CBE-uint(interval)
+        |  CBE-uint(5) ++ CBE-uint(allowance) ++ CBE-uint(resource) ++
+             CBE-uint(recipient) ++ CBE-amount(perPayment) ++ CBE-amount(perPeriod) ++
+             CBE-uint(period) ++ CBE-uint(last)
+        |  CBE-uint(6) ++ CBE-uint(resource) ++ CBE-amount(each) ++
+             CBE-uint(count) ++ CBE-uint(window)
 ```
 
 A charter hash is exactly 32 bytes and an exit address 20; anything else
@@ -458,6 +488,18 @@ be exactly what the rules give: the state only says whether the action
 applies.  The bytes after the tag are also the form a deal action takes in a
 blob slot and in its fault-proof leaf, where `DealSteps.sol` reads them.
 
+A room's vote names its agent and the limits of its trades (effect 4), gives the agent a budget to spend (effect 5; `perPeriod` 0 ends
+it), or pays every member the same amount (effect 6).  The agent then signs a
+`spend` or a `trade` itself; `trade` puts an order of the room's treasury into
+the swap round that runs now.  `pauseAgent` is the steward's.  Anybody may sign a
+`payShare`, which pays a member its share, and, once the time for that is over, a
+`returnShares`, which gives the treasury what is left.  The money of such a
+payment waits in an account of its own, `3 · 2^62 + room`; the treasury of a room
+is account `2^63 + room`.  In all five, `amount` has to be exactly what the
+rules give where they leave no choice.  The bytes after the tag are also the form
+that these actions take in a blob slot and in a fault-proof leaf, where
+`AgentSteps.sol` reads them.
+
 A `ballot` names what L1 drew for the period that its jury is drawn by:
 `random` is the lowest 8 bytes of `KnomosisInbox.drawOf(period)`.  An entry
 of L1's list whose ballot names another number, a period without a draw or
@@ -483,7 +525,7 @@ replaces, or queued too.  Nobody else can set, replace or disable it
 
 ### 5.3 The `Event` constructors
 
-Event tags run from 0 to 42.  Tags 5 to 8, 13 to 15, 18, 19 and 21 to 23 belonged to
+Event tags run from 0 to 47.  Tags 5 to 8, 13 to 15, 18, 19 and 21 to 23 belonged to
 deleted events and are permanent holes, refused by every decoder and
 never reused.  Tags 16 and up are in §5.4:
 
@@ -537,6 +579,13 @@ offerFiled                       := 39
 ballotCast                       := 40
 dealAppealed                     := 41
 dealClosed                       := 42
+-- 43 to 47 record what is done under a room's votes (one Lean
+-- constructor, `agent`).
+budgetSpent                      := 43
+agentTraded                      := 44
+agentPaused                      := 45
+sharePaid                        := 46
+sharesReturned                   := 47
 ```
 
 Field layouts (mirrored from `LegalKernel/Events/Types.lean`; amounts
@@ -558,6 +607,7 @@ ride a CBE amount head, every other field a CBE uint head):
 | 32  | `budgetSold`                 | `seller, units, amount`                                                      |
 | 33, 34 | the swap events           | `signer`, then the fields of the action with the same tag (§5.1)             |
 | 35 to 42 | the deal events         | `signer`, then the fields of the action with the same tag (§5.1)             |
+| 43 to 47 | the events of a room's agent and of its payments to members | `signer`, then the fields of the action with the same tag (§5.1) |
 
 `depositWithFeeCredited` (16) is emitted in addition to the
 `balanceChanged` (0) events of a fee-split deposit.  `poolAmount` is what
@@ -573,8 +623,8 @@ reports `units` of `seller`'s budget turned into `amount` wei of L2 ETH.  A
 purchase is credited before the action is charged, and the events come in
 that order; a sale's event comes before `budgetConsumed`.  Tags 16, 17, 20,
 31 and 32 are the only ways a budget moves
-(`Authority.budget_changes_only_by_grant_or_charge`), so an indexer that
-applies them holds the kernel's budget exactly (§11A.4).
+(`Authority.budget_changes_only_by_grant_or_charge`), so a
+reader of the events alone can follow it exactly.
 
 Tag 21 belonged to the bridge-attested L1-AMM swap mirror and was
 RETIRED with the embedded L1 AMM: the decoders on every stack refuse
@@ -722,11 +772,11 @@ browser wallet shows the action's fields and signs it with
 
 ```
 message(action, signer, nonce, limits, deploymentId) :=
-  0x19 0x01 ‖ keccak256(domain) ‖ keccak256(struct)
+  0x19 0x01 ‖ deploymentId ‖ keccak256(struct)
 
-domain :=
-  keccak256("EIP712Domain(string name,string version,bytes32 salt)") ‖
-  keccak256("Knomosis") ‖ keccak256("1") ‖ keccak256(deploymentId)
+deploymentId :=
+  keccak256(keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)") ‖
+    keccak256("Knomosis") ‖ keccak256("1") ‖ chainId ‖ bridge)
 
 struct :=
   keccak256(type of the action's kind) ‖
@@ -750,10 +800,10 @@ defines.
 | 20 | `TopUpActionBudget(uint64 recipient,uint64 units` |
 | 26 | `OpenRoom(uint64 room,uint64 registrar,uint64 steward,bytes charterHash,address exitAddress,` *rules* |
 | 27 | `SetRole(uint64 room,uint64 actor,bool member` |
-| 28 | `ProposeCharter(`, `ProposeOfficers(`, `ProposePayout(` or `ProposeDeal(`, then `uint64 room,uint64 proposal,` *effect* |
+| 28 | `ProposeCharter(`, `ProposeOfficers(`, `ProposePayout(`, `ProposeDeal(`, `ProposeAgent(`, `ProposeAllowance(` or `ProposeShares(`, then `uint64 room,uint64 proposal,` *effect* |
 | 29 | `CastVote(uint64 room,uint64 proposal,string choice` (`approve`, `reject` or `abstain`) |
 | 30 | `CancelProposal(uint64 room,uint64 proposal` |
-| 31 | `EnactCharter(`, `EnactOfficers(`, `EnactPayout(` or `EnactDeal(`, then as for 28 |
+| 31 | `EnactCharter(`, `EnactOfficers(`, `EnactPayout(`, `EnactDeal(`, `EnactAgent(`, `EnactAllowance(` or `EnactShares(`, then as for 28 |
 | 32 | `SellBudget(uint64 units` |
 | 33 | `SwapOrder(uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut` |
 | 34 | `SwapSettle(uint64 round,uint64 fromResource,uint64 account,uint256 amountOut` |
@@ -765,6 +815,11 @@ defines.
 | 40 | `CastBallot(uint64 payer,uint64 deal,uint64 pool,bool onAppeal,uint64 seat,uint64 place,uint64 period,uint64 random,string choice,uint64 resource,uint256 pay` (`payer` or `payee`) |
 | 41 | `AppealRuling(uint64 payer,uint64 deal,uint64 resource,uint256 bond` |
 | 42 | `CloseDeal(uint64 payer,uint64 deal,uint64 resource,uint64 payee,uint64 appellant,uint256 toPayer,uint256 toPayee,uint256 toAppellant` |
+| 43 | `Spend(uint64 room,uint64 allowance,uint64 resource,uint64 recipient,uint256 amount` |
+| 44 | `Trade(uint64 room,uint64 round,uint64 fromResource,uint256 amount,uint256 minAmountOut` |
+| 45 | `PauseAgent(uint64 room,bool paused` |
+| 46 | `PayShare(uint64 room,uint64 member,uint64 resource,uint256 amount` |
+| 47 | `ReturnShares(uint64 room,uint64 resource,uint256 amount` |
 
 *rules* is `uint64 charterQuorumBps,uint64 charterThresholdBps,uint64
 charterMinApprovals,uint64 charterWindow,uint64 charterDelay,uint64
@@ -772,7 +827,12 @@ charterGrace` and the same six
 with `payout` for `charter`.  *effect* is `bytes charterHash,address
 exitAddress,` *rules* for a charter, `uint64 registrar,uint64 steward` for
 officers, `uint64 resource,uint64 recipient,uint256 amount` for a
-payout, and *terms* for a deal.  *terms* is `bytes agreement,uint64
+payout, *terms* for a deal, `uint64 account,uint256 mostEth,uint256
+mostBold,uint256 keepEth,uint256 keepBold,uint64 interval` for an agent,
+`uint64 number,uint64 resource,uint64 recipient,uint256 perPayment,uint256
+perPeriod,uint64 period,uint64 last` for an allowance, and `uint64
+resource,uint256 each,uint64 count,uint64 window` for a payment to all
+members.  *terms* is `bytes agreement,uint64
 resource,uint64 payer,uint64 agent,uint64 payee,uint64 pool,uint256
 amount,uint256 fallbackShare,uint64 contestBefore,uint256 minJurorPay`.
 
@@ -787,11 +847,11 @@ The last three members are the signer's limits:
 An action that does nothing for its limits costs nothing and leaves its nonce
 free.  `GET /v1/limits` of the gateway proposes the first two.
 
-The domain has no `chainId`.  A wallet refuses typed data whose
-`chainId` is not the network it is on, and the ledger is not a network a
-wallet can be on.  The salt does that work: the deployment id already
-commits to the L1 chain and the bridge's address, so a signature for one
-deployment is good in no other.
+The domain names L1, whose chain id it holds, and the deployment's bridge,
+so a signature for one deployment is good in no other, and a wallet that
+checks a public description of what it signs (ERC-7730) finds both.
+`KnomosisBridge.deploymentId()` is the hash of that domain
+(`solidity/src/lib/DeploymentId.sol`), and the ledger takes it as it is.
 
 Lean's `Authority.signingInput` (`LegalKernel/Authority/TypedAction.lean`)
 is the byte authority.  `signingInputWith_injective` proves that one
@@ -956,11 +1016,11 @@ the client must drain.
 |---|---|---|
 | `0` submit | CBE `SignedAction` | the sequence number of the action's entry, in decimal; it is on disk |
 | `1` state root | `POSITION` | the output of `replay-up-to` |
-| `2` follow | a turn (u64), a slot and a lease (u32 each), the posting's number of slots (u32), its poster's account, base fee and blob base fee (u64 each), then what L1 drew: how many draws (u32, at most 32), and each period with its number (u64 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
+| `2` follow | a turn (u64), a slot and a lease (u32 each), the posting's number of slots (u32), its poster's account, gas, base fee and blob base fee (u64 each), then what L1 drew: how many draws (u32, at most 48), and each period with its number (u64 each), then the turn's list before that slot | the turn to send next, the first turn that is not settled and the number of log entries, in decimal |
 | `3` posting | a turn (u64), the first slot its holder posts in (u32) and how many slots from there to leave out (u32) | what the holder's blobs hold behind those: 4 field elements of 32 bytes for each slot, in hex, to the end of the last action |
 | `4` settle | a turn (u64) | the same as `follow` |
 | `5` events | a position (u64); or a number of entries (u64) and the hash of the last of them (32 bytes) | the events of the next entries, at most 64 of them |
-| `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
+| `9` relay | a turn, how many turns the batch waits for its place, the relayer's account, the gas, base fee and blob base fee (u64 each), then signed actions, each a length (u32) and CBE | the numbers of the actions to relay, counted from 0 in the order of the request, then the field elements of their slots in hex, with spaces between |
 | `11` roots | a turn (u64) that has been followed | the state root before the turn and the ones after each of its 818 segments, in hex as a claim has them (§15), with spaces between |
 | `12` steps | as `follow`, for a whole turn that has been followed, with a segment's number in the place of the lease | the deployment's policy table in hex, then a line for each action of the segment whose cells L1 asks for: its slot in the turn, a space, and its ABI-encoded `KnomosisRefuter.Step` (§15) in hex |
 | `13` confirmed | how many periods L1 has settled (u64) | the same as `follow` |
@@ -1002,7 +1062,7 @@ whole turn.  The list is a sequence of parts, in the order of their slots:
 |---|---|
 | posted slots | `0`, the first slot (u64), their number (u32), 4 field elements of 32 bytes each |
 | an inbox entry | `1`, its slot (u64), its account (u64), a length (u32), the action in its short form |
-| a relayed batch | `2`, its first slot (u64), the number of slots that its actions fill (u32), its relayer's account, base fee and blob base fee (u64 each), the fee for its place in wei (u128), 4 field elements of 32 bytes for each slot |
+| a relayed batch | `2`, its first slot (u64), the number of slots that its actions fill (u32), its relayer's account, gas, base fee and blob base fee (u64 each), the fee for its place in wei (u128), 4 field elements of 32 bytes for each slot |
 
 The first slot of a run of posted slots is the first of a blob, and the
 blobs follow each other from there.  An element that is not in the range of
@@ -1011,8 +1071,8 @@ a slot's elements makes its slot empty, as it does for the refuter on L1.
 The posting's slots, poster and fees fix what a slot costs in it
 (§10.2.3).  Before the turn is posted the number of slots is 0: the process
 then takes every action to be the last one of the posting, and the client
-gives the account of whoever has the turn and the fees of the block that
-opened it.  When L1 has the posting, the turn runs again at the real price.
+gives the account of whoever has the turn, the gas of the last batch it saw
+and the fees of the block that opened it.  When L1 has the posting, the turn runs again at the real price.
 
 A deposit is an entry of account 0.  An entry whose bytes are not one
 action does nothing.  Where the log says something else than the list, it
@@ -1026,7 +1086,7 @@ turn and goes where the answers send it.  After a restart the process wants
 the turn of its last entry again.
 
 The draws are those that a ballot of the turn may name: of the turn's period
-and the 31 before it, where L1 made one, each with its lowest 8 bytes.  A
+and the 47 before it, where L1 made one, each with its lowest 8 bytes.  A
 ballot that names another number does nothing, whichever part of the list it is
 in, and one that is submitted is refused.
 
@@ -1091,8 +1151,11 @@ that is not final.  Its first line is
 <entries before the answer> <first position that is not final> <hash of the last entry before the answer>
 ```
 
-and each entry adds a line: its position, its hash, and its events, each the
-hex of its CBE bytes, with commas between them.  The process keeps the states
+and each entry adds a line: its position, its hash, its events, each the
+hex of its CBE bytes, with commas between them, and the cells that it changed
+in the same way, each the 65 bytes of its key (§15.2: the kind, and the two
+numbers as 32 bytes each) and its new value.  It changed no other cell
+(`changedCells_complete`).  The process keeps the states
 of its last 4 readers.  One that starts far from any state gets status `3`
 until the process has replayed the log up to there, a piece with each request.
 
@@ -1690,7 +1753,7 @@ offset  size  field
 
 | Kind | Name | `seq` | Body |
 |---|---|---|---|
-| `0` | `ENTRY` | the entry's number | its events, each behind its 4-byte length; empty if it has none |
+| `0` | `ENTRY` | the entry's number | how many events it has (4 bytes), they, and the cells that it changed, each behind its 4-byte length.  A cell is its 65-byte key and its new value (§8.2) |
 | `1` | `FINAL` | the final mark: everything up to it has been sent and is final | empty |
 | `2` | `BACK` | forget everything after it; what replaces it follows | empty |
 | `3` | `TURN` | the number of the open turn, in place of an entry | what an action costs that is alone in the turn's posting, in budget units (8 bytes), 0 if nobody can post in it.  Live streams alone have it: at their start and whenever it changes |
@@ -1728,274 +1791,74 @@ kernel process works each of them out once however many read them.
 
 ## 11A. Indexer Storage Layout (Workstream RH-E)
 
-The Rust SQLite indexer (`runtime/knomosis-indexer/`, RH-E.1)
-maintains a per-(actor, resource) balance view in a
-`knomosis-storage` (RH-E.0) database.  This section documents the
-on-disk key schema so operator tools (queries, dashboards,
-audits) can read the indexer's database directly without
-re-deriving keys from the source.
+`knomosis-indexer` (`runtime/knomosis-indexer/`) keeps the ledger's state and
+its events in a SQLite database, for the gateway and for anybody's own
+queries.  It copies no rule of the ledger: the kernel sends each cell that an
+entry changed with its new value (§11.2), and the index stores that.
 
-### 11A.1 Storage layout
+### 11A.1 Keys
 
-The indexer's state is the `kv` table under these reserved key prefixes:
+The state is the `kv` table under these prefixes.  Integers are big-endian.
 
-| Prefix | Length    | Content                                | Value format          |
-|--------|-----------|----------------------------------------|-----------------------|
-| `b/`   | 18 bytes  | balance for `(actor, resource)`        | 32-byte BE integer    |
-| `u/`   | 10 bytes  | action budget for `actor`              | 32-byte BE integer    |
-| `n/`   | 10 bytes  | next nonce of `actor`                  | 8-byte BE integer     |
-| `k/`   | 10 bytes  | public key of `actor`                  | the key's bytes       |
-| `r/`   | 10 bytes  | a governed room                        | the kernel's cell value |
-| `p/`   | 18 bytes  | a proposal of a room, `(room, number)` | the kernel's cell value |
-| `s/`   | 6 bytes   | the swap pool, under `s/pool`          | the kernel's cell value |
-| `w/`   | 10 bytes  | a swap round with unpaid orders        | the kernel's cell value |
-| `o/`   | 26 bytes  | an unpaid order, `(account, round, resource)` | the kernel's cell value |
-| `j/`   | 10 bytes  | a pool of jurors                       | the kernel's cell value |
-| `l/`   | 18 bytes  | a place of a pool, `(pool, place)`     | the kernel's cell value |
-| `t/`   | 10 bytes  | how many deals an account has opened   | the kernel's cell value |
-| `d/`   | 18 bytes  | an open deal, `(payer, number)`        | the kernel's cell value |
-| `v/`   | 26 bytes  | a juror's ballot, `(payer, number, juror)` | the kernel's cell value |
-| `m/`   | 26 bytes  | an open deal of an account, `(account, payer, number)` | empty |
-| `e/`   | 10 bytes  | the events of the entry `seq`          | each event behind its 4-byte BE length |
-| `c/`   | varies    | indexer control cells                  | UTF-8 or fixed-width  |
+| Key | Content |
+|---|---|
+| `s/` kind (1) second (8) first (16) | a cell of the ledger's state: the kernel's bytes for it.  An empty cell has no row |
+| `m/` account (8) payer (8) number (8) | nothing: the account has a part in this open deal, as its payer, for the payer, or as its payee |
+| `e/` seq (8) | the events of an entry, each behind its 4-byte length.  An entry without events has no row |
+| `c/cursor` | the last entry the index has (8 bytes) |
+| `c/identifier` | what wrote the index, `knomosis-indexer/v5` |
+| `c/genesis_keys` | the genesis keys the index started from, 41 bytes a key: the account (8) and its key (33), by account |
 
-### 11A.2 Balance key layout
+The kinds and the two numbers of a cell are those of §15.2.  The second number
+comes first, so that what an account holds lies together: `scan` of `s/`, kind 0
+and an account gives its balances by resource.  A first number that is a pair,
+such as a room and a proposal's number, is its two halves; one that is not has
+eight zero bytes before it.
 
-Each balance cell is keyed by the fixed-width 18-byte string:
+The index of deals by account is the one thing that is added, because no cell
+says which deals an account is in.
 
-```text
-offset  size  field
-------  ----  -------------------------------------------------
-    0    2    prefix: ASCII "b/" = 0x62 0x2f
-    2    8    actor id (big-endian u64)
-   10    8    resource id (big-endian u64)
-```
+### 11A.2 One entry, one transaction
 
-The value is exactly 32 bytes: the balance encoded big-endian.  An absent cell means "balance is zero" (per
-the kernel's no-cell-means-zero convention).
+`indexer::stage_entry` puts an entry's events, its cells and the cursor into one
+storage transaction.  If anything is wrong, such as a key that is no cell's,
+nothing of the entry is stored and the daemon stops.  After a restart it asks for the
+final entries behind its cursor, so none is lost and none counts twice.  The
+gateway lays the entries that are not final yet over the index with the same
+code.
 
-The fixed-width BE encoding ensures `scan(b"b/" + actor(8BE))`
-enumerates a single actor's resources in resource-id order,
-and `scan(b"b/")` enumerates all (actor, resource, balance)
-tuples in lex order.
+If a commit fails, the cursor is read again: the entry is either in
+(`CommitAmbiguous`) or not, and if the cursor cannot be read the index takes
+nothing more until a restart (`CursorRecoveryFailed`).
 
-### 11A.3 Control keys
-
-| Key             | Value type           | Content                                  |
-|-----------------|----------------------|------------------------------------------|
-| `c/cursor`      | 8-byte BE u64        | Last successfully-processed event seq   |
-| `c/identifier`  | UTF-8 text           | Indexer identifier (e.g. `knomosis-indexer/v4`) |
-| `c/genesis_keys` | 41 bytes a key: 8-byte BE account, 33-byte key, by account | The genesis key registry the index started from |
-
-The cursor advances atomically with each batch's balance
-updates inside a single `Storage::transaction`.  On restart,
-the indexer reads `c/cursor` and subscribes to the final entries
-after it (§11.2).
-
-The identifier cell is initialised on first open.  Opening a
-database whose identifier disagrees with the binary's
-[`knomosis_indexer::INDEXER_IDENTIFIER`] returns a typed
-`IdentifierMismatch` error rather than silently corrupting
-the database.
-
-### 11A.4 Action budgets
-
-The key is `"u/"` followed by the actor id (8 bytes, big-endian); an
-absent cell is zero.  A cell holds the units of budget the actor has
-left, exactly as the kernel does: the five events of §11A.5 that move it
-are the only ways the kernel moves it
-(`Authority.budget_changes_only_by_grant_or_charge`).
-
-Arithmetic is checked.  A credit past the cell's range or a charge past
-zero cannot come from a truthful stream, so it halts the batch
-(§11A.6a) instead of publishing a wrong budget.
-
-A gas pool's balance is its ordinary ledger cell,
-`balance_key(1, resource)`, which `BalanceChanged` keeps exact through
-every payment in and out.
-
-### 11A.5 Event dispatch table
-
-For each `Event` (§5.3–5.4), the indexer applies the following, all
-inside one transaction (§11A.6).
-
-**Balance view (`b/` kv keyspace):**
-
-| Tag | Event                  | Balance-view effect                            |
-|-----|------------------------|------------------------------------------------|
-| 0   | `BalanceChanged`       | `set(actor, resource, new_value)` (authoritative) |
-| 8   | `RewardIssued`         | `credit(recipient, resource, amount)` (saturating, skipped if BalanceChanged covers same key) |
-| 9   | `WithdrawalRequested`  | `debit(sender, resource, amount)` (rejects on underflow, skipped if BalanceChanged covers same key) |
-| 10  | `DepositCredited`      | `credit(recipient, resource, amount)` (saturating, skipped if BalanceChanged covers same key) |
-| all other tags         | no-op (balance view unaffected)                |
-
-**Budgets (`u/` kv keyspace):**
-
-| Tag | Event                    | Effect                      |
-|-----|--------------------------|-----------------------------|
-| 16  | `depositWithFeeCredited` | `budget[recipient] += units` |
-| 17  | `actionBudgetTopUp`      | `budget[recipient] += units` |
-| 20  | `budgetConsumed`         | `budget[actor] -= amount`   |
-| 31  | `posterPaid`             | `budget[poster] += units`   |
-| 32  | `budgetSold`             | `budget[seller] -= units`   |
-
-**Accounts (`n/`, `k/` and `a/`):**
-
-| Tag | Event                | Effect                                               |
-|-----|----------------------|------------------------------------------------------|
-| 1   | `nonceAdvanced`      | `nonce[actor] = newNonce`                            |
-| 2   | `identityRegistered` | `key[actor] = key`; an actor's first key also sets `account[address of key] = actor`, unless that address has an account |
-| 3   | `identityRevoked`    | `key[actor]` is removed                              |
-
-Only a first key names an address: a holder may replace its key by
-anyone's public key, and must not take that person's place by it.
-
-**Rooms (`r/` and `p/`):** tags 25 to 30 replay `RoomAction.apply` over
-the records, with the turn read off the sequence number.  The cells are
-the bytes the kernel holds (`getCellValue`), which
-`room_records.json` checks.
-
-**Swap rounds (`s/`, `w/` and `o/`):** tags 33 and 34 replay `SwapAction.apply` over the
-pool, the rounds and the orders, with the turn read off the sequence
-number and the reserve's balances off the balance view.
-`swap_records.json` checks the cells.
-
-**Deals (`j/`, `l/`, `t/`, `d/`, `v/` and `m/`):** tags 35 to 42 replay
-`DealAction.apply` over the pools, the places and the deals, with the turn read
-off the sequence number, and so does the event of an enacted proposal that
-opens a deal.  `deal_records.json` checks the cells.  `m/` lists a deal for its
-payer, whoever acts for the payer, and its payee, until the deal is closed.
-
-The balance dispatch is **idempotent under `BalanceChanged`
-priority**: if a single batch contains both a typed event (e.g.
-`RewardIssued`) and a `BalanceChanged` for the same key, the
-`BalanceChanged.new_value` wins.  This matches the kernel's
-convention of emitting `BalanceChanged` for every
-balance-affecting action.
-
-### 11A.5b Mathematical invariant
-
-For any event stream `[e_1, e_2, ..., e_n]` extracted from a
-canonical log, after the indexer applies the stream to a
-fresh database, the balance view's `get(actor, resource)`
-MUST equal the kernel's `getBalance(actor, resource)` for
-every `(actor, resource)` pair.  This is the load-bearing
-correctness property of the indexer; the
-`--verify-against-knomosis` CLI flag is plumbed for future
-verification work against a running `knomosis-host`.
-
-### 11A.6 Atomicity contract
-
-Each event-batch (one log frame's worth of events, all
-sharing the same seq) commits atomically inside a single
-`Storage::transaction`.  `Indexer::apply_batch`
-(`knomosis-indexer/src/indexer.rs`) applies, in that transaction:
-
-  1. **Balance semantic events** — `RewardIssued` /
-     `WithdrawalRequested` / `DepositCredited` for pairs NOT
-     covered by a `BalanceChanged` in the same batch.
-  2. **Balance authoritative sets** — `BalanceChanged`
-     applied as authoritative `set`s (overrides the semantic
-     pass for the same `(actor, resource)`).
-  3. **Budgets** — tags 16, 17 and 20, in log order.
-  4. **Cursor advance** — `c/cursor`, last.
-
-`tx.commit()` then makes every update visible at once.
-
-On any per-event error (balance underflow, budget over/under-flow,
-corrupt cell, etc.), the transaction rolls back; the
-cursor does NOT advance; the indexer's next subscribe re-delivers
-the failing batch (so an operator can intervene before progress
-resumes).  On a `commit()` error, the in-memory cursor is re-synced
-from disk: a `disk_cursor >= seq` surfaces `CommitAmbiguous`
-(recoverable — the commit landed); a failed re-read poisons the
-indexer with `CursorRecoveryFailed` (restart required).
-
-### 11A.6a Halt-on-overflow / -underflow discipline
-
-The balance view's credits saturate; the `BalanceChanged` of the same
-batch is authoritative.  Budgets use checked arithmetic: a credit or a
-charge that leaves the cell's range returns a typed `BudgetError` and
-rolls the whole batch back.  It means the view has missed or invented an
-event, not that a user did something unusual.
-
-### 11A.7 SQLite schema
-
-The underlying `knomosis-storage` schema is built by an
-append-only `MIGRATIONS` list
-(`knomosis-storage/src/migration.rs`), one entry per schema
-version.  **Schema version 1** (`migration_001_initial_kv_table`)
-creates the kv + meta tables:
+### 11A.3 Tables
 
 ```sql
-CREATE TABLE kv(
-    key BLOB PRIMARY KEY NOT NULL,
-    value BLOB NOT NULL
-) WITHOUT ROWID;
-
-CREATE TABLE _meta(
-    key TEXT PRIMARY KEY NOT NULL,
-    value TEXT NOT NULL
-);
+CREATE TABLE kv(key BLOB PRIMARY KEY NOT NULL, value BLOB NOT NULL) WITHOUT ROWID;
+CREATE TABLE _meta(key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
 ```
 
-Versions 2 to 4 widened the amount cells to 32 bytes and created, then
-dropped, separate budget tables; a current database holds only the two
-tables above.  `_meta` carries the schema version (`schema_version`
-key).  Migrations are append-only: once published, a migration body is
-never modified.
+`_meta` holds `schema_version`, now 5 (`runtime/knomosis-storage/src/schema.rs`).
+A database holds nothing that the log cannot give again, so none is ever
+converted: a program refuses one with another version, and the operator
+deletes it and lets the program fill a new one.  The database is in WAL mode
+with `synchronous = NORMAL`.
 
-The database is opened in WAL mode (`journal_mode = WAL`) with
-`synchronous = NORMAL` by default.  Operators wanting strict
-durability override via `SqliteOpenOptions::with_synchronous`.
+### 11A.4 Commands
 
-### 11A.8 Indexer CLI
-
-The `knomosis-indexer` binary exposes one daemon and two
-one-shot query subcommands:
-
-  * `knomosis-indexer daemon` — long-running daemon that
-    subscribes to the final entries of `knomosis-host
-    --events-listen` and maintains the views.  Required flag:
-    `--storage <PATH>`.  Optional flags: `--subscribe <ADDR>`,
+  * `knomosis-indexer daemon --storage <PATH>` follows the final entries of
+    `knomosis-host --events-listen`.  Optional: `--subscribe <ADDR>`,
     `--genesis-key <ACTOR:PUBKEYHEX>` (repeatable, the same as
-    `knomosis-host`'s: no event announces these keys, so without them
-    the gateway does not know the accounts; an index built from other
-    ones is refused with exit 2),
-    `--reconnect-backoff-ms <MS>`,
-    `--max-reconnects <N>`, `--verify-against-knomosis <URL>`
-    (reserved; setting it aborts the daemon at startup with
-    `OperatorExitCode::NotImplemented`, exit 3),
-    and `--verify-budget-against-knomosis <URL>`
-    (reserved; setting it likewise aborts the daemon with
-    `OperatorExitCode::NotImplemented`, exit 3).
+    `knomosis-host`'s: no event announces these keys, and an index built from
+    other ones is refused with exit 2), `--reconnect-backoff-ms <MS>` and
+    `--max-reconnects <N>`.
+  * `knomosis-indexer query <actor> <resource>` prints a balance:
+    `<actor> <resource> <balance>`.
+  * `knomosis-indexer query-budget <actor>` prints an action budget:
+    `<actor> <units>`.
 
-  * `knomosis-indexer query <actor> <resource>` — one-shot
-    balance lookup.  Output: `<actor> <resource> <balance>\n`.
-
-  * `knomosis-indexer query-budget <actor>` — one-shot budget
-    lookup.  Output: `<actor> <units>\n`.
-
-  All subcommands exit 0 on success, except that `daemon` exits 3
-  (`OperatorExitCode::NotImplemented`) at startup when either
-  verify flag is set.
-
-### 11A.9 Cross-reference
-
-  * Storage trait surface: `runtime/knomosis-storage/src/storage.rs`.
-  * SQLite implementation: `runtime/knomosis-storage/src/sqlite.rs`.
-  * Migrations: `runtime/knomosis-storage/src/migration.rs`.
-  * Indexer library: `runtime/knomosis-indexer/src/lib.rs`.
-  * Event decoder: `runtime/knomosis-indexer/src/decoder.rs`.
-  * Balance view: `runtime/knomosis-indexer/src/balance.rs`.
-  * Budget view:
-    `runtime/knomosis-indexer/src/budget_view.rs`.
-  * Cursor: `runtime/knomosis-indexer/src/cursor.rs`.
-  * Indexer orchestration: `runtime/knomosis-indexer/src/indexer.rs`.
-  * Client of the event stream: `runtime/knomosis-event-stream/src/lib.rs`.
-  * Engineering plan:
-    `docs/dev_history/rust_host_runtime_plan.md` §RH-E and
-    `docs/dev_history/unified_gas_pool_plan.md` §GP.6.4.
+Exit 0 is success, 1 a wrong command line, 2 something the operator has to
+change, and 75 a host that stayed away for longer than `--max-reconnects`.
 
 ## 11B. Between the sequencers' nodes
 
@@ -2106,9 +1969,9 @@ refutations.
 
 ### 13.1 The deployment's identifier
 
-`KnomosisBridge.deploymentId()` is `keccak256(abi.encode(block.chainid,
-address(this), knomosisVersionTag))`, the `deploymentId` of §8.8.5 of the
-Genesis Plan.  It is computed in the constructor and immutable.
+`KnomosisBridge.deploymentId()` is the hash of the EIP-712 domain that
+every signature on the ledger is for (§7).  It is computed in the constructor
+and immutable.
 
 ### 13.2 Custom errors
 
@@ -2122,7 +1985,9 @@ name and parameter types are part of the frozen surface.  Those of
     `FeeBpsAboveMax(uint16 chosenFeeBps)`,
     `TransferAmountMismatch(uint256 declared, uint256 received)` (a token
     that takes a fee or rebases), `LimitReached(uint256 limit)`,
-    `BoldDepositPaused`.
+    `BoldDepositPaused`, `DepositsEnded` (from `depositsEnd()` on, which is
+    `DEPOSIT_TIME`, 730 days, after the deployment; nothing but deposits looks
+    at it).
   * *Withdrawals and their sale*: `InvalidRecipient`, `AlreadyRedeemed`,
     `InvalidProof`, `NotOnSale`, `AlreadySold`,
     `FeeTooHigh(uint256 highest)`, `WrongBlock`, and
@@ -2299,13 +2164,15 @@ the name says otherwise.
 | `TURN_BLOCKS` | 30 | a turn, 6 minutes |
 | `PERIOD_TURNS` | 60 | turns in a period, 6 hours |
 | `CLOSING_BLOCKS` | 25 | after a period's end, before it can be claimed |
-| `STAND_BLOCKS` | 50,400 | how long a claim stands before it settles, 7 days |
-| `CUTOFF_BLOCKS` | 7,200 | how long before that it takes no new rival, 1 day |
+| `BLOCK_SECONDS` | 12 | the time that a window marked * counts for each of its blocks |
+| `STAND_BLOCKS` | 50,400 * | how long a claim stands before it settles, 7 days |
+| `RIVAL_BLOCKS` | 43,200 * | how long rivals can be shown against it, 6 days |
 | `DATA_BLOCKS` | 72,000 | how long blobs count as available, 10 days |
-| `PAUSE_BLOCKS` | 64,800 | an unsettled period this old stops postings, 9 days |
-| `EXIT_BLOCKS` | 216,000 | an unsettled period this old lets L1 close, 30 days |
-| `NOTICE_BLOCKS` | 7,200 | the notice before L1 closes, 1 day |
-| `RELEASE_BLOCKS` | 7,200 | how long after a close a bond stays locked, 1 day |
+| `PAUSE_BLOCKS` | 64,800 | an unsettled period this old stops postings, 9 days, |
+| `QUIET_BLOCKS` | 14,400 | if nothing has settled for this long, 2 days |
+| `EXIT_BLOCKS` | 165,600 | an unsettled period this old takes no claim, and anybody may give notice, 23 days |
+| `NOTICE_BLOCKS` | 57,600 * | from the notice until L1 can close, 8 days |
+| `RELEASE_BLOCKS` | 7,200 * | how long a bond stays locked, and a claim's pay waits, after the last settling, 1 day |
 | `PAID_BLOCKS` | 600 | a claim that is complete so soon after its period closed is paid, 2 hours |
 | `OPEN_PERIODS` | 128 | a period this far past the oldest unsettled one records nothing |
 | `DRAW_BLOCK` | 300 | the block of a period whose randomness draws for the next one |
@@ -2314,10 +2181,13 @@ the name says otherwise.
 | `SEGMENT_SLOTS` | 4 | slots one refutation runs |
 | `TURN_SLOTS` | 3,272 | slots of a turn |
 
+A window marked * is over when its blocks **and** its time have passed.
+
 `KnomosisInbox` has those of its queue, its deposits and its relayed
 batches.  They are Lean's (`LegalKernel/Bridge/Inbox.lean`,
 `LegalKernel/Runtime/ActionList.lean`), held by the `inbox_queue.json` and
-`inbox_log.json` corpora, but for `SLOT_GAS`.
+`inbox_log.json` corpora, but for `SLOT_GAS`.  What a batch costs its poster is not a constant: the
+contract measures its gas and keeps it in the record (`gasUsed`).
 
 | Constant | Value | Meaning |
 |----------|------:|---------|
@@ -2331,14 +2201,13 @@ batches.  They are Lean's (`LegalKernel/Bridge/Inbox.lean`,
 | `RELAY_SLOT_GAS` | 2,000 | the same for a slot of a relayed batch |
 | `POT_SLOT_GAS` | 10,000 | what of `SLOT_GAS` goes to the pot that pays claimants |
 
-`KnomosisSequencerBond` has those of its seats.  The last two are Lean's
+`KnomosisSequencerBond` has those of its seats.  The last is Lean's
 (`LegalKernel/Bridge/Seats.lean`), held by the `sequencer_seats.json`
 corpus.
 
 | Constant | Value | Meaning |
 |----------|------:|---------|
 | `BOND` | 4 ETH | what a seat locks |
-| `DRAW_TRIES` | 32 | places a draw looks at before a turn has no holder |
 | `EXIT_PERIODS` | 28 | periods after a seat's last one until its bond is free, 7 days |
 
 ### 15.2 Entry points
@@ -2392,16 +2261,18 @@ corpus.
 
 `KnomosisSequencerBond` (one per deployment; it has no owner):
 
-  * `enter(uint256 place) payable returns (uint256)` — takes a seat for the
-    bond, in a free place, or in a new one if `place` is past the end.  It
-    is in the draw of the second period from now.
-  * `giveUp(uint256 place)` — ends the caller's seat after the next period.
-    `release(uint256 place)` frees the place 28 periods after that and pays
-    the bond back, unless it was lost.  Anyone may call it.
+  * `enter() payable returns (uint256 id)` — takes a seat for the bond.  `id`
+    is the seat's number for good.  It is in the draw of the second period from
+    now.
+  * `giveUp(uint256 id)` — ends the caller's seat after the next period.
+    `release(uint256 id)` pays the bond back 28 periods after that, unless it
+    was lost.  Anyone may call it.
+  * `announce(string node)` — says where the caller's node listens (§11B).
   * `holder(uint256 turn, uint256 draw) view returns (address)` — whose turn
-    it is.  Try `i` of 32 looks at place `keccak256(abi.encode(draw, turn, i))`
-    modulo the length of the list; the first seat found that counts in the
-    period has the turn, or nobody has it if that one was slashed.
+    it is: the seat at place `keccak256(abi.encode(draw, turn))` modulo the length
+    of the period's list, or nobody if that seat was slashed or the list is
+    empty.  The list of a period holds exactly the seats that can be drawn in it:
+    when one leaves, the last takes its place, from the second period after.
   * `slash(Promise p, bytes signature, bytes record, bytes opening)` — burns
     the bond of the seat that held a turn, if the turn has closed without
     what its holder promised.  A
@@ -2413,7 +2284,7 @@ corpus.
     view returns (bytes32)` is the digest.  `record` is as for `batch`, and
     `opening` as for `BlobActionSource`.  It works for 8,191 blocks after
     the turn opened, because L1 forgets the block's hash then.
-  * `seats(uint256 place) view`, `places() view returns (uint256)`
+  * `seats(uint256 id) view` — a seat's `(address owner, uint40 leaves, uint32 place, bool gone)`
 
 `KnomosisClaimChain` (one per deployment; it has no owner).  A `Claim` is
 the calldata of a claim, which the stored hash commits to:
@@ -2435,7 +2306,11 @@ the calldata of a claim, which the stored hash commits to:
     These two and `refute` pay the caller its gas out of the bond, at the
     base fee plus 2 gwei (`solidity/src/lib/Refund.sol`); so does `slash` on
     `KnomosisSequencerBond`.
-  * `settle(Claim, bytes opening, uint256[] dead)`, `settleEmpty()`, `close()`
+  * `settle(Claim, bytes opening, uint256[] dead)`, `settleEmpty()`
+  * `giveNotice()` — says that the chain is stuck: a period with a batch is
+    unsettled 23 days after its end, and takes no claim any more.  `close()`
+    closes the chain for good if it still is eight days after.
+    `closed() view returns (uint256)` is 0 until then.
   * `collect(Claim[])` — pays the caller for its claims that were complete
     within 600 blocks of their period's close, a day after the period settled
     (`docs/planning/watcher_pay_design.md`).  The money is the inbox's pot, and
@@ -2457,16 +2332,12 @@ the calldata of a claim, which the stored hash commits to:
   * `refuted(uint256 turn, uint256 segment, bytes32 pre, bytes32 post, bytes witness) view returns (bool)` — whether the four slots of a segment, run from `pre`, reach another root than `post`: Lean's `FaultProof.refuteSegment`.  A claimed root is a state root with its last byte moved to the front (`L1Root.sol`): that byte is 0, 1 or 2, so the word fits a field element of a blob.  `witness` is the ABI encoding of a `Witness(uint256 from, bytes policyTable, Shown[] batches, Step[] steps)`: the batches that hold the slots, each a `Shown(bytes record, bytes data)` with the opening of its blob slots, up to nine past the last one run, or the queued action in its short form; and for each action a `Step(OpenedCell[] opened, Proof proof)`.  Whatever does not open reverts, so it is never a verdict.
   * `advance(uint256 turn, uint256 segment, bytes32 pre, uint256 to, Witness w)` — runs the first `to` slots, from `w.from` on, and keeps the root they reach; `reached(uint256 turn, uint256 segment, bytes32 pre, uint256 slots) view returns (bool found, bytes32 root)` reads it.  A `Witness` whose `from` is not 0 goes on from there.
 
-`KnomosisStepVMRoot`, which was deployed with the address of `KnomosisStepLaws`,
-the laws of rooms, swap rounds and deals (`laws()`):
+`KnomosisStepVMRoot`, which was deployed with the addresses of `KnomosisStepLaws`,
+the laws of rooms, swap rounds and deals (`laws()`), and of `KnomosisLawGate`, those
+of a room's agent and of its payments to members (`gate()`).  It asks both by the
+same function, and each is asked about the actions that its records take part in:
 
-  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) view returns (bytes32 postStateRoot, bool applies)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..42`; a retired kind is refused like a never-assigned one, `UnknownActionKind`; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives a room or swap action its turn.
-  * `widestFrontier(bytes probeFields) pure returns (uint256)` — the
-    largest frontier any action produces, derived from
-    `StepWrites.deriveWriteSet` and `deriveReadSet` rather than
-    restated.  `assertConsistent`
-    requires the opening cap to exceed it.
-
+  * `executeStepToRootMulti(bytes32 preStateRoot, LedgerAction action, uint256 position, OpenedCell[] opened, Proof proof) view returns (bytes32 postStateRoot, bool applies)` — a queued action leaves its signer's nonce and budget alone, and a signed one moves `action.charge` and `action.pay` budget units; `action.kind` is the frozen `Action` dispatcher index (`0..47`; a retired kind is refused like a never-assigned one, `UnknownActionKind`; the byte mirrors `actionKindByte` / the frozen kind-byte mapping — production Solidity carries no `ActionKind` enum); `action.fields` is the per-variant `actionFieldsForL1` byte layout; `action.signer` is the action signer's `ActorId`; `position` is the slot's position on L1, which `withdraw`'s pending-withdrawal record carries and which gives an action its turn.
   **The bundle is a DEDUPLICATING PRE-ROOT MULTIPROOF.**  `opened` is
   the step's FRONTIER — every cell it writes or reads, opened ONCE against
   `preStateRoot` — and `proof` is the one proof all of them share.
@@ -2493,6 +2364,10 @@ the laws of rooms, swap rounds and deals (`laws()`):
   Those of deals are a pool `(22, pool, 0)`, a place `(23, pool · 2^64 + place,
   0)`, how many deals an account has opened `(24, account, 0)`, a deal `(25,
   payer · 2^64 + number, 0)` and a ballot `(26, payer · 2^64 + number, juror)`.
+  A room's agent is `(27, room, 0)`, a budget of it `(28, room · 2^64 + number,
+  0)`, its payment to members `(29, room, 0)`, and the number of the last one that a
+  member had its share of `(30, room, member)`.  The number of the next deposit is
+  `(4, 0, 0)`.
 
   **Order carries no information.**  Every cell is opened against the
   same root, so the verifier SORTS the frontier by path index
@@ -2552,7 +2427,15 @@ the laws of rooms, swap rounds and deals (`laws()`):
   * `Claimed(uint256 indexed bond, uint256 indexed period, Claim claim)`
   * `RivalShown(uint256 indexed bond, uint256 indexed period, uint256 rival)`
   * `PeriodSettled(uint256 indexed period, bytes32 root)`
+  * `Collected(uint256 indexed bond, uint256 indexed period, uint256 amount)`
+  * `NoticeGiven(uint256 indexed period)`
   * `ChainClosed()`
+
+`KnomosisSequencerBond`, whose `seat` is the seat's number:
+  * `Entered(uint256 indexed seat, address indexed owner, uint256 enters)`
+  * `Left(uint256 indexed seat, uint256 leaves)`
+  * `Slashed(uint256 indexed seat, address indexed owner)`
+  * `Released(uint256 indexed seat)`
 
 ## 16. Workstream E — Ethereum Integration ABI Surface (cross-reference)
 
@@ -2616,21 +2499,15 @@ layouts live in the §5.4 Workstream-GP subsection.
 
 ```
 BridgeState.encode bs =
-  encodeConsumed bs ++       -- consumed: TreeMap DepositId DepositRecord
-  encodePending  bs ++       -- pending:  TreeMap WithdrawalId PendingWithdrawal
+  CBE-uint(bs.nextDeposit) ++  -- how many deposits have been credited
+  encodePending  bs ++         -- pending:  TreeMap WithdrawalId PendingWithdrawal
   CBE-uint(bs.nextWdId)
 ```
 
 Where:
 
-  * `encodeConsumed` is the canonical sorted-pair encoding
-    (`encodeSortedPairs`) of `[(DepositId, DepositRecord.encodeAsBytes)]`.
   * `encodePending` is the canonical sorted-pair encoding of
     `[(WithdrawalId, PendingWithdrawal.encodeAsBytes)]`.
-  * Each `DepositRecord` encodes as
-    `CBE-uint(resource.toNat) ++ CBE-amount(amount)`, where `amount`
-    is everything the deposit added to the ledger (for a fee-split
-    deposit, the user's share and the pool fee together).
   * Each `PendingWithdrawal` encodes as
     `CBE-uint(resource.toNat) ++ CBE-bstr(EthAddress.toBytes recipient) ++
      CBE-amount(amount) ++ CBE-amount(maxFee) ++ CBE-uint(position) ++
@@ -2638,8 +2515,7 @@ Where:
 
 `BridgeState.decode` is the strict inverse (rejects malformed inputs,
 out-of-bound resource ids, sub-20-byte EthAddress strings, etc.).  The injectivity theorems
-`Bridge.BridgeState.encodeConsumed_injective`,
-`encodePending_injective`, and `encode_injective` (Workstream EI.6 /
+`Bridge.BridgeState.encodePending_injective` and `encode_injective` (Workstream EI.6 /
 EI.7, in
 `LegalKernel/Encoding/BridgeInjective.lean`) ship under
 `#print axioms` ⊆ `[propext, Classical.choice, Quot.sound]`.

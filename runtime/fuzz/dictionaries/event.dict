@@ -1,0 +1,7 @@
+# libFuzzer dictionary for event_decode.
+# CBE uint head (tag 0x00 followed by 8 little-endian value bytes): the
+# kernel's events begin with a CBE-encoded constructor tag, so
+# seeding the head byte lets the coverage engine reach the tag-dispatch
+# arms far faster than random bytes.
+cbe_uint_head="\x00"
+cbe_tag_zero="\x00\x00\x00\x00\x00\x00\x00\x00\x00"

@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
@@ -27,6 +27,7 @@ abstract contract SegmentCases is SlotSigner {
         uint256 first;
         uint256 end;
         uint256 sharing;
+        uint256 gasUsed;
         uint256 baseFee;
         uint256 blobBaseFee;
         uint256 placeFee;

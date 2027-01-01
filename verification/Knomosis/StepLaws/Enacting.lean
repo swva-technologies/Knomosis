@@ -33,8 +33,8 @@ theorem flag_eq (a b : U256) : a.eqCheck b = StepVMRoot.yes (a = b) := by
 
 /-- **A product**, checked. -/
 theorem mul_enter {x y : Nat} {ret : U256} (h : x * y < 2 ^ 256) (hx : x < 2 ^ 256) :
-    Enter prog ctx 233 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(x * y).toU256 :: s, m⟩) := by
-  steps_mem [code 233, Nat.toU256_mul_toU256]
+    Enter prog ctx 251 ⟨x.toU256 :: y.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(x * y).toU256 :: s, m⟩) := by
+  steps_mem [code 251, Nat.toU256_mul_toU256]
   refine iff_of_eq (ite_eq_left ?_)
   rw [zero_test hx, flag_eq (_ / _), yes_or, yes_not, yes_eq_zero, not_not]
   by_cases h0 : x = 0
@@ -69,13 +69,13 @@ set_option maxRecDepth 4000 in
 /-- The least number of approvals. -/
 theorem least_enter {A n2 n8 l e : Nat} {q : Prop} [Decidable q] {x w y z : U256} (hA : A + 65 < 2 ^ 64) (hl : l = 18 + e) (he : e ≤ 203)
     (a2 : (reverse (m.wordAt (A + 33))).toNat % 2 ^ 64 = n2) (b8 : n8 < 2 ^ 64) :
-    Enter prog ctx 54 ⟨x :: n8.toU256 :: StepVMRoot.yes q :: w :: A.toU256 :: y :: z :: l.toU256 :: e.toU256 :: s, m⟩ Q ↔
-      Enter prog ctx 47 ⟨A.toU256 :: w :: StepVMRoot.yes (¬ (q ∧ n2 ≤ n8)) :: y :: z :: l.toU256 :: e.toU256 :: s, if q then m.extend (A + 33) 32 else m⟩ Q := by
-  have at40 {q : St} : Ends prog ctx t_1c8d_c55 q Q ↔ Enter prog ctx 55 q Q := (code 55).symm
-  steps_mem [code 54, ↓at40, sum_enter, Nat.toU256_mul_toU256, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a2, lit_sub']
-  have at33 {q : St} : Ends prog ctx t_1a4f_c47 q Q ↔ Enter prog ctx 47 q Q := (code 47).symm
+    Enter prog ctx 75 ⟨x :: n8.toU256 :: StepVMRoot.yes q :: w :: A.toU256 :: y :: z :: l.toU256 :: e.toU256 :: s, m⟩ Q ↔
+      Enter prog ctx 68 ⟨A.toU256 :: w :: StepVMRoot.yes (¬ (q ∧ n2 ≤ n8)) :: y :: z :: l.toU256 :: e.toU256 :: s, if q then m.extend (A + 33) 32 else m⟩ Q := by
+  have at40 {q : St} : Ends prog ctx t_236f_c76 q Q ↔ Enter prog ctx 76 q Q := (code 76).symm
+  steps_mem [code 75, ↓at40, sum_enter, Nat.toU256_mul_toU256, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a2, lit_sub']
+  have at33 {q : St} : Ends prog ctx t_2131_c68 q Q ↔ Enter prog ctx 68 q Q := (code 68).symm
   by_cases h : q <;> simp only [h, show ¬ l < e by omega, not_true_eq_false, not_false_eq_true, ite_true, ite_false, true_and, false_and] <;>
-    steps_mem [code 55, ↓at33, yes_not, Nat.not_lt]
+    steps_mem [code 76, ↓at33, yes_not, Nat.not_lt]
   simp only [StepVMRoot.yes, not_false_eq_true]
 
 set_option maxHeartbeats 1000000 in
@@ -83,9 +83,9 @@ set_option maxRecDepth 4000 in
 /-- **`_passes`**: whether enough voted, and enough of them for it. -/
 theorem passes_enter {p : Proposal} {v : Nat → List UInt8} {e : Nat} {w y z b g w1 w2 w3 : U256} (t : Table m f C P v) (hv : v 2 = cellBytes (some p))
     (hE : (Encodable.encode p.effect).length = e) (he : e ≤ 203) (hf : f + 2 ^ 16 < 2 ^ 64)
-    (next : ∀ m', Table m' f C P v → Enter prog ctx 47 ⟨(P 2 + (18 + e)).toU256 :: w :: StepVMRoot.yes (¬ p.passes = true) :: g :: y ::
+    (next : ∀ m', Table m' f C P v → Enter prog ctx 68 ⟨(P 2 + (18 + e)).toU256 :: w :: StepVMRoot.yes (¬ p.passes = true) :: g :: y ::
       (18 + e).toU256 :: e.toU256 :: z :: b :: s, m'⟩ Q) :
-    Enter prog ctx 46 ⟨w1 :: w2 :: w3 :: (P 2 + (18 + e)).toU256 :: w :: Nat.toU256 0 :: g :: y :: (18 + e).toU256 :: e.toU256 :: z :: b :: s, m⟩ Q := by
+    Enter prog ctx 67 ⟨w1 :: w2 :: w3 :: (P 2 + (18 + e)).toU256 :: w :: Nat.toU256 0 :: g :: y :: (18 + e).toU256 :: e.toU256 :: z :: b :: s, m⟩ Q := by
   obtain ⟨-, hlen, hh, hlo⟩ := t.length (i := 2) (by omega)
   rw [hv, proposal_length, hE] at hh
   have a0 := tally_word t hv hE 0 (by omega) (k := P 2 + (18 + e) + 15) (by omega)
@@ -118,8 +118,8 @@ theorem passes_enter {p : Proposal} {v : Nat → List UInt8} {e : Nat} {w y z b 
   generalize (tally p)[10] = n10 at *
   have c1 : n0 * n7 < 2 ^ 64 * 2 ^ 64 := Nat.mul_lt_mul'' b0 b7
   have c2 : n1 * (n8 + n9) < 2 ^ 64 * 2 ^ 65 := Nat.mul_lt_mul'' b1 (by omega)
-  have at39 {q : St} : Ends prog ctx t_1c86_c54 q Q ↔ Enter prog ctx 54 q Q := (code 54).symm
-  steps_mem [code 46, ↓at39, yes_gt, yes_lt, sub_lit, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a0, a1, a2, a7, a8, a9, a10, sum_enter, mul_enter,
+  have at39 {q : St} : Ends prog ctx t_2368_c75 q Q ↔ Enter prog ctx 75 q Q := (code 75).symm
+  steps_mem [code 67, ↓at39, yes_gt, yes_lt, sub_lit, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a0, a1, a2, a7, a8, a9, a10, sum_enter, mul_enter,
     Nat.toU256_mul_toU256, word_div, Nat.mul_div_cancel_left, word_sub, Nat.sub_self]
   simp only [show ¬18 + e + 54 < e by omega, show ¬18 + e + 63 < e by omega, show ¬18 + e + 45 < e by omega, show ¬18 + e + 72 < e by omega,
     show ¬18 + e - 9 < e by omega, not_false_eq_true, ite_true]
@@ -148,9 +148,9 @@ set_option maxRecDepth 4000 in
 /-- **`_enactable`**: whether the notice is over and the last turn is not. -/
 theorem enactable_enter {p : Proposal} {v : Nat → List UInt8} {e : Nat} {y z b g : U256} {bad : Prop} [Decidable bad] (t : Table m f C P v)
     (hv : v 2 = cellBytes (some p)) (hE : (Encodable.encode p.effect).length = e) (he : e ≤ 203) (hf : f + 2 ^ 16 < 2 ^ 64)
-    (next : ∀ m' x x', Table m' f C P v → Enter prog ctx 48 ⟨x :: x' :: StepVMRoot.yes (¬ (¬ bad ∧ p.enactable now = true)) :: g :: y ::
+    (next : ∀ m' x x', Table m' f C P v → Enter prog ctx 69 ⟨x :: x' :: StepVMRoot.yes (¬ (¬ bad ∧ p.enactable now = true)) :: g :: y ::
       (18 + e).toU256 :: e.toU256 :: z :: b :: s, m'⟩ Q) :
-    Enter prog ctx 47 ⟨(P 2 + (18 + e)).toU256 :: now.toNat.toU256 :: StepVMRoot.yes bad :: g :: y :: (18 + e).toU256 :: e.toU256 :: z :: b :: s, m⟩ Q := by
+    Enter prog ctx 68 ⟨(P 2 + (18 + e)).toU256 :: now.toNat.toU256 :: StepVMRoot.yes bad :: g :: y :: (18 + e).toU256 :: e.toU256 :: z :: b :: s, m⟩ Q := by
   obtain ⟨-, hlen, hh, hlo⟩ := t.length (i := 2) (by omega)
   rw [hv, proposal_length, hE] at hh
   have a3 := tally_word t hv hE 3 (by omega) (k := P 2 + (18 + e) + 42) (by omega)
@@ -171,9 +171,9 @@ theorem enactable_enter {p : Proposal} {v : Nat → List UInt8} {e : Nat} {y z b
   generalize (tally p)[5] = n5 at *
   generalize (tally p)[6] = n6 at *
   generalize now.toNat = T at *
-  have at34 {q : St} : Ends prog ctx t_1a56_c48 q Q ↔ Enter prog ctx 48 q Q := (code 48).symm
-  have at38 {q : St} : Ends prog ctx t_1b7d_c53 q Q ↔ Enter prog ctx 53 q Q := (code 53).symm
-  steps_mem [code 47, code 53, ↓at34, ↓at38, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a3, a4, a5, a6, sum_enter,
+  have at34 {q : St} : Ends prog ctx t_2138_c69 q Q ↔ Enter prog ctx 69 q Q := (code 69).symm
+  have at38 {q : St} : Ends prog ctx t_225f_c74 q Q ↔ Enter prog ctx 74 q Q := (code 74).symm
+  steps_mem [code 68, code 74, ↓at34, ↓at38, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', a3, a4, a5, a6, sum_enter,
     Nat.mod_eq_of_lt ln]
   by_cases g : bad
   · simp only [g, not_true_eq_false, not_false_eq_true, ite_true]
@@ -220,13 +220,13 @@ theorem str_patch {p : Nat} {a x y b : List UInt8} (h : Str m p (a ++ (x ++ b)))
 
 /-- **A part of one string written over**: the others stay. -/
 theorem Table.patch {i q : Nat} {v : Nat → List UInt8} {a x y b : List UInt8} (h : Table m f C P v)
-    (hi : i < 12) (hv : v i = a ++ (x ++ b)) (hy : y.length = x.length) (h0 : 0 < x.length) (hq : q = P i + 32 + a.length) :
+    (hi : i < 16) (hv : v i = a ++ (x ++ b)) (hy : y.length = x.length) (h0 : 0 < x.length) (hq : q = P i + 32 + a.length) :
     Table (m.write q y) f C P (upd v i (a ++ (y ++ b))) := by
   subst hq
   have hl : (a ++ (y ++ b)).length = (v i).length := by simp only [hv, List.length_append, hy]
   have hh := h.held i hi
   have hlv : (v i).length = a.length + (x.length + b.length) := by simp only [hv, List.length_append]
-  have hPi : C + 384 ≤ P i := (h.place i hi).resolve_left fun e => by rw [e.2] at hlv; simp at hlv; omega
+  have hPi : C + 512 ≤ P i := (h.place i hi).resolve_left fun e => by rw [e.2] at hlv; simp at hlv; omega
   have h1 := hh.high
   have h2 := h.low
   have hlu : ∀ j, (upd v i (a ++ (y ++ b)) j).length = (v j).length := fun j => by
@@ -261,10 +261,10 @@ theorem Table.patch {i q : Nat} {v : Nat → List UInt8} {a x y b : List UInt8} 
 theorem mark_enter {p : Proposal} {v : Nat → List UInt8} {e : Nat} {w1 w2 w3 w4 w5 w6 u : U256} (t : Table m f C P v) (hv : v 2 = cellBytes (some p))
     (hE : (Encodable.encode p.effect).length = e) (hf : f + 2 ^ 16 < 2 ^ 64)
     (next : ∀ M, Table M f C P (upd v 2 (cellBytes (some { p with outcome := .enacted }))) → Q (.returned ⟨u :: s, M⟩)) :
-    Enter prog ctx 50 ⟨w1 :: w2 :: w3 :: w4 :: w5 :: w6 :: (P 2 + (18 + e) + 114).toU256 :: ret :: u :: s, m⟩ Q := by
+    Enter prog ctx 71 ⟨w1 :: w2 :: w3 :: w4 :: w5 :: w6 :: (P 2 + (18 + e) + 114).toU256 :: ret :: u :: s, m⟩ Q := by
   obtain ⟨-, hlen, hh, hlo⟩ := t.length (i := 2) (by omega)
   rw [hv, proposal_length, hE] at hh
-  steps_mem [code 50, reverse_enter]
+  steps_mem [code 71, reverse_enter]
   refine next _ ?_
   rw [show cellBytes (some ({ p with outcome := .enacted } : Proposal)) = Encodable.encode p.effect ++ nums ((tally p).set 11 1) from proposal_bytes _]
   exact t.tally (j := 2) (by omega) (by rw [hv, proposal_bytes]) (by rw [tally_length]; omega) (by omega) (by omega) (putWord_comm ..)
@@ -305,7 +305,7 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
     (h18 : Has xs 18 (Encodable.encode effect)) (hE : (Encodable.encode effect).length = e) (hxl : xs.length = 18 + e) (hf : f + 2 ^ 17 < 2 ^ 64) (hff : f ≤ f0 + 4096)
     (hQ : LawfulAs u Q s f0 C c (roomLaw now signer c (.enact room number effect)))
     (hbad : ¬ bad ↔ (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)) :
-    Enter prog ctx 48 ⟨x :: x' :: StepVMRoot.yes bad :: (effectTag effect).toU256 :: C.toU256 :: (18 + e).toU256 :: e.toU256 :: d :: x8 ::
+    Enter prog ctx 69 ⟨x :: x' :: StepVMRoot.yes bad :: (effectTag effect).toU256 :: C.toU256 :: (18 + e).toU256 :: e.toU256 :: d :: x8 ::
       (P 2 + (18 + e) + 114).toU256 :: ret :: u :: s, m⟩ Q := by
   have hlow := t.low
   have hhigh := t.high
@@ -320,10 +320,10 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
   obtain ⟨D, hD⟩ : ∃ D, d.toNat = D := ⟨_, rfl⟩
   obtain rfl : d = D.toU256 := eq_word hD
   rw [hD, hxl] at hhi
-  have at35 {q : St} : Ends prog ctx t_1a6a_c50 q Q ↔ Enter prog ctx 50 q Q := (code 50).symm
-  have at36 {q : St} : Ends prog ctx t_1ab0_c51 q Q ↔ Enter prog ctx 51 q Q := (code 51).symm
+  have at35 {q : St} : Ends prog ctx t_214c_c71 q Q ↔ Enter prog ctx 71 q Q := (code 71).symm
+  have at36 {q : St} : Ends prog ctx t_2192_c72 q Q ↔ Enter prog ctx 72 q Q := (code 72).symm
   by_cases g : bad
-  · steps_mem [code 48, code 49, code 52, yes_eq_zero, yes_not, not_not]
+  · steps_mem [code 69, code 70, code 73, yes_eq_zero, yes_not, not_not]
     simp only [g, not_true_eq_false, ite_false]
     refine hQ.no ?_ t (by omega)
     simp only [roomLaw, hprop, Option.bind_eq_bind, Option.bind_some, mt hbad.2 (not_not.2 g), guard, ite_false]; rfl
@@ -331,19 +331,12 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
   have hv2 : c.values 2 = cellBytes (some p) := congrArg cellBytes hprop
   have lt := effectTag_lt effect
   have law : roomLaw now signer c (.enact room number effect) = (match effect with
-      | .payout _ _ _ | .deal _ => some { c with proposal := some { p with outcome := .enacted } }
+      | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => some { c with proposal := some { p with outcome := .enacted } }
       | _ => c.room.bind fun r => some { c with proposal := some { p with outcome := .enacted }, room := some (r.enact effect) }) := by
     simp only [roomLaw, hprop, Option.bind_eq_bind, Option.bind_some, ok, and_self, guard, ite_true]; cases effect <;> rfl
   cases effect with
-  | payout rs am rc =>
-    steps_mem [code 48, code 49, ↓at35, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag]
-    simp only [g, not_false_eq_true, ite_true]
-    refine mark_enter t hv2 (by rw [ok.1, hE]) (by omega) fun M t1 => hQ.yes (P := P) law ?_ hff
-    refine Eq.mp (congrArg (Table _ _ _ _) (funext fun i => ?_)) t1
-    match i with
-    | 2 | 0 | 1 | 3 | _ + 4 => rfl
-  | deal x =>
-    steps_mem [code 48, code 49, ↓at35, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag]
+  | payout | deal | agent | allowance | shares =>
+    steps_mem [code 69, code 70, ↓at35, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag]
     simp only [g, not_false_eq_true, ite_true]
     refine mark_enter t hv2 (by rw [ok.1, hE]) (by omega) fun M t1 => hQ.yes (P := P) law ?_ hff
     refine Eq.mp (congrArg (Table _ _ _ _) (funext fun i => ?_)) t1
@@ -353,7 +346,7 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
     cases hroom : c.room with
     | none =>
       have hz : (c.values 0).length = 0 := room_empty.2 hroom
-      steps_mem [code 48, code 49, code 52, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g]
+      steps_mem [code 69, code 70, code 73, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g]
       refine hQ.no ?_ t.extend.extend (by omega)
       rw [law, hroom]; rfl
     | some r =>
@@ -365,7 +358,7 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
       rw [← lY, hY, lY] at hs
       have h27 : e = 27 := by rw [← hE, he0, List.length_append, num_length, lY]
       subst h27
-      steps_mem [code 48, code 49, ↓at35, ↓at36, code 51, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g, zero_test,
+      steps_mem [code 69, code 70, ↓at35, ↓at36, code 72, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g, zero_test,
         yes_gt, Nat.add_comm 27 D, Nat.add_comm 32 (P 0), hs]
       simp only [not_false_eq_true, ite_true]
       have t1 : Table (m.extend C 32 |>.extend (P 0) 32 |>.extend C 32) f C P c.values := t.extend.extend.extend
@@ -379,7 +372,7 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
     cases hroom : c.room with
     | none =>
       have hz : (c.values 0).length = 0 := room_empty.2 hroom
-      steps_mem [code 48, code 49, code 52, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g]
+      steps_mem [code 69, code 70, code 73, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g]
       refine hQ.no ?_ t.extend.extend (by omega)
       rw [law, hroom]; rfl
     | some r =>
@@ -393,9 +386,9 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
       have s2 := slice h (o := 97) (n := 108) (a := D + 97) (by omega) (by rw [hD])
       rw [show (xs.drop 27).take 70 = Y from lY ▸ h18.right.left] at s1
       rw [show (xs.drop 97).take 108 = W from lW ▸ (by have := h18.right.right; rwa [lY] at this)] at s2
-      have hPC : C + 384 ≤ P 0 := (t.place 0 (by omega)).resolve_left fun h => hz (by rw [h.2]; rfl)
+      have hPC : C + 512 ≤ P 0 := (t.place 0 (by omega)).resolve_left fun h => hz (by rw [h.2]; rfl)
       have hlv : (c.values 0).length = 205 := by simp only [hv0, List.length_append, lA, lX, lB, lU]
-      steps_mem [code 48, code 49, ↓at35, ↓at36, code 51, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g, zero_test,
+      steps_mem [code 69, code 70, ↓at35, ↓at36, code 72, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag, hp0, hlen0, hz, g, zero_test,
         yes_gt, word_before, s1, s2]
       simp only [not_false_eq_true, ite_true]
       have t1 : Table (m.extend C 32 |>.extend (P 0) 32 |>.extend C 32) f C P c.values := t.extend.extend.extend
@@ -426,7 +419,7 @@ theorem enact_enter {w : U256} {room number : UInt64} {effect : Effect} {j u : U
     (hK : ∀ p, c.proposal = some p → keccakBytes (Encodable.encode p.effect) = keccakBytes (Encodable.encode effect) →
       Encodable.encode p.effect = Encodable.encode effect)
     (hf : f + 2 ^ 20 < 2 ^ 64) (hQ : LawfulAs u Q s f C c (roomLaw now signer c (.enact room number effect))) :
-    Enter prog ctx 45 ⟨w :: now.toNat.toU256 :: (P 2).toU256 :: (effectTag effect).toU256 :: C.toU256 :: xs.length.toU256 :: (xs.length - 18).toU256 :: d :: j ::
+    Enter prog ctx 66 ⟨w :: now.toNat.toU256 :: (P 2).toU256 :: (effectTag effect).toU256 :: C.toU256 :: xs.length.toU256 :: (xs.length - 18).toU256 :: d :: j ::
       (d.toNat + 18).toU256 :: ret :: u :: s, m⟩ Q := by
   have hlow := t.low
   have hhigh := t.high
@@ -445,7 +438,7 @@ theorem enact_enter {w : U256} {room number : UInt64} {effect : Effect} {j u : U
   cases hprop : c.proposal with
   | none =>
     have hz : (c.values 2).length = 0 := proposal_empty.2 hprop
-    steps_mem [code 45, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz]
+    steps_mem [code 66, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz]
     simp only [show ¬ 18 + e + 90 < e by omega, not_false_eq_true, ite_true]
     refine hQ.no ?_ t.extend (by omega)
     simp only [roomLaw, hprop]; rfl
@@ -459,21 +452,21 @@ theorem enact_enter {w : U256} {room number : UInt64} {effect : Effect} {j u : U
   have key := hK p hprop
   by_cases g0 : (Encodable.encode p.effect).length = e
   on_goal 2 =>
-    steps_mem [code 45, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz2]
+    steps_mem [code 66, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz2]
     rw [ite_eq_left (by omega), ite_eq_right (by omega)]
     exact hQ.no (no fun g => g0 (by rw [g.1, hE])) t.extend (by omega)
   have wo := num_word (t.held 2 (by omega)).str (hv2 ▸ tally_at p 11 (by omega))
   rw [g0, show P 2 + 33 + (e + 9 * 11) = P 2 + (18 + e) + 114 by omega] at wo
   have wo : _ = p.outcome.ctorIdx := wo
   have lo := outcome_lt p.outcome
-  have at32 {q : St} : Ends prog ctx t_1a45_c46 q Q ↔ Enter prog ctx 46 q Q := (code 46).symm
-  steps_mem [code 45, ↓at32, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz2, g0, reverse_enter, and_mask, and_mask', wo, yes_not, zero_test]
+  have at32 {q : St} : Ends prog ctx t_2127_c67 q Q ↔ Enter prog ctx 67 q Q := (code 67).symm
+  steps_mem [code 66, ↓at32, hlen2, hxl, Nat.add_sub_cancel_left, yes_gt, yes_eq_zero, sub_zero, hz2, g0, reverse_enter, and_mask, and_mask', wo, yes_not, zero_test]
   have fin {bad : Prop} [Decidable bad] {M : Memory} {f' : Nat} {x x' : U256} (hff : f' ≤ f + 4096) (t1 : Table M f' C P c.values)
       (hb : ¬ bad ↔ (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)) :=
     settle_enter (x := x) (x' := x') (x8 := j) (ret := ret) t1 hprop hr he h h18 hE hxl (by omega) hff hQ hb
   simp only [show e + 18 = 18 + e by omega, show ¬18 + e + 90 < e by omega, show ¬18 + e + 81 < e by omega, not_false_eq_true, ite_true]
   have pass {bad : Prop} [Decidable bad] {M : Memory} {f' : Nat} (hff : f' ≤ f + 4096) (t1 : Table M f' C P c.values) (hb : ¬ bad ↔ (p.effect = effect ∧ p.outcome = .pending)) :
-      Enter prog ctx 47 ⟨(P 2 + (18 + e)).toU256 :: now.toNat.toU256 :: StepVMRoot.yes (¬ (¬ bad ∧ p.passes = true)) :: (effectTag effect).toU256 :: C.toU256 ::
+      Enter prog ctx 68 ⟨(P 2 + (18 + e)).toU256 :: now.toNat.toU256 :: StepVMRoot.yes (¬ (¬ bad ∧ p.passes = true)) :: (effectTag effect).toU256 :: C.toU256 ::
         (18 + e).toU256 :: e.toU256 :: d :: j :: (P 2 + (18 + e) + 114).toU256 :: ret :: u :: s, M⟩ Q := by
     refine enactable_enter t1 hv2 g0 e2 (by omega) fun M' x x' t2 => fin hff t2 ?_
     rw [not_not, not_not, hb, and_assoc, and_assoc]
@@ -482,9 +475,9 @@ theorem enact_enter {w : U256} {room number : UInt64} {effect : Effect} {j u : U
     simp only [g1, not_false_eq_true, ite_true]
     have skip := pass (bad := True) (Nat.le_add_right _ _) (t.extend (a := P 2) (n := 32) |>.extend (a := P 2 + (18 + e) + 114) (n := 32))
       (iff_of_false (fun h => h trivial) fun h => g1 (outcome_zero.2 h.2))
-    have at33 {q : St} : Ends prog ctx t_1a4f_c47 q Q ↔ Enter prog ctx 47 q Q := (code 47).symm
+    have at33 {q : St} : Ends prog ctx t_2131_c68 q Q ↔ Enter prog ctx 68 q Q := (code 68).symm
     rw [yes_iff (show _ ↔ True by simp only [not_true_eq_false, false_and, not_false_eq_true])] at skip
-    steps_mem [code 46, ↓at33, yes_true]
+    steps_mem [code 67, ↓at33, yes_true]
     exact skip
   simp only [g1, not_true_eq_false, ite_false]
   have hsh := h.short
@@ -515,10 +508,10 @@ theorem enact_enter {w : U256} {room number : UInt64} {effect : Effect} {j u : U
     have := pass (bad := False) (by omega) t3 (iff_of_true not_false ⟨g2, outcome_zero.1 g1⟩)
     rwa [yes_iff (show _ ↔ ¬ p.passes = true by simp only [not_false_eq_true, true_and])] at this
   · have skip := pass (bad := True) (by omega) t2 (iff_of_false (fun h => h trivial) fun h => g2 h.1)
-    have at33 {q : St} : Ends prog ctx t_1a4f_c47 q Q ↔ Enter prog ctx 47 q Q := (code 47).symm
+    have at33 {q : St} : Ends prog ctx t_2131_c68 q Q ↔ Enter prog ctx 68 q Q := (code 68).symm
     rw [yes_iff (show _ ↔ True by simp only [not_true_eq_false, false_and, not_false_eq_true])] at skip
     rw [yes_iff (show _ ↔ True by simp only [g2, not_false_eq_true])]
-    steps_mem [code 46, ↓at33, yes_true]
+    steps_mem [code 67, ↓at33, yes_true]
     exact skip
 
 end Knomosis.StepLaws

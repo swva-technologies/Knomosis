@@ -235,8 +235,8 @@ fn every_slot_does_what_it_may() {
     let owners = [0, 1, 2].map(|i: usize| seats[i].address());
     let dirs = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let nodes = [0, 1].map(|i: usize| start(&binary, dirs[i].path(), &l1.deployment));
-    for (i, owner) in owners.iter().enumerate() {
-        l1.enter(*owner, i.try_into().unwrap());
+    for owner in &owners {
+        l1.enter(*owner);
     }
     for (i, seat) in [0x41, 0x42].map(key).into_iter().enumerate() {
         l1.announce(owners[i], &nodes[i].peers.to_string());

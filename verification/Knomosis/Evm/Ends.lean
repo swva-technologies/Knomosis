@@ -203,6 +203,12 @@ def Then (fs : List SFunc) (ctx : Env) (f : SFunc) (Q : Res → Prop) : Res → 
 @[evm_step] theorem ends_staticcall {q : St} :
     Ends fs ctx (.next (.plain .gas) (.next (.message .staticcall) f)) q Q ↔ Q (.asks f q []) := Ends.fin fun _ => rfl
 
+/-- `STATICCALL`, with two operands put in place after the gas. -/
+@[evm_step] theorem ends_staticcall_late {h : ([] : Bytes).length ≤ 32} {ii size oi target : U256} :
+    Ends fs ctx (.next (.plain .gas) (.next (.plain (.swap 3)) (.next (.push [] h) (.next (.plain (.swap 4))
+      (.next (.message .staticcall) f))))) ⟨ii :: size :: oi :: target :: s, m⟩ Q ↔
+        Q (.asks f ⟨target :: ii :: size :: oi :: 0 :: s, m⟩ []) := Ends.fin fun _ => rfl
+
 /-- A question asked in a function is asked by its caller. -/
 @[evm_step] theorem then_asks {q ks} : Then fs ctx f Q (.asks g q ks) ↔ Q (.asks g q (ks ++ [f])) :=
   Iff.rfl

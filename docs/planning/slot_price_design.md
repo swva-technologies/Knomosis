@@ -26,9 +26,10 @@ cost them and the last turn it may run in.
 ## 2. The rule
 
 L1 records of every posting its slots `n`, its blobs, the base fee and the
-blob base fee of its block, and the account of whoever posted.
+blob base fee of its block, the gas that recording it took
+(`contract_changes_design.md` §2), and the account of whoever posted.
 
-    cost  = 80,000 · base fee + blobs · 131,072 · blob base fee      (gwei)
+    cost  = gas · base fee + blobs · 131,072 · blob base fee      (gwei)
     price = ⌈11 · cost / (10 · n)⌉ budget units, at least 1
     pay   = ⌊11 · cost / (10 · n)⌋ budget units
 
@@ -47,8 +48,7 @@ Queued actions and deposits are not in a posting.  Their caller has paid on
 L1, so they are charged nothing and pay nobody.
 
 A relayed batch is priced in the same way, from its own record and for its
-own relayer.  Its cost has 110,000 gas in place of 80,000, and the fee for
-its place on top
+own relayer.  Its cost has the fee for its place on top
 (`open_sequencing_design.md` §9).
 
 **From budget to ETH.**  A new action, `sellBudget units`, takes the units

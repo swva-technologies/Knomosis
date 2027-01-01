@@ -324,9 +324,19 @@ theorem run_sound {P : CallContext → Frame.State → NextOp → Frame.State �
       · rename_i hq
         unfold asked at hq
         split at hq <;> cases hq
-        cases he
-        cases hf with
-        | next hcall hf => exact let ⟨g, hs⟩ := gas_step (hP hn); ⟨g, _, _, hs, hcall, hf⟩
+        · obtain ⟨gas, hs⟩ := gas_step (hP hn)
+          cases he
+          cases hf with
+          | next hcall hf => exact ⟨gas, _, _, hs, hcall, hf⟩
+        · rename_i hst
+          obtain ⟨gas, hs⟩ := gas_step (hP hn)
+          cases he
+          rw [hst] at hs
+          cases hf with | next h1 hf => cases hf with | next h2 hf => cases hf with | next h3 hf => cases hf with | next hcall hf =>
+          have go {s t : Frame.State} {op : NextOp} {q q' : St} (h : NextOp.Run ctx s op t) (e : q = St.of s)
+              (ho : op ≠ .plain .sload) (hx : exec ctx none op q = some q') : q' = St.of t :=
+            (exec_sound (rd := none) .none (fun e => absurd e ho) h (e ▸ hx)).1
+          exact ⟨gas, _, _, go (hP h3) (go (hP h2) (go (hP h1) hs nofun rfl) nofun rfl) nofun rfl, hcall, hf⟩
       · obtain ⟨u, hu, he⟩ := Option.bind_eq_some_iff.1 he
         obtain ⟨rfl, hk'⟩ := exec_sound hk (fun e => hw _ _ (e ▸ hn)) (hP hn) hu
         exact ih hg hk' he

@@ -132,7 +132,7 @@ theorem action_encode_length_le (a : Action) (hbounded : Action.fieldsBounded a)
     rw [List.length_append, byteArray_encode_length, LocalPolicy.MAX_POLICY_ENCODE_BYTES,
       show (Encodable.encode actor).length = 9 from cborHeadEncode_length _ _]
     omega
-  | room a | swap a | deal a => cases a <;> exact Nat.le_trans h (Nat.le_of_ble_eq_true rfl)
+  | room a | swap a | deal a | agent a => cases a <;> exact Nat.le_trans h (Nat.le_of_ble_eq_true rfl)
   | _ => exact Nat.le_trans h (Nat.le_of_ble_eq_true rfl)
 
 /-- **An accepted action is small enough to dispute.**  One that passes

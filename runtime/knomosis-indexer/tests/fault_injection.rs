@@ -16,8 +16,6 @@
 //! `Storage` impl and injects controlled failures on demand,
 //! plus tests that verify the indexer's recovery semantics.
 
-use knomosis_amount::Amount;
-use knomosis_indexer::event::Event;
 use knomosis_indexer::indexer::{Indexer, IndexerError};
 use knomosis_storage::sqlite::SqliteStorage;
 use knomosis_storage::storage::{
@@ -165,15 +163,7 @@ fn commit_failure_truly_rolled_back_returns_storage_error() {
 
     // Trip the next commit to fail.
     faulty.trip_commit();
-    let result = indexer.apply_batch(
-        1,
-        &[Event::BalanceChanged {
-            resource: 0,
-            actor: 1,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::from_u64(100),
-        }],
-    );
+    let result = indexer.apply_entry(1, &[], &[]);
     match result {
         Err(IndexerError::Storage(_)) => {}
         other => panic!("expected Storage error, got {other:?}"),
@@ -182,18 +172,8 @@ fn commit_failure_truly_rolled_back_returns_storage_error() {
     assert_eq!(indexer.cursor(), 0);
     // NOT poisoned — recovery succeeded.
     assert!(!indexer.is_poisoned());
-    // A subsequent apply_batch (no fault) should succeed.
-    indexer
-        .apply_batch(
-            1,
-            &[Event::BalanceChanged {
-                resource: 0,
-                actor: 1,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(100),
-            }],
-        )
-        .unwrap();
+    // A subsequent apply_entry (no fault) should succeed.
+    indexer.apply_entry(1, &[], &[]).unwrap();
     assert_eq!(indexer.cursor(), 1);
 }
 
@@ -210,15 +190,7 @@ fn cascading_failure_poisons_indexer() {
     // ALSO fails.
     faulty.trip_commit();
     faulty.trip_cursor_read();
-    let result = indexer.apply_batch(
-        1,
-        &[Event::BalanceChanged {
-            resource: 0,
-            actor: 1,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::from_u64(100),
-        }],
-    );
+    let result = indexer.apply_entry(1, &[], &[]);
     match result {
         Err(IndexerError::CursorRecoveryFailed {
             seq,
@@ -234,15 +206,7 @@ fn cascading_failure_poisons_indexer() {
     // Indexer is now poisoned.
     assert!(indexer.is_poisoned());
 
-    // Any subsequent apply_batch returns Poisoned.
-    let result = indexer.apply_batch(
-        2,
-        &[Event::BalanceChanged {
-            resource: 0,
-            actor: 1,
-            old_value: Amount::from_u64(0),
-            new_value: Amount::from_u64(200),
-        }],
-    );
+    // Any subsequent apply_entry returns Poisoned.
+    let result = indexer.apply_entry(2, &[], &[]);
     assert!(matches!(result, Err(IndexerError::Poisoned)));
 }

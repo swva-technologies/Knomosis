@@ -119,31 +119,32 @@ macro "gather_of" n:num fn:num name:ident xs:ident* : command => do
         rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
       steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)])
 
-gather_of 32 208 gather202 c
-gather_of 8 302 gather297 c
-gather_of 8 324 gather316 c
-gather_of 32 304 gather299 c
-gather_of 8 325 gather317
-gather_of 8 326 gather318
+/-- The loop where what it has gathered stands before its count. -/
+macro "gather_on" n:num fn:num name:ident : command => `(
+  /-- The loop over the bytes of a number. -/
+  theorem $name {ctx : Env} {Q : Res → Prop} {m : Memory} {w : U256} {s : List U256} (k : Nat) : ∀ i, i + k = $n →
+      (Enter prog ctx $fn ⟨w :: gather w i :: i.toU256 :: s, m⟩ Q ↔ Enter prog ctx $fn ⟨w :: gather w $n :: Nat.toU256 $n :: s, m⟩ Q) := by
+    induction k with
+    | zero =>
+      intro i hi
+      have h8 : i = $n := by omega
+      subst h8
+      exact Iff.rfl
+    | succ k ih =>
+      intro i hi
+      rw [← ih (i + 1) (by omega), gather, code $fn]
+      generalize gather w i = g
+      have hlt : ¬ i.toU256.ltCheck (Nat.toU256 $n) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
+      have h8 : (i.toU256 <<< 3).toNat = 8 * i := by
+        rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
+      steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)])
 
-/-- The loop that `_words` holds in place, for the length of an address. -/
-theorem gather221 {w a b c e f g h r x y : U256} {s : List U256} (k : Nat) : ∀ i, i + k = 8 →
-    (Enter prog ctx 222 ⟨w :: gather w i :: i.toU256 :: a :: b :: c :: e :: f :: g :: h :: r :: x :: y :: s, m⟩ Q ↔
-      Enter prog ctx 222 ⟨w :: gather w 8 :: Nat.toU256 8 :: a :: b :: c :: e :: f :: g :: h :: r :: x :: y :: s, m⟩ Q) := by
-  induction k with
-  | zero =>
-    intro i hi
-    have h8 : i = 8 := by omega
-    subst h8
-    exact Iff.rfl
-  | succ k ih =>
-    intro i hi
-    rw [← ih (i + 1) (by omega), gather, code 222]
-    generalize gather w i = g
-    have hlt : ¬ i.toU256.ltCheck (Nat.toU256 8) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
-    have h8 : (i.toU256 <<< 3).toNat = 8 * i := by
-      rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
-    steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)]
+gather_of 32 219 gather202 c
+gather_of 8 304 gather297 c
+gather_of 8 342 gather316 c
+gather_of 32 322 gather299 c
+gather_of 8 331 gather317
+gather_of 8 336 gather318
 
 /-! ### The readers -/
 
@@ -199,7 +200,7 @@ local macro "reader" name:ident fn:num loop:num tree:ident gath:ident t:num k:nu
     have ht := (tagged_iff (o := o) (t := $t) (k := $k) h (by omega)).1.mt
     have ht' := (tagged_iff (o := o) (t := $t) (k := $k) h (by omega)).2
     obtain ⟨p1, p2, p3⟩ := place h (o := o) (by omega)
-    steps [code $fn, code 221, ↓at_loop, Nat.toU256_add_toU256, p1, p2, p3]
+    steps [code $fn, code 303, ↓at_loop, Nat.toU256_add_toU256, p1, p2, p3]
     refine check (inside_check (by omega) (by omega)) (fun hc => no (ht (by omega)) _) fun h1 => ?_
     rw [ite_eq_left ((inside_check (by omega) (by omega)).2 h1), tag_word h h1]
     refine check $fin (fun hc => no (ht (fun hx => hc hx.2)) _) fun h2 => ?_
@@ -216,12 +217,12 @@ local macro "reader" name:ident fn:num loop:num tree:ident gath:ident t:num k:nu
     steps [code $loop, hlast, ↓reduceIte, hg, low64 hlow]
     exact yes n hn)
 
-reader readUint_enter 204 302 t_47d7_c204 gather297 0 8 9 tag_zero
-reader readHead_enter 219 324 t_49c6_c219 gather316 2 8 9 (tag_sub (t := 2))
+reader readUint_enter 200 304 t_3d86_c200 gather297 0 8 9 tag_zero
+reader readHead_enter 294 342 t_4035_c294 gather316 2 8 9 (tag_sub (t := 2))
 
 /-- A number that is there. -/
 theorem readUint_at {d ret : U256} {xs : List UInt8} {o n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs o 0 8 n) :
-    Enter prog ctx 204 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 200 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨(o + 9).toU256 :: n.toU256 :: s, m⟩) :=
   known (readUint_enter h (by have := hn.2.length (by simp); omega) (fun hc => absurd ⟨n, hn⟩ hc) fun n' hn' => by rw [hn.inj hn'])
 
@@ -229,14 +230,14 @@ theorem readUint_at {d ret : U256} {xs : List UInt8} {o n : Nat} (h : BytesIn ct
 theorem readAmount_enter {d ret : U256} {xs : List UInt8} {o : Nat} (h : BytesIn ctx d xs) (ho : o ≤ xs.length)
     (no : (¬ ∃ n, Tagged xs o 6 32 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs o 6 32 n → Q (.returned ⟨(o + 33).toU256 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 206 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_3665_c206 q Q ↔ Enter prog ctx 304 q Q := (code 304).symm
+    Enter prog ctx 217 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_1508_c217 q Q ↔ Enter prog ctx 322 q Q := (code 322).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := o) (t := 6) (k := 32) h (by omega)).1.mt
   have ht' := (tagged_iff (o := o) (t := 6) (k := 32) h (by omega)).2
   obtain ⟨p1, p2, p3⟩ := place h (o := o) (by omega)
-  steps [code 206, code 221, ↓at_loop, Nat.toU256_add_toU256, p1, p2, p3]
+  steps [code 217, code 303, ↓at_loop, Nat.toU256_add_toU256, p1, p2, p3]
   refine check (inside_check (by omega) (by omega)) (fun hc => no (ht (by omega)) _) fun h1 => ?_
   rw [ite_eq_left ((inside_check (by omega) (by omega)).2 h1), tag_word h h1]
   refine check (tag_sub (t := 6)) (fun hc => no (ht (fun hx => hc hx.2)) _) fun h2 => ?_
@@ -248,7 +249,7 @@ theorem readAmount_enter {d ret : U256} {xs : List UInt8} {o : Nat} (h : BytesIn
   refine (gather299 32 0 rfl).2 ?_
   have hg := hn.gather h (by omega)
   rw [show wordOf ctx (d.toNat + o + 1) = _ from rfl] at hg
-  steps [code 304, hlast, ↓reduceIte, hg]
+  steps [code 322, hlast, ↓reduceIte, hg]
   exact yes n hn
 
 /-- A place that the compiler knows. -/
@@ -263,13 +264,13 @@ theorem place_at {d : U256} {xs : List UInt8} (h : BytesIn ctx d xs) {o : Nat} (
 theorem readUint18_enter {d ret : U256} {xs : List UInt8} (h : BytesIn ctx d xs)
     (no : (¬ ∃ n, Tagged xs 18 0 8 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs 18 0 8 n → Q (.returned ⟨Nat.toU256 27 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 228 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_4836_c228 q Q ↔ Enter prog ctx 325 q Q := (code 325).symm
+    Enter prog ctx 247 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_3de5_c247 q Q ↔ Enter prog ctx 331 q Q := (code 331).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := 18) (t := 0) (k := 8) h (by omega)).1.mt
   have ht' := (tagged_iff (o := 18) (t := 0) (k := 8) h (by omega)).2
-  steps [code 228, ↓at_loop, Nat.toU256_add_toU256]
+  steps [code 247, ↓at_loop, Nat.toU256_add_toU256]
   refine check (inside_check (by omega) (by omega)) (fun hc => no (ht (by omega)) _) fun h1 => ?_
   obtain ⟨p1, p2⟩ := place_at h (o := 18) (by omega)
   simp only [Nat.reduceAdd] at p2
@@ -281,12 +282,12 @@ theorem readUint18_enter {d ret : U256} {xs : List UInt8} (h : BytesIn ctx d xs)
   have hg := hn.gather h (by omega)
   have hlow := hn.1
   simp only [Nat.reduceMul] at hlow
-  steps [code 325, last_turn, ↓reduceIte, hg, low64 hlow]
+  steps [code 331, last_turn, ↓reduceIte, hg, low64 hlow]
   exact yes n hn
 
 /-- The number that is there. -/
 theorem readUint18_at {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 18 0 8 n) :
-    Enter prog ctx 228 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 247 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 27 :: n.toU256 :: s, m⟩) :=
   known (readUint18_enter h (fun hc => absurd ⟨n, hn⟩ hc) fun n' hn' => by rw [hn.inj hn'])
 
@@ -294,15 +295,15 @@ theorem readUint18_at {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ct
 theorem readUint0_enter {d ret : U256} {xs : List UInt8} (h : BytesIn ctx d xs)
     (no : (¬ ∃ n, Tagged xs 0 0 8 n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Tagged xs 0 0 8 n → Q (.returned ⟨Nat.toU256 9 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 234 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
-  have at_loop {q : St} : Ends prog ctx t_488d_c234 q Q ↔ Enter prog ctx 326 q Q := (code 326).symm
+    Enter prog ctx 252 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+  have at_loop {q : St} : Ends prog ctx t_3e3c_c252 q Q ↔ Enter prog ctx 336 q Q := (code 336).symm
   have hs := h.short
   have hh := h.high
   have ht := (tagged_iff (o := 0) (t := 0) (k := 8) h (by omega)).1.mt
   have ht' := (tagged_iff (o := 0) (t := 0) (k := 8) h (by omega)).2
   have h0 : xs.length.toU256.eqCheck 0 = 0 ↔ 0 < xs.length := by
     rw [U256.eqCheck_eq_zero_iff, ← word_zero, ne_eq, word_inj (by omega) (by omega)]; omega
-  steps [code 234, ↓at_loop, Nat.toU256_add_toU256]
+  steps [code 252, ↓at_loop, Nat.toU256_add_toU256]
   refine check h0 (fun hc => no (ht (by omega)) _) fun h1 => ?_
   obtain ⟨p1, p2⟩ := place_at h (o := 0) (by omega)
   have p3 := tag_word h h1
@@ -317,20 +318,52 @@ theorem readUint0_enter {d ret : U256} {xs : List UInt8} (h : BytesIn ctx d xs)
   have hlow := hn.1
   rw [Nat.add_zero] at hg
   simp only [Nat.reduceMul] at hlow
-  steps [code 326, last_turn, ↓reduceIte, hg, low64 hlow]
+  steps [code 336, last_turn, ↓reduceIte, hg, low64 hlow]
   exact yes n hn
 
 /-- The number that is there. -/
 theorem readUint0_at {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx d xs) (hn : Tagged xs 0 0 8 n) :
-    Enter prog ctx 234 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 252 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 9 :: n.toU256 :: s, m⟩) :=
   known (readUint0_enter h (fun hc => absurd ⟨n, hn⟩ hc) fun n' hn' => by rw [hn.inj hn'])
+
+/-- **What the compiler's checks see of a field that is there**: its place is inside, so is its end, its tag, and what the loop gathers. -/
+theorem Tagged.seen {d : U256} {xs : List UInt8} {o k n : Nat} {t : UInt8} (hn : Tagged xs o t k n) (h : BytesIn ctx d xs) (hk : k ≤ 32) :
+    (o.toU256.ltCheck xs.length.toU256).eqCheck 0 = 0 ∧ (o + 1 + k).toU256.gtCheck xs.length.toU256 = 0 ∧
+      wordOf ctx (d + o.toU256).toNat >>> 248 = t.toNat.toU256 ∧ StepVMRoot.gather (wordOf ctx (d + (o + 1).toU256).toNat) k = n.toU256 ∧
+      StepVMRoot.gather (wordOf ctx ((o + 1).toU256 + d).toNat) k = n.toU256 := by
+  have hs := h.short
+  have hh := h.high
+  have hl := hn.2.length (by simp)
+  rw [List.length_cons, natToBytesLE_length] at hl
+  obtain ⟨p1, p2⟩ := place_at h (o := o) (by omega)
+  refine ⟨(inside_check (by omega) (by omega)).2 (by omega), (gt_zero (by omega) (by omega)).2 (by omega), ?_, ?_, ?_⟩
+  · have e := hn.2.getD (i := 0) (by simp)
+    rw [Nat.add_zero] at e
+    rw [p1, tag_word h (by omega), e]; rfl
+  · rw [U256.add_comm, p2]; exact hn.gather h hk
+  · rw [p2]; exact hn.gather h hk
+
+/-- The same of the first field. -/
+theorem Tagged.seen_first {d : U256} {xs : List UInt8} {k n : Nat} {t : UInt8} (hn : Tagged xs 0 t k n) (h : BytesIn ctx d xs) (hk : k ≤ 32) :
+    xs.length.toU256.eqCheck 0 = 0 ∧ (1 + k).toU256.gtCheck xs.length.toU256 = 0 ∧
+      wordOf ctx d.toNat >>> 248 = t.toNat.toU256 ∧ StepVMRoot.gather (wordOf ctx (d + Nat.toU256 1).toNat) k = n.toU256 ∧
+      StepVMRoot.gather (wordOf ctx (Nat.toU256 1 + d).toNat) k = n.toU256 := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hn.seen h hk
+  have hs := h.short
+  have hh := h.high
+  have hl := hn.2.length (by simp)
+  rw [List.length_cons] at hl
+  rw [Nat.zero_add] at h2 h4 h5
+  rw [U256.toNat_add, toNat_word (by omega), Nat.add_zero, Nat.lowBits_eq, Nat.mod_eq_of_lt d.toNat_lt] at h3
+  refine ⟨?_, h2, h3, h4, h5⟩
+  rw [U256.eqCheck_eq_zero_iff, ← word_zero, ne_eq, word_inj (by omega) (by omega)]; omega
 
 /-- **Every byte has been read**, or no answer. -/
 theorem consumed_enter {d ret : U256} {l o : Nat} (hl : l < 2 ^ 256) (ho : o < 2 ^ 256)
     (no : o ≠ l → ∀ z, Q (.reverted z)) (yes : o = l → Q (.returned ⟨s, m⟩)) :
-    Enter prog ctx 129 ⟨d :: l.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  steps [code 129]
+    Enter prog ctx 27 ⟨d :: l.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
+  steps [code 27]
   exact check (sub_zero hl ho) (fun hc => no (fun e => hc e.symm) _) fun h => yes h.symm
 
 /-! ### Rounds -/
@@ -342,8 +375,8 @@ def Small (xs : List UInt8) (o n : Nat) : Prop := Tagged xs o 6 32 n ∧ n < 2 ^
 theorem readSmall_enter {d ret : U256} {xs : List UInt8} {o : Nat} (h : BytesIn ctx d xs) (ho : o ≤ xs.length)
     (no : (¬ ∃ n, Small xs o n) → ∀ z, Q (.reverted z))
     (yes : ∀ n, Small xs o n → Q (.returned ⟨(o + 33).toU256 :: n.toU256 :: s, m⟩)) :
-    Enter prog ctx 303 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  steps [code 303]
+    Enter prog ctx 321 ⟨d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
+  steps [code 321]
   refine readAmount_enter h ho (fun hc => ?_) fun n hn => ?_
   · steps []
     exact no fun ⟨n, hn⟩ => hc ⟨n, hn.1⟩
@@ -366,8 +399,8 @@ theorem readRound_enter {d ret : U256} {xs : List UInt8} {o r : Nat} (h : BytesI
     (yes : ∀ x y tx ty, Small xs o x → Small xs (o + 33) y → Small xs (o + 66) tx → Small xs (o + 99) ty →
       Q (.returned ⟨(o + 132).toU256 :: s, (((m.write r x.toU256.toBytes).write (r + 32) y.toU256.toBytes).write
         (r + 64) tx.toU256.toBytes).write (r + 96) ty.toU256.toBytes⟩)) :
-    Enter prog ctx 205 ⟨r.toU256 :: d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
-  steps [code 205]
+    Enter prog ctx 216 ⟨r.toU256 :: d :: xs.length.toU256 :: o.toU256 :: ret :: s, m⟩ Q := by
+  steps [code 216]
   refine readSmall_enter h ho (fun hc => ?_) fun x hx => ?_
   · steps []
     exact no fun ⟨x, y, tx, ty, h1, _⟩ => hc ⟨x, h1⟩

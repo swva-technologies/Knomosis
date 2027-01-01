@@ -113,17 +113,21 @@ theorem BesideFour.word {M : Memory} {f' g a : Nat} {w : U256} (h : BesideFour m
   · rw [wordAt_other (by omega), h.free.zero]
   · exact Same.word (by omega)
 
+/-- What follows the value. -/
+def Read (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_2391_c46 q Q
+
 /-- **The value of a balance cell**, read: its value is copied, its form is checked. -/
-theorem balance_read {o x y : U256} {n i : Nat} {M : Memory} {t : List U256} (hf : Free M f)
+theorem balance_read {o x y y1 y2 y3 y4 y5 y8 y9 ret y11 : U256} {n i : Nat} {M : Memory} (hf : Free M f)
     (hf' : f + 2 ^ 33 < 2 ^ 64) (hn : n < 2 ^ 63) (hcd : ctx.calldata.length < 2 ^ 32)
-    (hA : 288 ≤ f ∧ M.wordAt 192 = n.toU256 ∧ M.wordAt 256 = o)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
     (hz : (∀ v, ¬ HeldBalance ctx o n x y v) → ∀ z, Q (.reverted z))
     (h : ∀ m' f' v, Grown M m' f f' → f' ≤ f + 2 ^ 32 + 64 → v < 2 ^ 256 → HeldBalance ctx o n x y v →
-      Enter prog ctx 201 ⟨v.toU256 :: i.toU256 :: Nat.toU256 1 :: t, m'⟩ Q) :
-    Enter prog ctx findFn ⟨o :: n.toU256 :: Nat.toU256 0 :: x :: y :: Nat.toU256 0x2a29 :: i.toU256 :: t, M⟩
-      (Then prog ctx t_2a29_c64 Q) := by
-  obtain ⟨h288, hA1, hA2⟩ := hA
+      Ends prog ctx t_2391_c46 ⟨y11 :: i.toU256 :: Nat.toU256 0x2397 :: v.toU256 :: i.toU256 :: Nat.toU256 1 ::
+        y1 :: y2 :: y3 :: y4 :: y5 :: n.toU256 :: o :: y8 :: y9 :: ret :: y11 :: s, m'⟩ Q) :
+    Enter prog ctx findFn ⟨o :: n.toU256 :: Nat.toU256 0 :: x :: y :: Nat.toU256 0x2342 :: i.toU256 ::
+        y1 :: y2 :: y3 :: y4 :: y5 :: n.toU256 :: o :: y8 :: y9 :: ret :: y11 :: s, M⟩
+      (Then prog ctx t_2342_c46 Q) := by
+  have h160 := hf.low
   refine find_enter (by omega) (by decide +kernel) (fun h z => ?_) (fun j hj his hb => ?_) (fun h => ?_)
   · steps [hr h z]
   swap
@@ -134,7 +138,7 @@ theorem balance_read {o x y : U256} {n i : Nat} {M : Memory} {t : List U256} (hf
     have := congrArg U256.toNat h
     rw [toNat_word (by omega), show (~~~ Nat.toU256 0).toNat = 2 ^ 256 - 1 by decide +kernel] at this
     omega
-  steps_mem [U256.eqCheck_eq_zero_iff, ne_eq, hne, not_false_eq_true, ite_true, hA1, hA2]
+  steps_mem [U256.eqCheck_eq_zero_iff, ne_eq, hne, not_false_eq_true, ite_true]
   refine cell_enter (by omega) hj (fun h z => ?_) ?_
   · steps [hr (fun hf => h (hf j hj)) z]
   steps []
@@ -142,10 +146,9 @@ theorem balance_read {o x y : U256} {n i : Nat} {M : Memory} {t : List U256} (hf
   · steps [hr (fun hf => h (hf j hj)) z]
   obtain ⟨hl1, hl2⟩ := hd.value_le hcd
   steps []
-  refine copy_enter (p := f) ?_ hcd (by omega) hl1 hl2 (fun hc z => ?_) fun m1 f1 g1 hf1 hv => ?_
-  · exact hf.extend.extend.free
+  refine copy_enter (p := f) hf hcd (by omega) hl1 hl2 (fun hc z => ?_) fun m1 f1 g1 hf1 hv => ?_
   · steps [hr (fun hf => hc (hf j hj).inside) z]
-  have g1 : Grown M m1 f f1 := hf.extend.extend.trans hf g1
+  have g1 : Grown M m1 f f1 := g1
   have hv' : Held m1 f1 f (valueAt ctx o j) := hv
   have hlen : (valueAt ctx o j).length < 2 ^ 32 := (List.takeD_length _ _ _).trans_lt hl2
   have hno (hx : ¬ IsAmount (valueAt ctx o j)) : ∀ z, Q (.reverted z) := hz fun v ⟨j', hj, hv⟩ => by
@@ -178,32 +181,27 @@ theorem balance_read {o x y : U256} {n i : Nat} {M : Memory} {t : List U256} (hf
     rw [ite_eq_right this]
     exact hno (fun h => h6 h.2) _
   rw [h6, ite_eq_left (show Nat.toU256 (6 : UInt8).toNat - Nat.toU256 6 = 0 by decide +kernel)]
-  have at_z {q' : St} : Ends prog ctx t_2a76_c64 q' Q ↔ Enter prog ctx 201 q' Q :=
-    (Enter.of (show prog[201]? = some t_2a76_c64 from rfl)).symm
+  have at_z {q' : St} : Ends prog ctx t_2391_c46 q' Q ↔ Read ctx q' Q := Iff.rfl
   steps [reverse_enter, ↓at_z]
   have hamt := amountOf_some (w := m1.wordAt (f + 33)) ⟨h33, h6⟩ fun i hi => by
     rw [wordAt_getD _ _ hi, show f + 33 + i = f + 32 + (i + 1) by omega, hb _ (by omega)]
-  rw [show reverse (m1.wordAt (f + 33)) = (reverse (m1.wordAt (f + 33))).toNat.toU256 from eq_word rfl]
+  rw [Read, show reverse (m1.wordAt (f + 33)) = (reverse (m1.wordAt (f + 33))).toNat.toU256 from eq_word rfl]
   exact h _ f1 _ (g1.trans hf g1.free.extend.extend.extend.extend) (by omega) (U256.toNat_lt _) (hyes _ hamt)
 
 /-- The memory that `i + 1` turns take. -/
 theorem turn_far {a b c i : Nat} (h : b ≤ a + i * (2 ^ 32 + 64)) (h' : c ≤ b + 2 ^ 32 + 64) :
     c ≤ a + (i + 1) * (2 ^ 32 + 64) := by omega
 
-/-- What the balances' loop starts from: the write set's cells, the words set aside, the plan at `p`. -/
-structure Drawn (ctx : Env) (m : Memory) (f p g q n : Nat) (o : U256) (cells : List Raw) : Prop where
+/-- What the balances' loop starts from: the write set's cells, the plan at `p`. -/
+structure Drawn (ctx : Env) (m : Memory) (f p g q n : Nat) (cells : List Raw) : Prop where
   /-- The write set's cells, from before the plan. -/
-  cells : ∃ m₀ f₀, ListAt m₀ f₀ q cells ∧ Same m₀ m 288 (f₀ - 288) ∧ f₀ ≤ p
+  cells : ∃ m₀ f₀, ListAt m₀ f₀ q cells ∧ Same m₀ m 160 (f₀ - 160) ∧ f₀ ≤ p
   /-- The place of the balances. -/
   place : m.wordAt p = g.toU256
   /-- The plan is before them. -/
   after : p + 32 ≤ g
   /-- They are in use. -/
   room : g + 128 ≤ f
-  /-- The number of opened cells. -/
-  count : m.wordAt 192 = n.toU256
-  /-- Their place. -/
-  opened : m.wordAt 256 = o
   /-- There is room. -/
   top : f + 2 ^ 35 < 2 ^ 64
   /-- Few cells. -/
@@ -216,13 +214,17 @@ def BalancesTo (ctx : CallContext) (M : Memory) (g : Nat) (o : U256) (n : Nat) (
     (v : Nat → Nat) : Prop :=
   ∀ j < i, M.wordAt (g + 32 * j) = (v j).toU256 ∧ v j < 2 ^ 256 ∧ BalanceIs ctx o n cells j (v j)
 
+/-- The place of a balance is looked up by a function in one branch, and by the same code in the other. -/
+theorem place_same {a b r : U256} {M : Memory} : Enter prog ctx 193 ⟨a :: b :: r :: s, M⟩ (Then prog ctx t_2397_c46 Q) ↔
+    Ends prog ctx t_2391_c46 ⟨a :: b :: r :: s, M⟩ Q := by steps [code 193]
+
 /-- A balance is stored, and the loop goes on. -/
-theorem balance_store {o x2 x3 x4 x5 ret : U256} {p g n i f' w : Nat} {cells : List Raw} {v : Nat → Nat} {M : Memory}
-    (hR : Drawn ctx m f p g q n o cells) (hi : i < 4) (hK : BesideFour m M f f' g) (hv : BalancesTo ctx M g o n cells i v)
+theorem balance_store {o y1 y3 y4 y5 y8 y9 ret : U256} {p g n i f' w : Nat} {cells : List Raw} {v : Nat → Nat} {M : Memory}
+    (hR : Drawn ctx m f p g q n cells) (hi : i < 4) (hK : BesideFour m M f f' g) (hv : BalancesTo ctx M g o n cells i v)
     (hw : w < 2 ^ 256) (hb : BalanceIs ctx o n cells i w)
     (h : ∀ M, BesideFour m M f f' g → BalancesTo ctx M g o n cells (i + 1) (Function.update v i w) →
-      Enter prog ctx 200 ⟨(i + 1).toU256 :: q.toU256 :: x2 :: x3 :: x4 :: x5 :: ret :: p.toU256 :: s, M⟩ Q) :
-    Enter prog ctx 201 ⟨w.toU256 :: i.toU256 :: Nat.toU256 1 :: q.toU256 :: x2 :: x3 :: x4 :: x5 :: ret :: p.toU256 :: s, M⟩ Q := by
+      Enter prog ctx 192 ⟨(i + 1).toU256 :: y1 :: q.toU256 :: y3 :: y4 :: y5 :: n.toU256 :: o :: y8 :: y9 :: ret :: p.toU256 :: s, M⟩ Q) :
+    Ends prog ctx t_2391_c46 ⟨p.toU256 :: i.toU256 :: Nat.toU256 0x2397 :: w.toU256 :: i.toU256 :: Nat.toU256 1 :: y1 :: q.toU256 :: y3 :: y4 :: y5 :: n.toU256 :: o :: y8 :: y9 :: ret :: p.toU256 :: s, M⟩ Q := by
   obtain ⟨m₀, f₀, hL, -, h₀⟩ := hR.cells
   have h1 := hL.array.low
   have h2 := hL.array.high
@@ -231,7 +233,7 @@ theorem balance_store {o x2 x3 x4 x5 ret : U256} {p g n i f' w : Nat} {cells : L
   have h5 := hR.top
   have h6 := hK.free.top
   have e : M.wordAt p = g.toU256 := ((hK.same p 32 (by omega) (by omega) (.inl h3)).wordAt (Nat.le_refl _) (Nat.le_refl _)).trans hR.place
-  steps_mem [code 201, e, place4_enter hi]
+  steps_mem [e, place4_enter hi]
   refine h _ ?_ fun j hj => ?_
   · exact hK.extend.word (by omega) (by omega) (by omega)
   · by_cases hj' : j = i
@@ -243,22 +245,22 @@ theorem balance_store {o x2 x3 x4 x5 ret : U256} {p g n i f' w : Nat} {cells : L
 
 set_option maxRecDepth 4000 in
 /-- **The balances before the step**: nothing where the write set has no such balance. -/
-theorem balances_loop {o x2 x3 x4 x5 ret : U256} {p g n : Nat} {cells : List Raw}
-    (hR : Drawn ctx m f p g q n o cells)
+theorem balances_loop {o y1 y3 y4 y5 y8 y9 ret : U256} {p g n : Nat} {cells : List Raw}
+    (hR : Drawn ctx m f p g q n cells)
     (hr : (¬ ∀ i < n, Fine ctx o i) → ∀ z, Q (.reverted z))
     (hz : ∀ i < 4, (∀ v, ¬ BalanceIs ctx o n cells i v) → ∀ z, Q (.reverted z))
     (hQ : ∀ M f' v, BesideFour m M f f' g → f' ≤ f + 2 ^ 34 + 2 ^ 9 → BalancesTo ctx M g o n cells 4 v →
-      Enter prog ctx 155 ⟨x3 :: Nat.toU256 0x290e :: q.toU256 :: x2 :: x3 :: x4 :: x5 :: ret :: p.toU256 :: s, M⟩
-        (Then prog ctx t_290e_c200 Q)) :
+      Enter prog ctx 180 ⟨y3 :: Nat.toU256 0x2239 :: p.toU256 :: y1 :: q.toU256 :: y3 :: y4 :: y5 :: n.toU256 :: o :: y8 :: y9 :: ret :: p.toU256 :: s, M⟩
+        (Then prog ctx t_2239_c192 Q)) :
     ∀ (k i : Nat) (M : Memory) (f' : Nat) (v : Nat → Nat), i + k = 4 → BesideFour m M f f' g → f' ≤ f + i * (2 ^ 32 + 64) →
       BalancesTo ctx M g o n cells i v →
-      Enter prog ctx 200 ⟨i.toU256 :: q.toU256 :: x2 :: x3 :: x4 :: x5 :: ret :: p.toU256 :: s, M⟩ Q := by
+      Enter prog ctx 192 ⟨i.toU256 :: y1 :: q.toU256 :: y3 :: y4 :: y5 :: n.toU256 :: o :: y8 :: y9 :: ret :: p.toU256 :: s, M⟩ Q := by
   intro k
   induction k with
   | zero =>
     intro i M f' v hi hK hf' hv
     obtain rfl : i = 4 := by omega
-    rw [code 200]
+    rw [code 192]
     steps_lit []
     exact hQ M f' v hK (by omega) hv
   | succ k ih =>
@@ -273,40 +275,40 @@ theorem balances_loop {o x2 x3 x4 x5 ret : U256} {p g n : Nat} {cells : List Raw
     have h6 := hR.few
     have hlen := hL.array.len
     rw [List.length_map] at h2 hlen
-    have w {a : Nat} (ha : 288 ≤ a) (ha' : a + 32 ≤ f₀) : M.wordAt a = m₀.wordAt a :=
+    have w {a : Nat} (ha : 160 ≤ a) (ha' : a + 32 ≤ f₀) : M.wordAt a = m₀.wordAt a :=
       ((hK.same a 32 (by omega) (by omega) (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)).trans
         (hS.wordAt ha (by omega))
-    have w' {a : Nat} (ha : 96 ≤ a) (ha' : a + 32 ≤ 288) : M.wordAt a = m.wordAt a :=
+    have w' {a : Nat} (ha : 96 ≤ a) (ha' : a + 32 ≤ 160) : M.wordAt a = m.wordAt a :=
       (hK.same a 32 (by omega) (by omega) (by omega)).wordAt (Nat.le_refl _) (Nat.le_refl _)
     have wq : M.wordAt q = cells.length.toU256 := (w h1 (by omega)).trans hlen
     have it {M : Memory} {j : Nat} {r : U256} {s' : List U256} {Q' : Res → Prop} (hM : M.wordAt q = cells.length.toU256)
         (hj : j < cells.length) :=
       item_enter (ctx := ctx) (ret := r) (s := s') (Q := Q') (show q + 32 + 32 * cells.length < 2 ^ 64 by omega) hj hM
-    have at_x {q' : St} : Ends prog ctx t_29f4_c64 q' Q ↔ Enter prog ctx 64 q' Q :=
-      (Enter.of (show prog[64]? = some t_29f4_c64 from rfl)).symm
+    have at_x {q' : St} : Ends prog ctx t_2312_c46 q' Q ↔ Enter prog ctx 46 q' Q :=
+      (Enter.of (show prog[46]? = some t_2312_c46 from rfl)).symm
     have next {M : Memory} {f' w : Nat} (hK : BesideFour m M f f' g) (hf' : f' ≤ f + (i + 1) * (2 ^ 32 + 64))
         (hv : BalancesTo ctx M g o n cells i v) (hw : w < 2 ^ 256) (hb : BalanceIs ctx o n cells i w) :=
-      balance_store (x2 := x2) (x3 := x3) (x4 := x4) (x5 := x5) (ret := ret) (s := s) (Q := Q) hR hi4 hK hv hw hb
+      balance_store (y1 := y1) (y3 := y3) (y4 := y4) (y5 := y5) (y8 := y8) (y9 := y9) (ret := ret) (s := s) (Q := Q) hR hi4 hK hv hw hb
         fun M' hK' hv' => ih (i + 1) M' f' _ (by omega) hK' hf' hv'
     have keep {M' : Memory} {f'' : Nat} (hG : Grown M M' f' f'') : BalancesTo ctx M' g o n cells i v := fun j hj =>
       ⟨(hG.same.wordAt (by omega) (by have := hK.le; omega)).trans (hv j hj).1, (hv j hj).2⟩
     have far : f' ≤ f + (i + 1) * (2 ^ 32 + 64) :=
       Nat.le_trans hf' (Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.le_succ i)) f)
     have pos : 0 < 2 ^ 256 := Nat.two_pow_pos _
-    rw [code 200]
+    rw [code 192]
     steps_mem [yes_lt, yes_eq_zero, hi4, not_true_eq_false, next_enter, wq, yes_gt, ↓at_x]
     by_cases hc : i + 1 < cells.length
     swap
     · rw [ite_eq_left hc]
-      steps_mem [code 64, yes_not, yes_eq_zero, hc, not_true_eq_false, ite_false, not_false_eq_true]
+      steps_mem [code 46, yes_not, yes_eq_zero, hc, not_true_eq_false, ite_false, not_false_eq_true]
       have hG := hK.free.extend (a := q) (n := 32)
-      refine next (hK.grown hG) far (keep hG) pos ?_
+      refine place_same.2 (next (hK.grown hG) far (keep hG) pos ?_)
       simp only [BalanceIs, List.getElem?_eq_none (Nat.not_lt.mp hc)]
     rw [ite_eq_right (not_not.2 hc)]
     obtain ⟨c, h7, h8, h9, e1, e2, e3⟩ := hL.array.cells (i + 1) (by rw [List.length_map]; exact hc) cells[i + 1]
       (by rw [List.getElem?_map, List.getElem?_eq_getElem]; rfl)
     rw [List.length_map] at h8
-    have hs := kind_word (hL.small _ (List.getElem_mem hc))
+    have hs := low_byte (hL.small _ (List.getElem_mem hc))
     have hs' := (word_and_comm ..).trans hs
     rw [it (by rw [wordAt_extend, wq]) hc]
     steps_mem [w, h7, e1, hs, hs', ↓at_x]
@@ -314,27 +316,25 @@ theorem balances_loop {o x2 x3 x4 x5 ret : U256} {p g n : Nat} {cells : List Raw
     swap
     · have e0 : (cells[i + 1].1.eqCheck 0).eqCheck 0 ≠ 0 := by
         rw [U256.eqCheck_eq_zero_iff.2 h0]; decide +kernel
-      steps [code 64, ite_eq_right e0]
+      steps [code 46, ite_eq_right e0]
       refine enter_grown (m := M) (f := f') (by repeat first | with_reducible refine Grown.extend ?_ | exact Grown.refl hK.free) fun M' hG => ?_
-      refine next (hK.grown hG) far (keep hG) pos ?_
+      refine place_same.2 (next (hK.grown hG) far (keep hG) pos ?_)
       simp only [BalanceIs, List.getElem?_eq_getElem hc]
       rw [ite_eq_right h0]; trivial
     have e0 : ((0 : U256).eqCheck 0).eqCheck 0 = 0 := by decide +kernel
-    steps [code 64, h0, e0, ite_true]
+    steps [code 46, h0, e0, ite_true]
     rw [it (by simp only [wordAt_extend, wq]) hc]
     steps_mem [w, h7, e2]
     rw [it (by simp only [wordAt_extend, wq]) hc]
-    steps_mem [w, w', h7, e3, hR.count, hR.opened]
+    steps_mem [w, h7, e3]
     have hb : ∀ {v}, BalanceIs ctx o n cells i v ↔ HeldBalance ctx o n cells[i + 1].2.1 cells[i + 1].2.2 v := by
       intro v
       simp only [BalanceIs, List.getElem?_eq_getElem hc]
       rw [ite_eq_left h0]
     refine enter_grown (m := M) (f := f') (by repeat first | with_reducible refine Grown.extend ?_ | exact Grown.refl hK.free) fun M' hG => ?_
     have hle := hK.le
-    refine balance_read hG.free (by omega) h6 hR.small ⟨by omega, ?_, ?_⟩ hr (fun hv => hz i hi4 fun v hv' => hv v (hb.1 hv'))
+    refine balance_read hG.free (by omega) h6 hR.small hr (fun hv => hz i hi4 fun v hv' => hv v (hb.1 hv'))
       fun m'' f'' v g' hf'' hv' hv'' => ?_
-    · rw [hG.same.wordAt (by omega) (by omega), w' (by omega) (by omega), hR.count]
-    · rw [hG.same.wordAt (by omega) (by omega), w' (by omega) (by omega), hR.opened]
     have hG := hG.trans hK.free g'
     exact next (hK.grown hG) (turn_far hf' hf'') (keep hG) hv' (hb.2 hv'')
 

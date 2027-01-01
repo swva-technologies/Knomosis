@@ -71,10 +71,10 @@ theorem Opening.read_iff (h : Opening ctx o n tag read) {t : CellTag} {v : ByteA
     exact h.value i hi
 
 /-- An account's budget has a key that fits. -/
-theorem budget_bounded (u : ActorId) : (CellTag.budget u).KeyBounded := CellTag.keyBounded_of_bridge nofun nofun
+theorem budget_bounded (u : ActorId) : (CellTag.budget u).KeyBounded := CellTag.keyBounded_of_bridge nofun
 
 /-- A balance's too. -/
-theorem balance_bounded (r : ResourceId) (u : ActorId) : (CellTag.balance r u).KeyBounded := CellTag.keyBounded_of_bridge nofun nofun
+theorem balance_bounded (r : ResourceId) (u : ActorId) : (CellTag.balance r u).KeyBounded := CellTag.keyBounded_of_bridge nofun
 
 /-- **An opened budget.** -/
 theorem Opening.budget (h : Opening ctx o n tag read) {u : ActorId} {c : Nat} :

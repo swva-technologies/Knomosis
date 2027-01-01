@@ -40,8 +40,7 @@
 #                                  Storage / StorageSnapshot /
 #                                  StorageTransaction traits plus
 #                                  SqliteStorage with WAL mode,
-#                                  deferred-read snapshots, append-
-#                                  only migrations).
+#                                  deferred-read snapshots).
 #   * `knomosis-indexer`            — fully implemented (RH-E.1: daemon
 #                                  that consumes the host's event
 #                                  stream and maintains the
@@ -97,7 +96,7 @@ exclude = [
 # version here propagates to every member crate via
 # `version.workspace = true`.
 [workspace.package]
-version = "0.14.74"
+version = "0.14.75"
 edition = "2021"
 # `rust-version` documents the workspace's minimum-supported-Rust-
 # version (MSRV).  `rust-toolchain.toml` pins the build channel; this
@@ -228,12 +227,8 @@ rustls-pki-types = { version = "1.10", default-features = false, features = ["st
 #     yielding a self-contained library with no system dependency
 #     on libsqlite3.  This matches the workspace's policy of pinning
 #     every dependency at the source level for byte-reproducible
-#     builds.  `backup` enables online backup API (used for taking
-#     snapshots in the migration scaffolding); `column_decltype` is
-#     enabled by default and surfaces schema introspection used by
-#     the version-check.  Default features (`modern_sqlite`,
-#     `min_sqlite_version_3_14_0`) intentionally kept; we rely on
-#     `WAL` mode (3.7+) and `BEGIN DEFERRED` (any version).
+#     builds.  We rely on `WAL` mode (3.7+) and `BEGIN DEFERRED`
+#     (any version).
 rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"] }
 
 # Workspace-internal crates (other members depend on these via the

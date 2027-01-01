@@ -98,12 +98,14 @@ pub static TOPICS: LazyLock<[Word; 2]> = LazyLock::new(|| {
 
 /// The first topic of the log of a posting.
 pub static POSTED: LazyLock<Word> = LazyLock::new(|| {
-    keccak("Posted(uint256,(uint256,uint256,uint256,uint64,bytes32[],uint256,uint256,bytes32))")
+    keccak("Posted(uint256,(uint256,uint256,uint256,uint64,bytes32[],uint256,uint256,uint256,bytes32))")
 });
 
 /// The first topic of the log of a relayed batch.
 pub static RELAYED: LazyLock<Word> = LazyLock::new(|| {
-    keccak("Relayed(uint256,(uint256,uint256,uint256,uint64,bytes32,uint256,uint256,uint256))")
+    keccak(
+        "Relayed(uint256,(uint256,uint256,uint256,uint64,bytes32,uint256,uint256,uint256,uint256))",
+    )
 });
 
 /// The first topic of the log of what was drawn for a period.
@@ -134,15 +136,16 @@ impl Relay {
             return None;
         };
         let word = |i: usize| data.get(32 * i..32 * i + 32);
-        let (high, place_fee) = word(7)?.split_at(16);
+        let (high, place_fee) = word(8)?.split_at(16);
         let relay = Self {
             turn: number(word(0)?)?,
             first: number(word(1)?)?,
             fees: PostingFees {
                 slots: number(word(2)?)?,
                 poster: number(word(3)?)?,
-                base_fee: number(word(5)?)?,
-                blob_base_fee: number(word(6)?)?,
+                gas: number(word(5)?)?,
+                base_fee: number(word(6)?)?,
+                blob_base_fee: number(word(7)?)?,
             },
             blob: word(4)?.try_into().ok()?,
             place_fee: u128::from_be_bytes(place_fee.try_into().ok()?),
@@ -177,19 +180,20 @@ impl Posting {
             return None;
         };
         let word = |i: usize| data.get(32 * i..32 * i + 32);
-        // The words are the offset of the struct, its eight fields, and the
+        // The words are the offset of the struct, its nine fields, and the
         // blobs' hashes behind their number.
-        let count = usize::from(number::<u8>(word(9)?)?);
+        let count = usize::from(number::<u8>(word(10)?)?);
         let posting = Self {
             turn: number(word(1)?)?,
             first: number(word(2)?)?,
             fees: PostingFees {
                 slots: number(word(3)?)?,
                 poster: number(word(4)?)?,
-                base_fee: number(word(6)?)?,
-                blob_base_fee: number(word(7)?)?,
+                gas: number(word(6)?)?,
+                base_fee: number(word(7)?)?,
+                blob_base_fee: number(word(8)?)?,
             },
-            blobs: (10..10 + count)
+            blobs: (11..11 + count)
                 .map(|i| word(i)?.try_into().ok())
                 .collect::<Option<_>>()?,
             record: data.to_vec(),
@@ -197,7 +201,7 @@ impl Posting {
         let as_logged = *event == *POSTED
             && number(turn) == Some(posting.turn)
             && number::<u64>(word(0)?)? == 32
-            && number::<u64>(word(5)?)? == 8 * 32;
+            && number::<u64>(word(5)?)? == 9 * 32;
         as_logged.then_some(posting)
     }
 }
@@ -520,7 +524,7 @@ pub fn read_address(text: &str) -> Option<Address> {
 
 /// What a wallet has to ask L1's inbox.  Nothing on L2 says which account an
 /// address has: the owner can have any key sign for it.  Nor does it say what
-/// L1 drew, which a juror's ballot names.
+/// L1 drew, which a juror's ballot names, or until when deposits are taken.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InboxReader {
     /// The node to ask.
@@ -552,6 +556,22 @@ impl InboxReader {
         let draw = view(&self.rpc, &self.inbox, "drawOf(uint256)", &[word(period)])?;
         Ok((draw != [0; 32]).then(|| lowest(&draw)))
     }
+
+    /// When the bridge takes its last deposit, in Unix seconds.  It was fixed
+    /// when the deployment was made.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer.
+    pub fn deposits_end(&self) -> Result<u64, L1Error> {
+        let bridge = bridge_of(&self.rpc, &self.inbox)?;
+        number(&view(&self.rpc, &bridge, "depositsEnd()", &[])?).ok_or(L1Error::Answer("a time"))
+    }
+}
+
+/// The bridge that puts deposits in an inbox.
+fn bridge_of(rpc: &Rpc, inbox: &Address) -> Result<Address, L1Error> {
+    address(view(rpc, inbox, "BRIDGE()", &[])?).ok_or(L1Error::Answer("an inbox's bridge"))
 }
 
 /// The number that a draw stands for in a ballot.
@@ -585,8 +605,7 @@ impl Inbox {
 
     /// The bridge that puts deposits in it.
     pub(crate) fn bridge(&self) -> Result<Address, L1Error> {
-        address(view(&self.rpc, &self.address, "BRIDGE()", &[])?)
-            .ok_or(L1Error::Answer("an inbox's bridge"))
+        bridge_of(&self.rpc, &self.address)
     }
 
     /// The node's newest block, counted from the opening of turn 0.
@@ -735,13 +754,31 @@ impl Inbox {
         Ok(reader.of(owner)?.unwrap_or(0))
     }
 
-    /// What a posting by `poster` would cost at the fees of a block, counted
-    /// from the opening of turn 0.
-    ///
-    /// # Errors
-    ///
-    /// The node does not answer, or does not have the block.
-    pub fn fees_at(&self, block: u64, poster: &Address) -> Result<PostingFees, L1Error> {
+    /// The most gas that recording a batch has taken in the hours before a
+    /// block, counted from the opening of turn 0, among postings or, if `event`
+    /// says so, relayed batches.  If there were none it is what one takes at
+    /// the prices of 2027.
+    fn gas_before(&self, block: u64, event: Word) -> Result<u64, L1Error> {
+        let is_relay = event == *RELAYED;
+        let blocks =
+            self.start + block.saturating_sub(HORIZON_TURNS * TURN_BLOCKS)..=self.start + block;
+        let seen = self
+            .rpc
+            .logs(&self.address, &[&[event]], blocks, |_, topics, data| {
+                let fees = if is_relay {
+                    Relay::decode(topics, data)?.fees
+                } else {
+                    Posting::decode(topics, data)?.fees
+                };
+                Some(fees.gas)
+            })?;
+        let usual = if is_relay { 280_000 } else { 165_000 };
+        Ok(seen.into_iter().max().unwrap_or(usual))
+    }
+
+    /// The base fee and the blob base fee of a block, counted from the opening
+    /// of turn 0.
+    pub(crate) fn prices_at(&self, block: u64) -> Result<[u64; 2], L1Error> {
         let block = self.start + block;
         let history = self
             .rpc
@@ -751,11 +788,28 @@ impl Inbox {
         if quantity(&history["oldestBlock"]) != Some(block) {
             return Err(L1Error::Answer("the block asked for"));
         }
+        Ok([fee("baseFeePerGas")?, fee("baseFeePerBlobGas")?])
+    }
+
+    /// What a posting by `poster`, or a batch relayed by it if `event` says so,
+    /// would cost at the fees of a block, counted from the opening of turn 0.
+    ///
+    /// # Errors
+    ///
+    /// The node does not answer, or does not have the block.
+    pub fn fees_at(
+        &self,
+        block: u64,
+        poster: &Address,
+        event: Word,
+    ) -> Result<PostingFees, L1Error> {
+        let [base_fee, blob_base_fee] = self.prices_at(block)?;
         Ok(PostingFees {
             slots: 0,
             poster: self.account(poster)?,
-            base_fee: fee("baseFeePerGas")?,
-            blob_base_fee: fee("baseFeePerBlobGas")?,
+            gas: self.gas_before(block, event)?,
+            base_fee,
+            blob_base_fee,
         })
     }
 

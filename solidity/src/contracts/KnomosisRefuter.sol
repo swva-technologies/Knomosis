@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {IActionSource} from "../interfaces/IActionSource.sol";
 import {IKnomosisInbox} from "../interfaces/IKnomosisInbox.sol";
@@ -197,7 +197,7 @@ contract KnomosisRefuter is IKnomosisRefuter {
             b.content, r.slot - b.first, (most < b.end ? most : b.end) - r.slot, opening
         );
         (uint256 price, uint256 pay) =
-            SlotPrice.rates(b.sharing, b.baseFee, b.blobBaseFee, b.placeFee, b.relayed);
+            SlotPrice.rates(b.sharing, b.gasUsed, b.baseFee, b.blobBaseFee, b.placeFee);
         for (uint256 from = 0; r.slot < end; from += ELEMENTS) {
             SlotReader.Posted memory p = SlotReader.read(elements, from);
             if (p.found) {

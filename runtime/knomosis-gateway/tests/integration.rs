@@ -32,14 +32,13 @@ use std::time::{Duration, Instant};
 
 use knomosis_gateway::config::{Config, LogFormat, SseConfig};
 use knomosis_gateway::http::spawn_plain_listener;
-use knomosis_gateway::mock_events::MockEvents;
+use knomosis_gateway::ledger::event::Event;
+use knomosis_gateway::mock_events::{bytes_of, Change, MockEvents};
 use knomosis_gateway::state::AppState;
 use knomosis_host::frame::read_frame;
 use knomosis_host::verdict::{Verdict, VerdictResponse};
-use knomosis_indexer::balance::balance_key;
-use knomosis_indexer::budget_view::budget_key;
+use knomosis_indexer::cells::{balance_key, budget_key, encode_amount, encode_count, kernel_cell};
 use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
-use knomosis_indexer::event::Event;
 use knomosis_indexer::indexer::Indexer;
 use knomosis_indexer::INDEXER_IDENTIFIER;
 use knomosis_storage::sqlite::SqliteStorage;
@@ -136,21 +135,19 @@ fn start_harness_cfg(
     // Balances: actor 7 holds resources 0 (1000) and 1 (250); actor 9 a
     // distinct balance (must be excluded from actor 7's list).
     writer
-        .put(&balance_key(7, 0), &Amount::from_u64(1000).to_be_bytes())
+        .put(&balance_key(7, 0), &encode_amount(Amount::from_u64(1000)))
         .unwrap();
     writer
-        .put(&balance_key(7, 1), &Amount::from_u64(250).to_be_bytes())
+        .put(&balance_key(7, 1), &encode_amount(Amount::from_u64(250)))
         .unwrap();
     writer
-        .put(&balance_key(9, 0), &Amount::from_u64(5).to_be_bytes())
+        .put(&balance_key(9, 0), &encode_amount(Amount::from_u64(5)))
         .unwrap();
     // Budget: 70 units left.
-    writer
-        .put(&budget_key(7), &Amount::from_u64(70).to_be_bytes())
-        .unwrap();
+    writer.put(&budget_key(7), &encode_count(70)).unwrap();
     // Gas pool: 640 wei of ETH.
     writer
-        .put(&balance_key(1, 0), &Amount::from_u64(640).to_be_bytes())
+        .put(&balance_key(1, 0), &encode_amount(Amount::from_u64(640)))
         .unwrap();
     // Cursor.
     writer.put(CURSOR_KEY, &42u64.to_be_bytes()).unwrap();
@@ -453,13 +450,9 @@ fn concurrent_writer_keeps_reads_well_formed_and_monotonic() {
         let mut v: u128 = 1000;
         while !w_stop.load(Ordering::Relaxed) {
             let mut tx = writer.transaction().unwrap();
-            // Written through `Amount::to_be_bytes`, so the concurrent
-            // writer produces cells at exactly the width the reader
-            // expects rather than at whatever a raw integer happens to
-            // be.
-            tx.put(&balance_key(7, 0), &Amount::from(v).to_be_bytes())
+            tx.put(&balance_key(7, 0), &encode_amount(Amount::from(v)))
                 .unwrap();
-            tx.put(&balance_key(7, 1), &Amount::from(v + 1).to_be_bytes())
+            tx.put(&balance_key(7, 1), &encode_amount(Amount::from(v + 1)))
                 .unwrap();
             #[allow(clippy::cast_possible_truncation)]
             tx.put(CURSOR_KEY, &(v as u64).to_be_bytes()).unwrap();
@@ -771,13 +764,16 @@ fn rate_limit_returns_429_with_retry_after() {
 }
 
 /// One balance change of `actor`.
-fn balance(actor: u64, amount: u64) -> [Event; 1] {
-    [Event::BalanceChanged {
+fn balance(actor: u64, amount: u64) -> [Change; 1] {
+    let new_value = Amount::from_u64(amount);
+    let changed = Event::BalanceChanged {
         resource: 0,
         actor,
         old_value: Amount::from_u64(0),
-        new_value: Amount::from_u64(amount),
-    }]
+        new_value,
+    };
+    let cell = kernel_cell(&balance_key(actor, 0), &encode_amount(new_value));
+    [(changed, vec![cell])]
 }
 
 /// Whoever signs is proposed limits that leave room for the fees to double,
@@ -817,8 +813,10 @@ fn final_events_are_paged_and_live_ones_read() {
     host.settle(44).entry(45, &balance(7, 900));
     let h = start_harness_events(&host, SseConfig::default());
     let mut indexer = Indexer::open(&*h.writer).unwrap();
-    indexer.apply_batch(43, &balance(7, 1)).unwrap();
-    indexer.apply_batch(44, &balance(9, 2)).unwrap();
+    for (seq, changes) in [(43, balance(7, 1)), (44, balance(9, 2))] {
+        let (events, cells) = bytes_of(&changes);
+        indexer.apply_entry(seq, &events, &cells).unwrap();
+    }
 
     let page = get(h.addr, "/v1/events?since=42&limit=1");
     assert_eq!(page.status, 200);

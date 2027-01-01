@@ -18,18 +18,17 @@ the nonce and the signer's limits, so the wallet's screen names what is
 being approved:
 
 ```
-0x19 ‖ 0x01 ‖ H(domain) ‖ H(H(type string) ‖ member₁ ‖ … ‖ memberₙ)
+0x19 ‖ 0x01 ‖ deployment id ‖ H(H(type string) ‖ member₁ ‖ … ‖ memberₙ)
 ```
 
 A member is one 32-byte word: a number big-endian, or the hash of a byte
 string (`eth_signTypedData_v4`'s rules for `uintN`, `address` and
 `bytes`).
 
-The domain is `EIP712Domain(string name,string version,bytes32 salt)`,
-with the hash of the deployment id as its salt.  The deployment id
-already commits to the L1 chain and the bridge's address, so a signature
-made for one deployment says nothing to another, and there is no
-`chainId` for a wallet to compare with the network it is on.
+The deployment id is the hash of the EIP-712 domain: `Knomosis`, version
+`1`, L1's chain id and the bridge's address.  The bridge computes it when it
+is deployed, and here it is only a name for the deployment, so a signature
+made for one deployment says nothing to another.
 
 `signingInputWith_injective` is the guarantee: one signed message names
 one action, one signer, one nonce, one set of limits and one deployment.
@@ -103,18 +102,12 @@ def structPreimage (H : ByteArray → ByteArray) (action : Action) (signer : Act
     (nonce : Nonce) (limits : Limits) : ByteArray :=
   H (typeString action).toUTF8 ++ encodeFields H (signedFields action signer nonce limits)
 
-/-- What the domain separator is taken over. -/
-def domainPreimage (H : ByteArray → ByteArray) (deploymentId : ByteArray) : ByteArray :=
-  H "EIP712Domain(string name,string version,bytes32 salt)".toUTF8 ++
-    H "Knomosis".toUTF8 ++ H "1".toUTF8 ++ H deploymentId
-
 /-- The message a signature is over, for any 32-byte hash.  A wallet and
     the L1 hash it once more before the elliptic-curve step, as `Verify`
     does. -/
 def signingInputWith (H : ByteArray → ByteArray) (action : Action) (signer : ActorId)
     (nonce : Nonce) (limits : Limits) (deploymentId : ByteArray) : SigningInput :=
-  eip712Prefix ++ H (domainPreimage H deploymentId) ++
-    H (structPreimage H action signer nonce limits)
+  eip712Prefix ++ deploymentId ++ H (structPreimage H action signer nonce limits)
 
 /-- The message a signature on this ledger is over. -/
 def signingInput : Action → ActorId → Nonce → Limits → ByteArray → SigningInput :=
@@ -124,15 +117,16 @@ def signingInput : Action → ActorId → Nonce → Limits → ByteArray → Sig
 
 /-- Everything `signingInputWith` hashes for one message. -/
 def signingPreimages (H : ByteArray → ByteArray) (action : Action) (signer : ActorId)
-    (nonce : Nonce) (limits : Limits) (deploymentId : ByteArray) : List ByteArray :=
-  domainPreimage H deploymentId :: deploymentId :: structPreimage H action signer nonce limits ::
+    (nonce : Nonce) (limits : Limits) : List ByteArray :=
+  structPreimage H action signer nonce limits ::
     (typeString action).toUTF8 :: fieldBlobs (signedFields action signer nonce limits)
 
 variable {H : ByteArray → ByteArray}
 
-/-- The message is always 66 bytes: the prefix and two hashes. -/
+/-- The message is the prefix, the deployment and one hash: 66 bytes, as the
+    bridge's id has 32. -/
 @[api] theorem signingInputWith_size (hH : Hash32 H) (a : Action) (s : ActorId) (n : Nonce)
-    (l : Limits) (d : ByteArray) : (signingInputWith H a s n l d).size = 66 := by
+    (l : Limits) (d : ByteArray) : (signingInputWith H a s n l d).size = 2 + d.size + 32 := by
   simp only [signingInputWith, ByteArray.size_append, hH _]
   rfl
 
@@ -164,16 +158,17 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
     (ha₁ : Action.fieldsBounded a₁) (ha₂ : Action.fieldsBounded a₂)
     (hn₁ : n₁ < 256 ^ 8) (hn₂ : n₂ < 256 ^ 8)
     (hcf : CollisionFreeOn
-      (signingPreimages H a₁ s₁ n₁ l₁ d₁ ++ signingPreimages H a₂ s₂ n₂ l₂ d₂) H)
+      (signingPreimages H a₁ s₁ n₁ l₁ ++ signingPreimages H a₂ s₂ n₂ l₂) H)
     (h : signingInputWith H a₁ s₁ n₁ l₁ d₁ = signingInputWith H a₂ s₂ n₂ l₂ d₂) :
     a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ ∧ d₁ = d₂ := by
   obtain ⟨hleft, hstruct⟩ := byteArray_append_inj_of_size_left _ _ _ _ h
-    (by simp only [ByteArray.size_append, hH _])
-  obtain ⟨_, hdomain⟩ := byteArray_append_inj_of_size_left _ _ _ _ hleft rfl
-  -- The deployment: the salt is the domain's last word.
-  have hdom := hcf.apply (by simp [signingPreimages]) (by simp [signingPreimages]) hdomain
-  obtain ⟨_, hsalt⟩ := byteArray_append_inj_of_size_left _ _ _ _ hdom rfl
-  have hd := hcf.apply (by simp [signingPreimages]) (by simp [signingPreimages]) hsalt
+    (by
+      have hsize := congrArg ByteArray.size h
+      simp only [signingInputWith_size hH] at hsize
+      simp only [ByteArray.size_append]
+      omega)
+  -- The deployment: it stands in the message itself.
+  obtain ⟨_, hd⟩ := byteArray_append_inj_of_size_left _ _ _ _ hleft rfl
   -- The kind: the struct's first word is its type.
   have hpre := hcf.apply (by simp [signingPreimages]) (by simp [signingPreimages]) hstruct
   obtain ⟨htype, hfields⟩ := byteArray_append_inj_of_size_left _ _ _ _ hpre (by rw [hH, hH])
@@ -184,8 +179,8 @@ theorem signingInputWith_injective (hH : Hash32 H) (a₁ a₂ : Action) (s₁ s�
     typeString_inj _ (signedLayout.shape_mem (a₁, 0, 0, {})) _ (signedLayout.shape_mem (a₂, 0, 0, {})) hstr
   cases signedLayout.words_inj (a := (a₁, s₁, n₁, l₁)) (b := (a₂, s₂, n₂, l₂))
     ⟨(Action.fits_iff a₁).mpr ha₁, ⟨⟩, hn₁, ⟨⟩⟩ ⟨(Action.fits_iff a₂).mpr ha₂, ⟨⟩, hn₂, ⟨⟩⟩ hshape
-    (fun x hx y hy => hcf.apply (List.mem_append_left _ (List.mem_append_right [_, _, _, _] hx))
-      (List.mem_append_right _ (List.mem_append_right [_, _, _, _] hy)))
+    (fun x hx y hy => hcf.apply (List.mem_append_left _ (List.mem_append_right [_, _] hx))
+      (List.mem_append_right _ (List.mem_append_right [_, _] hy)))
     (encodeFields_inj hH _ _ (by
       simp only [signedLayout.words_length, hshape]) hfields)
   exact ⟨rfl, rfl, rfl, rfl, hd⟩

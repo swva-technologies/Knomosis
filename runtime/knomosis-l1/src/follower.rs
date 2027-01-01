@@ -28,7 +28,7 @@ use knomosis_kernel_process::wire::{
 use crate::blobs::Blobs;
 use crate::feed::{node_of, Feed};
 use crate::inbox::{
-    follow_request, Address, Draws, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS,
+    follow_request, Address, Draws, Entry, Inbox, Posting, Relay, Word, CLOSING_BLOCKS, POSTED,
     TURN_BLOCKS, TURN_SLOTS,
 };
 use crate::poster::Poster;
@@ -152,7 +152,7 @@ impl Source {
                 Some(Holder {
                     address,
                     opening: self.inbox.opening(turn)?,
-                    fees: self.inbox.fees_at(turn * TURN_BLOCKS, &address)?,
+                    fees: self.inbox.fees_at(turn * TURN_BLOCKS, &address, *POSTED)?,
                 })
             }
         };

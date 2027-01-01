@@ -39,12 +39,12 @@ open LegalKernel.Authority
     constructors whose `applyActionToBridgeState` arm is non-identity. -/
 inductive BridgeAction where
   /-- An L1 → L2 deposit (no fee): credits `amount` of `r` to
-      `recipient`, recording `depositId` as consumed. -/
+      `recipient`, and the bridge counts it. -/
   | deposit (r : ResourceId) (recipient : ActorId) (amount : Amount)
       (depositId : DepositId)
   /-- An ETH deposit with a fee: credits `userAmount` to `recipient` and
       `poolAmount` to the gas pool (`seedAmount` of it to the swap
-      pool), and records `depositId` as consumed. -/
+      pool), and the bridge counts it. -/
   | depositWithFee (recipient : ActorId) (userAmount poolAmount : Amount)
       (depositId : DepositId) (seedAmount : Amount)
   /-- An L2 → L1 withdrawal: burns `amount` of `r` from `sender` and

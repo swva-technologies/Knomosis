@@ -87,8 +87,8 @@ impl Reader {
             assert!(Instant::now() < deadline, "the events do not get there");
             let frame = self.stream.next_frame().unwrap();
             match &frame {
-                Frame::Entry { seq, events } => {
-                    assert!(!events.is_empty());
+                Frame::Entry { seq, events, cells } => {
+                    assert!(!events.is_empty() && !cells.is_empty());
                     self.entries.push(*seq);
                 }
                 Frame::Back { seq } => {

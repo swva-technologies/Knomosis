@@ -17,7 +17,7 @@ import LegalKernel.Test.Runtime.LoopHappyPath
 
 * A transfer submitted twice is logged once, and the logged
   `(signer, nonce)` pairs are distinct.
-* A second deposit with the same id is rejected; a fresh id is credited
+* A second deposit with the same id is rejected; the next id is credited
   (the control).
 * `LedgerAction.depositId?` reads both deposit kinds and nothing else.
 * API pins with full type ascriptions.
@@ -56,20 +56,20 @@ def transferReplay : TestCase := {
     assertEq (2 : Nat) log'.length "control: the next nonce is logged"
 }
 
-/-- A deposit with an id already used is rejected; a fresh id is
+/-- A deposit with an id already used is rejected; the next id is
     credited. -/
 def depositReplay : TestCase := {
   name := "CB.5: a deposit id is credited at most once"
   body := do
-    let d1 : LedgerAction := ⟨.deposit 1 10 5 7, bridgeActor, .deposited⟩
-    let d2 : LedgerAction := ⟨.deposit 1 20 5 7, bridgeActor, .deposited⟩
-    let d3 : LedgerAction := ⟨.deposit 1 20 5 8, bridgeActor, .deposited⟩
+    let d1 : LedgerAction := ⟨.deposit 1 10 5 0, bridgeActor, .deposited⟩
+    let d2 : LedgerAction := ⟨.deposit 1 20 5 0, bridgeActor, .deposited⟩
+    let d3 : LedgerAction := ⟨.deposit 1 20 5 1, bridgeActor, .deposited⟩
     let submitted : List (Nat × LedgerAction) := [(0, d1), (1, d2), (2, d3)]
     let log := runtimeFoldLogged cfg ⟨0, es0⟩ submitted
-    assertEq (2 : Nat) log.length "the second is rejected, the fresh one logged"
-    assertEq [7, 8] (log.filterMap LedgerAction.depositId?) "logged deposit ids"
+    assertEq (2 : Nat) log.length "the second is rejected, the next one logged"
+    assertEq [0, 1] (log.filterMap LedgerAction.depositId?) "logged deposit ids"
     let q := runtimeFold cfg ⟨0, es0⟩ submitted
-    assertEq (55 : Amount) (getBalance q.state.base 1 20) "only the fresh deposit credited actor 20 (50 + 5)"
+    assertEq (55 : Amount) (getBalance q.state.base 1 20) "only the next deposit credited actor 20 (50 + 5)"
 }
 
 /-- `depositId?` reads both deposit kinds and nothing else. -/
@@ -91,9 +91,9 @@ def apiPins : TestCase := {
         ((runtimeFoldLogged cfg p log).filterMap LedgerAction.usedNonce?).Nodup :=
       @nonce_never_reused
     let _ : ∀ (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Nat × LedgerAction)),
-        ((runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?).Nodup ∧
-          ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?,
-            p.state.bridge.consumed.contains d = false :=
+        let ids := (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?
+        ids = List.range' p.state.bridge.nextDeposit ids.length ∧
+          (runtimeFold cfg p log).state.bridge.nextDeposit = p.state.bridge.nextDeposit + ids.length :=
       @deposit_never_reapplied
     let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
         {d : ByteArray} {es : ExtendedState} {st : LedgerAction} {idx : Nat}

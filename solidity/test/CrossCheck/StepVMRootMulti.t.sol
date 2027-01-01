@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
+import {KnomosisLawGate} from "src/contracts/KnomosisLawGate.sol";
 import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
@@ -57,7 +58,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     bytes private ourKey;
 
     function setUp() public {
-        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws());
+        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws(), new KnomosisLawGate());
         Vm.Wallet memory w = vm.createWallet(OUR_SECRET);
         ourKey = abi.encodePacked(w.publicKeyY % 2 == 0 ? bytes1(0x02) : bytes1(0x03), w.publicKeyX);
     }
@@ -268,11 +269,11 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         Limits calldata limits
     )
         external
-        view
+        pure
         returns (bytes memory)
     {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(OUR_SECRET, SignInput.signingDigest(
-            kind, fields, signer, nonce, limits, abi.encodePacked(OUR_DEPLOYMENT)));
+            kind, fields, signer, nonce, limits, OUR_DEPLOYMENT));
         return abi.encodePacked(r, s, v);
     }
 
@@ -480,7 +481,7 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         StepWrites.OpenedCell[] memory none_ =
             new StepWrites.OpenedCell[](0);
         SmtMultiVerifier.Proof memory unread;
-        uint8[2] memory kinds = [uint8(6), uint8(43)];
+        uint8[2] memory kinds = [uint8(6), StepWrites.MAX_ACTION_KIND + 1];
         for (uint256 i = 0; i < kinds.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(
@@ -498,29 +499,21 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
     /// @notice **The opening cap is derived from the write set, and
     ///         every corpus probe sits under it.**
     ///
-    /// @dev    `assertConsistent` asks the derivation itself rather
-    ///         than restating a literal, so a variant whose frontier
-    ///         grew past the cap fails at deploy time instead of
-    ///         rejecting honest bundles at runtime — which on a
-    ///         terminal step costs the responsible party the game by
-    ///         timeout.  Checked here alongside the two facts that make
-    ///         the bound meaningful: the widest frontier is what the
-    ///         plan said it was, and no probe exceeds it.
+    /// @dev    The cap has to exceed the widest frontier any action
+    ///         produces, doubled: each opened cell can bring one witness.
+    ///         A cap below that would refuse honest bundles.  The width is
+    ///         asked of the write set itself, and no probe exceeds it.
     function test_the_opening_cap_is_derived_from_the_write_set() public {
-        vmRoot.assertConsistent();
-        // A swap order writes seven cells and the poster's budget, and reads
-        // the signer's key and policy and the reserve's other balance.
-        assertEq(vmRoot.widestFrontier(new bytes(208)), 11, "widest frontier");
-        assertLe(
-            vmRoot.widestFrontier(new bytes(208)),
-            vmRoot.MAX_CELL_OPENINGS(),
-            "the cap must exceed the widest frontier"
-        );
+        // A room's trade writes the agent, two balances, the three cells of
+        // an order, its nonce, its budget and the poster's, and reads the
+        // signer's key and policy and the reserve's other balance.
+        uint256 cap = this.widestFrontier(new bytes(208));
+        assertEq(cap, 12, "widest frontier");
+        assertLe(2 * cap, SmtMultiVerifier.MAX_OPENED_CELLS, "the cap is too low");
 
         if (!fixtureExists(STEP_VM_FIXTURE)) return;
         string memory raw = readFixture(STEP_VM_FIXTURE);
         uint256 n = vm.parseJsonUint(raw, ".multiProofGoldensCount");
-        uint256 cap = vmRoot.widestFrontier(new bytes(208));
         for (uint256 i = 0; i < n; i++) {
             string memory base = multiProbeBase(i);
             beginEntry(_probeLabel(raw, base));
@@ -532,6 +525,23 @@ contract StepVMRootMultiCrossCheck is StepVMRootProbeHarness {
         }
     }
 
+
+    /// @dev    The widest frontier: the largest write set plus read set over
+    ///         the kinds, repeats counted.  Only the sets' lengths are read,
+    ///         and the kind alone fixes those, so zero fields will do.  The
+    ///         one exception is `enact`, whose deal and shares write two
+    ///         cells more than the zero fields' charter, and fewer than a
+    ///         trade.
+    /// @param  fields zeros, as many as the longest fields whose length the
+    ///         kind fixes: `openDeal`'s 203 bytes.
+    function widestFrontier(bytes calldata fields) external pure returns (uint256 widest) {
+        for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
+            if (!StepWrites.isAction(k)) continue;
+            uint256 n = StepWrites.deriveWriteSet(k, fields, 0, 0, 0).length
+                + StepWrites.deriveReadSet(k, fields, 0).length;
+            if (n > widest) widest = n;
+        }
+    }
 
     /* ---------------------------------------------------------- */
     /* The one call every check goes through                      */

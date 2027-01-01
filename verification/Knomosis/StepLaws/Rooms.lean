@@ -68,20 +68,20 @@ set_option maxRecDepth 4000 in
 /-- **`RoomSteps.run`**: the contract's law of a room action is the specification's. -/
 theorem rooms_enter {v : Nat → List UInt8} {a : RoomAction} {i : Nat} (t : Table m f C P v) (hx : xs = Encoding.Codec.roomAction.encodeFields a)
     (ha : RoomAction.fieldsBounded a) (h : BytesIn ctx d xs) (hf : f + 2 ^ 22 < 2 ^ 64)
-    (hq : Question ctx a.tag xs signer.toNat i cs n room) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 26)
+    (hq : Question ctx a.tag xs signer.toNat i cs n room) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 30)
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22)
     (no : a.tag = 31 → ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : (a.tag = 31 → ∃ c, DealDrew cs n c) → ∃ c : RoomCells, v = c.values ∧ c.Fits (enactedEffect a) ∧
       (a.tag = 31 → ∀ D, DealDrew cs n D → D.pool = c.pool) ∧ ∀ f' ≤ f + 1536, RoomLawful Q s f' C (turnOf i) signer c a) :
-    Enter prog ctx 211 ⟨C.toU256 :: a.tag.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: (turnOf i).toNat.toU256 ::
+    Enter prog ctx 207 ⟨C.toU256 :: a.tag.toU256 :: d :: xs.length.toU256 :: signer.toNat.toU256 :: (turnOf i).toNat.toU256 ::
       (cellsAt xs.length).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
   have back {c : RoomCells} {f' : Nat} (h : RoomLawful Q s f' C (turnOf i) signer c a) :
-      RoomLawful (Then prog ctx t_0826_c211 Q) (ret :: s) f' C (turnOf i) signer c a := fun m' f'' P' t' h' => by
+      RoomLawful (Then prog ctx t_087c_c207 Q) (ret :: s) f' C (turnOf i) signer c a := fun m' f'' P' t' h' => by
     steps_mem []
     exact h m' f'' P' t' h'
   by_cases h31 : a.tag = 31
   · cases a <;> simp only [RoomAction.tag, Nat.reduceEqDiff] at h31
-    steps_mem [code 211, RoomAction.tag]
+    steps_mem [code 207, RoomAction.tag]
     refine round_enter t.free (by omega) fun M0 g0 _ => ?_
     steps_mem []
     refine readDeals_enter hq rfl hk once g0.free (by omega) (no rfl) fun M c' hd o g => ?_
@@ -96,7 +96,7 @@ theorem rooms_enter {v : Nat → List UInt8} {a : RoomAction} {i : Nat} (t : Tab
       (back (hQ _ (by omega)))
   · obtain ⟨c, rfl, hc, -, hQ⟩ := hQ fun h => absurd h h31
     have back' (ha : roomDeal (turnOf i) c.pool c.deal a = some c.deal) := (back (hQ _ (Nat.le_add_right f _))).alone ha
-    cases a <;> steps_mem [code 211, RoomAction.tag]
+    cases a <;> steps_mem [code 207, RoomAction.tag]
     case openRoom => exact open_enter t hx ha h (by omega) (back' rfl)
     case setRole => exact setRole_enter t hx hc.hash h (by omega) (back' rfl)
     case propose => exact propose_enter t hx ha hc.hash h (by omega) (back' rfl)

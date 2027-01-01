@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {CrossCheckFramework} from "./Framework.t.sol";
 import {CBEEncode} from "src/lib/CBEEncode.sol";
@@ -468,8 +468,6 @@ contract StepVMCrossCheck is CrossCheckFramework {
             got = proxy.deriveRegistryFromFields(payload);
         } else if (k == keccak256("declaredPolicy")) {
             got = proxy.deriveDeclaredPolicy(payload);
-        } else if (k == keccak256("consumed")) {
-            got = StepWrites.deriveConsumedCellValue(a, b);
         } else if (k == keccak256("pending")) {
             got = StepWrites.derivePendingCellValue(
                 a, payload, b, vm.parseJsonUint(raw, string.concat(base, ".e")), c, d
@@ -484,7 +482,7 @@ contract StepVMCrossCheck is CrossCheckFramework {
     /// @dev    Its PRE-value is what names the pending cell, so a reset
     ///         counter would let a later withdrawal overwrite an
     ///         earlier one's entry.
-    function test_nextWdIdWrite_advances_by_one() public view {
+    function test_nextWdIdWrite_advances_by_one() public pure {
         assertEq(
             StepWrites.deriveCounterCellValue(CBEEncode.uintValue(4)),
             CBEEncode.uintValue(5),
@@ -636,9 +634,9 @@ contract StepVMCrossCheck is CrossCheckFramework {
         // Long enough for EVERY kind's `_need` floor: the widest is
         // `depositWithFee` at 112 bytes.
         bytes memory fields = new bytes(112);
-        for (uint8 k = 0; k <= 48; k++) {
+        for (uint8 k = 0; k <= 50; k++) {
             beginEntry(string.concat("#", vm.toString(k)));
-            bool exists = k <= 42 && !(k >= 1 && k <= 3) && !(k >= 5 && k <= 12)
+            bool exists = k <= 47 && !(k >= 1 && k <= 3) && !(k >= 5 && k <= 12)
                 && k != 17 && k != 18 && !(k >= 21 && k <= 25);
             checkEq(StepWrites.isAction(k), exists, "whether the kind exists");
             if (exists) {

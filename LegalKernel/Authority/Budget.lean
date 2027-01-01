@@ -104,6 +104,11 @@ theorem total_insert (b : BudgetState) (a : ActorId) (v : Nat) :
     simp [RBMap.sumValues_insert_absent b a v hn]
   | some old => exact RBMap.sumValues_insert_present b a old v h
 
+/-- Nobody has more than everybody. -/
+theorem balance_le_total (b : BudgetState) (a : ActorId) : b.balance a ≤ b.total := by
+  have := total_insert b a 0
+  omega
+
 /-- A credit raises the total by its units. -/
 theorem total_credit (b : BudgetState) (a : ActorId) (units : Nat) :
     (b.credit a units).total = b.total + units := by

@@ -11,7 +11,8 @@
 //! goes.  That advances with every entry, so a validator may report a change
 //! where this actor's balance has none: a missed `304`, never a stale one.
 
-use knomosis_indexer::balance::{balance_key, decode_cell, parse_balance_key, BALANCE_KEY_PREFIX};
+use knomosis_amount::Amount;
+use knomosis_indexer::cells::{balance_key, decode_amount, of_account, pair};
 use serde_json::{json, Value};
 
 use crate::http::RouteOutcome;
@@ -26,7 +27,7 @@ pub fn actor_balance(index: &Index, actor: u64, resource: u64) -> RouteOutcome {
     let outcome = view(index, |snap, marks| {
         etag = format!("W/\"{actor}-{resource}-{marks}\"");
         let value = cell(snap, &balance_key(actor, resource))?;
-        balance(actor, resource, value.as_deref(), marks.seq)
+        balance(resource, value.as_deref(), marks.seq)
     });
     validated(outcome, etag)
 }
@@ -38,15 +39,14 @@ pub fn actor_balances(index: &Index, actor: u64) -> RouteOutcome {
     let outcome = view(index, |snap, marks| {
         etag = format!("W/\"{actor}-{marks}\"");
         // The actor's rows share its key prefix, so this reads them alone.
-        let prefix = [BALANCE_KEY_PREFIX as &[u8], &actor.to_be_bytes()].concat();
         let rows = snap
-            .scan(&prefix)
+            .scan(of_account(&balance_key(actor, 0)))
             .map_err(|e| read_failed("balance scan failed", &e))?;
         let balances = rows
             .iter()
             .filter_map(|(key, value)| {
-                let (_, resource) = parse_balance_key(key)?;
-                Some(balance(actor, resource, Some(value), marks.seq))
+                let (_, resource) = pair(key)?;
+                Some(balance(resource, Some(value), marks.seq))
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(json!({ "actorId": actor.to_string(), "balances": balances }))
@@ -55,14 +55,9 @@ pub fn actor_balances(index: &Index, actor: u64) -> RouteOutcome {
 }
 
 /// The OpenAPI `Balance` schema.
-fn balance(
-    actor: u64,
-    resource: u64,
-    value: Option<&[u8]>,
-    seq: u64,
-) -> Result<Value, RouteOutcome> {
-    let amount =
-        decode_cell(actor, resource, value).map_err(|e| read_failed("corrupt balance cell", &e))?;
+fn balance(resource: u64, value: Option<&[u8]>, seq: u64) -> Result<Value, RouteOutcome> {
+    let amount = value.map_or(Some(Amount::ZERO), decode_amount);
+    let amount = amount.ok_or_else(|| read_failed("corrupt balance cell", &"not an amount"))?;
     Ok(json!({
         "resource": resource.to_string(),
         "amount": amount.to_string(),
@@ -84,16 +79,16 @@ mod tests {
     use crate::index::Index;
     use crate::reads::testing::{body, index};
     use knomosis_amount::Amount;
-    use knomosis_indexer::balance::balance_key;
+    use knomosis_indexer::cells::{balance_key, encode_amount};
     use knomosis_storage::sqlite::SqliteStorage;
     use serde_json::json;
 
     /// Actor 7 holds resources 0 and 1, and actor 9 resource 0.
     fn seeded() -> (tempfile::TempDir, SqliteStorage, Index) {
         index(&[
-            (&balance_key(7, 0), &Amount::from_u64(1_000).to_be_bytes()),
-            (&balance_key(7, 1), &Amount::from_u64(250).to_be_bytes()),
-            (&balance_key(9, 0), &Amount::from_u64(5).to_be_bytes()),
+            (&balance_key(7, 0), &encode_amount(Amount::from_u64(1_000))),
+            (&balance_key(7, 1), &encode_amount(Amount::from_u64(250))),
+            (&balance_key(9, 0), &encode_amount(Amount::from_u64(5))),
         ])
     }
 

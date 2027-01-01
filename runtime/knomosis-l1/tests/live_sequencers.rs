@@ -233,15 +233,15 @@ fn no_sequencer_keeps_an_action_out() {
         .collect();
 
     // The first sequencer names a node that nobody runs.  The second goes by
-    // who signed: behind the action's kind and its one field, each of nine
-    // bytes like this one.
+    // who signed: behind the action's kind, which has nine bytes like the
+    // signer.
     let dirs = [(); 3].map(|()| tempfile::tempdir().unwrap());
     let nodes = [0, 1, 2].map(|i: usize| start(&binary, dirs[i].path(), &l1.deployment));
     let [honest, partial, breaker] = &nodes;
     let stopped = Arc::new(AtomicBool::new(false));
     let left_out = users.iter().step_by(2);
     let left_out = left_out
-        .map(|user| user.action()[..3 * 9].to_vec())
+        .map(|user| user.action()[..2 * 9].to_vec())
         .collect();
     let front = leave_out(partial.peers, left_out, Arc::clone(&stopped));
     let announced = [
@@ -250,7 +250,7 @@ fn no_sequencer_keeps_an_action_out() {
         breaker.peers.to_string(),
     ];
     for (i, owner) in owners.iter().enumerate() {
-        l1.enter(*owner, i.try_into().unwrap());
+        l1.enter(*owner);
         l1.announce(*owner, &announced[i]);
     }
     l1.follow(dirs[1].path(), Some(Poster::new(key(0x42))));

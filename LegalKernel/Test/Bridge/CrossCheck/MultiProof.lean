@@ -77,10 +77,7 @@ def rich : ExtendedState :=
   , bridge        :=
       { LegalKernel.Bridge.BridgeState.empty with
           nextWdId              := 5
-        , consumed              :=
-            (∅ : Std.TreeMap LegalKernel.Bridge.DepositId
-                   LegalKernel.Bridge.DepositRecord compare).insert 11
-              { resource := 1, amount := 50 }
+        , nextDeposit           := 3
         , pending               :=
             (∅ : Std.TreeMap LegalKernel.Bridge.WithdrawalId
                    LegalKernel.Bridge.PendingWithdrawal compare).insert 4

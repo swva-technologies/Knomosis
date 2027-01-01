@@ -17,12 +17,6 @@ use sha3::{Digest, Keccak256};
 use crate::action::{Action, Amount, Limits};
 use crate::encoding::EncodeError;
 
-/// Length of the signed message: the EIP-712 prefix and two hashes.
-pub const SIGNING_INPUT_LEN: usize = 66;
-
-/// The EIP-712 domain type.  The salt is the hash of the deployment id.
-const DOMAIN_TYPE: &str = "EIP712Domain(string name,string version,bytes32 salt)";
-
 /// The members every action's type ends in.
 const SIGNED_MEMBERS: &str =
     "uint64 signer,uint64 nonce,uint64 maxCharge,uint64 lastTurn,bool relayOnly)";
@@ -108,8 +102,9 @@ fn typed_fields(action: &Action) -> (&'static str, Vec<Word>) {
     }
 }
 
-/// The message a signature is over: `0x19 0x01`, the domain separator
-/// and the struct hash.  The signer hashes it once more.
+/// The message a signature is over: `0x19 0x01`, the deployment's id and
+/// the struct hash.  The signer hashes it once more.  The id is the hash of
+/// the EIP-712 domain, as the bridge's `deploymentId()` gives it.
 ///
 /// # Errors
 ///
@@ -120,15 +115,9 @@ pub fn signing_input(
     nonce: u128,
     limits: Limits,
     deployment_id: &[u8],
-) -> Result<[u8; SIGNING_INPUT_LEN], EncodeError> {
+) -> Result<Vec<u8>, EncodeError> {
     let nonce =
         u64::try_from(nonce).map_err(|_| EncodeError::FieldExceedsBound { value: nonce })?;
-    let domain = [
-        keccak(DOMAIN_TYPE.as_bytes()),
-        keccak(b"Knomosis"),
-        keccak(b"1"),
-        keccak(deployment_id),
-    ];
     let (head, fields) = typed_fields(action);
     let comma = if fields.is_empty() { "" } else { "," };
     let mut members = vec![keccak(format!("{head}{comma}{SIGNED_MEMBERS}").as_bytes())];
@@ -141,11 +130,8 @@ pub fn signing_input(
         id(limits.relay_only.into()),
     ]);
 
-    let mut out = [0u8; SIGNING_INPUT_LEN];
-    out[..2].copy_from_slice(&[0x19, 0x01]);
-    out[2..34].copy_from_slice(&keccak(&domain.concat()));
-    out[34..].copy_from_slice(&keccak(&members.concat()));
-    Ok(out)
+    let hash = keccak(&members.concat());
+    Ok([&[0x19, 0x01], deployment_id, &hash].concat())
 }
 
 #[cfg(test)]

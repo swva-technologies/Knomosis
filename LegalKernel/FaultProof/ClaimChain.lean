@@ -43,30 +43,77 @@ export Bridge (turnBlocks periodTurns closingBlocks turnOpens turnCloses)
 
 /-! ## The clock -/
 
+/-- **A moment on L1**: a block, counted from the chain's first, and the time
+    L1 gave it, in seconds.
+
+    The schedule of the action list, and how long L1 keeps blobs, are in
+    blocks.  A window that protects somebody is over when its blocks and its
+    time have both passed: blocks alone would end it early on an L1 with
+    quicker ones, and time alone while L1 stands still. -/
+structure Moment where
+  /-- The block. -/
+  block : Nat
+  /-- Its time. -/
+  time : Nat
+  deriving Repr, DecidableEq
+
+namespace Moment
+
+/-- The seconds a window counts for each of its blocks. -/
+def blockSeconds : Nat := 12
+
+/-- Earlier is earlier by both clocks. -/
+instance : LE Moment := ⟨fun m n => m.block ≤ n.block ∧ m.time ≤ n.time⟩
+
+/-- Which of two is earlier can be checked. -/
+instance (m n : Moment) : Decidable (m ≤ n) := inferInstanceAs (Decidable (_ ∧ _))
+
+/-- The end of a window of so many blocks. -/
+instance : HAdd Moment Nat Moment :=
+  ⟨fun m blocks => ⟨m.block + blocks, m.time + blockSeconds * blocks⟩⟩
+
+/-- A moment is not later than itself. -/
+theorem le_refl (m : Moment) : m ≤ m := ⟨Nat.le_refl _, Nat.le_refl _⟩
+
+/-- One after the other. -/
+theorem le_trans {m n o : Moment} (h : m ≤ n) (h' : n ≤ o) : m ≤ o :=
+  ⟨Nat.le_trans h.1 h'.1, Nat.le_trans h.2 h'.2⟩
+
+/-- A shorter window from an earlier moment ends earlier. -/
+theorem add_le {m m' n : Moment} {a b : Nat} (h : m' + a ≤ n) (h_m : m ≤ m') (h_b : b ≤ a) :
+    m + b ≤ n :=
+  ⟨Nat.le_trans (Nat.add_le_add h_m.1 h_b) h.1,
+   Nat.le_trans (Nat.add_le_add h_m.2 (Nat.mul_le_mul_left _ h_b)) h.2⟩
+
+end Moment
+
 /-- Blocks in a period: six hours. -/
 def periodBlocks : Nat := periodTurns * turnBlocks
 
 /-- How long a claim stands before it can settle: seven days. -/
 def standBlocks : Nat := 50400
 
-/-- A rival counts only if it is shown this long before the end of a
-    claim's time: a day. -/
-def cutoffBlocks : Nat := 7200
+/-- How long rivals can be shown against a claim: six days, so that the last
+    one can be refuted in the seventh. -/
+def rivalBlocks : Nat := 43200
 
 /-- Blobs are used only while they are younger than this: ten days. -/
 def dataBlocks : Nat := 72000
 
 /-- A turn takes no blob if it opens later than this after the start of
-    the oldest unsettled period: nine days. -/
+    the oldest unsettled period, and nothing has settled lately: nine days. -/
 def pauseBlocks : Nat := 64800
 
-/-- A claim's time must end at most this long after its period: thirty
-    days. -/
-def exitBlocks : Nat := 216000
+/-- What "lately" means there: two days. -/
+def quietBlocks : Nat := 14400
 
-/-- What can settle then has this long before anybody may close the chain:
-    a day. -/
-def noticeBlocks : Nat := 7200
+/-- A period can be claimed until this long after its end: twenty-three days.
+    From then on anybody may give notice that the chain is stuck. -/
+def exitBlocks : Nat := 165600
+
+/-- The chain can be closed this long after the notice: the time of the last
+    claim that could be made, and a day for settling it. -/
+def noticeBlocks : Nat := standBlocks + 7200
 
 /-- A bond is free this long after the last period it was used for has
     settled: a day. -/
@@ -91,7 +138,8 @@ def periodOpens (period : Nat) : Nat := turnOpens (period * periodTurns)
 /-- The block from which every turn of a period is closed. -/
 def periodCloses (period : Nat) : Nat := periodOpens (period + 1) + closingBlocks
 
-/-- The block at which the time of every claim of a period is over. -/
+/-- The block from which a period takes no claim, and notice may be given if it
+    has not settled. -/
 def exitOpens (period : Nat) : Nat := periodOpens (period + 1) + exitBlocks
 
 /-! ## The state -/
@@ -125,9 +173,9 @@ structure Claim (Root : Type) where
   elements : List (Option Root)
   /-- The block of its oldest blob. -/
   oldest : Nat
-  /-- The block of its last blob, from which its time runs; nothing while
-      blobs may still be added. -/
-  since : Option Nat
+  /-- When its last blob came, from which its time runs; nothing while blobs
+      may still be added. -/
+  since : Option Moment
   /-- The bonds of the rivals shown against it. -/
   rivals : List Nat
   deriving Repr, DecidableEq
@@ -136,8 +184,8 @@ structure Claim (Root : Type) where
 structure Settled (Root : Type) where
   /-- The root after it. -/
   root : Root
-  /-- The block it settled in. -/
-  block : Nat
+  /-- When it settled. -/
+  moment : Moment
   /-- The elements of the claim it settled by; none for an empty period. -/
   elements : List (Option Root)
   deriving Repr, DecidableEq
@@ -149,8 +197,8 @@ open ClaimChain in
 structure ClaimChain (Root : Type) where
   /-- The root the ledger starts from. -/
   genesis : Root
-  /-- The block of the last transaction. -/
-  block : Nat
+  /-- When the last transaction came. -/
+  now : Moment
   /-- The slots used in each turn, counted from the first of all. -/
   slots : Nat → Nat
   /-- The block of the last re-posting of a period's blobs. -/
@@ -164,8 +212,11 @@ structure ClaimChain (Root : Type) where
   nextBond : Nat
   /-- The claims. -/
   claims : List (Claim Root)
-  /-- The block the chain was closed in. -/
-  closed : Option Nat
+  /-- The last notice that the chain is stuck: at which period, and when it was
+      given. -/
+  notice : Option (Nat × Moment)
+  /-- When the chain was closed. -/
+  closed : Option Moment
 
 namespace ClaimChain
 
@@ -173,8 +224,8 @@ variable {Root : Type}
 
 /-- A chain nobody has touched. -/
 def init (genesis : Root) : ClaimChain Root :=
-  { genesis, block := 0, slots := fun _ => 0, reposted := fun _ => 0, settled := [], bonds := [],
-    nextBond := 0, claims := [], closed := none }
+  { genesis, now := ⟨0, 0⟩, slots := fun _ => 0, reposted := fun _ => 0, settled := [], bonds := [],
+    nextBond := 0, claims := [], notice := none, closed := none }
 
 /-- **The marker**: the first period that is not settled. -/
 def marker (c : ClaimChain Root) : Nat := c.settled.length
@@ -236,20 +287,21 @@ def burn (c : ClaimChain Root) (bond : Nat) : ClaimChain Root :=
 def dataEnds (c : ClaimChain Root) (period : Nat) : Nat :=
   max (periodOpens period) (c.reposted period) + dataBlocks
 
-/-- Did the turn open while the oldest unsettled period was so old that
-    turns take no blobs?  Periods settle in order, so the youngest of the old
-    ones decides. -/
+/-- The block of the last settlement, or the first of all. -/
+def lastSettled (c : ClaimChain Root) : Nat := (c.settled.getLast?.map (·.moment.block)).getD 0
+
+/-- Does the turn take no blobs, because the oldest unsettled period was old
+    when it opened and nothing had settled for long?  What settles later can
+    only open it again. -/
 def paused (c : ClaimChain Root) (turn : Nat) : Bool :=
-  if turnOpens turn ≤ pauseBlocks then false
-  else
-    let period := (turnOpens turn - pauseBlocks - 1) / periodBlocks
-    !(c.settled[period]?.any (·.block ≤ turnOpens turn))
+  decide (periodOpens c.marker + pauseBlocks < turnOpens turn ∧
+    c.lastSettled + quietBlocks ≤ turnOpens turn)
 
 /-- May a claim for the period be made at `block`?  Its data must be young,
-    and its time must end before the exit opens. -/
+    and nobody may yet give notice at it. -/
 def claimable (c : ClaimChain Root) (block bond period : Nat) : Bool :=
   decide (bond ∈ c.bonds ∧ c.marker ≤ period ∧ c.hasBatch period ∧ periodCloses period ≤ block ∧
-    block < c.dataEnds period ∧ block + standBlocks ≤ exitOpens period)
+    block < c.dataEnds period ∧ block < exitOpens period)
 
 /-- The claims once `k` has its place.  It takes the place of the one a ring
     of `ringPeriods` has there, whose period settled long ago. -/
@@ -262,14 +314,14 @@ def putClaim (c : ClaimChain Root) (k : Claim Root) : ClaimChain Root :=
     is free a day later. -/
 def isFree (c : ClaimChain Root) (bond : Nat) : Bool :=
   match c.closed with
-  | some block => block + releaseBlocks ≤ c.block
+  | some m => m + releaseBlocks ≤ c.now
   | none => ((c.claims.filter (·.bond = bond)).map (·.period)).max?.all fun period =>
-      (c.inRing period).any (·.block + releaseBlocks ≤ c.block)
+      (c.inRing period).any (·.moment + releaseBlocks ≤ c.now)
 
-/-- Can the period at the marker settle by this claim at `block`? -/
-def canSettle [DecidableEq Root] (c : ClaimChain Root) (block : Nat) (k : Claim Root) : Bool :=
+/-- Can the period at the marker settle by this claim now? -/
+def canSettle [DecidableEq Root] (c : ClaimChain Root) (k : Claim Root) : Bool :=
   decide (k.period = c.marker ∧ some k.start = c.rootBefore c.marker) &&
-    k.since.any (· + standBlocks ≤ block) && k.rivals.all (· ∉ c.bonds) && (c.endRoot k).isSome
+    k.since.any (· + standBlocks ≤ c.now) && k.rivals.all (· ∉ c.bonds) && (c.endRoot k).isSome
 
 /-! ## Transactions -/
 
@@ -304,13 +356,15 @@ inductive Transaction (Root : Type) where
   | settle (bond : Option Nat)
   /-- Take a bond back. -/
   | release (bond : Nat)
-  /-- Close the chain for good: a period with a batch is unsettled although
-      whatever could settle it had a day since its last claim's time was
-      over. -/
+  /-- Give notice that the chain is stuck: a period with a batch is unsettled
+      although it takes no claim any more. -/
+  | giveNotice
+  /-- Close the chain for good: the period is still unsettled although whatever
+      could settle it had a day since its last claim's time was over. -/
   | close
   deriving Repr, DecidableEq
 
-/-- What a transaction does, once the chain has reached its block; `none`
+/-- What a transaction does, once the chain has reached its moment; `none`
     if it is refused.
 
     Once the chain is closed nothing settles any more, but a false claim can
@@ -321,30 +375,30 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     Transaction Root → Option (ClaimChain Root)
   | .record turn slots blob => do
     guard (c.closed = none ∧ 0 < slots ∧ c.slots turn + slots ≤ turnSlots ∧
-      c.block < turnCloses turn ∧ turn / periodTurns < c.marker + openPeriods ∧
-      (blob → turnOpens turn < c.block ∧ ¬ c.paused turn))
+      c.now.block < turnCloses turn ∧ turn / periodTurns < c.marker + openPeriods ∧
+      (blob → turnOpens turn < c.now.block ∧ ¬ c.paused turn))
     pure { c with slots := fun t => if t = turn then c.slots t + slots else c.slots t }
   | .postAgain period => do
-    guard (c.marker ≤ period ∧ periodCloses period ≤ c.block)
-    pure { c with reposted := fun p => if p = period then c.block else c.reposted p }
+    guard (c.marker ≤ period ∧ periodCloses period ≤ c.now.block)
+    pure { c with reposted := fun p => if p = period then c.now.block else c.reposted p }
   | .bond => do
     guard (c.closed = none)
     pure { c with bonds := c.nextBond :: c.bonds, nextBond := c.nextBond + 1 }
   | .claim bond period start elements last => do
-    guard (c.closed = none ∧ c.claimable c.block bond period)
-    let since := if last then some c.block else none
+    guard (c.closed = none ∧ c.claimable c.now.block bond period)
+    let since := if last then some c.now else none
     let k ← match c.claimOf bond period with
-      | none => pure ⟨bond, period, start, elements, c.block, since, []⟩
+      | none => pure ⟨bond, period, start, elements, c.now.block, since, []⟩
       | some k => do
-        guard (k.since = none ∧ k.start = start ∧ c.block < k.oldest + dataBlocks)
+        guard (k.since = none ∧ k.start = start ∧ c.now.block < k.oldest + dataBlocks)
         pure ⟨bond, period, start, k.elements ++ elements, k.oldest, since, []⟩
     guard (k.elements.length ≤ claimElements)
     pure (c.putClaim k)
   | .join bond period start other => do
-    guard (c.closed = none ∧ c.claimable c.block bond period ∧ c.claimOf bond period = none)
+    guard (c.closed = none ∧ c.claimable c.now.block bond period ∧ c.claimOf bond period = none)
     let k ← c.claimOf other period
-    guard (k.since.isSome ∧ c.block < k.oldest + dataBlocks)
-    pure (c.putClaim ⟨bond, period, start, k.elements, k.oldest, some c.block, []⟩)
+    guard (k.since.isSome ∧ c.now.block < k.oldest + dataBlocks)
+    pure (c.putClaim ⟨bond, period, start, k.elements, k.oldest, some c.now, []⟩)
   | .refute bond s => do
     let k ← c.claimOf bond s.period
     guard (k.since.isSome ∧ c.marker ≤ s.period ∧ c.isSegment s ∧
@@ -355,7 +409,7 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
     let k' ← c.claimOf rival s.period
     guard (c.closed = none ∧ c.marker ≤ s.period ∧ c.isSegment s ∧ k'.since.isSome ∧
       k.start = k'.start ∧ k.element s.place ≠ k'.element s.place ∧ rival ∉ k.rivals ∧
-      k.since.any (c.block + cutoffBlocks < · + standBlocks))
+      k.since.any (fun m => ¬ m + rivalBlocks ≤ c.now))
     pure { c with claims := c.claims.map fun x =>
       if x.bond = bond ∧ x.period = s.period then { x with rivals := rival :: x.rivals } else x }
   | .burnStart bond period => do
@@ -373,30 +427,34 @@ def act [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) :
   | .settle (some bond) => do
     guard (c.closed = none)
     let k ← c.claimOf bond c.marker
-    guard (c.canSettle c.block k)
+    guard (c.canSettle k)
     let root ← c.endRoot k
-    pure { c with settled := c.settled ++ [⟨root, c.block, k.elements⟩] }
+    pure { c with settled := c.settled ++ [⟨root, c.now, k.elements⟩] }
   | .settle none => do
-    guard (c.closed = none ∧ periodCloses c.marker ≤ c.block ∧ ¬ c.hasBatch c.marker)
+    guard (c.closed = none ∧ periodCloses c.marker ≤ c.now.block ∧ ¬ c.hasBatch c.marker)
     let root ← c.rootBefore c.marker
-    pure { c with settled := c.settled ++ [⟨root, c.block, []⟩] }
+    pure { c with settled := c.settled ++ [⟨root, c.now, []⟩] }
   | .release bond => do
     guard (bond ∈ c.bonds ∧ c.isFree bond)
     pure (c.burn bond)
+  | .giveNotice => do
+    guard (c.closed = none ∧ c.hasBatch c.marker ∧ exitOpens c.marker ≤ c.now.block ∧
+      c.notice.all (·.1 ≠ c.marker))
+    pure { c with notice := some (c.marker, c.now) }
   | .close => do
-    guard (c.closed = none ∧ c.hasBatch c.marker ∧
-      exitOpens c.marker + noticeBlocks ≤ c.block)
-    pure { c with closed := some c.block }
+    guard (c.closed = none ∧
+      c.notice.any (fun n => n.1 = c.marker ∧ n.2 + noticeBlocks ≤ c.now))
+    pure { c with closed := some c.now }
 
-/-- **One transaction**, in a block no earlier than the last one's. -/
-def step [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) (block : Nat)
+/-- **One transaction**, no earlier than the last one. -/
+def step [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root) (now : Moment)
     (t : Transaction Root) : Option (ClaimChain Root) :=
-  if c.block ≤ block then { c with block }.act R t else none
+  if c.now ≤ now then { c with now }.act R t else none
 
-/-- A run: transactions with their blocks.  One that is refused changes
+/-- A run: transactions with their moments.  One that is refused changes
     nothing. -/
 def run [DecidableEq Root] (R : Refuter Root) (c : ClaimChain Root)
-    (ts : List (Nat × Transaction Root)) : ClaimChain Root :=
+    (ts : List (Moment × Transaction Root)) : ClaimChain Root :=
   ts.foldl (fun c t => (c.step R t.1 t.2).getD c) c
 
 end ClaimChain

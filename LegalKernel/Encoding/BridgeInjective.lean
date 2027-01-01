@@ -8,27 +8,10 @@
 -/
 
 /-
-LegalKernel.Encoding.BridgeInjective — Encoder injectivity (EI.6 + EI.7)
+LegalKernel.Encoding.BridgeInjective — Encoder injectivity (EI.7)
 for the `BridgeState` codec.
 
-Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.6 + §4.7).
-Closes the per-sub-state injectivity obligation for the two map-backed
-sub-fields of `BridgeState` plus the concatenation-form headline
-theorem for `BridgeState.encode`.
-
-This file ships nine theorems:
-
-  * **EI.6.a** `Bridge.DepositRecord.encode_injective` — inner-record
-    injectivity (structural `Eq` on the 2-field record).  Routes
-    through `depositRecord_roundtrip` (already shipped).
-
-  * **EI.6.b** `Bridge.DepositRecord.encodeAsBytes_injective` — framing
-    injectivity for the byte-wrapped record encoder.
-
-  * **EI.6.c** `Bridge.BridgeState.encodeConsumed_injective` — outer-map
-    injectivity for the `consumed : TreeMap DepositId DepositRecord
-    compare` sub-state.  Conclusion is `Std.TreeMap.Equiv` on the
-    underlying maps.
+Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.7):
 
   * **EI.7.b** `Bridge.PendingWithdrawal.encode_injective` — inner-record
     injectivity for the 4-field `PendingWithdrawal` struct.  Routes
@@ -64,221 +47,6 @@ namespace LegalKernel
 namespace Encoding
 
 open LegalKernel.Authority
-
-/-! ## EI.6.a — `Bridge.DepositRecord.encode_injective`
-
-The inner-record injectivity theorem for `DepositRecord`
-(`{ resource, amount }`); equal canonical encodings imply structural equality.
-
-Routes through `depositRecord_roundtrip` (`Encoding/State.lean`):
-both records decode to `.ok (rec_i, [])`; transitivity through the
-shared byte stream forces the decoded records to coincide. -/
-
-/-- EI.6.a — `Bridge.DepositRecord.encode_injective`.  Equal canonical
-    encodings imply structural equality on the record.
-
-    **Hypotheses.**  Canonical-encoding bounds on both fields of
-    both inputs.  `resource.toNat < 2^64` is automatic (UInt64), but is
-    propagated through the per-pair list-element bounds in the outer
-    `BridgeState.encodeConsumed` proof.  The amount bound is the
-    width gate's. -/
-@[headline "EI.2–7" "Encoder injectivity ladder"]
-theorem Bridge.DepositRecord.encode_injective
-    (rec₁ rec₂ : Bridge.DepositRecord)
-    (h₁ : rec₁.resource.toNat < 256 ^ 8 ∧ rec₁.amount < 256 ^ 32)
-    (h₂ : rec₂.resource.toNat < 256 ^ 8 ∧ rec₂.amount < 256 ^ 32)
-    (h : Bridge.DepositRecord.encode rec₁ = Bridge.DepositRecord.encode rec₂) :
-    rec₁ = rec₂ := by
-  have r₁ := depositRecord_roundtrip rec₁ [] h₁
-  have r₂ := depositRecord_roundtrip rec₂ [] h₂
-  simp at r₁ r₂
-  rw [h] at r₁
-  have heq : (Except.ok (rec₁, ([] : Stream))
-            : Except DecodeError (Bridge.DepositRecord × Stream))
-           = Except.ok (rec₂, []) := r₁.symm.trans r₂
-  exact (Prod.mk.injEq _ _ _ _).mp (Except.ok.inj heq) |>.1
-
-/-! ## EI.6.b — `Bridge.DepositRecord.encodeAsBytes_injective`
-
-Framing injectivity for the byte-wrapped DepositRecord encoder.
-Direct application of `encodeAsBytes_eq_injective_of_encode_eq_injective`
-(EI.1.d Eq-variant) with EI.6.a as the inner injectivity. -/
-
-/-- EI.6.b — `Bridge.DepositRecord.encodeAsBytes_injective`.  The
-    framing wrapper preserves structural injectivity through to `Eq`
-    on the inner record.  Same bounds hypotheses as EI.6.a. -/
-theorem Bridge.DepositRecord.encodeAsBytes_injective
-    (rec₁ rec₂ : Bridge.DepositRecord)
-    (h₁ : rec₁.resource.toNat < 256 ^ 8 ∧ rec₁.amount < 256 ^ 32)
-    (h₂ : rec₂.resource.toNat < 256 ^ 8 ∧ rec₂.amount < 256 ^ 32)
-    (h : Bridge.DepositRecord.encodeAsBytes rec₁ = Bridge.DepositRecord.encodeAsBytes rec₂) :
-    rec₁ = rec₂ := by
-  unfold Bridge.DepositRecord.encodeAsBytes at h
-  have h_arr : (Bridge.DepositRecord.encode rec₁).toArray
-             = (Bridge.DepositRecord.encode rec₂).toArray := by
-    injection h
-  have h_list : (Bridge.DepositRecord.encode rec₁).toArray.toList
-              = (Bridge.DepositRecord.encode rec₂).toArray.toList := by
-    rw [h_arr]
-  rw [List.toList_toArray, List.toList_toArray] at h_list
-  exact Bridge.DepositRecord.encode_injective rec₁ rec₂ h₁ h₂ h_list
-
-/-! ## EI.6.c — `Bridge.BridgeState.encodeConsumed_injective`
-
-The outer-map injectivity theorem.  Mirrors EI.5.d's structure (flat
-map with `K := Nat, V := ByteArray` via framed inner-record encoding)
-but routes through EI.6.b for the inner `DepositRecord` extraction. -/
-
-/-- Internal helper: named outer-projection used by
-    `Bridge.BridgeState.encodeConsumed`. -/
-private def Bridge.BridgeState.consumedProj
-    (p : Bridge.DepositId × Bridge.DepositRecord) : Nat × ByteArray :=
-  (p.1, Bridge.DepositRecord.encodeAsBytes p.2)
-
-/-- Internal helper: outer-projection rewriting of
-    `Bridge.BridgeState.encodeConsumed`. -/
-private theorem bridgeState_encodeConsumed_eq_via_consumedProj
-    (bs : Bridge.BridgeState) :
-    Bridge.BridgeState.encodeConsumed bs =
-    encodeSortedPairs (bs.consumed.toList.map Bridge.BridgeState.consumedProj) := rfl
-
-/-- EI.6.c — `Bridge.BridgeState.encodeConsumed_injective`.  Equal
-    canonical encodings of two `consumed`-segment encodings imply
-    `Std.TreeMap.Equiv` on the underlying consumed maps.
-
-    **Hypotheses.**  Canonical-encoding bounds on the pair-list
-    length, per-deposit-id < 2^64 (automatic — `DepositId := Nat` is
-    used as a key, and the encoded count is bounded by the head),
-    per-record framed-bytes-size < 2^64, and per-record canonical
-    bounds.
-
-    Workstream EI (`docs/dev_history/encoder_injectivity_plan.md` §4.6
-    EI.6.c). -/
-theorem Bridge.BridgeState.encodeConsumed_injective
-    (bs₁ bs₂ : Bridge.BridgeState)
-    (h_len₁ : bs₁.consumed.toList.length < 256 ^ 8)
-    (h_len₂ : bs₂.consumed.toList.length < 256 ^ 8)
-    (h_id₁ : ∀ p ∈ bs₁.consumed.toList, p.1 < 256 ^ 8)
-    (h_id₂ : ∀ p ∈ bs₂.consumed.toList, p.1 < 256 ^ 8)
-    (h_size₁ : ∀ p ∈ bs₁.consumed.toList,
-                (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8)
-    (h_size₂ : ∀ p ∈ bs₂.consumed.toList,
-                (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8)
-    (h_rec₁ : ∀ p ∈ bs₁.consumed.toList,
-                p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32)
-    (h_rec₂ : ∀ p ∈ bs₂.consumed.toList,
-                p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32)
-    (h : Bridge.BridgeState.encodeConsumed bs₁ =
-         Bridge.BridgeState.encodeConsumed bs₂) :
-    bs₁.consumed.Equiv bs₂.consumed := by
-  -- Step A: rewrite via the named outer-projection form.
-  rw [bridgeState_encodeConsumed_eq_via_consumedProj,
-      bridgeState_encodeConsumed_eq_via_consumedProj] at h
-  -- Step B: pair-list length bounds.
-  have h_plen₁ : (bs₁.consumed.toList.map Bridge.BridgeState.consumedProj).length < 256 ^ 8 := by
-    rw [List.length_map]; exact h_len₁
-  have h_plen₂ : (bs₂.consumed.toList.map Bridge.BridgeState.consumedProj).length < 256 ^ 8 := by
-    rw [List.length_map]; exact h_len₂
-  -- Step C: per-pair round-trip hypotheses for the key carrier (Nat).
-  have hK₁ : ∀ p ∈ bs₁.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := Nat) (Encodable.encode p.1 ++ rest) =
-                  .ok (p.1, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_bound : p.1 < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_id₁ q hq_mem
-    exact nat_roundtrip p.1 rest hp_bound
-  have hK₂ : ∀ p ∈ bs₂.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := Nat) (Encodable.encode p.1 ++ rest) =
-                  .ok (p.1, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_bound : p.1 < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_id₂ q hq_mem
-    exact nat_roundtrip p.1 rest hp_bound
-  -- Step D: per-pair round-trip hypotheses for the value carrier (ByteArray).
-  have hV₁ : ∀ p ∈ bs₁.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := ByteArray) (Encodable.encode p.2 ++ rest) =
-                  .ok (p.2, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_size : p.2.size < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_size₁ q hq_mem
-    exact byteArray_roundtrip p.2 rest hp_size
-  have hV₂ : ∀ p ∈ bs₂.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := ByteArray) (Encodable.encode p.2 ++ rest) =
-                  .ok (p.2, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_size : p.2.size < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_size₂ q hq_mem
-    exact byteArray_roundtrip p.2 rest hp_size
-  -- Step E: invoke encodeSortedPairs_injective_bounded.
-  have h_pairs : bs₁.consumed.toList.map Bridge.BridgeState.consumedProj
-               = bs₂.consumed.toList.map Bridge.BridgeState.consumedProj :=
-    encodeSortedPairs_injective_bounded
-      (bs₁.consumed.toList.map Bridge.BridgeState.consumedProj)
-      (bs₂.consumed.toList.map Bridge.BridgeState.consumedProj)
-      h_plen₁ h_plen₂ hK₁ hV₁ hK₂ hV₂ h
-  -- Step F: extract per-index actor-id and inner-bytes equality,
-  -- then lift the inner-bytes equality to record equality via EI.6.b.
-  have h_outer_len : bs₁.consumed.toList.length = bs₂.consumed.toList.length := by
-    have := congrArg List.length h_pairs
-    rw [List.length_map, List.length_map] at this
-    exact this
-  have h_toList : bs₁.consumed.toList = bs₂.consumed.toList := by
-    apply List.ext_getElem
-    · exact h_outer_len
-    · intro i hi₁ _
-      have hi₂ : i < bs₂.consumed.toList.length := h_outer_len ▸ hi₁
-      have h_get_map₁ :
-          (bs₁.consumed.toList.map Bridge.BridgeState.consumedProj)[i]'(by
-              rw [List.length_map]; exact hi₁)
-          = Bridge.BridgeState.consumedProj (bs₁.consumed.toList[i]'hi₁) := List.getElem_map _
-      have h_get_map₂ :
-          (bs₂.consumed.toList.map Bridge.BridgeState.consumedProj)[i]'(by
-              rw [List.length_map]; exact hi₂)
-          = Bridge.BridgeState.consumedProj (bs₂.consumed.toList[i]'hi₂) := List.getElem_map _
-      have h_proj_idx :
-          Bridge.BridgeState.consumedProj (bs₁.consumed.toList[i]'hi₁)
-          = Bridge.BridgeState.consumedProj (bs₂.consumed.toList[i]'hi₂) := by
-        rw [← h_get_map₁, ← h_get_map₂]
-        simp only [h_pairs]
-      unfold Bridge.BridgeState.consumedProj at h_proj_idx
-      -- Extract the per-component equalities via Prod.mk.injEq.
-      have h_components := (Prod.mk.injEq _ _ _ _).mp h_proj_idx
-      have h_id : bs₁.consumed.toList[i].1 = bs₂.consumed.toList[i].1 := h_components.1
-      have h_bytes :
-          Bridge.DepositRecord.encodeAsBytes bs₁.consumed.toList[i].2
-        = Bridge.DepositRecord.encodeAsBytes bs₂.consumed.toList[i].2 := h_components.2
-      have hp_mem₁ : bs₁.consumed.toList[i] ∈ bs₁.consumed.toList := List.getElem_mem hi₁
-      have hp_mem₂ : bs₂.consumed.toList[i] ∈ bs₂.consumed.toList := List.getElem_mem hi₂
-      have h_rec : bs₁.consumed.toList[i].2 = bs₂.consumed.toList[i].2 :=
-        Bridge.DepositRecord.encodeAsBytes_injective
-          bs₁.consumed.toList[i].2 bs₂.consumed.toList[i].2
-          (h_rec₁ _ hp_mem₁) (h_rec₂ _ hp_mem₂) h_bytes
-      have : (bs₁.consumed.toList[i].1, bs₁.consumed.toList[i].2)
-           = (bs₂.consumed.toList[i].1, bs₂.consumed.toList[i].2) := by
-        rw [h_id, h_rec]
-      cases h_lhs : bs₁.consumed.toList[i] with
-      | mk d₁ r₁ =>
-        cases h_rhs : bs₂.consumed.toList[i] with
-        | mk d₂ r₂ =>
-          rw [h_lhs, h_rhs] at this
-          exact this
-  exact Std.TreeMap.equiv_iff_toList_eq.mpr h_toList
 
 /-! ## EI.7.b — `Bridge.PendingWithdrawal.encode_injective`
 
@@ -356,8 +124,7 @@ theorem Bridge.PendingWithdrawal.encodeAsBytes_injective
 
 /-! ## EI.7.d — `Bridge.BridgeState.encodePending_injective`
 
-Outer-map injectivity for the pending-withdrawals map.  Mirrors EI.6.c
-in structure but routes through EI.7.c for the inner record extraction. -/
+Outer-map injectivity for the pending-withdrawals map. -/
 
 /-- Internal helper: named outer-projection used by
     `Bridge.BridgeState.encodePending`. -/
@@ -372,8 +139,8 @@ private theorem bridgeState_encodePending_eq_via_pendingProj
     Bridge.BridgeState.encodePending bs =
     encodeSortedPairs (bs.pending.toList.map Bridge.BridgeState.pendingProj) := rfl
 
-/-- EI.7.d — `Bridge.BridgeState.encodePending_injective`.  Same shape
-    as EI.6.c but for the pending-withdrawals sub-state. -/
+/-- EI.7.d — `Bridge.BridgeState.encodePending_injective`.  Equal
+    canonical encodings of the withdrawals mean equivalent maps. -/
 theorem Bridge.BridgeState.encodePending_injective
     (bs₁ bs₂ : Bridge.BridgeState)
     (h_len₁ : bs₁.pending.toList.length < 256 ^ 8)
@@ -508,23 +275,13 @@ theorem Bridge.BridgeState.encodePending_injective
 /-! ## EI.7.e: the whole bridge state -/
 
 /-- EI.7.e: equal encodings of two bridge states mean equivalent maps and
-    the same next withdrawal id.  The hypotheses are EI.6.c's on `consumed`,
-    EI.7.d's on `pending` and the id's own bound. -/
+    the same counters.  The hypotheses are EI.7.d's on `pending` and the
+    counters' own bounds. -/
 @[headline "EI.2–7" "Encoder injectivity ladder"]
 theorem Bridge.BridgeState.encode_injective
     (bs₁ bs₂ : Bridge.BridgeState)
-    (h_cons_len₁ : bs₁.consumed.toList.length < 256 ^ 8)
-    (h_cons_len₂ : bs₂.consumed.toList.length < 256 ^ 8)
-    (h_cons_id₁ : ∀ p ∈ bs₁.consumed.toList, p.1 < 256 ^ 8)
-    (h_cons_id₂ : ∀ p ∈ bs₂.consumed.toList, p.1 < 256 ^ 8)
-    (h_cons_size₁ : ∀ p ∈ bs₁.consumed.toList,
-                  (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8)
-    (h_cons_size₂ : ∀ p ∈ bs₂.consumed.toList,
-                  (Bridge.DepositRecord.encodeAsBytes p.2).size < 256 ^ 8)
-    (h_cons_rec₁ : ∀ p ∈ bs₁.consumed.toList,
-                  p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32)
-    (h_cons_rec₂ : ∀ p ∈ bs₂.consumed.toList,
-                  p.2.resource.toNat < 256 ^ 8 ∧ p.2.amount < 256 ^ 32)
+    (h_dep₁ : bs₁.nextDeposit < 256 ^ 8)
+    (h_dep₂ : bs₂.nextDeposit < 256 ^ 8)
     (h_pend_len₁ : bs₁.pending.toList.length < 256 ^ 8)
     (h_pend_len₂ : bs₂.pending.toList.length < 256 ^ 8)
     (h_pend_id₁ : ∀ p ∈ bs₁.pending.toList, p.1 < 256 ^ 8)
@@ -548,81 +305,16 @@ theorem Bridge.BridgeState.encode_injective
     (h_nxt₁ : bs₁.nextWdId < 256 ^ 8)
     (h_nxt₂ : bs₂.nextWdId < 256 ^ 8)
     (h : Bridge.BridgeState.encode bs₁ = Bridge.BridgeState.encode bs₂) :
-    bs₁.consumed.Equiv bs₂.consumed ∧
+    bs₁.nextDeposit = bs₂.nextDeposit ∧
     bs₁.pending.Equiv bs₂.pending ∧
     bs₁.nextWdId = bs₂.nextWdId := by
   unfold Bridge.BridgeState.encode at h
-  -- Step 1: Split the consumed prefix from the rest.
-  rw [bridgeState_encodeConsumed_eq_via_consumedProj,
-      bridgeState_encodeConsumed_eq_via_consumedProj] at h
-  have h_cons_plen₁ : (bs₁.consumed.toList.map Bridge.BridgeState.consumedProj).length < 256 ^ 8 := by
-    rw [List.length_map]; exact h_cons_len₁
-  have h_cons_plen₂ : (bs₂.consumed.toList.map Bridge.BridgeState.consumedProj).length < 256 ^ 8 := by
-    rw [List.length_map]; exact h_cons_len₂
-  have h_cons_hK₁ : ∀ p ∈ bs₁.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := Nat) (Encodable.encode p.1 ++ rest) =
-                  .ok (p.1, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_bound : p.1 < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_cons_id₁ q hq_mem
-    exact nat_roundtrip p.1 rest hp_bound
-  have h_cons_hK₂ : ∀ p ∈ bs₂.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := Nat) (Encodable.encode p.1 ++ rest) =
-                  .ok (p.1, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_bound : p.1 < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_cons_id₂ q hq_mem
-    exact nat_roundtrip p.1 rest hp_bound
-  have h_cons_hV₁ : ∀ p ∈ bs₁.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := ByteArray) (Encodable.encode p.2 ++ rest) =
-                  .ok (p.2, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_size : p.2.size < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_cons_size₁ q hq_mem
-    exact byteArray_roundtrip p.2 rest hp_size
-  have h_cons_hV₂ : ∀ p ∈ bs₂.consumed.toList.map Bridge.BridgeState.consumedProj,
-              ∀ (rest : Stream),
-                Encodable.decode (T := ByteArray) (Encodable.encode p.2 ++ rest) =
-                  .ok (p.2, rest) := by
-    intro p hp_mem rest
-    obtain ⟨q, hq_mem, hq_eq⟩ := List.mem_map.mp hp_mem
-    have hp_size : p.2.size < 256 ^ 8 := by
-      have h_proj : p = (q.1, Bridge.DepositRecord.encodeAsBytes q.2) := by
-        rw [← hq_eq]; rfl
-      rw [h_proj]; exact h_cons_size₂ q hq_mem
-    exact byteArray_roundtrip p.2 rest hp_size
-  -- Re-associate so the consumed prefix is followed by one suffix.
   simp only [List.append_assoc] at h
-  have h_split_cons :=
-    encodeSortedPairs_self_delim_split
-      (bs₁.consumed.toList.map Bridge.BridgeState.consumedProj)
-      (bs₂.consumed.toList.map Bridge.BridgeState.consumedProj)
-      h_cons_plen₁ h_cons_plen₂
-      h_cons_hK₁ h_cons_hV₁ h_cons_hK₂ h_cons_hV₂
-      _ _ h
-  have h_cons_bytes : Bridge.BridgeState.encodeConsumed bs₁
-                   = Bridge.BridgeState.encodeConsumed bs₂ := by
-    rw [bridgeState_encodeConsumed_eq_via_consumedProj,
-        bridgeState_encodeConsumed_eq_via_consumedProj]
-    rw [h_split_cons.1]
-  have h_consumed : bs₁.consumed.Equiv bs₂.consumed :=
-    Bridge.BridgeState.encodeConsumed_injective bs₁ bs₂
-      h_cons_len₁ h_cons_len₂ h_cons_id₁ h_cons_id₂
-      h_cons_size₁ h_cons_size₂ h_cons_rec₁ h_cons_rec₂ h_cons_bytes
-  -- Step 2: Split the pending prefix from the trailing Nat tail.
-  have h_suffix := h_split_cons.2
+  -- The first counter delimits itself.
+  have h_first := congrArg (Encodable.decode (T := Nat)) h
+  rw [nat_roundtrip _ _ h_dep₁, nat_roundtrip _ _ h_dep₂] at h_first
+  obtain ⟨h_deposit, h_suffix⟩ := Prod.mk.inj (Except.ok.inj h_first)
+  -- Split the withdrawals from the counter behind them.
   rw [bridgeState_encodePending_eq_via_pendingProj,
       bridgeState_encodePending_eq_via_pendingProj] at h_suffix
   have h_pend_plen₁ : (bs₁.pending.toList.map Bridge.BridgeState.pendingProj).length < 256 ^ 8 := by
@@ -689,7 +381,7 @@ theorem Bridge.BridgeState.encode_injective
     Bridge.BridgeState.encodePending_injective bs₁ bs₂
       h_pend_len₁ h_pend_len₂ h_pend_id₁ h_pend_id₂
       h_pend_size₁ h_pend_size₂ h_pend_wd₁ h_pend_wd₂ h_pend_bytes
-  exact ⟨h_consumed, h_pending,
+  exact ⟨h_deposit, h_pending,
     nat_encode_injective bs₁.nextWdId bs₂.nextWdId h_nxt₁ h_nxt₂ h_split_pend.2⟩
 
 end Encoding

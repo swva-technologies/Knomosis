@@ -182,20 +182,18 @@ local macro "field32" name:ident fn:num o:num : command => `(
     simp only [Nat.reduceAdd] at hg
     steps [code $fn, hg, ite_true, ha, hw])
 
-field8 field8_8 120 8
-field8 field8_16 123 16
-field8 field8_48 143 48
-field8 field8_72 149 72
-field32 field32_8 261 8
-field32 field32_16 251 16
-field32 field32_24 273 24
-field32 field32_40 262 40
-field32 field32_80 263 80
+field8 field8_8 124 8
+field8 field8_16 127 16
+field32 field32_8 201 8
+field32 field32_16 235 16
+field32 field32_24 277 24
+field32 field32_40 202 40
+field32 field32_80 257 80
 
 /-- **The 8-byte field** at the start. -/
 theorem field8_0 {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx d xs)
     (hx : Has xs 0 (uint64BE n).data.toList) (hn : n < 2 ^ 64) :
-    Enter prog ctx 119 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
+    Enter prog ctx 123 ⟨d :: xs.length.toU256 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨n.toU256 :: s, m⟩) := by
   have h1 := h.high
   have h2 := h.short
@@ -206,6 +204,6 @@ theorem field8_0 {d ret : U256} {xs : List UInt8} {n : Nat} (h : BytesIn ctx d x
       rw [toNat_word (by omega), toNat_word (by omega)]; omega)
   have hw := top_field h hx hn
   rw [Nat.add_zero] at hw
-  steps [code 119, hg, ite_true, hw]
+  steps [code 123, hg, ite_true, hw]
 
 end Knomosis.StepVMRoot

@@ -22,14 +22,14 @@ use knomosis_amount::Amount;
 use serde::Deserialize;
 
 const CORPUS: &str = "../../solidity/test/CrossCheck/fixtures/signing_input.json";
-const EXPECTED_IDENTIFIER: &str = "knomosis-faultproof/signing-input/v4";
+const EXPECTED_IDENTIFIER: &str = "knomosis-faultproof/signing-input/v5";
 
-/// The kinds no Rust component writes: `declareLocalPolicy`, the six
-/// room actions, `sellBudget`, the two swap actions and the eight deal actions
-/// are signed by users' own clients.
-const NOT_ENCODED_HERE: [u8; 18] = [
-    15, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
-];
+/// Whether no Rust component writes a kind: `declareLocalPolicy`, and all
+/// kinds from 26 on (rooms and their agents, `sellBudget`, swaps, deals), are
+/// signed by users' own clients.
+fn not_encoded_here(kind: u8) -> bool {
+    kind == 15 || (26..48).contains(&kind)
+}
 
 #[derive(Deserialize)]
 struct Corpus {
@@ -53,6 +53,11 @@ struct Row {
     max_charge: u64,
     last_turn: u64,
     relay_only: bool,
+    /// What the id is the hash of; Solidity's test checks it.
+    #[serde(rename = "chainId")]
+    _chain_id: serde::de::IgnoredAny,
+    #[serde(rename = "bridge")]
+    _bridge: serde::de::IgnoredAny,
     deployment_id_hex: String,
     sig_hex: String,
     fields_hex: String,
@@ -149,7 +154,7 @@ fn every_row_encodes_to_the_lean_bytes() {
     for row in &corpus.entries {
         let Some(action) = action(row.kind, &bytes(&row.fields_hex)) else {
             assert!(
-                NOT_ENCODED_HERE.contains(&row.kind),
+                not_encoded_here(row.kind),
                 "{}: kind {} has no Rust encoder",
                 row.category,
                 row.kind
@@ -177,8 +182,7 @@ fn every_row_encodes_to_the_lean_bytes() {
                 limits,
                 &bytes(&row.deployment_id_hex)
             )
-            .unwrap()
-            .to_vec(),
+            .unwrap(),
             bytes(&row.signing_input_hex),
             "{}: sign-input",
             row.category
@@ -191,5 +195,5 @@ fn every_row_encodes_to_the_lean_bytes() {
         );
         compared += 1;
     }
-    assert!(compared >= 68, "only {compared} rows compared");
+    assert!(compared >= 67, "only {compared} rows compared");
 }

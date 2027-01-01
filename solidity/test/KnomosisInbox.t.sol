@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 
@@ -300,7 +300,7 @@ contract KnomosisInboxTest is InboxTestBase {
                 ++writes;
             }
         }
-        assertEq(writes, 2, "the posting and its period");
+        assertEq(writes, 3, "the posting, twice, and its period");
     }
 
     // ------------------------------------------------- With the claim chain

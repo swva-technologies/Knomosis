@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 
 import {Vm} from "forge-std/Vm.sol";
@@ -58,14 +58,14 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
         vm.roll(start + blockNumber);
     }
 
-    function _enter(address who, uint256 place) internal returns (uint256) {
+    function _enter(address who) internal returns (uint256) {
         vm.prank(who);
-        return bond.enter{value: BOND}(place);
+        return bond.enter{value: BOND}();
     }
 
     /// Alice has the one seat, and period 2 is drawn.
     function _aliceAlone() internal {
-        _enter(alice, 0);
+        _enter(alice);
         _goto(PERIOD + 301);
         _drawNow(inbox, 5);
         assertEq(bond.holder(TURN, inbox.drawOf(2)), alice);
@@ -130,31 +130,53 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
         emit KnomosisSequencerBond.Slashed(0, alice);
         bond.slash(p, signature, record, data);
         assertEq(bond.holder(TURN, inbox.drawOf(2)), address(0));
-        (,,, bool slashed) = bond.seats(0);
-        assertTrue(slashed);
+        (,,, bool gone) = bond.seats(0);
+        assertTrue(gone);
     }
 
     // ----------------------------------------------------------------- Seats
 
     function test_anybody_takes_a_seat_for_four_ether() public {
-        assertEq(_enter(alice, 0), 0);
-        // One that asks for a place past the end gets the next.
-        assertEq(_enter(bob, type(uint256).max), 1);
-        assertEq(_enter(bob, 2), 2);
-        assertEq(bond.places(), 3);
+        assertEq(_enter(alice), 0);
+        assertEq(_enter(bob), 1);
+        assertEq(_enter(bob), 2);
         vm.expectRevert(KnomosisSequencerBond.WrongBond.selector);
         vm.prank(bob);
-        bond.enter{value: BOND - 1}(3);
-        vm.expectRevert(KnomosisSequencerBond.PlaceTaken.selector);
-        vm.prank(bob);
-        bond.enter{value: BOND}(0);
+        bond.enter{value: BOND - 1}();
+    }
+
+    /// Ten seats are taken and given up again and again, beside one that
+    /// stays.  A list that kept their places would leave most turns without a
+    /// holder.
+    function test_seats_that_come_and_go_leave_no_empty_places() public {
+        address eve = makeAddr("eve");
+        vm.deal(eve, 10 * BOND);
+        uint256 alices = _enter(alice);
+        uint256 period = 0;
+        for (uint256 lap = 0; lap < 20; ++lap) {
+            uint256[10] memory ids;
+            for (uint256 i = 0; i < ids.length; ++i) ids[i] = _enter(eve);
+            for (uint256 i = 0; i < ids.length; ++i) {
+                vm.prank(eve);
+                bond.giveUp(ids[i]);
+            }
+            period += 30;
+            _goto(period * PERIOD);
+            for (uint256 i = 0; i < ids.length; ++i) bond.release(ids[i]);
+            assertEq(eve.balance, 10 * BOND);
+            for (uint256 i = 0; i < 20; ++i) {
+                assertEq(bond.holder((period - 28 + i) * 60 + i, i + 1), alice, "a turn without a holder");
+            }
+        }
+        (, uint40 leaves,, bool gone) = bond.seats(alices);
+        assertTrue(leaves == 0 && !gone);
     }
 
     function test_a_seat_bought_after_the_draw_is_not_in_it() public {
         _aliceAlone();
         uint256 draw = inbox.drawOf(2);
         for (uint256 i = 0; i < 20; ++i) {
-            _enter(bob, type(uint256).max);
+            _enter(bob);
         }
         uint256 bobs = 0;
         for (uint256 turn = TURN; turn < TURN + 60; ++turn) {
@@ -176,7 +198,7 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
 
     function test_only_the_holder_posts() public {
         _aliceAlone();
-        _enter(bob, 1);
+        _enter(bob);
         _goto(TURN * 30 + 1);
         vm.expectRevert(KnomosisInbox.NotHolder.selector);
         vm.prank(bob);
@@ -230,13 +252,11 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
         assertEq(alice.balance, 100 ether);
         vm.expectRevert(KnomosisSequencerBond.BondNotFree.selector);
         bond.release(0);
-        assertEq(_enter(bob, 0), 0);
-        assertEq(bond.places(), 1);
     }
 
-    function test_an_owner_that_takes_no_money_keeps_its_place() public {
+    function test_an_owner_that_takes_no_money_leaves_its_bond() public {
         vm.deal(address(this), BOND);
-        bond.enter{value: BOND}(0);
+        bond.enter{value: BOND}();
         bond.giveUp(0);
         _goto(30 * PERIOD);
         vm.expectRevert(KnomosisSequencerBond.TransferFailed.selector);
@@ -262,14 +282,14 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
         KnomosisSequencerBond.Promise memory p = _promise(3, 2);
         p.first = 4;
         _assertBroken(p);
-        // The bond is gone, and the place is free after a week.
+        // The bond is gone for good.
         vm.expectRevert(KnomosisSequencerBond.NotHolder.selector);
         this.slashAgain(p);
         _goto(32 * PERIOD);
+        vm.expectRevert(KnomosisSequencerBond.BondNotFree.selector);
         bond.release(0);
         assertEq(alice.balance, 96 ether);
         assertEq(address(bond).balance, BOND);
-        assertEq(_enter(bob, 0), 0);
     }
 
     /// Whether most of its gas goes into data or into work.
@@ -298,7 +318,7 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
         vm.deal(carol, 1 ether);
         vm.prank(carol);
         bond.slash(p, signature, held, opening);
-        assertRefunded(carol.balance - 1 ether, 100 gwei);
+        assertRefunded(carol.balance - 1 ether, 100 gwei, 1);
         assertEq(address(bond).balance + carol.balance, BOND + 1 ether, "the rest stays");
     }
 
@@ -379,7 +399,7 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
 
     function test_only_the_holder_can_break_a_promise() public {
         _aliceAlone();
-        _enter(bob, 1);
+        _enter(bob);
         _closed();
         KnomosisSequencerBond.Promise memory p = _promise(0, 1);
         bytes memory signature = _signed(bobKey, p);
@@ -395,8 +415,30 @@ contract KnomosisSequencerBondTest is RefundAssert, L1Blocks {
         _closed();
         _assertBroken(_promise(0, 1));
         _goto(31 * PERIOD);
+        vm.expectRevert(KnomosisSequencerBond.BondNotFree.selector);
         bond.release(0);
         assertEq(alice.balance, 96 ether);
+    }
+
+    /// When a seat leaves, the last one gets its place, and answers for what
+    /// it promises there.
+    function test_a_seat_that_moved_still_answers() public {
+        _enter(bob);
+        uint256 id = _enter(alice);
+        vm.prank(bob);
+        bond.giveUp(0);
+        (,, uint32 place,) = bond.seats(id);
+        assertEq(place, 0);
+        _goto(PERIOD + 301);
+        _drawNow(inbox, 5);
+        _closed();
+        KnomosisSequencerBond.Promise memory p = _promise(0, 1);
+        bytes memory signature = _signed(aliceKey, p);
+        vm.expectEmit(address(bond));
+        emit KnomosisSequencerBond.Slashed(id, alice);
+        bond.slash(p, signature, record, data);
+        (,,, bool gone) = bond.seats(id);
+        assertTrue(gone);
     }
 
     function test_the_signed_form() public view {

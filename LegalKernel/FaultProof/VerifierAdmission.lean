@@ -73,14 +73,14 @@ private theorem pre_congr {es es' : ExtendedState} {a : Action} {signer : ActorI
       refine List.mem_append_left _ (List.mem_append_left _ ?_)
       rw [h_pay]; exact List.mem_map_of_mem hx
     · exact Iff.rfl
-  | room a =>
+  | room a | agent a =>
     simp only [Action.toTransition]
     cases h_pay : a.payment? with
     | none => exact Iff.rfl
     | some p =>
-      have h_cells := payment_cells h_pay signer
+      have h_cells := by first | exact payment_cells h_pay signer | exact agent_payment_cells h_pay signer
       simp only [Laws.transfer, Laws.AmountBounded, getBalance_setBalance,
-        h _ _ (List.mem_append_left _ h_cells.1), h _ _ (List.mem_append_left _ h_cells.2)]
+        h _ _ h_cells.1, h _ _ h_cells.2]
   | _ =>
     simp only [Action.writeCells, List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq,
       CellTag.balance.injEq, or_imp, forall_and, and_imp, forall_eq_apply_imp_iff,
@@ -121,10 +121,8 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
       es.localPolicies.lookup x = es'.localPolicies.lookup x :=
     congrArg (·.getD .empty) (CellDatum.policy.inj (read hx))
   have h_policy := policy (List.mem_cons_of_mem _ List.mem_cons_self)
-  have consumed {i : DepositId} (hi : CellTag.bridgeConsumed i ∈ st.action.writeCells st.signer) :
-      es.bridge.consumed.contains i = es'.bridge.consumed.contains i := by
-    rw [Std.TreeMap.contains_eq_isSome_getElem?, Std.TreeMap.contains_eq_isSome_getElem?,
-      CellDatum.deposit.inj (written hi)]
+  have counted (hi : CellTag.bridgeNextDeposit ∈ st.action.writeCells st.signer) :
+      es.bridge.nextDeposit = es'.bridge.nextDeposit := CellDatum.counter.inj (written hi)
   refine ⟨?_, ?_⟩
   · have h_auth : Authentic verify d es st ↔ Authentic verify d es' st := by
       unfold Authentic; rw [h_nonce, h_key]
@@ -132,13 +130,17 @@ theorem admission_congr {verify : PublicKey → ByteArray → Signature → Bool
     rw [h_auth, h_policy, pre_congr fun r x hx => CellDatum.amount.inj (written hx)]
     refine and_congr Iff.rfl (and_congr Iff.rfl ?_)
     refine forall_congr' fun id => forall_congr' fun h_id => ?_
-    rw [consumed (i := id)]
+    rw [counted]
     unfold LedgerAction.depositId? at h_id
     cases h_act : st.action <;> rw [h_act] at h_id <;> cases h_id <;> simp [Action.writeCells]
   · have h_width : widthGate st es = widthGate st es' := by
-      have h_id : withdrawalIdFits st.action es.bridge.nextWdId
-          = withdrawalIdFits st.action es'.bridge.nextWdId := by
+      have h_id : countersFit st.action es.bridge.nextDeposit es.bridge.nextWdId
+          = countersFit st.action es'.bridge.nextDeposit es'.bridge.nextWdId := by
+        unfold countersFit
         cases h_act : st.action with
+        | deposit | depositWithFee =>
+          rw [CellDatum.counter.inj
+            (written (t := .bridgeNextDeposit) (by simp [h_act, Action.writeCells]))]
         | withdraw =>
           rw [CellDatum.counter.inj
             (written (t := .bridgeNextWdId) (by simp [h_act, Action.writeCells]))]
@@ -195,11 +197,6 @@ theorem verifierAdmissible_of_reads
   simp only [h_gate, decide_eq_decide.mpr h_adm]
   simp [Bool.decide_and]
 
-/-- An action the width gate refuses is admitted on neither side. -/
-private theorem stepGatesAdmit_of_unbounded {st : LedgerAction} (es : ExtendedState)
-    (idx : Nat) (h : ¬ Action.fieldsBounded st.action) : stepGatesAdmit es st idx = false := by
-  simp [stepGatesAdmit, widthGate, widthGateAt, h]
-
 /-- **The verifier admits exactly what the runtime admits.**  Whatever
     bundle a responder submits, if it opens the step's cells against the
     true pre-root, the check on its values and the policy table is the
@@ -216,13 +213,8 @@ theorem verifierAdmissible_iff {H : ByteArray → ByteArray} (hH : Hash32 H)
     (h_ok : bundleShapeOk H (commitExtendedStateWith H es) st b = true) :
     verifierAdmissible verify T d (bundleValueAt b) st idx = true ↔
       BridgeAdmissibleWith verify T.toPolicy d es st ∧ stepGatesAdmit es st idx = true := by
-  by_cases h_action : Action.fieldsBounded st.action
-  case neg =>
-    unfold verifierAdmissible
-    cases openedState (bundleValueAt b) (admissionCells st) <;>
-      simp [stepGatesAdmit_of_unbounded _ _ h_action]
-  obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es st b h_wf h_bounds h_action h_cf h_ok
-  have h_inj := (stepCells_keyInjective es st _ h_wf h_action (bundleNextWdId_lt b)
+  obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es st b h_wf h_bounds h_cf h_ok
+  have h_inj := (stepCells_keyInjective es st _ h_wf (bundleNextWdId_lt b)
     (collisionFreeOn_stepCells h_cf)).mono fun _ => List.mem_append_left _
   rw [h_src] at h_inj
   rw [verifierAdmissible_of_reads verify T d es st idx _ h_bounds fun t ht =>

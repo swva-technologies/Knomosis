@@ -200,13 +200,14 @@ def readList (frame : ByteArray) (turn last : Nat) :
         let count := beToNat frame (off + 9) 4
         let fees : PostingFees :=
           { poster := UInt64.ofNat (beToNat frame (off + 13) 8)
-            baseFee := beToNat frame (off + 21) 8
-            blobBaseFee := beToNat frame (off + 29) 8
-            relay? := some (beToNat frame (off + 37) 16) }
-        let stop := off + 53 + slotLength * count
+            gas := beToNat frame (off + 21) 8
+            baseFee := beToNat frame (off + 29) 8
+            blobBaseFee := beToNat frame (off + 37) 8
+            relay? := some (beToNat frame (off + 45) 16) }
+        let stop := off + 61 + slotLength * count
         if last < first + count ∨ frame.size < stop then none
         else
-          (readEntries [] (postedFrom (fees.rates count) position 0 (slotsAt (off + 53) count)) ++ ·) <$>
+          (readEntries [] (postedFrom (fees.rates count) position 0 (slotsAt (off + 61) count)) ++ ·) <$>
             readList frame turn last fuel (first + count) stop
       else none
 
@@ -272,13 +273,13 @@ def Request.decode (frame : ByteArray) : Option Request :=
     | 2, _ | 12, _ =>
       let stop := beToNat frame 9 4
       let fees : PostingFees :=
-        { poster := UInt64.ofNat (beToNat frame 21 8), baseFee := beToNat frame 29 8
-          blobBaseFee := beToNat frame 37 8 }
-      let count := beToNat frame 45 4
-      let first := 49 + 16 * count
+        { poster := UInt64.ofNat (beToNat frame 21 8), gas := beToNat frame 29 8
+          baseFee := beToNat frame 37 8, blobBaseFee := beToNat frame 45 8 }
+      let count := beToNat frame 53 4
+      let first := 57 + 16 * count
       if frame.size < first ∨ Bridge.drawPeriods < count ∨ Governance.slotsPerTurn < stop then none
       else (readList frame (arg 0) stop (stop + 1) 0 first).map fun list =>
-        let draws := readDraws frame 49 count
+        let draws := readDraws frame 57 count
         let list := (priced fees.rates (beToNat frame 17 4) list).map fun e =>
           (e.1, e.2.drawn (draws.lookup ·) (arg 0))
         if frame.get! 0 = 2 then .follow (arg 0) stop (beToNat frame 13 4) fees draws list
@@ -289,9 +290,9 @@ def Request.decode (frame : ByteArray) : Option Request :=
     | 5, 40 => some (.events (.behind (arg 0) (frame.extract 9 41)))
     | 9, _ =>
       let fees : PostingFees :=
-        { poster := UInt64.ofNat (arg 2), baseFee := arg 3, blobBaseFee := arg 4 }
-      if frame.size < 41 ∨ Bridge.horizonTurns < arg 1 then none
-      else .relay (arg 0) (arg 1) fees <$> readActions frame frame.size 0 41
+        { poster := UInt64.ofNat (arg 2), gas := arg 3, baseFee := arg 4, blobBaseFee := arg 5 }
+      if frame.size < 49 ∨ Bridge.horizonTurns < arg 1 then none
+      else .relay (arg 0) (arg 1) fees <$> readActions frame frame.size 0 49
     | 11, 8 => some (.roots (arg 0))
     | 13, 8 => some (.confirmed (arg 0))
     | 14, 8 => some (.withdrawal (arg 0))

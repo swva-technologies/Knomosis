@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 
@@ -14,6 +14,7 @@ import {IKnomosisRefuter} from "src/interfaces/IKnomosisRefuter.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
 import {L1Root} from "src/lib/L1Root.sol";
 import {L1Blocks} from "./L1Blocks.sol";
+import {L1Clock} from "./L1Clock.sol";
 
 /// @notice Two seats that take turns.
 contract TwoSeats is ISequencerSeats {
@@ -32,7 +33,7 @@ contract TwoSeats is ISequencerSeats {
 
 /// @title InboxTestBase
 /// @notice The inbox beside the claim chain it asks, with nobody who refutes.
-abstract contract InboxTestBase is L1Blocks {
+abstract contract InboxTestBase is L1Blocks, L1Clock {
     uint256 internal constant BOND = 1 ether;
     uint256 internal constant GENESIS = (77 << 8) | 2;
     uint256 internal constant PERIOD = 1800;
@@ -50,13 +51,13 @@ abstract contract InboxTestBase is L1Blocks {
     mapping(uint256 turn => KnomosisInbox.Posting) internal records;
 
     function setUp() public virtual {
-        vm.roll(5_000_000);
+        _toBlock(FIRST_BLOCK);
         start = vm.getBlockNumber();
         ISequencerSeats seats = new TwoSeats(even, odd);
         address to = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
         inbox = new KnomosisInbox(IKnomosisClaimChain(to), seats, recorder);
         // The clock is the inbox's, whenever the chain is deployed.
-        vm.roll(start + 3);
+        _toBlock(start + 3);
         chain = new KnomosisClaimChain(inbox, IKnomosisRefuter(address(0)), BOND, _genesis());
         assertEq(address(chain), to);
         assertEq(chain.START(), start);
@@ -70,7 +71,7 @@ abstract contract InboxTestBase is L1Blocks {
     // --------------------------------------------------------------- Helpers
 
     function _goto(uint256 blockNumber) internal {
-        vm.roll(start + blockNumber);
+        _toBlock(start + blockNumber);
     }
 
     /// Draw for a period, in the one before it.
@@ -152,7 +153,7 @@ abstract contract InboxTestBase is L1Blocks {
         uint256 seen = block.number - 1;
         chain.claim(bond, period, from, seen, blockhash(seen), true);
         KnomosisClaimChain.Claim memory k = KnomosisClaimChain.Claim(
-            bond, period, from, blobs, block.number - start, block.number - start
+            bond, period, from, blobs, block.number - start, block.number - start, block.timestamp
         );
         _goto(k.since + 7 * DAY);
         vm.mockCall(address(0x0a), bytes(""), abi.encode(uint256(4096), _fieldOrder()));

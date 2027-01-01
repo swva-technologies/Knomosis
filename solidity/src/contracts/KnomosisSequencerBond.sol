@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
@@ -23,25 +23,28 @@ import {KnomosisInbox} from "./KnomosisInbox.sol";
 ///         promise it signed loses the seat and the bond
 ///         (`docs/planning/open_sequencing_design.md` §2, §3 and §6).
 ///
-///         The list of seats is Lean's (`LegalKernel/Bridge/Seats.lean`).
-///         A period's randomness is recorded in the period before it, and a
-///         seat is in the draw from the second period after it was taken, so
-///         nobody who knows the randomness can change who is drawn.
+///         The seats are Lean's (`LegalKernel/Bridge/Seats.lean`).  Every
+///         period has a list of them, and a change counts from the second
+///         period after.  A period's randomness is recorded in the period
+///         before it, so nobody who knows it can change who is drawn.  When
+///         a seat leaves, the last of the list takes its place, so a list
+///         has no empty place.
 /// @dev    Periods are the inbox's.  Nobody has to agree to a seat.  No
 ///         owner, no proxy.
 contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
     using Checkpoints for Checkpoints.Trace224;
 
-    /// @notice A place in the list, with the seat that has it.
-    /// @param  owner   who has the seat, or 0 if the place is free.
-    /// @param  enters  the first period it can be drawn for.
-    /// @param  leaves  the first period it cannot be drawn for any more, or 0.
-    /// @param  slashed its bond is gone.
+    /// @notice A seat.  Its number is its own for good.
+    /// @param  owner  who has it.
+    /// @param  leaves the first period in which it cannot be drawn any more,
+    ///                or 0.
+    /// @param  place  where it stands in the newest list, until it leaves.
+    /// @param  gone   its bond is burned or given back.
     struct Seat {
         address owner;
-        uint40 enters;
         uint40 leaves;
-        bool slashed;
+        uint32 place;
+        bool gone;
     }
 
     /// @notice What a turn's holder promises: that these slots will hold this.
@@ -59,15 +62,14 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         bytes32 content;
     }
 
-    event Entered(uint256 indexed place, address indexed owner, uint256 enters);
-    event Left(uint256 indexed place, uint256 leaves);
+    event Entered(uint256 indexed seat, address indexed owner, uint256 enters);
+    event Left(uint256 indexed seat, uint256 leaves);
     /// @notice The bond is lost.
-    event Slashed(uint256 indexed place, address indexed owner);
-    /// @notice The place is free, and the bond went back unless it was lost.
-    event Released(uint256 indexed place);
+    event Slashed(uint256 indexed seat, address indexed owner);
+    /// @notice The bond went back.
+    event Released(uint256 indexed seat);
 
     error WrongBond();
-    error PlaceTaken();
     error NotYourSeat();
     error BondNotFree();
     error TransferFailed();
@@ -88,9 +90,6 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
     ///      one action take three cells of a blob at most.
     uint256 private constant ACCUSATION_BYTES = 16_384;
 
-    /// @notice How often a draw tries to find a seat that is taken.
-    uint256 public constant DRAW_TRIES = 32;
-
     /// @notice A bond is free this many periods after its seat's last one: a
     ///         week.  Whoever was promised something has a day to show it.
     uint256 public constant EXIT_PERIODS = 28;
@@ -105,14 +104,17 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
     /// @dev The inbox's first block.
     uint256 private immutable START;
 
+    /// @notice Every seat there ever was, by its number.
     Seat[] public seats;
 
     /// @notice Where the owner of a seat takes actions from other nodes, as it
     ///         says itself: an IP address and a port, `192.0.2.1:7656`.
     mapping(address owner => string) public nodes;
 
-    /// @dev How many places count in a period's draw.
-    Checkpoints.Trace224 private _counts;
+    /// @dev How many seats the list of a period has, and which has a place,
+    ///      from which period on.
+    Checkpoints.Trace224 private _length;
+    mapping(uint256 place => Checkpoints.Trace224) private _places;
 
     constructor(KnomosisInbox inbox, IActionSource source) EIP712("Knomosis sequencer", "1") {
         INBOX = inbox;
@@ -122,42 +124,39 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
 
     // --------------------------------------------------------------- Seats
 
-    /// @notice Take a seat, in a free place, or in a new one if there is no
-    ///         such place yet.  One address may have any number of them.
-    /// @return where the place it has.
-    function enter(uint256 place) external payable returns (uint256 where) {
+    /// @notice Take a seat.  One address may have any number of them.
+    /// @return id the seat's number.
+    function enter() external payable returns (uint256 id) {
         if (msg.value != BOND) revert WrongBond();
-        uint256 enters = _period() + 2;
-        where = place;
-        if (place >= seats.length) {
-            where = seats.length;
-            seats.push();
-            // Periods are six hours long.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            _counts.push(uint32(enters), uint224(where + 1));
-        } else if (seats[place].owner != address(0)) {
-            revert PlaceTaken();
-        }
+        id = seats.length;
+        // A list of 2^32 seats would hold more ETH than there is.
         // forge-lint: disable-next-line(unsafe-typecast)
-        seats[where] = Seat(msg.sender, uint40(enters), 0, false);
-        emit Entered(where, msg.sender, enters);
+        uint32 place = uint32(_length.latest());
+        uint32 enters = _next();
+        seats.push(Seat(msg.sender, 0, place, false));
+        // forge-lint: disable-next-line(unsafe-typecast)
+        _places[place].push(enters, uint224(id));
+        _length.push(enters, place + 1);
+        emit Entered(id, msg.sender, enters);
     }
 
     /// @notice Give up a seat.  It keeps the turns of this period and the next.
-    function giveUp(uint256 place) external {
-        Seat storage seat = seats[place];
+    /// @param  id the seat's number.
+    function giveUp(uint256 id) external {
+        Seat storage seat = seats[id];
         if (seat.owner != msg.sender || seat.leaves != 0) revert NotYourSeat();
-        _end(place, seat);
+        _leave(id, seat);
     }
 
-    /// @notice Free the place of a seat that ended, and give its bond back
-    ///         unless it was lost.
-    function release(uint256 place) external {
-        Seat memory seat = seats[place];
-        if (seat.leaves == 0 || _period() < seat.leaves + EXIT_PERIODS) revert BondNotFree();
-        delete seats[place];
-        emit Released(place);
-        if (seat.slashed) return;
+    /// @notice Give the bond of a seat that ended back, unless it was lost.
+    /// @param  id the seat's number.
+    function release(uint256 id) external {
+        Seat storage seat = seats[id];
+        if (seat.leaves == 0 || seat.gone || _period() < seat.leaves + EXIT_PERIODS) {
+            revert BondNotFree();
+        }
+        seat.gone = true;
+        emit Released(id);
         (bool ok,) = seat.owner.call{value: BOND}("");
         if (!ok) revert TransferFailed();
     }
@@ -193,11 +192,14 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         bytes32 opened = L1Header.blockHash(START + ClaimClock.turnOpens(p.turn));
         if (opened == 0 || opened != p.opening) revert WrongBlock();
         address signer = ECDSA.recover(promiseHash(p), signature);
-        (bool found, uint256 place) = _drawn(p.turn, INBOX.drawOf(p.turn / ClaimClock.PERIOD_TURNS));
-        if (!found || seats[place].owner != signer || seats[place].slashed) revert NotHolder();
+        uint256 draw = INBOX.drawOf(p.turn / ClaimClock.PERIOD_TURNS);
+        (uint256 id, address owner) = _drawn(p.turn, draw);
+        if (owner == address(0) || owner != signer) revert NotHolder();
         if (_kept(p, record, opening)) revert PromiseKept();
-        _slash(place);
-        Refund.pay(before, BOND, ACCUSATION_BYTES);
+        uint256 apart = gasleft();
+        _slash(id);
+        apart -= gasleft();
+        Refund.pay(before, apart, BOND, ACCUSATION_BYTES);
     }
 
     /// @notice What the holder of a turn signs.
@@ -211,13 +213,8 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
 
     /// @inheritdoc ISequencerSeats
     function holder(uint256 turn, uint256 draw) external view returns (address) {
-        (bool found, uint256 place) = _drawn(turn, draw);
-        return !found || seats[place].slashed ? address(0) : seats[place].owner;
-    }
-
-    /// @notice How many places the list has.
-    function places() external view returns (uint256) {
-        return seats.length;
+        (, address owner) = _drawn(turn, draw);
+        return owner;
     }
 
     // ------------------------------------------------------------ Internals
@@ -226,35 +223,48 @@ contract KnomosisSequencerBond is ISequencerSeats, EIP712 {
         return (block.number - START) / ClaimClock.PERIOD_BLOCKS;
     }
 
-    /// @dev The place that is drawn for a turn (Lean's `drawnSeat`).
-    function _drawn(uint256 turn, uint256 draw) private view returns (bool found, uint256 place) {
-        uint256 period = turn / ClaimClock.PERIOD_TURNS;
+    /// @dev The first period whose list a change now counts in.
+    function _next() private view returns (uint32) {
+        // A period is six hours long.
         // forge-lint: disable-next-line(unsafe-typecast)
-        uint256 count = _counts.upperLookupRecent(uint32(period));
-        if (draw == 0 || count == 0) return (false, 0);
-        for (uint256 i = 0; i < DRAW_TRIES; ++i) {
-            place = uint256(keccak256(abi.encode(draw, turn, i))) % count;
-            Seat memory seat = seats[place];
-            if (
-                seat.owner != address(0) && seat.enters <= period
-                    && (seat.leaves == 0 || period < seat.leaves)
-            ) return (true, place);
-        }
-        return (false, 0);
+        return uint32(_period() + 2);
     }
 
-    function _end(uint256 place, Seat storage seat) private {
+    /// @dev The seat that is drawn for a turn, and its owner, or 0 if there is
+    ///      none or its bond is gone (Lean's `SeatList.holder`).
+    function _drawn(uint256 turn, uint256 draw) private view returns (uint256 id, address owner) {
         // forge-lint: disable-next-line(unsafe-typecast)
-        seat.leaves = uint40(_period() + 2);
-        emit Left(place, seat.leaves);
+        uint32 period = uint32(turn / ClaimClock.PERIOD_TURNS);
+        uint256 length = _length.upperLookupRecent(period);
+        if (draw == 0 || length == 0) return (0, address(0));
+        uint256 place = uint256(keccak256(abi.encode(draw, turn))) % length;
+        id = _places[place].upperLookupRecent(period);
+        if (!seats[id].gone) owner = seats[id].owner;
+    }
+
+    /// @dev Take a seat out of the lists to come.  The last seat takes its
+    ///      place.
+    function _leave(uint256 id, Seat storage seat) private {
+        uint32 leaves = _next();
+        uint256 last = _length.latest() - 1;
+        uint32 place = seat.place;
+        if (place != last) {
+            uint224 moved = _places[last].latest();
+            _places[place].push(leaves, moved);
+            seats[moved].place = place;
+        }
+        // forge-lint: disable-next-line(unsafe-typecast)
+        _length.push(leaves, uint224(last));
+        seat.leaves = leaves;
+        emit Left(id, leaves);
     }
 
     /// @dev What the refund leaves stays here, and nobody can take it out.
-    function _slash(uint256 place) internal {
-        Seat storage seat = seats[place];
-        seat.slashed = true;
-        emit Slashed(place, seat.owner);
-        if (seat.leaves == 0) _end(place, seat);
+    function _slash(uint256 id) internal {
+        Seat storage seat = seats[id];
+        seat.gone = true;
+        emit Slashed(id, seat.owner);
+        if (seat.leaves == 0) _leave(id, seat);
     }
 
     /// @dev Whether a closed turn holds what was promised.

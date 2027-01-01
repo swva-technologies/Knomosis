@@ -80,6 +80,7 @@ import LegalKernel.Encoding.Encodable
 import LegalKernel.Encoding.LocalPolicy
 import LegalKernel.Encoding.Governance
 import LegalKernel.Encoding.Swaps
+import LegalKernel.Encoding.Agents
 import LegalKernel.Encoding.Deals
 import LegalKernel.Encoding.SignedAction
 
@@ -620,44 +621,8 @@ def KeyRegistry.encodeMap (kr : KeyRegistry) : Stream :=
 
 /-! ## BridgeState encoding (Workstream C.1.4)
 
-The two sorted-pair-list maps `consumed` and `pending`, then `nextWdId`.
-Each inner record is a fixed-order field concatenation. -/
-
-/-- Encode a `DepositRecord`: the resource, then the amount. -/
-def Bridge.DepositRecord.encode (rec : Bridge.DepositRecord) : Stream :=
-  Encodable.encode (T := Nat) rec.resource.toNat ++ encodeAmount rec.amount
-
-/-- Decode a `DepositRecord`. -/
-def Bridge.DepositRecord.decode (s : Stream) :
-    Except DecodeError (Bridge.DepositRecord × Stream) :=
-  match Encodable.decode (T := Nat) s with
-  | .ok (resN, s₁) =>
-    if resN < 18446744073709551616 then
-      match decodeAmount s₁ with
-      | .ok (amount, s₂) => .ok ({ resource := resN.toUInt64, amount }, s₂)
-      | .error e => .error e
-    else
-      .error (.invalidLength s!"DepositRecord.resource {resN} ≥ 2^64")
-  | .error e => .error e
-
-/-- Wrap a `DepositRecord` payload as a length-prefixed CBE byte
-    string for placement in the outer `consumed` map's value slot.
-    Mirrors the inner-map framing pattern in `BalanceMap.encodeAsBytes`.
-
-    **Visibility note (EI.6 / OQ-EI-2 option (a)).**  Promoted from
-    `private` to non-private when EI.6 shipped, so the per-sub-state
-    framing-injectivity lemma `Bridge.DepositRecord.encodeAsBytes_injective`
-    can live in `LegalKernel/Encoding/BridgeInjective.lean` alongside
-    `Bridge.DepositRecord.encode_injective`.  Mirrors the visibility
-    decision already taken for `BalanceMap.encodeAsBytes` during EI.2. -/
-def Bridge.DepositRecord.encodeAsBytes (rec : Bridge.DepositRecord) :
-    ByteArray :=
-  ByteArray.mk (Bridge.DepositRecord.encode rec).toArray
-
-/-- Encode the `consumed` field of a `BridgeState`. -/
-def Bridge.BridgeState.encodeConsumed (bs : Bridge.BridgeState) : Stream :=
-  encodeSortedPairs (bs.consumed.toList.map (fun (d, rec) =>
-    (d, Bridge.DepositRecord.encodeAsBytes rec)))
+The two counters with the sorted-pair-list map `pending` between them.
+A withdrawal is a fixed-order field concatenation. -/
 
 /-- Encode a single `PendingWithdrawal`.
 
@@ -725,32 +690,11 @@ def Bridge.BridgeState.encodePending (bs : Bridge.BridgeState) : Stream :=
   encodeSortedPairs (bs.pending.toList.map (fun (wid, wd) =>
     (wid, Bridge.PendingWithdrawal.encodeAsBytes wd)))
 
-/-- Encode a `BridgeState`: `[consumed; pending; nextWdId]`. -/
+/-- Encode a `BridgeState`: `[nextDeposit; pending; nextWdId]`. -/
 def Bridge.BridgeState.encode (bs : Bridge.BridgeState) : Stream :=
-  Bridge.BridgeState.encodeConsumed bs ++
+  Encodable.encode (T := Nat) bs.nextDeposit ++
   Bridge.BridgeState.encodePending bs ++
   Encodable.encode (T := Nat) bs.nextWdId
-
-/-- Decode the `consumed` map, rebuilding each inner `DepositRecord`
-    from the framed inner bytes. -/
-def Bridge.BridgeState.decodeConsumed (s : Stream) :
-    Except DecodeError (TreeMap Bridge.DepositId Bridge.DepositRecord compare × Stream) :=
-  match decodeMap (K := Nat) (V := ByteArray) s with
-  | .ok (pairs, rest) =>
-    let inner : Except DecodeError (List (Bridge.DepositId × Bridge.DepositRecord)) :=
-      pairs.foldlM
-        (fun (acc : List (Bridge.DepositId × Bridge.DepositRecord))
-             (p : Nat × ByteArray) =>
-          match Bridge.DepositRecord.decode p.2.data.toList with
-          -- Cons + reverse: see `State.decode`.
-          | .ok (rec, []) => .ok ((p.1, rec) :: acc)
-          | .ok (_, _ :: _) => .error (.trailingBytes 1)
-          | .error e => .error e)
-        []
-    match inner with
-    | .ok entries => .ok (TreeMap.ofList entries.reverse compare, rest)
-    | .error e => .error e
-  | .error e => .error e
 
 /-- Decode the `pending` map. -/
 def Bridge.BridgeState.decodePending (s : Stream) :
@@ -775,12 +719,12 @@ def Bridge.BridgeState.decodePending (s : Stream) :
 /-- Decode a `BridgeState`. -/
 def Bridge.BridgeState.decode (s : Stream) :
     Except DecodeError (Bridge.BridgeState × Stream) :=
-  match Bridge.BridgeState.decodeConsumed s with
-  | .ok (consumed, s₁) =>
+  match Encodable.decode (T := Nat) s with
+  | .ok (nextDeposit, s₁) =>
     match Bridge.BridgeState.decodePending s₁ with
     | .ok (pending, s₂) =>
       match Encodable.decode (T := Nat) s₂ with
-      | .ok (nextWdId, s₃) => .ok ({ consumed, pending, nextWdId }, s₃)
+      | .ok (nextWdId, s₃) => .ok ({ nextDeposit, pending, nextWdId }, s₃)
       | .error e => .error e
     | .error e => .error e
   | .error e => .error e
@@ -789,7 +733,7 @@ instance instEncodableBridgeState : Encodable Bridge.BridgeState where
   encode := Bridge.BridgeState.encode
   decode := Bridge.BridgeState.decode
 
-/-- Encode an `ExtendedState`: its nine fields in declaration order. -/
+/-- Encode an `ExtendedState`: its ten fields in declaration order. -/
 def ExtendedState.encode (es : ExtendedState) : Stream :=
   State.encode es.base ++
   NonceState.encode es.nonces ++
@@ -800,7 +744,8 @@ def ExtendedState.encode (es : ExtendedState) : Stream :=
     (es.budgets.toList.map (fun (a, units) => (a.toNat, units))) ++
   Encodable.encode es.governance ++
   Encodable.encode es.swaps ++
-  Encodable.encode es.deals
+  Encodable.encode es.deals ++
+  Encodable.encode es.laws
 
 /-- Decode a `NonceState`.  Each key is a CBE-decoded `Nat` in
     `[0, 2^64)` and converts to `UInt64` exactly. -/
@@ -822,7 +767,7 @@ def KeyRegistry.decodeMap (s : Stream) : Except DecodeError (KeyRegistry × Stre
     .ok (TreeMap.ofList pairs' compare, rest)
   | .error e => .error e
 
-/-- Decode an `ExtendedState`; every one of its nine fields is
+/-- Decode an `ExtendedState`; every one of its ten fields is
     required. -/
 def ExtendedState.decode (s : Stream) : Except DecodeError (ExtendedState × Stream) :=
   match State.decode s with
@@ -845,8 +790,11 @@ def ExtendedState.decode (s : Stream) : Except DecodeError (ExtendedState × Str
                 | .ok (swaps, s₈) =>
                   match Encodable.decode s₈ with
                   | .ok (deals, s₉) =>
-                    .ok ({ base, nonces, registry, bridge, localPolicies, budgets, governance,
-                           swaps, deals }, s₉)
+                    match Encodable.decode s₉ with
+                    | .ok (laws, s₁₀) =>
+                      .ok ({ base, nonces, registry, bridge, localPolicies, budgets, governance,
+                             swaps, deals, laws }, s₁₀)
+                    | .error e => .error e
                   | .error e => .error e
                 | .error e => .error e
               | .error e => .error e
@@ -893,19 +841,6 @@ theorem balanceMap_encode_deterministic_of_equiv
 /-! ## ExtendedState determinism (analogous) -/
 
 /-! ## BridgeState encoding determinism (§7.1.4) -/
-
-/-- Round-trip for `DepositRecord`, under the canonical-encoding bounds. -/
-theorem depositRecord_roundtrip
-    (rec : Bridge.DepositRecord) (rest : Stream)
-    (h : rec.resource.toNat < 256 ^ 8 ∧ rec.amount < 256 ^ 32) :
-    Bridge.DepositRecord.decode (Bridge.DepositRecord.encode rec ++ rest) =
-    .ok (rec, rest) := by
-  unfold Bridge.DepositRecord.encode Bridge.DepositRecord.decode
-  rw [List.append_assoc, nat_roundtrip rec.resource.toNat _ h.1]
-  dsimp only
-  rw [ite_eq_left (show rec.resource.toNat < 18446744073709551616 from h.1),
-    amount_roundtrip rec.amount rest h.2]
-  simp
 
 /-- Round-trip for `PendingWithdrawal`: under canonical-encoding bounds on
     the resource, amount, maxFee and position `Nat` fields, encode-then-decode

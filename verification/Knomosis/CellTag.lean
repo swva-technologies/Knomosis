@@ -24,19 +24,21 @@ universe u in
 def CellTag.byKind {motive : CellTag → Sort u}
     (balance : ∀ r a, motive (.balance r a)) (nonce : ∀ a, motive (.nonce a))
     (registry : ∀ a, motive (.registry a)) (localPolicy : ∀ a, motive (.localPolicy a))
-    (bridgeConsumed : ∀ d, motive (.bridgeConsumed d)) (bridgePending : ∀ w, motive (.bridgePending w))
+    (bridgeNextDeposit : motive .bridgeNextDeposit) (bridgePending : ∀ w, motive (.bridgePending w))
     (bridgeNextWdId : motive .bridgeNextWdId) (budget : ∀ a, motive (.budget a))
     (room : ∀ r, motive (.room r)) (role : ∀ r a, motive (.role r a))
     (proposal : ∀ r n, motive (.proposal r n)) (vote : ∀ r n a, motive (.vote r n a))
     (swapPool : motive .swapPool) (swapRound : ∀ n, motive (.swapRound n))
     (swapOrder : ∀ n r a, motive (.swapOrder n r a)) (juryPool : ∀ p, motive (.juryPool p))
     (juryPlace : ∀ p i, motive (.juryPlace p i)) (dealCount : ∀ a, motive (.dealCount a))
-    (deal : ∀ d, motive (.deal d)) (ballot : ∀ d a, motive (.ballot d a)) : ∀ t, motive t
+    (deal : ∀ d, motive (.deal d)) (ballot : ∀ d a, motive (.ballot d a))
+    (agent : ∀ r, motive (.record (.law (.agent r)))) (allowance : ∀ r n, motive (.record (.law (.allowance r n))))
+    (shares : ∀ r, motive (.record (.law (.shares r)))) (lastShare : ∀ r a, motive (.record (.law (.lastShare r a)))) : ∀ t, motive t
   | .balance r a => balance r a
   | .nonce a => nonce a
   | .registry a => registry a
   | .localPolicy a => localPolicy a
-  | .bridgeConsumed d => bridgeConsumed d
+  | .bridgeNextDeposit => bridgeNextDeposit
   | .bridgePending w => bridgePending w
   | .bridgeNextWdId => bridgeNextWdId
   | .budget a => budget a
@@ -52,5 +54,9 @@ def CellTag.byKind {motive : CellTag → Sort u}
   | .record (.dealCount a) => dealCount a
   | .record (.deal d) => deal d
   | .record (.ballot d a) => ballot d a
+  | .record (.law (.agent r)) => agent r
+  | .record (.law (.allowance r n)) => allowance r n
+  | .record (.law (.shares r)) => shares r
+  | .record (.law (.lastShare r a)) => lastShare r a
 
 end LegalKernel.FaultProof

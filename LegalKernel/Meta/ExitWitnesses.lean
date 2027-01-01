@@ -32,20 +32,11 @@ open LegalKernel.Authority LegalKernel.Bridge LegalKernel.FaultProof LegalKernel
 
 /-! ## The ledger and its book -/
 
-/-- Account 7 has a key, and nobody has money or budget. -/
-def exitGenesis : ExtendedState :=
-  { ExtendedState.empty with registry := KeyRegistry.empty.register 7 witnessKey }
-
-/-- It is a genesis of the binary's deployment. -/
-theorem exitGenesis_deployment : DepositsFromL1 bridgedResources exitGenesis :=
-  ⟨⟨fun k hk => by simp [exitGenesis, ExtendedState.empty, BridgeState.empty] at hk,
-    by intro r _; rfl⟩, rfl⟩
-
 /-- The two deposits that are credited in time. -/
-def exitList : List (Nat × ListEntry) := [(1, .deposit 1), (2, .deposit 0)]
+def exitList : List (Nat × ListEntry) := [(1, .deposit 0), (2, .deposit 1)]
 
 /-- The last settled state. -/
-def exitState : ExtendedState := runList binaryCfg l1WitnessRecord exitGenesis exitList
+def exitState : ExtendedState := runList binaryCfg l1WitnessRecord l1WitnessGenesis exitList
 
 /-- An address that has account 7. -/
 def holderAddress : EthAddress := ⟨107, by decide⟩
@@ -66,8 +57,7 @@ theorem exitState_canonical : ExtendedState.CanonicalBounds exitState where
   nonces_val := by decide +kernel
   registry_size := by decide +kernel
   lp_pol := by decide +kernel
-  bs_cons_id := by decide +kernel
-  bs_cons_rec := by decide +kernel
+  bs_dep := by decide +kernel
   bs_pend_id := by decide +kernel
   bs_pend_wd := by decide +kernel
   bs_nxt := by decide +kernel
@@ -109,14 +99,14 @@ theorem exitClaims_shown (c : ExitClaim) (hc : c ∈ exitClaims) :
       240 (c.openings checksumHash l1WitnessRecord exitState) =
       c.payment exitBook l1WitnessRecord exitState 240 :=
   ExitClaim.exit_claim_complete checksumHash_size exitBook l1WitnessRecord exitState 240 c
-    exitState_wellFormed exitState_canonical (by decide)
+    exitState_wellFormed exitState_canonical
     (collisionFreeOn_of_cutHash (exitClaims_preimages c hc)).append_right
 
 /-- Account 7's ETH, by the openings anybody can build. -/
 @[witness_for ExitClaim.exit_claim_complete]
 theorem exit_claim_complete_witness : witness_type% ExitClaim.exit_claim_complete :=
   ⟨checksumHash, checksumHash_size, exitBook, l1WitnessRecord, exitState, 240, .balance 0 7,
-   exitState_wellFormed, exitState_canonical, by decide,
+   exitState_wellFormed, exitState_canonical,
    (collisionFreeOn_of_cutHash (exitClaims_preimages _ (by decide))).append_right, trivial⟩
 
 /-- The same openings, to the bridge. -/
@@ -124,7 +114,7 @@ theorem exit_claim_complete_witness : witness_type% ExitClaim.exit_claim_complet
 theorem exit_claim_sound_witness : witness_type% ExitClaim.exit_claim_sound :=
   ⟨checksumHash, checksumHash_size, exitBook, l1WitnessRecord, exitState, 240, .balance 0 7,
    ExitClaim.openings checksumHash l1WitnessRecord exitState (.balance 0 7),
-   exitState_wellFormed, exitState_canonical, by decide, exitClaims_preimages _ (by decide),
+   exitState_wellFormed, exitState_canonical, exitClaims_preimages _ (by decide),
    ⟨holderAddress, 0, 600⟩, (exitClaims_shown _ (by decide)).trans (by decide +kernel), trivial⟩
 
 /-! ## The bridge -/
@@ -153,18 +143,18 @@ theorem exit_paid_once_witness : witness_type% ExitBook.exit_paid_once :=
 /-- The same payments, out of what the three deposits brought. -/
 @[witness_for exit_covered]
 theorem exit_covered_witness : witness_type% exit_covered :=
-  ⟨checksumHash, binaryCfg, bridgedResources, exitGenesis, l1WitnessRecord, exitList,
-   exitGenesis_deployment, l1WitnessRecord_accepted, binaryTable_poolGuarded,
+  ⟨checksumHash, binaryCfg, bridgedResources, l1WitnessGenesis, l1WitnessRecord, exitList,
+   l1Witness_deployment, l1WitnessRecord_accepted, binaryTable_poolGuarded,
    binaryTable_reserveGuarded, binaryTable_courtGuarded, by decide +kernel, rfl, rfl, by decide,
    by decide, by decide +kernel, exitBook, _, _, exitCalls, exitCalls_ofLedger, trivial⟩
 
 /-! ## A chain that is not stuck -/
 
-/-- The dispute, after which somebody tries to close the chain. -/
+/-- The dispute, after which somebody gives notice and tries to close the chain. -/
 @[witness_for ClaimChain.exit_only_when_stuck]
 theorem exit_only_when_stuck_witness : witness_type% ClaimChain.exit_only_when_stuck :=
   ⟨Nat, inferInstance, countingRefuter, countingLedger, 0,
-   falseClaim ++ itsRefutation ++ [(300000, .close)], 0,
+   falseClaim ++ itsRefutation ++ [(300000, .giveNotice), (400000, .close)], 0,
    countingRefuter_decides _, counting_idle _ (by decide +kernel), by decide +kernel,
    by decide +kernel, trivial⟩
 

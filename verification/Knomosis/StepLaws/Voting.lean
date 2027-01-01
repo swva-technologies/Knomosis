@@ -51,7 +51,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   cases hrole : c.role with
   | none =>
     have hz : (c.values 1).length = 0 := role_empty.2 hrole
-    steps_mem [code 316, code 36, code 37, code 34, hp1, hp2, hlen1, hz]
+    steps_mem [code 316, code 57, code 58, code 34, hp1, hp2, hlen1, hz]
     refine hQ.no ?_ t.extend.extend.extend (by omega)
     simp only [roomLaw, hrole]; rfl
   | some joined =>
@@ -60,7 +60,7 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   cases hprop : c.proposal with
   | none =>
     have hz2 : (c.values 2).length = 0 := proposal_empty.2 hprop
-    steps_mem [code 316, code 36, code 37, code 34, hp1, hp2, hlen1, hlen2, hz1, hz2]
+    steps_mem [code 316, code 57, code 58, code 34, hp1, hp2, hlen1, hlen2, hz1, hz2]
     refine hQ.no ?_ t.extend.extend.extend.extend (by omega)
     simp only [roomLaw, hrole, hprop]; rfl
   | some p =>
@@ -72,13 +72,13 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   by_cases hvote : c.vote = none
   on_goal 2 =>
     have hz3 : (c.values 3).length ≠ 0 := mt vote_empty.1 hvote
-    steps_mem [code 316, code 36, code 37, code 34, hp1, hp2, hp3, hlen1, hlen2, hlen3, hz1, hz2, hz, hz3, zero_test hl3, yes_eq_zero, yes_not]
+    steps_mem [code 316, code 57, code 58, code 34, hp1, hp2, hp3, hlen1, hlen2, hlen3, hz1, hz2, hz, hz3, zero_test hl3, yes_eq_zero, yes_not]
     simp only [not_false_eq_true, not_true_eq_false, ite_false]
     refine hQ.no ?_ t.extend.extend.extend.extend.extend.extend (by omega)
     simp only [roomLaw, hrole, hprop, Option.bind_eq_bind, Option.bind_some, hvote, false_and, and_false, guard, ite_false]; rfl
   have hz3 : (c.values 3).length = 0 := vote_empty.2 hvote
-  have at25 {q : St} : Ends prog ctx t_175f_c37 q Q ↔ Enter prog ctx 37 q Q := (code 37).symm
-  steps_mem [code 316, code 36, ↓at25, hp1, hp2, hp3, hlen1, hlen2, hlen3, hz1, hz2, hz, hz3, zero_test, yes_eq_zero, yes_not,
+  have at25 {q : St} : Ends prog ctx t_1e41_c58 q Q ↔ Enter prog ctx 58 q Q := (code 58).symm
+  steps_mem [code 316, code 57, ↓at25, hp1, hp2, hp3, hlen1, hlen2, hlen3, hz1, hz2, hz, hz3, zero_test, yes_eq_zero, yes_not,
     not_true_eq_false, not_false_eq_true, yes_false]
   refine Table.enter t.extend.extend.extend.extend.extend.extend fun M t1 => ?_
   have s2 := (t1.held 2 (by omega)).str
@@ -104,41 +104,41 @@ theorem castVote_enter {room proposal : UInt64} {choice : Choice} (t : Table m f
   have no (g : ¬ (joined < p.opened ∧ p.outcome = .pending ∧ now.toNat < p.closes ∧ c.vote = none ∧ p.count choice + 1 < 2 ^ 64)) :
       roomLaw now signer c (.castVote room proposal choice) = none := by
     simp only [roomLaw, hrole, hprop, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
-  have at26 {q : St} : Ends prog ctx t_180a_c38 q Q ↔ Enter prog ctx 38 q Q := (code 38).symm
-  steps_mem [code 37, ↓at26, hp1', hlen2', hz2, sub_lit, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', e18, low64 (show choice.ctorIdx < 2 ^ 64 by omega),
+  have at26 {q : St} : Ends prog ctx t_1eec_c59 q Q ↔ Enter prog ctx 59 q Q := (code 59).symm
+  steps_mem [code 58, ↓at26, hp1', hlen2', hz2, sub_lit, yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', e18, low64 (show choice.ctorIdx < 2 ^ 64 by omega),
     Nat.mod_eq_of_lt (show 9 * choice.ctorIdx < 2 ^ 64 by omega), m9, m9', wp, w1, wo, wc, sum_enter, zero_test,
     show ¬ e + 108 < e + 108 - 108 by omega, show ¬ e + 108 - 54 < e + 108 - 108 by omega, show ¬ e + 108 - 36 < e + 108 - 108 by omega,
     show ¬ e + 108 - 9 < e + 108 - 108 by omega, not_false_eq_true]
   by_cases g1 : joined.toNat < p.opened.toNat
   on_goal 2 =>
     simp only [g1, not_false_eq_true, ite_true, yes_true]
-    steps_mem [code 38, code 39, code 40, code 34]
+    steps_mem [code 59, code 60, code 61, code 34]
     exact hQ.no (no fun g => g1 (UInt64.lt_iff_toNat_lt.1 g.1)) t1.extend.extend.extend.extend.extend (by omega)
   simp only [g1, not_true_eq_false, ite_false]
   refine Table.enter t1.extend.extend.extend.extend.extend.extend fun M2 t2 => ?_
   by_cases g2 : p.outcome.ctorIdx = 0
   on_goal 2 =>
     simp only [g2, not_false_eq_true, yes_true]
-    steps_mem [code 38, code 39, code 40, code 34]
+    steps_mem [code 59, code 60, code 61, code 34]
     exact hQ.no (no fun g => g2 (outcome_zero.2 g.2.1)) t2 (by omega)
   simp only [g2, not_true_eq_false, yes_false]
   have ww := num_word (t2.held 2 (by omega)).str (hv2 ▸ tally_at p 3 (by omega))
   rw [hE, show P 2 + 33 + (e + 9 * 3) = P 2 + (e + 108) - 48 by omega] at ww
   have ww : _ = p.rule.window.toNat := ww
-  have at27 {q : St} : Ends prog ctx t_1811_c39 q Q ↔ Enter prog ctx 39 q Q := (code 39).symm
-  steps_mem [code 38, ↓at27, sub_lit, lit_sub', yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', ww, sum_enter, Nat.mod_eq_of_lt ln,
+  have at27 {q : St} : Ends prog ctx t_1ef3_c60 q Q ↔ Enter prog ctx 60 q Q := (code 60).symm
+  steps_mem [code 59, ↓at27, sub_lit, lit_sub', yes_gt, yes_lt, yes_eq_zero, yes_not, reverse_enter, and_mask, and_mask', ww, sum_enter, Nat.mod_eq_of_lt ln,
     show ¬ e + 108 - 81 < e + 108 - 108 by omega, not_false_eq_true]
   by_cases g3 : now.toNat < p.opened.toNat + p.rule.window.toNat
   on_goal 2 =>
     simp only [g3, not_false_eq_true, yes_true]
-    steps_mem [code 39, code 40, code 34]
+    steps_mem [code 60, code 61, code 34]
     exact hQ.no (no fun g => g3 g.2.2.1) t2.extend (by omega)
   simp only [g3, not_true_eq_false, yes_false]
   by_cases g4 : p.count choice = 2 ^ 64 - 1
-  · steps_mem [code 39, code 40, code 34, top_test lv, g4, yes_true]
+  · steps_mem [code 60, code 61, code 34, top_test lv, g4, yes_true]
     exact hQ.no (no fun g => by omega) t2.extend (by omega)
   have lc' : p.count choice + 1 < 2 ^ 64 := by omega
-  steps_mem [code 39, code 40, top_test lv, g4, yes_false, succ_enter lc']
+  steps_mem [code 60, code 61, top_test lv, g4, yes_false, succ_enter lc']
   refine put_enter (by omega) lc' fun M3 h3 => ?_
   have t3 := t2.extend.tallied (j := 2) (i := 8 + choice.ctorIdx) (E := Encodable.encode p.effect) (l := tally p) (by omega)
     (by rw [hv2, proposal_bytes]) (by rw [tally_length]; omega) (by rw [hE, show e + 9 * (8 + choice.ctorIdx) = e + 108 - 36 + 9 * choice.ctorIdx by omega]; exact h3)

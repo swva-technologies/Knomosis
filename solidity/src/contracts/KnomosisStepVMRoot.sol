@@ -2,11 +2,11 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {CBEEncode} from "../lib/CBEEncode.sol";
 import {LedgerAction} from "../lib/LedgerAction.sol";
-import {KnomosisStepLaws} from "./KnomosisStepLaws.sol";
+import {IStepLaws} from "../interfaces/IStepLaws.sol";
 import {SmtMultiVerifier} from "../lib/SmtMultiVerifier.sol";
 import {StepPlan} from "../lib/StepPlan.sol";
 import {StepWrites} from "../lib/StepWrites.sol";
@@ -64,15 +64,6 @@ import {StepWrites} from "../lib/StepWrites.sol";
 ///         Mirrors Lean's `stepMultiPostRoot` / `verifierPostRootMulti`;
 ///         pinned cross-stack by the corpus's `multiProofGoldens`.
 contract KnomosisStepVMRoot {
-    /// @notice Maximum opened cells in one step's frontier.
-    uint256 public constant MAX_CELL_OPENINGS =
-        SmtMultiVerifier.MAX_OPENED_CELLS;
-
-    /// @notice Field-buffer length `widestFrontier` probes with —
-    ///         past the longest layout whose length its kind fixes
-    ///         (`openDeal`'s 203 bytes).
-    uint256 internal constant PROBE_FIELD_BYTES = 208;
-
     /// @notice The frontier names a cell the write set does not, at a
     ///         position where only a write set cell can appear.
     error WriteSetMismatch(uint256 index);
@@ -91,64 +82,17 @@ contract KnomosisStepVMRoot {
     ///         A contract that created the laws itself would not fit in a
     ///         block: each byte of code costs 1,530 gas since Glamsterdam.
     // forge-lint: disable-next-line(could-be-immutable)
-    KnomosisStepLaws public laws;
+    IStepLaws public laws;
 
-    /// @param laws_ the contract with those laws.
-    constructor(KnomosisStepLaws laws_) {
+    /// @notice The laws of the newer records, in the same way.
+    // forge-lint: disable-next-line(could-be-immutable)
+    IStepLaws public gate;
+
+    /// @param laws_ the `KnomosisStepLaws`.
+    /// @param gate_ the `KnomosisLawGate`.
+    constructor(IStepLaws laws_, IStepLaws gate_) {
         laws = laws_;
-    }
-
-    /* ---------------------------------------------------------- */
-    /* External: assertConsistent                                 */
-    /* ---------------------------------------------------------- */
-
-    /// @notice Deploy-time self-check, called by the deploy scripts.
-    ///
-    /// @dev    The cap has to exceed the widest frontier any
-    ///         action produces, doubled: each opened cell can bring one
-    ///         witness.  A cap below that would refuse honest bundles,
-    ///         which on a terminal step costs the responsible party the
-    ///         game.  The width is asked of the write set itself.
-    function assertConsistent() external view {
-        require(
-            SmtMultiVerifier.MAX_OPENED_CELLS
-                >= 2 * this.widestFrontier(new bytes(PROBE_FIELD_BYTES)),
-            "CellOpeningCapTooLow"
-        );
-    }
-
-    /// @notice The widest frontier any action can produce:
-    ///         the largest write set plus read set over the frozen
-    ///         kinds, repeats counted.
-    ///
-    /// @dev    `probeFields` is a zero buffer long enough to satisfy
-    ///         every variant's field-length requirement.  Only the
-    ///         sets' LENGTHS are read, and those are functions of
-    ///         the action kind alone, so degenerate values are as
-    ///         informative as real ones here.  The one exception is
-    ///         `enact`, whose deal writes two cells more than the zero
-    ///         buffer's charter, and is still narrower than a swap order.
-    ///
-    ///         Separate from `assertConsistent` because `deriveWriteSet`
-    ///         takes `calldata` and a no-argument `pure` function has
-    ///         none to give it; `assertConsistent` reaches this through
-    ///         a `staticcall` on itself.
-    ///
-    /// @param  probeFields a zero buffer of at least `PROBE_FIELD_BYTES`.
-    /// @return widest      the largest frontier size.
-    function widestFrontier(bytes calldata probeFields)
-        external
-        pure
-        returns (uint256 widest)
-    {
-        require(probeFields.length >= PROBE_FIELD_BYTES, "ProbeFieldsTooShort");
-        for (uint8 k = 0; k <= StepWrites.MAX_ACTION_KIND; k++) {
-            if (!StepWrites.isAction(k)) continue;
-            uint256 n =
-                StepWrites.deriveWriteSet(k, probeFields, 0, 0, 0).length
-                    + StepWrites.deriveReadSet(k, probeFields, 0).length;
-            if (n > widest) widest = n;
-        }
+        gate = gate_;
     }
 
     /* ---------------------------------------------------------- */
@@ -209,7 +153,7 @@ contract KnomosisStepVMRoot {
         //    about it is caught the same way: `.bridgeNextWdId` is
         //    itself opened, so its claimed pre-value enters the PRE
         //    fold and a wrong one moves the aggregate off the root.
-        (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(action, StepWrites.openedNextWdId(opened));
+        (StepWrites.Cell[] memory cells, uint256 writes) = _frontier(action, StepWrites.openedCounter(opened, StepWrites.CELL_BRIDGE_NEXT_WD_ID));
 
         // 2. The frontier: those cells, deduplicated.  Checked as a SET — every required cell is
         //    opened, and the counts agree — which with the strict
@@ -219,7 +163,7 @@ contract KnomosisStepVMRoot {
         // 3. One merged walk producing both roots.  Every sibling is the
         //    root of a subtree holding no opened cell, so the writes
         //    cannot move it and both sides share the proof.
-        StepPlan.Plan memory plan = StepPlan.planStep(laws, action, position, cells, opened);
+        StepPlan.Plan memory plan = StepPlan.planStep(laws, gate, action, position, cells, opened);
         applies = plan.applies;
         bytes32 preRoot;
         (preRoot, postStateRoot) = SmtMultiVerifier.roots(
@@ -371,9 +315,6 @@ contract KnomosisStepVMRoot {
                 ? StepWrites.deriveDeclaredPolicyCellValue(actionFields)
                 : StepWrites.deriveRevokedPolicyCellValue();
         }
-        if (kind == StepWrites.CELL_BRIDGE_CONSUMED) {
-            return _deriveConsumed(action.kind, actionFields);
-        }
         if (kind == StepWrites.CELL_BRIDGE_PENDING) {
             // withdraw: r @0, sender @8, amount @16 (32), the
             // 20-byte L1 address @48, maxFee @68 (32).
@@ -393,30 +334,7 @@ contract KnomosisStepVMRoot {
         }
         // A queued action uses no nonce.
         if (kind == StepWrites.CELL_NONCE && action.queued) return opened[i].preValue;
-        // The nonce and the withdrawal counter.
+        // The nonce and the bridge's two counters.
         return StepWrites.deriveCounterCellValue(opened[i].preValue);
-    }
-
-    /// @dev The consumed-deposit record: the resource and the whole
-    ///      amount locked.
-    function _deriveConsumed(uint8 actionKind, bytes calldata fields)
-        private
-        pure
-        returns (bytes memory)
-    {
-        if (actionKind == 13) {
-            // deposit: r @0, amount @16 (32).
-            return StepWrites.deriveConsumedCellValue(
-                StepWrites.readFieldUint(fields, 0, 8),
-                StepWrites.readFieldUint(fields, 16, 32)
-            );
-        }
-        // depositWithFee: userAmount @8 (32), poolAmount @40 (32), and
-        // `StepPlan` has checked their sum.
-        return StepWrites.deriveConsumedCellValue(
-            0,
-            StepWrites.readFieldUint(fields, 8, 32)
-                + StepWrites.readFieldUint(fields, 40, 32)
-        );
     }
 }

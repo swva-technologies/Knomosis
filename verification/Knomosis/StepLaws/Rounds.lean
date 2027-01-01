@@ -8,7 +8,7 @@
 -/
 
 import Knomosis.StepLaws.Reads
-import Knomosis.StepLaws.Opened
+import Knomosis.Opened
 import Knomosis.StepLaws.Fields
 
 /-!

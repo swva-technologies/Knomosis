@@ -11,7 +11,7 @@
 LegalKernel.Bridge.Eip712: the parts of EIP-712 every typed signature
 here shares (Genesis Plan §15D.7).
 
-EIP-712 signs `0x19 ‖ 0x01 ‖ domainSeparator ‖ structHash`.  This module
+EIP-712 signs `0x19 ‖ 0x01 ‖ H(domain) ‖ structHash`.  This module
 holds the prefix and the 32-byte number encoding.  What a user signs to
 act on the ledger is `Authority/TypedAction.lean`; L1 verifies no other
 signature.

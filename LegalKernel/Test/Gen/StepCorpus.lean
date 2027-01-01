@@ -239,8 +239,7 @@ structure Attempt where
 
 /-- The kinds the step verifier reads fields of, all of a fixed length
     but for the key at the end of 4. -/
-def fieldKinds : List Nat :=
-  [0, 1, 2, 4, 5, 13, 14, 19, 20, 25, 26, 27, 28, 29, 30, 31, 32] ++ List.range' 33 10
+def fieldKinds : List Nat := liveActionTags.filter (· ∉ [15, 16])
 
 /-- The case's action as the ledger runs it: signed, or from the inbox. -/
 def ledgerAction (c : GenCase) (queued : Bool) : LedgerAction :=
@@ -263,10 +262,11 @@ def attempts (c : GenCase) (queued : Bool) : Gen (List Attempt) := do
       return some { shape := m, preRoot := root, fields := fields.extract 0 n, bundle := b'
                     verdict := none }
     if m = .unnamedField then
-      -- The third field of these kinds; its tag byte is at 18.
-      if kind ∉ [27, 28, 29, 31] then return none
+      -- The third field of these kinds, whose tag byte is at 18, or the second.
+      if kind ∉ [27, 28, 29, 31, 45] then return none
       return some { shape := m, preRoot := root, bundle := b', verdict := none
-                    fields := fields.set! 19 (UInt8.ofNat (← range 3 255)) }
+                    fields := fields.set! (if kind = 45 then 10 else 19)
+                      (UInt8.ofNat (← range (if kind ∈ [28, 31] then 7 else 3) 255)) }
     let root' := if m = .damagedCell then
         (b'.proof.root hashBytes true
           (b'.cells.map fun (t, v) => openedAt hashBytes t v)).getD root

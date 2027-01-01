@@ -53,7 +53,7 @@ fn sequencers_take_turns() {
     let owners = [0, 1].map(|i| seat(i).address());
     let nodes = [0, 1].map(|i: usize| {
         let dir = dirs[i].path();
-        l1.enter(owners[i], i.try_into().unwrap());
+        l1.enter(owners[i]);
         let started = start(&binary, dir, &l1.deployment);
         l1.announce(owners[i], &started.peers.to_string());
         l1.follow(dir, Some(Poster::new(seat(i))));

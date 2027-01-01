@@ -30,14 +30,14 @@ set_option maxRecDepth 4000 in
 /-- **The three new values of an order.** -/
 theorem store_enter {t C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8}
     (h : Table m f C P v) (hff : f < 2 ^ 38) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q) (ht : t < 2 ^ 112) (ho : orders.toNat + 1 < 2 ^ 64)
-    (hC : C + 384 ≤ p) (h6 : (v 6).length < 2 ^ 32)
+    (hC : C + 512 ≤ p) (h6 : (v 6).length < 2 ^ 32)
     (go : ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (Encodable.encode (⟨q.round, if (v 6).length = 0 then orders + 1 else orders⟩ : RoundRecord)))
         6 (Encodable.encode (⟨t⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 146 ⟨yes False :: r.toU256 :: p.toU256 :: (C + 128).toU256 :: C.toU256 :: t.toU256 :: orders.toNat.toU256 :: Nat.toU256 0 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 44 ⟨yes False :: p.toU256 :: (C + 128).toU256 :: C.toU256 :: t.toU256 :: r.toU256 :: orders.toNat.toU256 :: ret :: s, m⟩ Q := by
   have := h.low; have := h.free.low; have := hq.low; have := hq.after; have := hq.high
   obtain ⟨hb1, hb2, hb3⟩ := hb
-  steps_mem [code 146, yes_eq_zero, not_false_eq_true, ite_true]
+  steps_mem [code 44, yes_eq_zero, not_false_eq_true, ite_true]
   refine pool_enter h.free (by omega) hq hb1 hb2 hb3 fun M1 f1 v1 e1 l1 l1' k1 => ?_
   have := e1.le
   have t1 := h.set (i := 4) (by omega) e1 k1 (.inl l1')
@@ -50,8 +50,8 @@ theorem store_enter {t C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {
   have tail (o : UInt64) {M : Memory} (hM : Same (M1.write (C + 128) v1.toU256.toBytes) M 0 (2 ^ 64))
       (go : ∀ M f' P', f' < 2 ^ 39 → Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (Encodable.encode (⟨q.round, o⟩ : RoundRecord)))
         6 (Encodable.encode (⟨t⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-      Enter prog ctx 284 ⟨r.toU256 :: Nat.toU256 14961 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: Nat.toU256 14253 :: o.toNat.toU256 :: Nat.toU256 14968 ::
-        Nat.toU256 160 :: C.toU256 :: t.toU256 :: Nat.toU256 8740 :: (C + 192).toU256 :: ret :: s, M⟩ (Then prog ctx t_3a71_c146 Q) := by
+      Enter prog ctx 235 ⟨r.toU256 :: Nat.toU256 6376 :: (Nat.toU256 1 <<< 64 - Nat.toU256 1) :: Nat.toU256 5710 :: o.toNat.toU256 :: Nat.toU256 6383 ::
+        Nat.toU256 160 :: C.toU256 :: t.toU256 :: Nat.toU256 6391 :: (C + 192).toU256 :: ret :: s, M⟩ (Then prog ctx t_18e8_c44 Q) := by
     have := o.toNat_lt
     have t2 := t1.grown (Like.grown hM t1.free)
     have r2 := r1.like hM (by omega)
@@ -75,7 +75,7 @@ theorem store_enter {t C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {
   split
   · next h0 =>
     have h6' := h0
-    rw [← word_zero, word_inj (by omega) (by omega)] at h6'
+    rw [zero_test (by omega), yes_not', yes_eq_zero, not_not] at h6'
     rw [succ_enter (by omega)]
     have e : orders.toNat + 1 = (orders + 1).toNat := by
       rw [UInt64.toNat_add, show (1 : UInt64).toNat = 1 from rfl, Nat.mod_eq_of_lt ho]
@@ -84,29 +84,29 @@ theorem store_enter {t C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {
     exact tail (orders + 1) (fun _ _ _ => rfl) (by simpa only [h6', ite_true] using go)
   · next h0 =>
     have h6' := h0
-    rw [← word_zero, word_inj (by omega) (by omega)] at h6'
+    rw [zero_test (by omega), yes_not', yes_eq_zero, not_not] at h6'
     exact tail orders (fun _ _ _ => rfl) (by simpa only [h6', ite_false] using go)
 
 set_option maxRecDepth 4000 in
 /-- **The new values of an order**, or no room for it. -/
-theorem ordered_enter {paid a C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8} {g1 g2 g3 g4 : U256}
+theorem ordered_enter {paid a C : Nat} {orders : UInt64} {q : Pool} {P : Nat → Nat} {v : Nat → List UInt8} {g1 g2 : U256}
     (t : Table m f C P v) (hff : f < 2 ^ 38) (hq : PoolAt m f p r q) (hb : Pool.fieldsBounded q) (ha : a < 2 ^ 112) (hpd : paid < 2 ^ 112)
-    (hC : C + 384 ≤ p) (h6 : (v 6).length < 2 ^ 32)
+    (hC : C + 512 ≤ p) (h6 : (v 6).length < 2 ^ 32)
     (no : ¬ (orders.toNat + 1 < 2 ^ 64 ∧ a + paid < sizeLimit) → ∀ M, Free M f → Like m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (go : orders.toNat + 1 < 2 ^ 64 → a + paid < sizeLimit → ∀ M f' P', f' < 2 ^ 39 →
       Table M f' C P' (upd (upd (upd v 4 (Encodable.encode q)) 5 (Encodable.encode (⟨q.round, if (v 6).length = 0 then orders + 1 else orders⟩ : RoundRecord)))
         6 (Encodable.encode (⟨a + paid⟩ : Order))) → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 145 ⟨g1 :: g2 :: g3 :: g4 :: yes False :: priced paid a p C r orders.toNat ret s, m⟩ Q := by
+    Enter prog ctx 43 ⟨g1 :: g2 :: yes False :: priced paid a p C r orders.toNat ret s, m⟩ Q := by
   have := orders.toNat_lt
   have hw : Nat.toU256 1 <<< 112 = Nat.toU256 (2 ^ 112) := by decide +kernel
   have hw' : Nat.toU256 1 <<< 64 - Nat.toU256 1 = Nat.toU256 (2 ^ 64 - 1) := by decide +kernel
   have hlo : orders.toNat.toU256.and (Nat.toU256 (2 ^ 64 - 1)) = orders.toNat.toU256 := by rw [← hw']; exact low64 this
-  have at58 {M q} : Ends prog ctx t_3a2d_c146 ⟨q, M⟩ Q ↔ Enter prog ctx 146 ⟨q, M⟩ Q := (code 146).symm
-  steps_mem [code 145, priced, yes_eq_zero, not_false_eq_true, ite_true, sum_enter, hw, hw', hlo, yes_eq, yes_lt, yes_not, not_not, ↓at58]
+  have at58 {M q} : Ends prog ctx t_18a3_c44 ⟨q, M⟩ Q ↔ Enter prog ctx 44 ⟨q, M⟩ Q := (code 44).symm
+  steps_mem [code 43, priced, yes_eq_zero, not_false_eq_true, ite_true, sum_enter, hw, hw', hlo, yes_eq, yes_lt, yes_not, not_not, ↓at58]
   have last (c : Prop) [Decidable c] (hc : c → ¬ (orders.toNat + 1 < 2 ^ 64 ∧ a + paid < 2 ^ 112)) (hc' : ¬ c → orders.toNat + 1 < 2 ^ 64 ∧ a + paid < 2 ^ 112) :
-      Enter prog ctx 146 ⟨yes c :: r.toU256 :: p.toU256 :: (C + 128).toU256 :: C.toU256 :: (a + paid).toU256 :: orders.toNat.toU256 :: Nat.toU256 0 :: ret :: s, m⟩ Q := by
+      Enter prog ctx 44 ⟨yes c :: p.toU256 :: (C + 128).toU256 :: C.toU256 :: (a + paid).toU256 :: r.toU256 :: orders.toNat.toU256 :: ret :: s, m⟩ Q := by
     by_cases h : c
-    · steps_mem [code 146, h, yes_eq_zero, not_true, ite_false]
+    · steps_mem [code 44, yes_is h, code 34]
       exact no (hc h) m t.free fun _ _ _ => rfl
     · rw [yes_iff (iff_false_intro h)]
       exact store_enter t hff hq hb (hc' h).2 (hc' h).1 hC h6 (go (hc' h).1 (hc' h).2)

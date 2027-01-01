@@ -24,7 +24,7 @@ use knomosis_kernel_process::wire::{PostingFees, RelayRequest, Relayable, SLOT_B
 use serde_json::Value;
 
 use crate::follower::{ActError, FollowError, Host};
-use crate::inbox::{call_data, word, Address, Inbox, DELAY_BLOCKS, TURN_BLOCKS};
+use crate::inbox::{call_data, word, Address, Inbox, DELAY_BLOCKS, RELAYED, TURN_BLOCKS};
 use crate::poster::{Due, Poster};
 use crate::sender::{blobs_of, SendError, PATIENCE_BLOCKS};
 
@@ -149,7 +149,7 @@ impl Batch {
         relayer: &Address,
         offered: &[&[u8]],
     ) -> Result<Option<(Self, Vec<usize>)>, ActError> {
-        let now = inbox.fees_at(head, relayer)?;
+        let now = inbox.fees_at(head, relayer, *RELAYED)?;
         let fees = PostingFees {
             base_fee: raised(now.base_fee),
             blob_base_fee: raised(now.blob_base_fee),

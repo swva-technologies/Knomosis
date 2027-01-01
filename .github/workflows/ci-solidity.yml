@@ -47,7 +47,7 @@
 # installed from a version-pinned release artifact (matching
 # `solidity/README.md`) rather than a third-party action, so no
 # un-pinnable action enters the supply chain.  `forge` auto-manages the
-# solc version pinned in `foundry.toml` (0.8.36) via svm on first build.
+# solc version pinned in `foundry.toml` (0.8.39) via svm on first build.
 
 name: CI (Solidity)
 
@@ -158,7 +158,7 @@ jobs:
           "$HOME/.foundry/bin/forge" --version
           echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
 
-      - name: Install solc 0.8.36
+      - name: Install solc 0.8.39
         # foundry.toml pins `solc = "/usr/local/bin/solc"`, so forge uses
         # this exact binary rather than an svm-managed one.  Install it
         # there to match the contract's pinned compiler (and the setup in
@@ -167,10 +167,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux -o /tmp/solc
-          # SHA-256 of the v0.8.36 `solc-static-linux` release asset; a
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/ethereum/solidity/releases/download/v0.8.39/solc-static-linux -o /tmp/solc
+          # SHA-256 of the v0.8.39 `solc-static-linux` release asset; a
           # mismatch fails the job before the binary is ever executed.
-          echo "c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6  /tmp/solc" | sha256sum -c -
+          echo "b8b0642d46838575d3177628b685564b52f51f2aee546cb4dce781951d23c666  /tmp/solc" | sha256sum -c -
           sudo install -m 0755 /tmp/solc /usr/local/bin/solc
           solc --version
 

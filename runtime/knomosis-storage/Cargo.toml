@@ -10,13 +10,13 @@
 # Build artefact:
 #   * `rlib` (library) — exports the `Storage` / `StorageSnapshot` /
 #     `StorageTransaction` traits plus the SQLite implementation
-#     (`SqliteStorage`) and the migration scaffolding.
+#     (`SqliteStorage`) and the tables' version.
 #
 # RH-E.0 decomposes into five sub-sub-units:
 #   * RH-E.0.a — Trait definition (`storage.rs`).
 #   * RH-E.0.b — SQLite implementation (`sqlite.rs`).
 #   * RH-E.0.c — Snapshot API (`sqlite.rs::SqliteSnapshot`).
-#   * RH-E.0.d — Migration scaffolding (`migration.rs`).
+#   * RH-E.0.d — The tables and their version (`schema.rs`).
 #   * RH-E.0.e — Test suite + benchmark fixtures.
 #
 # See `docs/dev_history/rust_host_runtime_plan.md` §RH-E.0 for the
@@ -49,10 +49,6 @@ tracing = { workspace = true }
 # compiles SQLite from source; see workspace Cargo.toml for the
 # rationale.
 rusqlite = { workspace = true }
-# `knomosis-amount` supplies the 256-bit accounting scalar every
-# amount-valued cell is encoded from.  See that crate's docs for why
-# the width is exactly 256 bits.
-knomosis-amount = { path = "../knomosis-amount" }
 
 [dev-dependencies]
 # `proptest` powers the random-KV-op property tests against the
@@ -132,8 +128,7 @@ for_kv_map = "allow"
 # `needless_continue` is a style guard.
 needless_continue = "allow"
 # `too_many_lines` complains about > 100-line functions; the
-# migration-scaffolding driver and the SQLite open / pragma sequence
-# legitimately exceed this.
+# SQLite open / pragma sequence legitimately exceeds this.
 too_many_lines = "allow"
 # `similar_names` fires on legitimate `(key, value)` field-name
 # pairs.

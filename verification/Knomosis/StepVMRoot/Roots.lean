@@ -30,29 +30,25 @@ local macro "word_ring" : tactic => `(tactic| (
   omega))
 
 /-- The walk's start, where the setup runs into it. -/
-theorem at_cells {q : St} : Ends prog ctx t_1323_c177 q Q ↔ Enter prog ctx cellLoop q Q :=
-  (Enter.of (show prog[cellLoop]? = some t_1323_c177 from rfl)).symm
-
-/-- The proof's place, with the sum the other way round. -/
-theorem offset_comm (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) :
-    Bytes.toU256 (ctx.calldata.sliceD 132 32 0) + Nat.toU256 4 = pf := by
-  rw [← hpf]; exact U256.toNat_inj _ _ (by rw [U256.toNat_add, U256.toNat_add, Nat.add_comm])
+theorem at_cells {q : St} : Ends prog ctx t_05d5_c159 q Q ↔ Enter prog ctx cellLoop q Q :=
+  (Enter.of (show prog[cellLoop]? = some t_05d5_c159 from rfl)).symm
 
 /-- **From the sorted cells to the roots.** -/
 theorem ready_enter {base n F top : Nat} {os : List Placed} {m₀ m : Memory} {T : List Placed}
-    {lv : Nat} {ap wc wp x y z : U256} (hcd : ctx.calldata.length < 2 ^ 63)
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hc : wordOf ctx 4 = c) (hb : base + 32 + 32 * n ≤ F) (hb0 : 96 ≤ base)
+    {lv : Nat} {ap wc wp x y z off : U256} (hcd : ctx.calldata.length < 2 ^ 63)
+    (hoff : Nat.toU256 4 + off = pf) (hb : base + 32 + 32 * n ≤ F) (hb0 : 96 ≤ base)
     (htop : top < 2 ^ 62) (hn : n ≤ 32) (hn0 : 0 < n) (hT : T.length = n) (hord : Ordered T)
     (hS : Sorting lv base n F os m₀ m top T)
     (hmask : ¬ InData ctx pf pf 0 → ∀ out, Q (.reverted out))
     (hsibs : ¬ InData ctx pf (sibsHead pf) 5 → ∀ out, Q (.reverted out))
     (hnone : ∀ hm : InData ctx pf pf 0,
       (¬ ∃ r, walkCells (gapOf (maskWord ctx pf) (sibling ctx pf)) 256 (T.map Prod.snd) 0 = some r ∧
-        UsedUp ctx (readsAt hpf hm hcd) r.1 ∧ r.2.1 = c) → ∀ out, Q (.reverted out))
+        UsedUp ctx (readsAt hm hcd) r.1 ∧ r.2.1 = c) → ∀ out, Q (.reverted out))
     (hsome : ∀ (hm : InData ctx pf pf 0) r, InData ctx pf (sibsHead pf) 5 →
       walkCells (gapOf (maskWord ctx pf) (sibling ctx pf)) 256 (T.map Prod.snd) 0 = some r →
-      UsedUp ctx (readsAt hpf hm hcd) r.1 → r.2.1 = c → Q (.finished (r.2.2.toBytes ++ ap.toBytes))) :
-    Ready ctx ⟨wc :: x :: wp :: y :: lv.toU256 :: ap :: base.toU256 :: z :: s, m⟩ Q := by
+      UsedUp ctx (readsAt hm hcd) r.1 → r.2.1 = c → Q (.finished (r.2.2.toBytes ++ ap.toBytes))) :
+    Ready ctx ⟨wc :: x :: wp :: y :: lv.toU256 :: pf :: base.toU256 :: ap :: c :: off ::
+      z :: s, m⟩ Q := by
   have hge := hS.ge
   unfold Ready
   steps [toNat_word (show base < 2 ^ 256 by omega), hS.count]
@@ -60,7 +56,7 @@ theorem ready_enter {base n F top : Nat} {os : List Placed} {m₀ m : Memory} {T
     (by omega) fun m1 a1 a2 a3 => ?_
   steps []
   refine zero_enter (p := top + 32 + 128 * n) a1 (by omega) (by omega) fun m2 b1 b2 b3 => ?_
-  steps [offset_comm hpf, bytes_enter]
+  steps [bytes_enter]
   by_cases hm : InData ctx pf pf 0
   case neg => rw [ite_eq_right hm]; exact hmask hm _
   rw [ite_eq_left hm]
@@ -127,7 +123,7 @@ theorem ready_enter {base n F top : Nat} {os : List Placed} {m₀ m : Memory} {T
       Nat.testBit_lt_two_pow (lt_of_lt_of_le (U256.toNat_lt _) (Nat.pow_le_pow_right (by omega) hi))]
   have hrun := run_eq_walk (gap := gapOf (maskWord ctx pf) (sibling ctx pf))
     (cs := T.map Prod.snd) (fun h => by rw [h] at hlen; simp at hlen; omega) hbucket
-  refine cell_loop (L := L) (readsAt hpf hm hcd) hsibs hcells hpend (by omega) hne n 0 _ 0 [] m3
+  refine cell_loop (L := L) (readsAt hm hcd) hsibs hcells hpend (by omega) hne n 0 _ 0 [] m3
     (by omega) hst (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _) ?_ ?_
   · intro h
     rw [List.drop_zero, hrun, Option.map_eq_none_iff] at h
@@ -136,7 +132,7 @@ theorem ready_enter {base n F top : Nat} {os : List Placed} {m₀ m : Memory} {T
     rw [List.drop_zero, hrun, Option.map_eq_some_iff] at h
     obtain ⟨r, hr, he⟩ := h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-    refine finish_enter (L := L) (readsAt hpf hm hcd) hsibs hpend hc hn0 ht4 ?_ hS4 ?_ ?_
+    refine finish_enter (L := L) (readsAt hm hcd) hsibs hpend hoff hn0 ht4 ?_ hS4 ?_ ?_
     · omega
     · exact fun h => hnone hm fun ⟨r', h1, h2⟩ => h (by rw [hr] at h1; cases h1; exact h2)
     · exact fun h1 h2 h3 => hsome hm r h1 hr h2 h3
@@ -158,15 +154,15 @@ noncomputable def witsAt (ctx : CallContext) (pf : U256) : List Opened :=
 
 /-- **The code's walk is the proof's**, for its cells in any order. -/
 theorem proof_root {os : List Opened} {cs : List Cell} (hcd : ctx.calldata.length < 2 ^ 63)
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5) (hok : ∀ t ∈ os, t.Ok)
+    (hm : InData ctx pf pf 0) (hs : InData ctx pf (sibsHead pf) 5) (hok : ∀ t ∈ os, t.Ok)
     (hcs : cs.Perm ((os ++ witsAt ctx pf).map (·.2.2))) :
     (∀ r, walkCells (gapOf (maskWord ctx pf) (sibling ctx pf)) 256 cs 0 = some r →
-      UsedUp ctx (readsAt hpf hm hcd) r.1 →
+      UsedUp ctx (readsAt hm hcd) r.1 →
       (proofAt ctx pf).root keccak true (os.map (·.1)) = some (wordBytes r.2.1) ∧
       (proofAt ctx pf).root keccak false (os.map (·.2.1)) = some (wordBytes r.2.2)) ∧
     (∀ x, (proofAt ctx pf).root keccak true (os.map (·.1)) = some x →
       ∃ r, walkCells (gapOf (maskWord ctx pf) (sibling ctx pf)) 256 cs 0 = some r ∧
-        UsedUp ctx (readsAt hpf hm hcd) r.1 ∧ x = wordBytes r.2.1) := by
+        UsedUp ctx (readsAt hm hcd) r.1 ∧ x = wordBytes r.2.1) := by
   refine root_eq (cd := ctx.calldata) (os := os) (wts := witsAt ctx pf) (fun j hj => ?_) (fun i hi => ?_)
     (fun w hw => ?_) (fun t ht => ?_) ?_ ?_ hcs
   · have hj : 32 * j < (lenOf ctx pf pf).toNat := hj
@@ -185,16 +181,16 @@ theorem proof_root {os : List Opened} {cs : List Cell} (hcd : ctx.calldata.lengt
       wordOf, wordBytes_slice]
 
 /-- The part of the program that begins `roots`, once the cells are hashed. -/
-def Roots (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_1282_c182 q Q
+def Roots (ctx : Env) (q : St) (Q : Res → Prop) : Prop := Ends prog ctx t_0533_c164 q Q
 
 /-- The sort's start, where the setup runs into it. -/
-theorem at_sort {q : St} : Ends prog ctx t_12e3_c182 q Q ↔ Enter prog ctx sortLoop q Q :=
-  (Enter.of (show prog[sortLoop]? = some t_12e3_c182 from rfl)).symm
+theorem at_sort {q : St} : Ends prog ctx t_0594_c164 q Q ↔ Enter prog ctx sortLoop q Q :=
+  (Enter.of (show prog[sortLoop]? = some t_0594_c164 from rfl)).symm
 
 /-- **The deployed `roots` is `SmtMultiProof.root`.** -/
 theorem roots_enter {F lv : Nat} {m : Memory} {pos : List (Nat × Opened)}
-    {ap x0 x1 x2 x3 x4 x5 x6 : U256} (hcd : ctx.calldata.length < 2 ^ 63)
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf) (hc : wordOf ctx 4 = c)
+    {ap off z x0 x1 x2 x3 x4 x5 x6 x7 : U256} (hcd : ctx.calldata.length < 2 ^ 63)
+    (hoff : Nat.toU256 4 + off = pf)
     (h0 : 96 ≤ lv) (hlv : lv + 32 + 32 * pos.length ≤ F) (hF : F < 2 ^ 61)
     (h64 : m.wordAt 64 = F.toU256) (hcount : m.wordAt lv = pos.length.toU256)
     (hat : ∀ j (h : j < pos.length), m.wordAt (lv + 32 + 32 * j) = pos[j].1.toU256)
@@ -205,26 +201,25 @@ theorem roots_enter {F lv : Nat} {m : Memory} {pos : List (Nat × Opened)}
     (hgood : Accepts ctx pf c (pos.map Prod.snd) → ∀ r : U256,
       (proofAt ctx pf).root keccak false ((pos.map Prod.snd).map (·.2.1)) = some (wordBytes r) →
       Q (.finished (r.toBytes ++ ap.toBytes))) :
-    Roots ctx ⟨x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: ap :: lv.toU256 :: s, m⟩ Q := by
-  obtain ⟨l, hw0⟩ : ∃ l, wordOf ctx 132 = l := ⟨_, rfl⟩
-  have hl := hpf
-  rw [hw0] at hl
-  have e1 : l + Nat.toU256 68 = witsHead pf := by
+    Roots ctx ⟨x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: (ctx.calldata.length.toU256 - off) :: pf ::
+      off :: ap :: c :: lv.toU256 :: z :: s, m⟩ Q := by
+  have hl := hoff
+  have e1 : off + Nat.toU256 68 = witsHead pf := by
     rw [witsHead, ← hl]; word_ring
-  have e2 (x : U256) : l + x + Nat.toU256 4 = pf + x := by rw [← hl]; word_ring
-  have e3 (x : U256) : l + x + Nat.toU256 36 = Nat.toU256 32 + (pf + x) := by rw [← hl]; word_ring
+  have e2 (x : U256) : off + x + Nat.toU256 4 = pf + x := by rw [← hl]; word_ring
+  have e3 (x : U256) : off + x + Nat.toU256 36 = Nat.toU256 32 + (pf + x) := by rw [← hl]; word_ring
   have e4 : Bytes.toU256 (ctx.calldata.sliceD
       (pf + Bytes.toU256 (ctx.calldata.sliceD (witsHead pf).toNat 32 0)).toNat 32 0) =
       lenOf ctx pf (witsHead pf) := rfl
-  have e5 (x : U256) : ~~~ Nat.toU256 34 + (x - l) = x - pf + ~~~ Nat.toU256 30 := by
+  have e5 (x : U256) : ~~~ Nat.toU256 34 + (x - off) = x - pf + ~~~ Nat.toU256 30 := by
     rw [← hl, show ~~~ Nat.toU256 34 = Nat.toU256 (2 ^ 256 - 35) by decide +kernel,
       show ~~~ Nat.toU256 30 = Nat.toU256 (2 ^ 256 - 31) by decide +kernel]
-    have := U256.toNat_lt l; have := U256.toNat_lt x
+    have := U256.toNat_lt off; have := U256.toNat_lt x
     refine U256.toNat_inj _ _ ?_
     simp (disch := omega) only [U256.toNat_add, U256.toNat_sub, toNat_word, Nat.lowBits_eq]
     omega
   unfold Roots
-  steps [↓at_sort, hw0, e1, e2, e3, e4, e5]
+  steps [↓at_sort, e1, e2, e3, e4, e5]
   refine inData_checks.2 ?_
   by_cases hw : InData ctx pf (witsHead pf) 6
   case neg => rw [ite_eq_right hw]; exact hbad (fun h => hw h.2.2.1) _
@@ -258,7 +253,7 @@ theorem roots_enter {F lv : Nat} {m : Memory} {pos : List (Nat × Opened)}
   have hpl : ps.length = pos.length := by rw [← hos, List.length_map]
   have hnk : pos.length + k - ps.length = k := by omega
   have hwp : ps.length < pos.length + k →
-      l + wordOf ctx (witsHead pf).toNat + Nat.toU256 36 =
+      off + wordOf ctx (witsHead pf).toNat + Nat.toU256 36 =
         (dataOf ctx pf (witsHead pf)).toNat.toU256 ∧ (dataOf ctx pf (witsHead pf)).toNat < 2 ^ 64 := by
     intro h
     have := (hw.inside (by omega) hcd (fun e => by
@@ -273,8 +268,8 @@ theorem roots_enter {F lv : Nat} {m : Memory} {pos : List (Nat × Opened)}
     rfl
   have hsort := sort_loop (ctx := ctx) (Q := Q) (n := pos.length + k) (lv := lv) (base := F)
     (F := F + 32 + 128 * (pos.length + k)) (wat := (dataOf ctx pf (witsHead pf)).toNat) (os := ps)
-    (m₀ := m1) (ap := ap) (wp := l + wordOf ctx (witsHead pf).toNat)
-    (s := x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: ap :: lv.toU256 :: s) (by omega) (by omega) (by omega)
+    (m₀ := m1) (ap := ap) (wp := off + wordOf ctx (witsHead pf).toNat)
+    (u := pf) (v := c) (w := off) (s := z :: s) (by omega) (by omega) (by omega)
     (by omega) (by omega) h0 (by omega) (by
       rw [a3.wordAt h0 (by omega), wordAt_extend, hcount, hpl]) (by
       intro j hj
@@ -303,21 +298,21 @@ theorem roots_enter {F lv : Nat} {m : Memory} {pos : List (Nat × Opened)}
     intro h
     rw [h] at hspec
     refine hbad fun ha => ?_
-    obtain ⟨r, hr, -⟩ := (proof_root hcd hpf ha.1 ha.2.1 hok' (hcells _ (.refl _))).2 _ ha.2.2.2.2.2
+    obtain ⟨r, hr, -⟩ := (proof_root hcd ha.1 ha.2.1 hok' (hcells _ (.refl _))).2 _ ha.2.2.2.2.2
     rw [walkCells_dup 256 _ _ (by rw [List.map_map]; exact hspec)] at hr
     cases hr
   · intro T hT m2 top ht2 hS2
     rw [hT] at hspec
     have hct := hcells T hspec.2
-    refine ready_enter hcd hpf hc (by omega) (by omega) (by omega) hn (by omega) ?_ hspec.1 hS2
+    refine ready_enter hcd hoff (by omega) (by omega) (by omega) hn (by omega) ?_ hspec.1 hS2
       (fun h => hbad fun ha => h ha.1) (fun h => hbad fun ha => h ha.2.1) ?_ ?_
     · rw [hspec.2.length_eq, toSort, List.length_append, List.length_map, List.length_range, hpl]
     · intro hm h
       refine hbad fun ha => h ?_
-      obtain ⟨r, h1, h2, h3⟩ := (proof_root hcd hpf hm ha.2.1 hok' hct).2 _ ha.2.2.2.2.2
+      obtain ⟨r, h1, h2, h3⟩ := (proof_root hcd hm ha.2.1 hok' hct).2 _ ha.2.2.2.2.2
       exact ⟨r, h1, h2, (wordBytes_inj.1 h3).symm⟩
     · intro hm r hs h1 h2 h3
-      obtain ⟨h4, h5⟩ := (proof_root hcd hpf hm hs hok' hct).1 r h1 h2
+      obtain ⟨h4, h5⟩ := (proof_root hcd hm hs hok' hct).1 r h1 h2
       refine hgood ⟨hm, hs, hw, ?_, ?_, by rw [h4, h3]⟩ _ h5
       · exact fun h => hp0 (by rw [← List.length_map (f := Prod.snd), h]; rfl)
       · rw [List.length_map, hk]; exact hn

@@ -90,10 +90,10 @@ curl -sSfL https://github.com/foundry-rs/foundry/releases/download/v1.11.0/found
 tar xzf /tmp/foundry.tar.gz -C /usr/local/foundry/bin
 export PATH="/usr/local/foundry/bin:$PATH"
 
-# Install solc 0.8.36 (one-time):
-curl -sSfL https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux \
+# Install solc 0.8.39 (one-time):
+curl -sSfL https://github.com/ethereum/solidity/releases/download/v0.8.39/solc-static-linux \
   -o /tmp/solc
-echo "c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6  /tmp/solc" | sha256sum -c -
+echo "b8b0642d46838575d3177628b685564b52f51f2aee546cb4dce781951d23c666  /tmp/solc" | sha256sum -c -
 install -m 0755 /tmp/solc /usr/local/bin/solc
 
 # Vendor OpenZeppelin v5.7.0 + forge-std v1.18.0 (run from this dir):
@@ -123,8 +123,8 @@ make clean                        # forge clean
 
 * `solc = "/usr/local/bin/solc"` — the solc *binary path*, not a
   `solc_version` key — with `evm_version = "osaka"`.  The version
-  at that path is pinned to exactly 0.8.36 by the install step above
-  and by CI, and the sources declare `pragma solidity ^0.8.36`.
+  at that path is pinned to exactly 0.8.39 by the install step above
+  and by CI, and the sources declare `pragma solidity ^0.8.39`.
 * `via_ir = true` — required because a few functions are
   stack-too-deep without it.
 * `optimizer_runs = 200`.
@@ -182,8 +182,6 @@ Specifically:
   chain owes for a claim.
 * `SignInput`'s digest is the hash of `Authority.signingInput`, and
   Foundry's own EIP-712 agrees.
-* `KnomosisBridge`'s `receiptHash` derivation matches
-  `LegalKernel.Laws.Deposit.depositId`.
 * `KnomosisStepVMRoot.executeStepToRootMulti` matches
   `LegalKernel.FaultProof.verifierPostRootMulti` byte-for-byte.
 * `KnomosisClaimChain` accepts and refuses what
@@ -224,7 +222,7 @@ The L1 escrow for deposits and withdrawals.
 | GP.5.4 | `depositERC20(uint64, IERC20, uint256, uint256 forBudget)` payable — BOLD, with ETH along for action budget |
 | GP.5.5 | `closeBoldCircuitIfAnyLiquityBranchShutdown()` — ends deposits of BOLD for good |
 | GP.11.1 | `ammSeedRatioBps()` — the immutable deposit-seed ratio + its cap (the embedded-AMM reserve books this WU scaffolded were EXCISED under the one-AMM L2-primary topology) |
-| GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the split is carried in `DepositWithFeeInitiated.ammSeedAmount`, bound in the `receiptHash`, and credited to the L2 reserve actor by the kernel (the backing wei stays in general escrow) |
+| GP.11.2 | deposit-side AMM seed split — `_registerDepositWithFee` computes `floor(poolAmount * ammSeedRatioBps / 10000)` per fee-split deposit; the inbox records the split and the kernel credits the seed to the L2 reserve actor (the backing wei stays in general escrow) |
 | GP.11.9 | gas-cost benchmarks — `test/BenchmarkGasV1_3.t.sol` (per-call gas + exact calldata cost) + committed `test/BenchmarkGasV1_3.gas-baseline.json` + `make snapshot-gas{,-check,-selftest}` + one-sided >5%-increase CI gate + generated runbook table |
 
 **Deposits go through the inbox.**  Each is recorded in `KnomosisInbox`
@@ -302,16 +300,9 @@ by the `view _ammSeedSplit(poolAmount)` helper: 0 when the AMM is
 disabled, when BOLD is, or when the seed floors to zero.  The gas pool
 keeps `poolAmount - ammSeedAmount`.  The seed is credited to the L2
 reserve actor by the kernel; its backing wei stays in the bridge's
-general escrow (there are no L1 reserve books).  The
-split is carried in the `DepositWithFeeInitiated` event and bound in the
-receipt, `keccak256(abi.encode(deploymentId, sender, 0, userAmount,
-poolAmount, ammSeedAmount, depositorNonce))` with the ETH resource id
-third, so a replay with a tampered split hashes differently.  An indexer
-tracking the L2 pool's reserve accumulates `ammSeedAmount` or reads the
-reserve actor's balances from the L2.  Coverage:
-`test/AmmDepositSeeding.t.sol` (the event's seed at each kind of ratio,
-the zero-fee and dust cases, the receipt's binding, the deposits that
-seed nothing, a comparative gas pin and the conservation fuzz test).
+general escrow (there are no L1 reserve books).  The inbox records the
+split.  Coverage: `test/AmmDepositSeeding.t.sol` (the seed at each kind of
+ratio, the zero-fee and dust cases, the deposits that seed nothing, a comparative gas pin and the conservation fuzz test).
 
 **GP.5.4 BOLD deposits.**  BOLD is deposited by
 `depositERC20(RESOURCE_ID_BOLD, boldToken, amount, forBudget)` like any other
@@ -421,7 +412,8 @@ claim with one transaction.  How to operate the contracts is in
   them (`LegalKernel/FaultProof/Refutation.lean`), with `BlobActionSource`
   for the slots, `KnomosisAdmission` for the ledger's rules and
   `KnomosisStepVMRoot` for the state root after an action, which calls
-  `KnomosisStepLaws` for the laws of rooms, swap rounds and deals.
+  `KnomosisStepLaws` for the laws of rooms, swap rounds and deals, and
+  `KnomosisLawGate` for those of a room's agent and of payments to all members.
 
 ## Production deployment notes
 

@@ -50,8 +50,11 @@ def fits : String → TypedField → Bool
   | "address", .word n => n < 2 ^ 160
   | _, _ => false
 
+/-- A deployment id: 32 bytes. -/
+def chain (n : UInt8) : ByteArray := ⟨Array.replicate 32 n⟩
+
 /-- A transfer's message under the linked hash. -/
-def base : ByteArray := signingInput (.transfer 1 10 20 30) 10 0 {} ⟨#[1]⟩
+def base : ByteArray := signingInput (.transfer 1 10 20 30) 10 0 {} (chain 1)
 
 /-- The suite. -/
 def tests : List TestCase :=
@@ -82,20 +85,20 @@ def tests : List TestCase :=
   , { name := "the action, the signer, the nonce, the limits and the deployment each change it"
     , body := do
         for other in
-          [ signingInput (.transfer 1 10 20 31) 10 0 {} ⟨#[1]⟩
-          , signingInput (.deposit 1 20 30 0) 10 0 {} ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 11 0 {} ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 10 1 {} ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 10 0 { maxCharge := 5 } ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 10 0 { lastTurn := 5 } ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 10 0 { relayOnly := true } ⟨#[1]⟩
-          , signingInput (.transfer 1 10 20 30) 10 0 {} ⟨#[2]⟩ ] do
+          [ signingInput (.transfer 1 10 20 31) 10 0 {} (chain 1)
+          , signingInput (.deposit 1 20 30 0) 10 0 {} (chain 1)
+          , signingInput (.transfer 1 10 20 30) 11 0 {} (chain 1)
+          , signingInput (.transfer 1 10 20 30) 10 1 {} (chain 1)
+          , signingInput (.transfer 1 10 20 30) 10 0 { maxCharge := 5 } (chain 1)
+          , signingInput (.transfer 1 10 20 30) 10 0 { lastTurn := 5 } (chain 1)
+          , signingInput (.transfer 1 10 20 30) 10 0 { relayOnly := true } (chain 1)
+          , signingInput (.transfer 1 10 20 30) 10 0 {} (chain 2) ] do
           assertThat (base ≠ other) "two different messages have the same bytes"
     }
   , { name := "signingInputWith_size API"
     , body := do
         let _proof : ∀ {H : ByteArray → ByteArray}, Hash32 H → ∀ (a : Action) (s : ActorId)
-            (n : Nonce) (l : Limits) (d : ByteArray), (signingInputWith H a s n l d).size = 66 :=
+            (n : Nonce) (l : Limits) (d : ByteArray), (signingInputWith H a s n l d).size = 2 + d.size + 32 :=
           @signingInputWith_size
         pure ()
     }
@@ -106,7 +109,7 @@ def tests : List TestCase :=
             Action.fieldsBounded a₁ → Action.fieldsBounded a₂ →
             n₁ < 256 ^ 8 → n₂ < 256 ^ 8 →
             CollisionFreeOn
-              (signingPreimages H a₁ s₁ n₁ l₁ d₁ ++ signingPreimages H a₂ s₂ n₂ l₂ d₂) H →
+              (signingPreimages H a₁ s₁ n₁ l₁ ++ signingPreimages H a₂ s₂ n₂ l₂) H →
             signingInputWith H a₁ s₁ n₁ l₁ d₁ = signingInputWith H a₂ s₂ n₂ l₂ d₂ →
             a₁ = a₂ ∧ s₁ = s₂ ∧ n₁ = n₂ ∧ l₁ = l₂ ∧ d₁ = d₂ :=
           @signingInputWith_injective

@@ -87,7 +87,8 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
       = some es'.governance ∧
     nextSwaps (Governance.turnOf idx) st.action st.signer es.base es.swaps
       = some es'.swaps ∧
-    nextDeals (Governance.turnOf idx) st.action st.signer es.deals = some es'.deals := by
+    nextDeals (Governance.turnOf idx) st.action st.signer es.deals = some es'.deals ∧
+    nextLaws (Governance.turnOf idx) st.action st.signer es.base es.records = some es'.laws := by
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hn := fun a => expectsNonce_admissible_step_le (idx := idx) h a
   obtain ⟨_, _, _, h_rules, _, _, heq⟩ := apply_bridge_admissible_with_budget_eq_some_iff.mp happ
@@ -102,7 +103,7 @@ theorem runtimeStep_fields (cfg : RuntimeConfig) (es es' : ExtendedState)
 private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
     (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
     Action.fieldsBounded st.action ∧ registeredKeyFits st.action = true ∧
-      withdrawalIdFits st.action es.bridge.nextWdId = true := by
+      countersFit st.action es.bridge.nextDeposit es.bridge.nextWdId = true := by
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok
   unfold widthGate widthGateAt at hgate
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
@@ -110,26 +111,21 @@ private theorem runtimeStep_gate (cfg : RuntimeConfig) (es es' : ExtendedState)
 
 /-! ## The cell root's key widths -/
 
-/-- The cells whose key a state can get wrong: the two `Nat`-keyed bridge
-    maps.  Every other key is a `UInt64`. -/
-private structure CellsFit (es : ExtendedState) : Prop where
-  consumed : ∀ (d : DepositId) r, es.bridge.consumed[d]? = some r → d < 256 ^ 32
-  pending : ∀ (w : WithdrawalId) r, es.bridge.pending[w]? = some r → w < 256 ^ 32
+/-- The cells whose key a state can get wrong are the withdrawals'.  Every
+    other key is a `UInt64`. -/
+private def CellsFit (es : ExtendedState) : Prop :=
+  ∀ (w : WithdrawalId) r, es.bridge.pending[w]? = some r → w < 256 ^ 32
 
 /-- `StateCellsWellFormed` is exactly `CellsFit`. -/
 private theorem stateCellsWellFormed_iff (es : ExtendedState) :
     StateCellsWellFormed es ↔ CellsFit es := by
   constructor
-  · exact fun h => ⟨fun d r hg => (h _ (bridgeConsumed_tag_enumerated es d r hg)).1,
-      fun w r hg => (h _ (bridgePending_tag_enumerated es w r hg)).1⟩
-  · refine fun h t ht => CellTag.keyBounded_of_bridge (fun d he => ?_) (fun w he => ?_) <;>
-      subst he
-    · cases hg : es.bridge.consumed[d]? with
-      | some r => exact h.consumed d r hg
-      | none => simp_all [stateCellTags, singletonCellTags]
-    · cases hg : es.bridge.pending[w]? with
-      | some r => exact h.pending w r hg
-      | none => simp_all [stateCellTags, singletonCellTags]
+  · exact fun h w r hg => (h _ (bridgePending_tag_enumerated es w r hg)).1
+  · refine fun h t ht => CellTag.keyBounded_of_bridge (fun w he => ?_)
+    subst he
+    cases hg : es.bridge.pending[w]? with
+    | some r => exact h w r hg
+    | none => simp_all [stateCellTags, singletonCellTags]
 
 /-- A written registry holds old keys and keys no longer than 33 bytes. -/
 private theorem registry_cases (kr : KeyRegistry) (action : Action)
@@ -155,25 +151,10 @@ private theorem policy_cases (lp : LocalPolicies) (signer : ActorId) (action : A
        · exact .inr hb
        · exact .inl h)
 
-/-- A written consumed map holds old records and records of an in-range
-    deposit. -/
-private theorem consumed_cases (bs : BridgeState) (action : Action) (idx : Nat)
-    (hb : Action.fieldsBounded action) (d : DepositId) (r : DepositRecord)
-    (hg : (applyActionToBridgeState bs action idx).consumed[d]? = some r) :
-    bs.consumed[d]? = some r ∨
-      (d < 256 ^ 8 ∧ r.amount < 256 ^ 32) := by
-  cases action <;> first
-    | exact .inl hg
-    | (rcases get_insert_cases _ _ _ _ _ hg with ⟨rfl, rfl⟩ | h
-       · refine .inr ?_
-         simp only [Action.fieldsBounded] at hb
-         simp_all
-       · exact .inl h)
-
 /-- A written pending map holds old withdrawals and one at the counter,
     logged at this step's index. -/
 private theorem pending_cases (es : ExtendedState) (action : Action) (idx : Nat)
-    (hb : Action.fieldsBounded action) (hw : withdrawalIdFits action es.bridge.nextWdId = true)
+    (hb : Action.fieldsBounded action) (hw : countersFit action es.bridge.nextDeposit es.bridge.nextWdId = true)
     (w : WithdrawalId) (r : PendingWithdrawal)
     (hg : (applyActionToBridgeState es.bridge action idx).pending[w]? = some r) :
     es.bridge.pending[w]? = some r ∨
@@ -203,15 +184,11 @@ theorem stateCellsWellFormed_of_runtimeReachable (cfg : RuntimeConfig)
     obtain ⟨hb, _, hw⟩ := runtimeStep_gate cfg p.state es' pos st hok
     obtain ⟨_, _, _, _, _, hbr, _⟩ := runtimeStep_fields cfg p.state es' pos st hok
     have widen : (256 : Nat) ^ 8 ≤ 256 ^ 32 := by decide
-    refine ⟨fun d r hg => ?_, fun w r hg => ?_⟩
-    · rw [hbr] at hg
-      rcases consumed_cases _ _ _ hb d r hg with h | h
-      · exact hfit.consumed d r h
-      · exact Nat.lt_of_lt_of_le h.1 widen
-    · rw [hbr] at hg
-      rcases pending_cases _ _ _ hb hw w r hg with h | h
-      · exact hfit.pending w r h
-      · exact Nat.lt_of_lt_of_le h.1 widen
+    intro w r hg
+    rw [hbr] at hg
+    rcases pending_cases _ _ _ hb hw w r hg with h | h
+    · exact hfit w r h
+    · exact Nat.lt_of_lt_of_le h.1 widen
 
 /-- **Between reached states, the published root determines every cell**,
     with no well-formedness left to assume: the only hypotheses beside
@@ -273,7 +250,7 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     ExtendedState.CanonicalBounds es' := by
   have hroom' := headRoom_step cfg p pos es' st k hpos hroom hok
   obtain ⟨hb, hk, hw⟩ := runtimeStep_gate cfg _ es' _ st hok
-  obtain ⟨_, _, _, hr, hl, hbr, hgov, hsw, hdl⟩ := runtimeStep_fields cfg _ es' _ st hok
+  obtain ⟨_, _, _, hr, hl, hbr, hgov, hsw, hdl, hlw⟩ := runtimeStep_fields cfg _ es' _ st hok
   have hbal : BalancesBounded es' :=
     balancesBounded_of_runtimeReachable cfg p ⟨pos + 1, es'⟩
       (fun r a => getBalance_lt_of_canonicalBounds p.state r a hc)
@@ -286,15 +263,6 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
     rw [hl] at hg
     rcases policy_cases _ _ _ hb q.1 q.2 hg with h | h
     · exact hc.lp_pol q (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h)
-    · exact h
-  have hcons : ∀ q ∈ es'.bridge.consumed.toList, q.1 < 256 ^ 8 ∧
-      q.2.amount < 256 ^ 32 := by
-    intro q hq
-    have hg := TreeMap.mem_toList_iff_getElem?_eq_some.mp hq
-    rw [hbr] at hg
-    rcases consumed_cases _ _ _ hb q.1 q.2 hg with h | h
-    · have hm := TreeMap.mem_toList_iff_getElem?_eq_some.mpr h
-      exact ⟨hc.bs_cons_id q hm, (hc.bs_cons_rec q hm).2⟩
     · exact h
   have hpend : ∀ q ∈ es'.bridge.pending.toList, q.1 < 256 ^ 8 ∧
       q.2.amount < 256 ^ 32 ∧ q.2.maxFee < 256 ^ 32 ∧ q.2.position < 256 ^ 8 ∧
@@ -322,15 +290,17 @@ private theorem canonicalBounds_step (cfg : RuntimeConfig) (p : ReplayPoint) (po
       · exact hc.registry_size q (TreeMap.mem_toList_iff_getElem?_eq_some.mpr h)
       · exact Nat.lt_of_le_of_lt h (by decide)
     lp_pol := hpols
-    bs_cons_id := fun q hq => (hcons q hq).1
-    bs_cons_rec := fun q hq => ⟨q.2.resource.toNat_lt, (hcons q hq).2⟩
+    bs_dep := (runtimeStep_counters_fit ⟨hc.bs_dep, hc.bs_nxt⟩ hok).1
     bs_pend_id := fun q hq => (hpend q hq).1
     bs_pend_wd := fun q hq => ⟨q.2.resource.toNat_lt, (hpend q hq).2⟩
-    bs_nxt := runtimeStep_nextWdId_fits cfg _ es' _ st hc.bs_nxt hok
+    bs_nxt := (runtimeStep_counters_fit ⟨hc.bs_dep, hc.bs_nxt⟩ hok).2
     budget_val := runtimeStep_budgetsFit cfg _ es' _ st hc.budget_val hok
     records_fit := by
       rw [show es'.records = p.state.records.after (Governance.turnOf pos) st.action st.signer p.state.base by
-        simp [ExtendedState.records, Records.after, hgov, hsw, hdl]]
+        have h_law : nextLaws (Governance.turnOf pos) st.action st.signer p.state.base p.state.records
+          = some es'.laws := hlw
+        simp only [Records.after, h_law]
+        simp [ExtendedState.records, hgov, hsw, hdl]]
       exact Records.fit_after hb hc.records_fit }
 
 /-- **Every field of a reached state fits its head.**

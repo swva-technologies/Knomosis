@@ -42,8 +42,8 @@ other arguments, and `Runtime/CanonicalReachable.lean`
   a trace the starting state has room for
   (`Runtime.HeadRoom`), as `expectsNonce_le_of_reachableIn` below
   already says for the nonce.
-* the payload-sized fields (`registry_size`, `lp_pol`,
-  `bs_cons_id`, …), the withdrawal counter and the budgets
+* the payload-sized fields (`registry_size`, `lp_pol`, …), the
+  bridge's two counters and the budgets
   (`budget_val`) are bounded by neither: a payload is as wide as its sender
   makes it, and a budget grows by whatever a grant adds.
   `Authority.widthGate` refuses a crossing write of any of them
@@ -179,6 +179,14 @@ theorem balancesBounded_apply_impl (a : Action) (signer : ActorId) (s : State)
   | revokeLocalPolicy => exact hs
   -- A room action pays by the transfer law, or leaves the balances alone.
   | room a =>
+      unfold Action.toTransition at hpre ⊢
+      cases hp : a.payment? with
+      | none => simp only [hp]; exact hs
+      | some p =>
+        simp only [hp] at hpre ⊢
+        exact balancesBounded_setBalance (balancesBounded_setBalance_sub hs) hpre.2.2
+  -- So does an agent's action.
+  | agent a =>
       unfold Action.toTransition at hpre ⊢
       cases hp : a.payment? with
       | none => simp only [hp]; exact hs

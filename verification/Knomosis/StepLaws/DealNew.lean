@@ -9,6 +9,7 @@
 import Knomosis.StepLaws.DealPool
 import Knomosis.StepLaws.DealOpen
 import Knomosis.StepLaws.Copies
+import Knomosis.StepLaws.TermsFit
 
 /-!
 Knomosis.StepLaws.DealNew: opening a deal, whoever pays (MV.1e).
@@ -64,17 +65,17 @@ local macro "test_of" name:ident fn:num next:num ":" b:term : command => `(
               rw [word_div c4 (by omega) (by decide), Nat.mul_div_cancel_left _ (by decide), U256.sub_self], ite_eq_left rfl]
            exact hQ _ (hf.extend.trans hf hf.extend.free.extend)))
 
-test_of test148 148 149 : fun t _ _ => t.payee.toNat = t.payer.toNat
-test_of test149 149 150 : fun t _ _ => t.payer.toNat = 2
-test_of test150 150 151 : fun t _ _ => t.agent.toNat = 2
-test_of test151 151 152 : fun t _ _ => t.payee.toNat = 2
-test_of test152 152 153 : fun t _ _ => t.amount = 0
-test_of test153 153 154 : fun t _ _ => t.amount < t.fallback
-test_of test154 154 155 : fun t _ _ => t.minPay = 0
-test_of test155 155 156 : fun t _ _ => t.amount < 3 * t.minPay
-test_of test156 156 157 : fun t _ now => ¬ now.toNat < t.last.toNat
-test_of test157 157 158 : fun t q _ => ¬ q.resource.toNat = t.resource.toNat
-test_of test158 158 159 : fun t q _ => q.maxDeal < t.amount
+test_of test156 156 157 : fun t _ _ => t.payee.toNat = t.payer.toNat
+test_of test157 157 158 : fun t _ _ => t.payer.toNat = 2
+test_of test158 158 159 : fun t _ _ => t.agent.toNat = 2
+test_of test159 159 160 : fun t _ _ => t.payee.toNat = 2
+test_of test160 160 161 : fun t _ _ => t.amount = 0
+test_of test161 161 162 : fun t _ _ => t.amount < t.fallback
+test_of test162 162 163 : fun t _ _ => t.minPay = 0
+test_of test163 163 164 : fun t _ _ => t.amount < 3 * t.minPay
+test_of test164 164 165 : fun t _ now => ¬ now.toNat < t.last.toNat
+test_of test165 165 166 : fun t q _ => ¬ q.resource.toNat = t.resource.toNat
+test_of test166 166 167 : fun t q _ => q.maxDeal < t.amount
 
 /-- Terms are known from their bytes. -/
 theorem terms_injective {t' : DealTerms} (h1 : DealTerms.fieldsBounded t) (h2 : DealTerms.fieldsBounded t')
@@ -98,18 +99,18 @@ theorem begin_last {bad : Prop} [Decidable bad] {m₀ : Memory} (T : Table m₀ 
     (no : bad → ∀ M, Table M f C P v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (hQ : ¬ bad → ∀ M f' P', Table M f' C P' (upd v 10 (Encodable.encode (Deal.mk t now q.places false none none 0 none none))) → f' ≤ f + 2 ^ 14 → P' 2 = P 2 →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 159 ⟨yes bad :: (Encodable.encode t).length.toU256 :: d :: now.toNat.toU256 :: D.toU256 :: R.toU256 :: (C + 320).toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 167 ⟨yes bad :: (Encodable.encode t).length.toU256 :: d :: now.toNat.toU256 :: D.toU256 :: R.toU256 :: (C + 320).toU256 :: ret :: s, m⟩ Q := by
   have := T.low; have := T.high
   have hh := h.high; have hs := h.short
   have n1 := now.toNat_lt; have n2 := q.places.toNat_lt
   by_cases hc : bad
   · rw [yes_congr (q := True) (iff_true_intro hc)]
-    steps_mem [code 159, code 34, yes_eq_zero, not_true_eq_false]
+    steps_mem [code 167, code 34, yes_eq_zero, not_true_eq_false]
     exact no hc m (T.grown g)
   · rw [yes_congr (q := False) (iff_false_intro hc)]
     have l1 := terms_length hb.1
     have w1 : m.wordAt (R + 32) = q.places.toNat.toU256 := hr 1 (by simp [poolWords])
-    steps_mem [code 159, yes_eq_zero, not_false_eq_true, w1, low64 n1, low64' n1, low64 n2, low64' n2]
+    steps_mem [code 167, yes_eq_zero, not_false_eq_true, w1, low64 n1, low64' n1, low64 n2, low64' n2]
     have hd : d = d.toNat.toU256 := eq_word rfl
     rw [hd]
     generalize hM : Memory.write _ (D + 288) _ = M0
@@ -168,13 +169,13 @@ theorem begin_enter {o : Option Deal} (T : Table m f C P v) (hv : v 10 = cellByt
     (no : begunDeal now (some q) o t = none → ∀ M f', Table M f' C P v → f' ≤ f + 960 → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (hQ : ∀ e, begunDeal now (some q) o t = some e → ∀ M f' P', Table M f' C P' (upd v 10 (Encodable.encode e)) → f' ≤ f + 2 ^ 15 → P' 2 = P 2 →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 248 ⟨C.toU256 :: R.toU256 :: d :: (Encodable.encode t).length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 266 ⟨C.toU256 :: R.toU256 :: d :: (Encodable.encode t).length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   have hC := T.low; have hC' := T.high; have F := T.free; have F0 := F.low; have F1 := F.top
   have n1 := t.payer.toNat_lt; have n2 := t.agent.toNat_lt; have n3 := t.payee.toNat_lt; have n4 := now.toNat_lt
   obtain ⟨u1, u2, u3, u4⟩ := T.length (i := 7) (by omega)
   have hz : (v 7).length = 60 := by rw [hp]; exact juryPool_length q
   simp only [Nat.reduceMul] at u1
-  steps_mem [code 248, u1, u2, hz]
+  steps_mem [code 266, u1, u2, hz]
   refine newDeal_enter F.extend.free.extend.free (by omega) fun M1 g1 a1 => ?_
   steps_mem []
   refine readTerms_enter h (by omega) a1.own (fun hc => absurd ⟨t, hb, by unfold Has; rw [List.drop_zero, List.take_length]⟩ hc) fun t' M2 b2 h2 _ r2 s2 => ?_
@@ -189,39 +190,15 @@ theorem begin_enter {o : Option Deal} (T : Table m f C P v) (hv : v 10 = cellByt
   simp only [Nat.reduceMul] at w1
   have W : M2.wordAt (f + 64) = t'.agent.toNat.toU256 ∧ M2.wordAt (f + 96) = t'.payee.toNat.toU256 := ⟨r2 2 (by simp [termWords]), r2 3 (by simp [termWords])⟩
   have hl : (v 10).length < 2 ^ 256 := by omega
-  have at148 {q : St} : Ends prog ctx t_3d69_c148 q Q ↔ Enter prog ctx 148 q Q := (code 148).symm
+  have at148 {q : St} : Ends prog ctx t_44de_c156 q Q ↔ Enter prog ctx 156 q Q := (code 156).symm
   have hz : (v 10).length = (cellBytes o).length := by rw [hv]
   have r3 {M : Memory} (g : Grown M2 M (f + 960) (f + 960)) : Row M f (termWords (f + 576) (f + 768) t') :=
     r2.same (g.same.part (by omega) (show f + 32 * 18 ≤ _ by omega))
   have r4 {M : Memory} (g : Grown M2 M (f + 960) (f + 960)) : Row M R (poolWords (some q)) :=
     (hr.same (g2.same.part (by omega) (show R + 32 * 4 ≤ _ by omega))).same (g.same.part (by omega) (show R + 32 * 4 ≤ _ by omega))
   -- The tests go one after another, whichever the first one finds.
-  have rest {M3 : Memory} (G : Grown M2 M3 (f + 960) (f + 960)) : Enter prog ctx 148 ⟨yes ((cellBytes o).length ≠ 0 ∨ t'.payee.toNat = t'.agent.toNat) :: (Encodable.encode t').length.toU256 ::
+  have rest {M3 : Memory} (G : Grown M2 M3 (f + 960) (f + 960)) : Enter prog ctx 156 ⟨yes ((cellBytes o).length ≠ 0 ∨ t'.payee.toNat = t'.agent.toNat) :: (Encodable.encode t').length.toU256 ::
       d :: now.toNat.toU256 :: f.toU256 :: R.toU256 :: (C + 320).toU256 :: ret :: s, M3⟩ Q := by
-    refine test148 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test149 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test150 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test151 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test152 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test153 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test154 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
-    refine test155 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
-    replace G := G.trans g2.free g3
-    clear g3
     refine test156 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
     replace G := G.trans g2.free g3
     clear g3
@@ -229,6 +206,30 @@ theorem begin_enter {o : Option Deal} (T : Table m f C P v) (hv : v 10 = cellByt
     replace G := G.trans g2.free g3
     clear g3
     refine test158 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test159 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test160 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test161 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test162 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test163 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test164 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test165 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
+    replace G := G.trans g2.free g3
+    clear g3
+    refine test166 G.free (r3 G) (r4 G) hb hq (by omega) (by omega) fun M3 g3 => ?_
     replace G := G.trans g2.free g3
     clear g3
     refine begin_last T (g2.trans F G) h (by omega) (Nat.le_refl _) ⟨r3 G, ?_, ?_⟩ hb (r4 G) (by omega) (fun hh M t => no ?_ M _ t (by omega)) fun hh M f' P' t l => hQ _ ?_ M f' P' t (by omega)
@@ -255,7 +256,7 @@ theorem begun_enter {p : Option JuryPool} {o : Option Deal} (T : Table m f C P v
     (no : begunDeal now p o t = none → ∀ M f', Table M f' C P v → f' ≤ f + 960 → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (hQ : ∀ e, begunDeal now p o t = some e → ∀ M f' P', Table M f' C P' (upd v 10 (Encodable.encode e)) → f' ≤ f + 2 ^ 15 → P' 2 = P 2 →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
-    Enter prog ctx 248 ⟨C.toU256 :: R.toU256 :: d :: (Encodable.encode t).length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 266 ⟨C.toU256 :: R.toU256 :: d :: (Encodable.encode t).length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
   cases p with
   | some q => exact begin_enter T hv hp hr h hf hR hR' hb (hq q rfl) no hQ
   | none =>
@@ -263,7 +264,7 @@ theorem begun_enter {p : Option JuryPool} {o : Option Deal} (T : Table m f C P v
     obtain ⟨u1, u2, u3, u4⟩ := T.length (i := 7) (by omega)
     have hz : (v 7).length = 0 := by rw [hp]; rfl
     simp only [Nat.reduceMul] at u1
-    steps_mem [code 248, code 29, u1, u2, hz]
+    steps_mem [code 266, code 53, u1, u2, hz]
     exact no rfl _ _ T.extend.extend (by omega)
 
 /-- What the fields of an opened deal are. -/
@@ -327,15 +328,15 @@ theorem openDeal_enter {number : UInt64} {signer : ActorId} {O : Nat} {c : DealC
   by_cases a1 : signer.toNat = t.payer.toNat
   · by_cases a2 : c.count.elim 0 (·.toNat) = number.toNat
     · by_cases a3 : number.toNat = 2 ^ 64 - 1
-      · steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, a2, eq_true a3, code 44, code 64, code 65, code 66]
+      · steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, a2, eq_true a3, code 65, code 86, code 87, code 88]
         exact hQ.no (ite_eq_right fun e => by have := e.2.2; omega) (hv ▸ w.table.extend) (by omega)
-      · steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, a2, a3, code 44, code 64, code 65, code 66]
+      · steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, a2, a3, code 65, code 86, code 87, code 88]
         have g : signer = t.payer ∧ number = c.count.getD 0 ∧ number.toNat + 1 < 2 ^ 64 := ⟨UInt64.toNat_inj.1 a1, count_word.1 a2, by omega⟩
         rw [ite_eq_left g] at hQ
         refine begun_enter (p := c.pool) w.table.extend.extend (by rw [hv]; rfl) (by rw [hv]; rfl) w.opened.pool.extend.extend hd hf (by omega) (by omega) hb hq (fun e M f' T l => ?_) fun e he M f' P' T l _ => ?_
-        · steps_mem [code 66, code 44]
+        · steps_mem [code 88, code 65]
           exact hQ.no (by rw [e]; rfl) (hv ▸ T) (by omega)
-        · steps_mem [code 66, code 44, succ_enter (show number.toNat + 1 < 2 ^ 64 by omega), low64 (show number.toNat + 1 < 2 ^ 64 by omega)]
+        · steps_mem [code 88, code 65, succ_enter (show number.toNat + 1 < 2 ^ 64 by omega), low64 (show number.toNat + 1 < 2 ^ 64 by omega)]
           refine made_enter T.free (by omega) (by omega) fun M2 g2 k2 => ?_
           steps_mem []
           have ms : (number + 1).toNat = number.toNat + 1 := by rw [UInt64.toNat_add]; exact Nat.mod_eq_of_lt (by have : (1 : UInt64).toNat = 1 := rfl; omega)
@@ -343,9 +344,9 @@ theorem openDeal_enter {number : UInt64} {signer : ActorId} {O : Nat} {c : DealC
           rw [hv, ← ms]
           exact (congrArg (upd · 9 _) values_deal).trans values_count
     · have a2' : ¬ number.toNat = c.count.elim 0 (·.toNat) := fun e => a2 e.symm
-      steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, a2', code 44, code 64, code 65, code 66]
+      steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, a2', code 65, code 86, code 87, code 88]
       exact hQ.no (ite_eq_right fun e => a2 (count_word.2 e.2.1)) (hv ▸ w.table.extend) (by omega)
-  · steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, code 44, code 64, code 65, code 66]
+  · steps_mem [low64 ls, low64' ls, low64 lp, low64' lp, yes_eq, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, W, w96, low64 lc, low64' lc, low64' lm, low64 lm, mi, a1, code 65, code 86, code 87, code 88]
     exact hQ.no (ite_eq_right fun e => a1 (congrArg _ e.1)) (hv ▸ w.table) (by omega)
 
 end Knomosis.StepLaws

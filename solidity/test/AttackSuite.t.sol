@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {ClaimTestBase} from "./utils/ClaimTestBase.sol";
@@ -213,7 +213,7 @@ contract AttackSuiteTest is ClaimTestBase {
         vm.prank(mallory);
         chain.claim(bond, 0, bytes32(GENESIS), vm.getBlockNumber() - 1, named, true);
         KnomosisClaimChain.Claim memory k =
-            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), _one(blob), made, made);
+            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), _one(blob), made, made, vm.getBlockTimestamp());
         bytes memory zero = abi.encodePacked(uint256(0), INFINITY, INFINITY);
         chain.refute(k, _seg(0, 0), "", zero, "");
         assertFalse(chain.isClaim(k));
@@ -366,10 +366,10 @@ contract AttackSuiteTest is ClaimTestBase {
         chain.claim(bond, 0, bytes32(GENESIS), vm.getBlockNumber() - 1, named, false);
         vm.blobhashes(parts[1]);
         chain.addBlobs(
-            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), parts[0], made, 0), true
+            KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), parts[0], made, 0, 0), true
         );
         vm.stopPrank();
-        return KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), blobs, made, made);
+        return KnomosisClaimChain.Claim(bond, 0, bytes32(GENESIS), blobs, made, made, vm.getBlockTimestamp());
     }
 
     /// Nobody comes for 100 days, and then somebody does.  Whoever settles the
@@ -380,13 +380,13 @@ contract AttackSuiteTest is ClaimTestBase {
         _goto(_closes(400));
         for (uint256 p = 0; p < 400; ++p) {
             vm.expectRevert(KnomosisClaimChain.CannotClose.selector);
-            chain.close();
+            chain.giveNotice();
             chain.settleEmpty();
         }
         vm.expectRevert(KnomosisClaimChain.CannotSettle.selector);
         chain.settleEmpty();
         vm.expectRevert(KnomosisClaimChain.CannotClose.selector);
-        chain.close();
+        chain.giveNotice();
         KnomosisClaimChain.Claim memory good =
             _claim(alice, bond, 400, GENESIS, _truth(400, GENESIS));
         KnomosisClaimChain.Claim memory bad = _lie(_bond(), 400, GENESIS, 30);

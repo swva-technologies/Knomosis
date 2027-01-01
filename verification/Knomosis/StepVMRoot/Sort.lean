@@ -19,6 +19,8 @@ namespace Knomosis.StepVMRoot
 
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepVMRoot
 
+variable {e5 e8 e9 : U256}
+
 /-! ### The sort -/
 
 /-- A cell, and where it is in memory. -/
@@ -216,38 +218,34 @@ theorem Moved.wordAt {a : Nat} (h : Moved base n m m')
   Memory.wordAt_eq_of_agreeOn fun j _ _ => h j (by omega)
 
 /-- The loop that looks for a cell's place. -/
-abbrev placeLoop : Nat := 176
+abbrev placeLoop : Nat := 158
 
 /-- The loop over the cells to put in place. -/
-abbrev sortLoop : Nat := 177
+abbrev sortLoop : Nat := 159
 
 /-- **The cell goes in** at the array's place `j`, and the next one follows. -/
 theorem put_enter {q j i : Nat} {x4 x5 x6 x7 x8 : U256} {s : List U256}
     (hb : base + 32 + 32 * n < 2 ^ 64) (hj : j < n)
     (hn : m.wordAt base = n.toU256) :
     ∃ m', Put m m' (base + 32 + 32 * j) q.toU256 ∧
-      (Enter prog ctx 35 ⟨0 :: q.toU256 :: j.toU256 :: i.toU256 :: x6 :: x7 :: x4 :: x8 ::
-        base.toU256 :: x5 :: s, m⟩ Q ↔
-      Enter prog ctx sortLoop ⟨x4 :: x5 :: x6 :: (i + 1).toU256 :: x7 :: x8 ::
-        base.toU256 :: s, m'⟩ Q) := by
+      (Enter prog ctx 9 ⟨0 :: q.toU256 :: j.toU256 :: i.toU256 :: x6 :: x7 :: x4 :: x5 :: e5 :: e9 :: x8 :: e8 :: base.toU256 :: s, m⟩ Q ↔
+      Enter prog ctx sortLoop ⟨x4 :: x5 :: x6 :: (i + 1).toU256 :: x7 :: e5 :: base.toU256 :: x8 :: e8 :: e9 :: s, m'⟩ Q) := by
   have it {M : Memory} {ret : U256} {s' : List U256} {Q' : Res → Prop}
       (hM : M.wordAt base = n.toU256) := item_enter (ctx := ctx) (ret := ret) (s := s') (Q := Q')
         hb hj hM
   have hw : ((m.extend base 32).write (base + 32 + 32 * j) q.toU256.toBytes).wordAt base =
       n.toU256 := by read_word; exact hn
-  steps [code 35, ite_true, wordAt_extend, hn, it, hw, Nat.toU256_add_toU256,
+  steps [code 9, ite_true, wordAt_extend, hn, it, hw, Nat.toU256_add_toU256,
     toNat_word (show base + 32 + 32 * j < 2 ^ 256 by omega)]
   exact ⟨_, .of (fun _ => Memory.byteAt_extend ..) base 32, Iff.rfl⟩
 
 /-- **The cell before moves up** to the array's place `j + 1`. -/
 theorem shift_enter {j : Nat} {w : U256} {s : List U256}
     (hb : base + 32 + 32 * n < 2 ^ 64) (hj : j + 1 < n) (hn : m.wordAt base = n.toU256)
-    {x0 x1 x2 x3 x4 x5 : U256} (hw : w ≠ 0) :
+    {x0 x1 x2 x3 x4 x5 x6 x7 x8 : U256} (hw : w ≠ 0) :
     ∃ m', Put m m' (base + 32 + 32 * (j + 1)) (m.wordAt (base + 32 + 32 * j)) ∧
-      (Enter prog ctx 34 ⟨w :: (j + 1).toU256 :: x0 :: x1 :: x2 :: x3 :: x4 :: x5 ::
-        base.toU256 :: s, m⟩ Q ↔
-      Enter prog ctx placeLoop ⟨j.toU256 :: x0 :: x1 :: x2 :: x3 :: x4 :: x5 ::
-        base.toU256 :: s, m'⟩ Q) := by
+      (Enter prog ctx 8 ⟨w :: (j + 1).toU256 :: x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: x8 :: base.toU256 :: s, m⟩ Q ↔
+      Enter prog ctx placeLoop ⟨j.toU256 :: x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: x8 :: base.toU256 :: s, m'⟩ Q) := by
   have it {M : Memory} {ret : U256} {s' : List U256} {Q' : Res → Prop} {k : Nat} (hk : k < n)
       (hM : M.wordAt base = n.toU256) := item_enter (ctx := ctx) (ret := ret) (s := s') (Q := Q')
         hb hk hM
@@ -255,16 +253,16 @@ theorem shift_enter {j : Nat} {w : U256} {s : List U256}
   have h2 := toNat_word (show base + 32 + 32 * (j + 1) < 2 ^ 256 by omega)
   have hw' (v : U256) : ((((m.extend base 32).extend (base + 32 + 32 * j) 32).extend base 32).write
       (base + 32 + 32 * (j + 1)) v.toBytes).wordAt base = n.toU256 := by read_word; exact hn
-  steps [code 34, U256.eqCheck_eq_zero_iff, ne_eq, hw, not_false_eq_true, ite_true, word_pred,
+  steps [code 8, U256.eqCheck_eq_zero_iff, ne_eq, hw, not_false_eq_true, ite_true, word_pred,
     word_pred', it (show j < n by omega), it hj, wordAt_extend, hn, h1, h2, hw']
   exact ⟨_, .of (fun _ => by simp only [Memory.byteAt_extend]) base 32, Iff.rfl⟩
 
 /-- The part that puts the cell in, by its number. -/
-theorem at_put {q : St} : Ends prog ctx t_161f_c35 q Q ↔ Enter prog ctx 35 q Q :=
+theorem at_put {q : St} : Ends prog ctx t_08c1_c9 q Q ↔ Enter prog ctx 9 q Q :=
   (Enter.of rfl).symm
 
 /-- The part that moves the cell before it up, by its number. -/
-theorem at_shift {q : St} : Ends prog ctx t_15e6_c34 q Q ↔ Enter prog ctx 34 q Q :=
+theorem at_shift {q : St} : Ends prog ctx t_0883_c8 q Q ↔ Enter prog ctx 8 q Q :=
   (Enter.of rfl).symm
 
 /-- **The place of `c`**: the code moves the cells after it up and puts it in, or reverts. -/
@@ -275,10 +273,8 @@ theorem place_loop {q i : Nat} {c : Cell} {x4 x5 x6 x7 x8 : U256} {s : List U256
     Names m base 0 R.reverse → Names m base (R.length + 1) B →
     (place (q, c) R B = none → ∀ out, Q (.reverted out)) →
     (∀ T, place (q, c) R B = some T → ∀ m', Moved base n m m' → Names m' base 0 T →
-      Enter prog ctx sortLoop ⟨x4 :: x5 :: x6 :: (i + 1).toU256 :: x7 :: x8 ::
-        base.toU256 :: s, m'⟩ Q) →
-    Enter prog ctx placeLoop ⟨R.length.toU256 :: x7 :: x4 :: x8 :: x5 :: x6 ::
-      i.toU256 :: base.toU256 :: q.toU256 :: s, m⟩ Q := by
+      Enter prog ctx sortLoop ⟨x4 :: x5 :: x6 :: (i + 1).toU256 :: x7 :: e5 :: base.toU256 :: x8 :: e8 :: e9 :: s, m'⟩ Q) →
+    Enter prog ctx placeLoop ⟨R.length.toU256 :: x7 :: x4 :: x5 :: e5 :: e9 :: x8 :: e8 :: x6 :: i.toU256 :: base.toU256 :: q.toU256 :: s, m⟩ Q := by
   intro R
   induction R with
   | nil =>
@@ -327,8 +323,8 @@ theorem place_loop {q i : Nat} {c : Cell} {x4 x5 x6 x7 x8 : U256} {s : List U256
     · -- the cell before comes after `c`: it moves up
       rw [ite_eq_left hlt] at hnone hsome
       obtain ⟨m', hp, he⟩ := shift_enter (ctx := ctx) (Q := Q) (m := M) (s := q.toU256 :: s)
-        (j := R.length) hb (by omega) hnM (x0 := x7) (x1 := x4) (x2 := x8) (x3 := x5) (x4 := x6)
-        (x5 := i.toU256) (w := c.path.ltCheck a.2.path)
+        (j := R.length) hb (by omega) hnM (x0 := x7) (x1 := x4) (x2 := x5) (x3 := e5) (x4 := e9)
+        (x5 := x8) (x6 := e8) (x7 := x6) (x8 := i.toU256) (w := c.path.ltCheck a.2.path)
         (U256.ltCheck_ne_zero_of_toNat_lt (U256.lt_iff_toNat_lt_toNat.1 hlt))
       rw [he]
       rw [gw, ha] at hp
@@ -349,7 +345,7 @@ theorem place_loop {q i : Nat} {c : Cell} {x4 x5 x6 x7 x8 : U256} {s : List U256
       rw [← gw] at haM
       have hiM := ha
       rw [← gw] at hiM
-      steps [code 34, ↓at_put, hw, z', ite_true, ite_false, hj, word_pred', it hnM, wordAt_extend,
+      steps [code 8, ↓at_put, hw, z', ite_true, ite_false, hj, word_pred', it hnM, wordAt_extend,
         r1, r2, r3, hiM, hcM, haM]
       have gN : ∀ x, ((((M.extend base 32).extend (base + 32 + 32 * R.length) 32).extend a.1
           32).extend q 32).byteAt x = m.byteAt x :=
@@ -361,7 +357,7 @@ theorem place_loop {q i : Nat} {c : Cell} {x4 x5 x6 x7 x8 : U256} {s : List U256
       · rw [ite_eq_left he] at hnone
         have hne : ¬ c.path.eqCheck a.2.path = 0 := by
           rw [U256.eqCheck_eq_zero_iff, not_not]; exact he.symm
-        steps [code 35, hne, ite_false]
+        steps [code 9, hne, ite_false]
         exact hnone rfl _
       · rw [ite_eq_right he] at hsome
         obtain ⟨m', hp, hiff⟩ := put_enter (ctx := ctx) (Q := Q) (m := N) (q := q) (i := i)

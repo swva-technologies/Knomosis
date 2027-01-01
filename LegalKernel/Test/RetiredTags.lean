@@ -32,9 +32,9 @@ def retiredActionTags : List Nat :=
 def retiredEventTags : List Nat := [5, 6, 7, 8, 13, 14, 15, 18, 19, 21, 22, 23]
 
 /-- The `Action` tags in use, ascending. -/
-def liveActionTags : List Nat := (List.range 43).filter (!retiredActionTags.contains ·)
+def liveActionTags : List Nat := (List.range 48).filter (!retiredActionTags.contains ·)
 
 /-- The `Event` tags in use, ascending. -/
-def liveEventTags : List Nat := (List.range 43).filter (!retiredEventTags.contains ·)
+def liveEventTags : List Nat := (List.range 48).filter (!retiredEventTags.contains ·)
 
 end LegalKernel.Test

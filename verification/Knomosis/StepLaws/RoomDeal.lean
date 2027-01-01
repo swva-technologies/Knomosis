@@ -91,7 +91,7 @@ theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P
   -- The room's own law, once the deal's has decided.
   have rest {M : Memory} {f' : Nat} {P' : Nat → Nat} {w j : U256} (T : Table M f' C P' { c with deal := (roomDeal now c.pool c.deal (.enact room number effect)).getD c.deal }.values)
       (hf' : f' ≤ f + 2 ^ 15) (hP : P' 2 = P 2) :
-      Enter prog ctx 45 ⟨w :: now.toNat.toU256 :: (P 2).toU256 :: (effectTag effect).toU256 :: C.toU256 :: xs.length.toU256 :: (Encodable.encode effect).length.toU256 :: d :: j ::
+      Enter prog ctx 66 ⟨w :: now.toNat.toU256 :: (P 2).toU256 :: (effectTag effect).toU256 :: C.toU256 :: xs.length.toU256 :: (Encodable.encode effect).length.toU256 :: d :: j ::
         (d + Nat.toU256 18) :: ret :: StepVMRoot.yes ((roomDeal now c.pool c.deal (.enact room number effect)).isSome = true) :: s, M⟩ Q := by
     have a1 : (Encodable.encode effect).length = xs.length - 18 := by omega
     have a2 : d + Nat.toU256 18 = (d.toNat + 18).toU256 := eq_word hd
@@ -109,7 +109,7 @@ theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P
       have := this T' (by omega)
       simp only [Option.map_some, Option.isSome_some, ite_true, true_and, flag_of] at this ⊢
       exact this
-  have at46 {q : St} : Ends prog ctx t_1a01_c45 q Q ↔ Enter prog ctx 45 q Q := (code 45).symm
+  have at46 {q : St} : Ends prog ctx t_20e3_c66 q Q ↔ Enter prog ctx 66 q Q := (code 66).symm
   steps_mem [code 314, g0, sub, readUint0_at hd18 T, h2, ↓at46, low64 (show effectTag effect < 2 ^ 64 by omega), low64' (show effectTag effect < 2 ^ 64 by omega)]
   by_cases h3 : effectTag effect = 3
   case neg =>
@@ -135,7 +135,7 @@ theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P
   have c1 : Nat.toU256 221 + ~~~Nat.toU256 26 = Nat.toU256 194 := by decide +kernel
   have c2 : (Nat.toU256 27).gtCheck (Nat.toU256 221) = 0 := by decide +kernel
   rw [hl, hl'] at rest ⊢
-  have r0 {Q : Res → Prop} {m : Memory} {s : List U256} {ret : U256} : Enter prog ctx 234 ⟨d :: Nat.toU256 221 :: ret :: s, m⟩ Q ↔
+  have r0 {Q : Res → Prop} {m : Memory} {s : List U256} {ret : U256} : Enter prog ctx 252 ⟨d :: Nat.toU256 221 :: ret :: s, m⟩ Q ↔
       Q (.returned ⟨Nat.toU256 9 :: room.toNat.toU256 :: s, m⟩) := by rw [← hl']; exact readUint0_at h x0
   have l1 := terms.payer.toNat_lt; have l2 := (treasuryOf room).toNat_lt
   steps_mem [h3, c1, c2, Nat.toU256_add_toU256]
@@ -150,10 +150,10 @@ theorem enacts_enter {room number : UInt64} {effect : Effect} (t : Table m f C P
     rw [ite_eq_left a] at e
     refine begun_enter t.extend rfl rfl hr'.extend hdt (by omega) hR hR' hb hq (fun g M f' T l => ?_) fun g hg M f' P' T l hP => ?_
     · rw [e, g] at rest
-      steps_mem [code 56, ↓at46]
+      steps_mem [code 77, ↓at46]
       exact rest T (by omega) rfl
     · rw [e, hg] at rest
-      steps_mem [code 56, ↓at46]
+      steps_mem [code 77, ↓at46]
       exact rest (values_opened (some g) ▸ T) (by omega) hP
   · have a' : ¬ terms.payer.toNat = (treasuryOf room).toNat := fun h => a (UInt64.toNat_inj.1 h)
     rw [ite_eq_right a] at e

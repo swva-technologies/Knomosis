@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Test} from "forge-std/Test.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
@@ -354,9 +354,9 @@ contract KnomosisRefuterTest is Test {
                 TURN,
                 posted
                     ? IKnomosisInbox.Batch(
-                        true, content, POSTER, first, end, POSTING, BASE_FEE, BLOB_BASE_FEE, 0, false
+                        true, content, POSTER, first, end, POSTING, 80_000, BASE_FEE, BLOB_BASE_FEE, 0, false
                     )
-                    : IKnomosisInbox.Batch(false, content, SIGNER, first, end, 0, 0, 0, 0, false)
+                    : IKnomosisInbox.Batch(false, content, SIGNER, first, end, 0, 0, 0, 0, 0, false)
             ),
             data
         );

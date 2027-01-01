@@ -53,7 +53,7 @@ theorem shortFits_iff (a : Action) :
   | replaceKey actor key =>
     show (∀ k ∈ [key], _) ↔ _
     simp [registeredKeyFits]
-  | room a | swap a | deal a => cases a <;> exact ⟨fun _ => rfl, fun _ => nofun⟩
+  | room a | swap a | deal a | agent a => cases a <;> exact ⟨fun _ => rfl, fun _ => nofun⟩
   | _ => exact ⟨fun _ => rfl, fun _ => nofun⟩
 
 /-! ## Posted actions -/
@@ -152,30 +152,6 @@ theorem readPosted_encode (p : PostedAction) (rest : Stream) (h : p.fits) :
     PostedAction.decode (p.encode ++ rest) = some p := by
   rw [PostedAction.decode, PostedAction.encode, Codec.postedAction.roundtrip p rest h]
   rfl
-
-/-- What is read fits. -/
-theorem fits_of_decode {s : Stream} {p : PostedAction} (h : PostedAction.decode s = some p) :
-    p.fits := by
-  unfold PostedAction.decode at h
-  cases hd : Codec.postedAction.decode s with
-  | error => rw [hd] at h; cases h
-  | ok r => rw [hd] at h; cases h; exact Codec.postedAction.fits hd
-
-/-- **What a slot does fits**: every field inside its width, a policy
-    inside its limit, a key and a signature of the one length. -/
-@[api] theorem headResult_fits {slots : List Stream} {p : PostedAction}
-    (h : headResult postedCodec slots = some p) : p.fits := by
-  unfold headResult at h
-  dsimp only at h
-  split at h
-  · cases h
-  · cases h
-  · split at h
-    · cases h
-    · next hdec =>
-      split at h
-      · cases h; exact fits_of_decode hdec
-      · cases h
 
 /-- **An admissible action fits its slots.**  Whatever its kind, it is read
     back from a blob and takes at most ten of them. -/

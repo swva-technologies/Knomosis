@@ -100,6 +100,8 @@ import LegalKernel.Runtime.ReplayProtection
 import LegalKernel.Runtime.GovernanceReachable
 import LegalKernel.Runtime.SwapReachable
 import LegalKernel.Runtime.DealReachable
+import LegalKernel.Runtime.AgentReachable
+import LegalKernel.Runtime.SharesReachable
 import LegalKernel.Runtime.Replay
 import LegalKernel.Runtime.EventStream
 import LegalKernel.Runtime.History
@@ -183,6 +185,7 @@ import LegalKernel.Meta.HashWitnesses
 import LegalKernel.Meta.ClaimWitnesses
 import LegalKernel.Meta.ExitWitnesses
 import LegalKernel.Meta.GovernanceWitnesses
+import LegalKernel.Meta.AgentWitnesses
 import LegalKernel.Meta.SwapWitnesses
 import LegalKernel.Meta.DealWitnesses
 import LegalKernel.Meta.Witnesses
@@ -203,6 +206,6 @@ namespace LegalKernel
     Lives outside `LegalKernel.Kernel` so that the trusted-core file
     contains only the §4.12 listing — the TCB audit tool can therefore
     enumerate `Kernel.lean` without seeing convenience constants. -/
-def kernelVersion : String := "0.14.74"
+def kernelVersion : String := "0.14.75"
 
 end LegalKernel

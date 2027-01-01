@@ -112,34 +112,7 @@ theorem first_byte (m : Memory) (a : Nat) :
       simp [h1, h2, show 248 + (j - 248) = j by omega, this]
   · simp [h1]
 
-variable {off N i j w L p : Nat} {d ret k : U256} {xs : List UInt8}
-
-/-- What is known at a turn of the loop over the fields: the list at `L`, the words at `w`, and
-free memory at `p`. -/
-structure AtTurn (ctx : CallContext) (m : Memory) (p L w N i j : Nat) (d : U256) (xs : List UInt8)
-    (letter : UInt8) : Prop where
-  /-- The fields are in the call data. -/
-  fields : BytesIn ctx d xs
-  /-- Free memory. -/
-  free : Free m p
-  /-- There is room. -/
-  room : p + 128 < 2 ^ 64
-  /-- The words are in memory in use. -/
-  low : 128 ≤ L
-  /-- They end before free memory. -/
-  high : w + 32 + 32 * N ≤ p
-  /-- One word for each letter. -/
-  words : m.wordAt w = N.toU256
-  /-- The list's length. -/
-  len : m.wordAt L = N.toU256
-  /-- The list ends before the words. -/
-  list : L + 32 + N ≤ w
-  /-- The turn. -/
-  turn : i < N
-  /-- The words written. -/
-  count : j ≤ i
-  /-- This turn's letter. -/
-  letter : m.byteAt (32 + (i + L)) = letter
+variable {p : Nat}
 
 /-- A short text, as the compiler writes it. -/
 theorem Text.lit {cs : List UInt8} {n : Nat} {w : U256} (hf : Free m p) (hp : p + 64 < 2 ^ 64)
@@ -170,6 +143,11 @@ def actionText : Nat → List UInt8
   | 40 => [0x75, 0x75, 0x75, 0x62, 0x75, 0x75, 0x75, 0x75, 0x73, 0x75, 0x6d]
   | 41 => [0x75, 0x75, 0x75, 0x6d]
   | 42 => [0x75, 0x75, 0x75, 0x75, 0x75, 0x6d, 0x6d, 0x6d]
+  | 43 => [0x75, 0x75, 0x75, 0x75, 0x6d]
+  | 44 => [0x75, 0x75, 0x75, 0x6d, 0x6d]
+  | 45 => [0x75, 0x62]
+  | 46 => [0x75, 0x75, 0x75, 0x6d]
+  | 47 => [0x75, 0x75, 0x6d]
   | _ => [0x75, 0x75]
 
 /-- The letters of an effect. -/
@@ -177,6 +155,10 @@ def effectText : Nat → List UInt8
   | 0 => [0x74, 0x68, 0x61, 0x75, 0x75, 0x75, 0x75, 0x75, 0x75, 0x75, 0x75, 0x75, 0x75, 0x75, 0x75]
   | 1 => [0x74, 0x75, 0x75]
   | 2 => [0x74, 0x75, 0x75, 0x6d]
-  | _ => [0x74, 0x68, 0x75, 0x75, 0x75, 0x75, 0x75, 0x6c, 0x6c, 0x75, 0x6c]
+  | 3 => [0x74, 0x68, 0x75, 0x75, 0x75, 0x75, 0x75, 0x6c, 0x6c, 0x75, 0x6c]
+  | 4 => [0x74, 0x75, 0x6d, 0x6d, 0x6d, 0x6d, 0x75]
+  | 5 => [0x74, 0x75, 0x75, 0x75, 0x6d, 0x6d, 0x75, 0x75]
+  | 6 => [0x74, 0x75, 0x6d, 0x75, 0x75]
+  | _ => []
 
 end Knomosis.StepLaws

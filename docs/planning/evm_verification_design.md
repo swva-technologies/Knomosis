@@ -19,8 +19,10 @@ on 2026-12-23 and passed all four steps.**
 ## 1. The verdict
 
 - **Target:** the deployed bytecode of `KnomosisStepVMRoot`, the contract
-  that computes the root after a step, and since swap rounds (2026-12-24) of
-  `KnomosisStepLaws`, which it calls for the laws of rooms, swaps and deals.  The theorem says that on every
+  that computes the root after a step, and of the two that it calls:
+  `KnomosisStepLaws` for the laws of rooms, swaps and deals (since
+  2026-12-24) and `KnomosisLawGate` for those of a room's agent, its budgets
+  and payments to all members (since 2027-01-01).  The theorem says that on every
   calldata it returns `verifierPostRootMultiWith keccak256`'s root, or
   reverts where that function has none.
 - **Route:** prove the bytes, not the Solidity.  The semantics is Jaune,
@@ -182,7 +184,7 @@ MV.1 splits into these units, each of size L.
 | MV.1b | The walk: `SmtMultiVerifier.roots` equals `SmtMultiProof.root` |
 | MV.1c | The derived cells: `StepWrites` equals `derivedCellValue`, kind by kind |
 | MV.1d | The entry point: calldata decoding, the verdict on every input |
-| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms, swaps and deals (added when SR.1 split it off) |
+| MV.1e | `KnomosisStepLaws`, the contract that the step contract asks about rooms, swaps and deals (added when SR.1 split it off), and `KnomosisLawGate`, which it asks about a room's agent, its budgets and payments to all members (added with GL.9e) |
 
 MV.2 adds `KnomosisAdmission`, the slot reader and the refuter by the same
 method.  There the BLS12-381 precompiles stay assumptions, as planned.
@@ -190,7 +192,7 @@ method.  There the BLS12-381 precompiles stay assumptions, as planned.
 ## 8. The step contract is its specification
 
 The owner approved both statements on 2026-12-25; the first has since
-changed, with deals and juries.  Their text is in
+changed, with deals and juries and with the second contract of laws.  Their text is in
 `verification/Knomosis/Contract.lean` and `StepVMRoot/Honest.lean`.
 
 - `contract_correct`.  Take any call of the deployed `KnomosisStepVMRoot`
@@ -203,13 +205,16 @@ changed, with deals and juries.  Their text is in
   contract refuses more than 32, which the specification does not.
 
 The first assumes four things: keccak-256 has no collision among one call's
-own inputs (`CollisionFree`); the call data are shorter than 2^25 bytes; slot
-0 of the step contract holds an address where a call runs the bytes of
-`KnomosisStepLaws` and does not halt exceptionally (`LawsInPlace`); and, for a
-juror's ballot, the number that the ledger draws for the seat is the
-keccak-256 of the same bytes (`DrawAgrees`).  What the second contract's
-bytes answer is proved: `room_answers` and `deal_answers`
-(`StepLaws/Law.lean`) and `swap_answers` (`StepLaws/SwapLaw.lean`).  It holds
+own inputs (`CollisionFree`); the call data are shorter than 2^25 bytes; slots
+0 and 1 of the step contract hold addresses where a call runs the bytes of
+`KnomosisStepLaws` and of `KnomosisLawGate` and does not halt exceptionally
+(`InPlace`); and, for a juror's ballot, the number that the ledger draws for
+the seat is the keccak-256 of the same bytes (`DrawAgrees`).  What the bytes
+of those two contracts answer is proved: `room_answers` and `deal_answers`
+(`StepLaws/Law.lean`), `swap_answers` and `trade_answers`
+(`StepLaws/SwapLaw.lean`), and `gate_answers` (`LawGate/Law.lean`).  A
+function that two of the contracts share is proved in one of them and
+carried to the other by `Shared.enter` (`Evm/Shared.lean`).  It holds
 under any gas rules, those of EIP-8037 included.  A run that is out of gas is
 outside the theorem and belongs to MV.2.
 

@@ -19,19 +19,18 @@
 //!   * `1` — CLI parse error.
 //!   * `2` — operator-actionable failure (DB open, subscribe
 //!     connect, identifier mismatch).
-//!   * `3` — NotImplemented (e.g. `--verify-against-knomosis` with
-//!     no knomosis-host endpoint).
 //!   * `75` — transient (the host was down beyond
 //!     `--max-reconnects`).
 
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use knomosis_amount::Amount;
 use knomosis_cli_common::exit::OperatorExitCode;
 use knomosis_cli_common::logging;
 use knomosis_event_stream::{EventStream, Scope, Subscribe};
-use knomosis_indexer::balance::BalanceView;
-use knomosis_indexer::budget_view::read_budget;
+use knomosis_indexer::cells::{balance_key, budget_key, decode_amount, decode_count, CellKey};
 use knomosis_indexer::config::{
     parse_args, ConfigError, DaemonConfig, QueryBudgetConfig, QueryConfig, Subcommand, HELP_TEXT,
 };
@@ -39,6 +38,7 @@ use knomosis_indexer::daemon::{follow, FollowError};
 use knomosis_indexer::indexer::{Indexer, IndexerError};
 use knomosis_indexer::{INDEXER_IDENTIFIER, VERSION};
 use knomosis_storage::sqlite::SqliteStorage;
+use knomosis_storage::storage::Storage;
 use tracing::Level;
 
 fn main() -> ExitCode {
@@ -79,22 +79,6 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
         subscribe = %cfg.subscribe_endpoint,
         "knomosis-indexer daemon starting"
     );
-
-    if cfg.verify_against_knomosis.is_some() {
-        tracing::error!(
-            "--verify-against-knomosis is set but the verification path is not yet implemented; \
-             see docs/dev_history/rust_host_runtime_plan.md §RH-E.1"
-        );
-        return OperatorExitCode::NotImplemented;
-    }
-
-    if cfg.verify_budget_against_knomosis.is_some() {
-        tracing::error!(
-            "--verify-budget-against-knomosis is set but the budget-verification path is \
-             not yet implemented; see docs/dev_history/unified_gas_pool_plan.md §GP.6.4"
-        );
-        return OperatorExitCode::NotImplemented;
-    }
 
     let storage = match SqliteStorage::open(&cfg.storage_path) {
         Ok(s) => s,
@@ -163,48 +147,57 @@ fn run_daemon(cfg: DaemonConfig) -> OperatorExitCode {
     }
 }
 
+/// `query <actor> <resource>` prints `<actor> <resource> <amount>`.
 fn run_query(cfg: QueryConfig) -> OperatorExitCode {
-    let storage = match SqliteStorage::open(&cfg.storage_path) {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!(error = %e, "failed to open storage");
-            return OperatorExitCode::OperatorAction;
-        }
-    };
-    let view = BalanceView::new(&storage);
-    match view.get(cfg.actor, cfg.resource) {
-        Ok(balance) => {
-            println!("{} {} {}", cfg.actor, cfg.resource, balance);
-            OperatorExitCode::Success
-        }
-        Err(e) => {
-            tracing::error!(
-                actor = cfg.actor,
-                resource = cfg.resource,
-                error = %e,
-                "balance lookup failed"
-            );
-            OperatorExitCode::OperatorAction
-        }
-    }
+    let QueryConfig {
+        storage_path,
+        actor,
+        resource,
+    } = cfg;
+    let key = balance_key(actor, resource);
+    query(&storage_path, &key, |value| {
+        let amount = value.map_or(Some(Amount::ZERO), decode_amount)?;
+        Some(format!("{actor} {resource} {amount}"))
+    })
 }
 
 /// `query-budget <actor>` prints `<actor> <units>`.
 fn run_query_budget(cfg: QueryBudgetConfig) -> OperatorExitCode {
-    let storage = match SqliteStorage::open(&cfg.storage_path) {
+    let QueryBudgetConfig {
+        storage_path,
+        actor,
+    } = cfg;
+    query(&storage_path, &budget_key(actor), |value| {
+        let units = value.map_or(Some(0), decode_count)?;
+        Some(format!("{actor} {units}"))
+    })
+}
+
+/// Print what `read` says about the cell at `key`.
+fn query(
+    storage: &Path,
+    key: &CellKey,
+    read: impl FnOnce(Option<&[u8]>) -> Option<String>,
+) -> OperatorExitCode {
+    let storage = match SqliteStorage::open(storage) {
         Ok(s) => s,
         Err(e) => {
             tracing::error!(error = %e, "failed to open storage");
             return OperatorExitCode::OperatorAction;
         }
     };
-    match read_budget(&storage, cfg.actor) {
-        Ok(units) => {
-            println!("{} {units}", cfg.actor);
+    let answer = storage.get(key).map(|value| read(value.as_deref()));
+    match answer {
+        Ok(Some(answer)) => {
+            println!("{answer}");
             OperatorExitCode::Success
         }
+        Ok(None) => {
+            tracing::error!("the cell is corrupt");
+            OperatorExitCode::OperatorAction
+        }
         Err(e) => {
-            tracing::error!(actor = cfg.actor, error = %e, "budget lookup failed");
+            tracing::error!(error = %e, "the lookup failed");
             OperatorExitCode::OperatorAction
         }
     }

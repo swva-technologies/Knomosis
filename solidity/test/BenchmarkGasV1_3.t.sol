@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 import {L1Blocks} from "./utils/L1Blocks.sol";
 import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
@@ -11,6 +11,7 @@ import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
 import {ISequencerSeats} from "src/interfaces/ISequencerSeats.sol";
+import {KnomosisLawGate} from "src/contracts/KnomosisLawGate.sol";
 import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -236,15 +237,13 @@ abstract contract BenchmarkGasV1_3Base is Test, BoldTestSupport {
 /// @notice GP.11.9 deposit benchmarks: the plain v1.0 `depositETH`
 ///         reference point, `depositETHWithFee` and a BOLD `depositERC20`
 ///         each in the two recurring shapes — a user's FIRST deposit (the
-///         per-depositor `depositNonce` slot is written 0 → 1, the
-///         expensive fresh-SSTORE shape) and a REPEAT deposit (nonce
-///         non-zero → non-zero, the steady-state shape) — plus the BOLD
+///         inbox numbers the address, a fresh slot) and a REPEAT deposit
+///         (the steady state) — plus the BOLD
 ///         `approve` prerequisite transaction (fresh allowance slot).
 contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
     /// @dev First-time depositor: has never touched the bridge.
     address internal alice = address(0xA11);
-    /// @dev Repeat depositor: two staging deposits in `setUp` leave
-    ///      `depositNonce[bob] == 2`.
+    /// @dev Repeat depositor: two staging deposits in `setUp`.
     address internal bob = address(0xB0B);
     /// @dev Approves the bridge in the `boldApprove_fresh` benchmark;
     ///      holds BOLD but has never granted an allowance.
@@ -388,8 +387,6 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
     ///         depend on, so a `setUp` refactor cannot silently change
     ///         what they measure.
     function test_sanity_depositScenarioAssumptions() public view {
-        assertEq(bridge.depositNonce(alice), 0, "alice is a first-time depositor");
-        assertEq(bridge.depositNonce(bob), 2, "bob has deposited twice");
         assertGt(bridge.lockedOf(0), 0, "pool pre-warmed");
         assertGt(bridge.lockedOf(1), 0, "BOLD pool pre-warmed");
         assertEq(
@@ -423,7 +420,6 @@ contract BenchmarkGasV1_3DepositsTest is BenchmarkGasV1_3Base {
         uint256 aliceEthBefore = alice.balance;
         vm.prank(alice);
         bridge.depositETHWithFee{value: BENCH_ETH_AMOUNT}(BENCH_ETH_AMOUNT, BENCH_FEE_BPS);
-        assertEq(bridge.depositNonce(alice), 1, "nonce bumped");
         assertEq(bridge.lockedOf(0), ethBefore + BENCH_ETH_AMOUNT, "the ETH is locked");
         assertEq(
             alice.balance, aliceEthBefore - BENCH_ETH_AMOUNT, "deposit value paid by the depositor"
@@ -704,7 +700,7 @@ contract BenchmarkGasV1_3StepVMRootTest is BenchmarkGasV1_3Base, StepVMRootProbe
     string internal multiDuplicateBase;
 
     function setUp() public {
-        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws());
+        vmRoot = new KnomosisStepVMRoot(new KnomosisStepLaws(), new KnomosisLawGate());
         raw = readFixture(STEP_VM_FIXTURE);
         _requireKeccakLinked(raw, ".isKeccak256Linked");
         multiDistinctBase = findMultiProbeBase(raw, "transfer");
@@ -970,7 +966,7 @@ contract BenchmarkGasV1_3ClaimTest is BenchmarkGasV1_3Base, InboxTestBase {
     function _claim(uint256 period) private returns (KnomosisClaimChain.Claim memory) {
         _call(_claiming(period));
         uint256 made = block.number - start;
-        return KnomosisClaimChain.Claim(bonds[0], period, ROOT, _blobs(99, 1), made, made);
+        return KnomosisClaimChain.Claim(bonds[0], period, ROOT, _blobs(99, 1), made, made, vm.getBlockTimestamp());
     }
 
     function _join(KnomosisClaimChain.Claim memory k) private view returns (bytes memory) {

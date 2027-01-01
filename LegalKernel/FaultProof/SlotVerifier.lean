@@ -178,11 +178,10 @@ def slotKeyPreimages (es : ExtendedState) (rates : SlotRates) (slots : List Stre
 private theorem bundleShapeOk_stepMultiBundle (hH : Hash32 H) {es : ExtendedState}
     {st : LedgerAction}
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_action : Action.fieldsBounded st.action)
     (h_cf : CollisionFreeOn (actionKeyPreimages es st) H) :
     bundleShapeOk H (commitExtendedStateWith H es) st
       (stepMultiBundleWith H es st) = true := by
-  have h_post := verifierPostRootMulti_complete hH es st 0 h_wf h_bounds h_action h_cf
+  have h_post := verifierPostRootMulti_complete hH es st 0 h_wf h_bounds h_cf
   unfold verifierPostRootMultiWith at h_post
   split at h_post
   · next h => exact h
@@ -200,23 +199,22 @@ private theorem admissionCells_of_reads {es : ExtendedState} {st : LedgerAction}
     (h_policy : cfg.policy = T.toPolicy)
     (es : ExtendedState) (idx : Nat) (st : LedgerAction)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_action : Action.fieldsBounded st.action)
     (h_cf : CollisionFreeOn (actionKeyPreimages es st) H) :
     actionPostRoot H cfg.verify T cfg.deploymentId (commitExtendedStateWith H es) idx st
         (stepMultiBundleWith H es st)
       = some (commitExtendedStateWith H (runOrSkip cfg es idx st)) := by
   unfold actionPostRoot
-  have h_inj := (stepCells_keyInjective es st _ h_wf h_action h_bounds.bs_nxt h_cf).mono
+  have h_inj := (stepCells_keyInjective es st _ h_wf h_bounds.bs_nxt h_cf).mono
     fun _ => List.mem_append_left _
   have h_adm := verifierAdmissible_of_reads cfg.verify T cfg.deploymentId es st idx _
     h_bounds (admissionCells_of_reads h_inj (bundleReads_stepMultiBundle es st))
   rw [← h_policy] at h_adm
   rw [ite_eq_right (by
-    simp [bundleShapeOk_stepMultiBundle hH h_wf h_bounds h_action h_cf]), h_adm]
+    simp [bundleShapeOk_stepMultiBundle hH h_wf h_bounds h_cf]), h_adm]
   by_cases h_run : BridgeAdmissibleWith cfg.verify cfg.policy cfg.deploymentId es st ∧
       stepGatesAdmit es st idx = true
   · rw [ite_eq_left (decide_eq_true h_run), runOrSkip_of_admitted h_run.1 h_run.2]
-    exact verifierPostRootMulti_complete hH es st idx h_wf h_bounds h_action h_cf
+    exact verifierPostRootMulti_complete hH es st idx h_wf h_bounds h_cf
   · rw [ite_eq_right (by simpa using h_run), runOrSkip_of_refused h_run]
 
 /-- On a bundle that reads the state, the verifier judges the very action
@@ -265,10 +263,9 @@ theorem osp_adjudicates_runtimeStep (hH : Hash32 H) (cfg : RuntimeConfig) (T : P
       h_bounds h_cf ?_
     cases h_ok : bundleShapeOk H (commitExtendedStateWith H es) (p.toLedger es rates) b with
     | true =>
-      have h_action := (headResult_fits h_slot).1
       obtain ⟨h_src, h_read⟩ := bundleReads_of_shapeOk hH es (p.toLedger es rates) b h_wf
-        h_bounds h_action h_cf h_ok
-      have h_inj := (stepCells_keyInjective es (p.toLedger es rates) _ h_wf h_action
+        h_bounds h_cf h_ok
+      have h_inj := (stepCells_keyInjective es (p.toLedger es rates) _ h_wf
         (bundleNextWdId_lt b) (collisionFreeOn_stepCells h_cf)).mono
         fun _ => List.mem_append_left _
       rw [h_src] at h_inj
@@ -295,13 +292,12 @@ theorem slot_step_total (hH : Hash32 H) (cfg : RuntimeConfig) (T : PolicyTable)
   | none => simp only [slotPostRoot, h_slot, slotStep_of_none h_slot]
   | some p =>
     simp only [slotKeyPreimages, h_slot] at h_cf
-    have h_action := (headResult_fits h_slot).1
-    have h_inj := (stepCells_keyInjective es (p.toLedger es rates) _ h_wf h_action
+    have h_inj := (stepCells_keyInjective es (p.toLedger es rates) _ h_wf
       h_bounds.bs_nxt h_cf).mono fun _ => List.mem_append_left _
     simp only [slotBundle, slotStep, h_slot]
     rw [slotPostRoot_of_reads h_slot h_bounds h_inj (bundleReads_stepMultiBundle es _)]
     exact actionPostRoot_complete hH cfg T h_policy es idx (p.toLedger es rates) h_wf
-      h_bounds h_action h_cf
+      h_bounds h_cf
 
 end FaultProof
 end LegalKernel

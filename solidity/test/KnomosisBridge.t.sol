@@ -2,12 +2,14 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 import {Test} from "forge-std/Test.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
+import {deploymentIdOf} from "src/lib/DeploymentId.sol";
 import {bridgeArgs, fixedLimit} from "./utils/BridgeArgs.sol";
+import {expectDeposit} from "./utils/ExpectDeposit.sol";
 import {FeeOnTransferMockERC20, MockERC20} from "./utils/MockERC20.sol";
 
 /// @notice What the constructor pins and the plain deposits.  Other suites
@@ -50,7 +52,7 @@ contract KnomosisBridgeTest is Test {
         assertEq(bridge.resourceToken(TOKEN_ID), address(token));
         assertEq(
             bridge.deploymentId(),
-            keccak256(abi.encode(block.chainid, address(bridge), keccak256("knomosis-test-v1")))
+            deploymentIdOf(block.chainid, address(bridge))
         );
     }
 
@@ -69,20 +71,29 @@ contract KnomosisBridgeTest is Test {
     }
 
     function test_a_deposit_of_eth() public {
-        for (uint64 nonce = 0; nonce < 3; ++nonce) {
-            bytes32 receipt = keccak256(
-                abi.encode(
-                    bridge.deploymentId(), alice, uint64(0), address(0), uint256(1 ether), nonce
-                )
-            );
-            vm.expectEmit(address(bridge));
-            emit KnomosisBridge.DepositInitiated(alice, 0, address(0), 1 ether, nonce, receipt);
+        for (uint256 i = 0; i < 3; ++i) {
+            expectDeposit(bridge, alice, 0, 1 ether, 0, 0);
             vm.prank(alice);
             bridge.depositETH{value: 1 ether}(1 ether);
         }
         assertEq(bridge.lockedOf(0), 3 ether);
-        assertEq(bridge.depositNonce(alice), 3);
         assertEq(address(bridge).balance, 3 ether);
+    }
+
+    /// @notice Two years after the deployment deposits end, each way in.
+    function test_deposits_end() public {
+        uint256 end = bridge.depositsEnd();
+        assertEq(end, block.timestamp + 730 days);
+        vm.warp(end - 1);
+        vm.startPrank(alice);
+        bridge.depositETH{value: 1}(1);
+        vm.warp(end);
+        vm.expectRevert(KnomosisBridge.DepositsEnded.selector);
+        bridge.depositETH{value: 1}(1);
+        vm.expectRevert(KnomosisBridge.DepositsEnded.selector);
+        bridge.depositETHWithFee{value: 1}(1, 0);
+        vm.expectRevert(KnomosisBridge.DepositsEnded.selector);
+        bridge.depositERC20(TOKEN_ID, token, 1, 0);
     }
 
     /// @notice Each asset has its own limit, and nothing else in it.
@@ -157,7 +168,6 @@ contract KnomosisBridgeTest is Test {
         bridge.depositERC20(TOKEN_ID, token, 100 ether, 0);
         assertEq(token.balanceOf(address(bridge)), 100 ether);
         assertEq(bridge.lockedOf(TOKEN_ID), 100 ether);
-        assertEq(bridge.depositNonce(alice), 1);
     }
 
     /// @notice Neither an unknown id, nor another token under a known one, nor

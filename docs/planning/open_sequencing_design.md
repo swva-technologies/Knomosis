@@ -50,10 +50,10 @@ The attacker gets its bonds back, so none of these numbers prevents it.
 What protects users is the queue, which does not depend on seats.  The
 bond is a constant of the contract.
 
-**The list.**  Seats stand in a numbered list.  A new seat takes the
-first vacant place, or a new one at the end.  Entering, leaving and
-slashing change who is drawn, and each takes effect only in a period
-whose draw has not been fixed yet.
+**The list.**  A period's list holds exactly the seats that can be drawn in
+it.  A new seat goes to the end, and when one leaves or is slashed the last
+takes its place.  Each change takes effect only in a period whose draw has
+not been fixed yet (`contract_changes_design.md` §1).
 
 ## 3. The draw
 
@@ -63,15 +63,14 @@ Three periods are involved:
 |---|---|
 | P − 2 | At its end the list of seats for P is fixed, with its length `n` |
 | P − 1 | The `prevrandao` of its block 300 becomes the randomness `R` of P, once somebody shows the inbox that block |
-| P | Turn `t` belongs to seat `H(R, t, i) mod n`, for the first `i` below 32 whose place is active |
+| P | Turn `t` belongs to the seat in place `H(R, t) mod n` |
 
 - `draw` records it, from the block's header, which the inbox checks against
   the hash that L1 keeps (EIP-2935).  It does not matter who calls it or when,
   because the block is fixed.  A sequencer that wants its turns will send it.
 - If nobody did, P has no holders.  It carries the queue, the deposits
   and the relayed batches.
-- With half of the places vacant, a turn finds no seat in 1 case of 4
-  billion.  With 90% vacant, in 3 of 100.
+- No place is empty, so every turn of a period that was drawn has a seat.
 - A turn drawn for a seat that has been slashed since has no holder.
 - An operator knows its turns between 0 and 6 hours before P starts.
 
@@ -123,18 +122,13 @@ price that pays for a quiet turn overcharges a busy one:
 
 **Instead, the batch shares its cost.**
 
-    cost  = 80,000 gas · base fee + blobs · 131,072 · blob base fee
+    cost  = gas · base fee + blobs · 131,072 · blob base fee
     price = ⌈cost · 1.1 / slots⌉,  at least 1 budget unit
 
-`slots` is the number of slots the batch recorded.  80,000 gas is the
-posting and one sixtieth of the claims of a period, rounded up, at the
-prices of the Glamsterdam fork: 76,900 for the dearest posting, the first
-of its period, and 3,200.  Today they take 54,485 and 2,700 (measured, DG.7), so
-until the fork a poster gets back about a third more than it pays.  At
-today's prices the number would be 57,000, and after the fork every quiet
-turn would cost its poster money.  Since the draw is a transaction of its own
-(JL.6a) a posting takes 61,400 after the fork, and the rest helps to pay for
-that transaction; SQ.10 measures these figures instead of fixing them.  Of the 1.1, 1 pays the poster's cost
+`slots` is the number of slots the batch recorded.  `gas` is what recording it
+took: the inbox measures the call and adds a constant for what it cannot see
+(`contract_changes_design.md` §2).  So a poster is paid at L1's prices whatever they
+become.  Of the 1.1, 1 pays the poster's cost
 and 0.1 is its margin.  Watchers are paid from other fees
 (`watcher_pay_design.md` §4).
 
@@ -280,7 +274,7 @@ everybody else out for the price of a blob a turn.
 The fee is locked in the inbox.  It is also part of the batch's cost, so the
 actions that run share it like the rest:
 
-    cost  = 110,000 gas · base fee + 131,072 · blob base fee + fee for the place
+    cost  = gas · base fee + 131,072 · blob base fee + fee for the place
     price = ⌈cost · 1.1 / slots⌉,  and the relayer gets ⌊cost · 1.1 / slots⌋
 
 A relayer gets no more for slots that do nothing, so it pays for its own
@@ -330,5 +324,4 @@ users do not depend on any one of them.
 1. **The shared price of section 5** replaces a fixed gas per slot.
 2. **A bond of 4 ETH.**
 3. **A tenth of the cost as margin.**
-4. **32 tries** to find an active seat, so that vacant places need no
-   clean-up.
+4. **A list without empty places**, so that one draw finds a seat.

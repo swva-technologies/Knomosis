@@ -59,6 +59,7 @@ The constructor-tag map (frozen):
   | 32  | `sellBudget`         | `units`                                                 |
   | 33, 34 | `swap`            | the `SwapAction`'s own (`Encoding.Swaps`)               |
   | 35 to 42 | `deal`          | the `DealAction`'s own (`Encoding.Deals`)               |
+  | 43 to 47 | `agent`         | the `AgentAction`'s own (`Encoding.Agents`)             |
 
 The `Action.fieldsBounded` predicate captures the canonical-encoding
 bound on every numeric field: `< 2^256` for the wei-denominated amount
@@ -77,6 +78,7 @@ invariant.
 import LegalKernel.Encoding.Governance
 import LegalKernel.Encoding.Swaps
 import LegalKernel.Encoding.Deals
+import LegalKernel.Encoding.Agents
 import LegalKernel.Authority.Action
 import LegalKernel.Authority.LocalPolicySemantics
 import LegalKernel.Encoding.Encodable
@@ -120,7 +122,7 @@ def Action.fieldsBounded : Action → Prop
   | .declareLocalPolicy p           => LocalPolicy.fieldsBounded p
   | .revokeLocalPolicy              => True
   | .depositWithFee recipient userAmount poolAmount depositId seedAmount =>
-      -- The consumed-deposit record holds the sum.
+      -- The two parts of the one amount that L1 took in.
       recipient.toNat < 256 ^ 8 ∧ userAmount + poolAmount < 256 ^ 32 ∧
       depositId < 256 ^ 8 ∧ seedAmount < 256 ^ 32
   | .topUpActionBudget recipient units =>
@@ -129,6 +131,7 @@ def Action.fieldsBounded : Action → Prop
   | .room a => RoomAction.fieldsBounded a
   | .swap a => SwapAction.fieldsBounded a
   | .deal a => DealAction.fieldsBounded a
+  | .agent a => AgentAction.fieldsBounded a
 
 /-- Decidable instance for `fieldsBounded`.  Each branch reduces to
     a finite conjunction of `Nat <` comparisons, so `Decidable`
@@ -168,8 +171,6 @@ def Action.readNatField (s : Stream) :
 def Action.readAmountField (s : Stream) :
     Except DecodeError (Nat × Stream) :=
   decodeAmount s
-
-/-! ## Helper round-trip lemmas -/
 
 /-! ## The actions, in one table -/
 
@@ -253,14 +254,17 @@ def actionKinds : Kinds Action where
     Codec.swapAction.table.map (·.lift Action.tag .swap (fun | .swap a => some a | _ => none)
       (fun _ => rfl) fun _ => rfl) ++
     Codec.dealAction.table.map (·.lift Action.tag .deal (fun | .deal a => some a | _ => none)
+      (fun _ => rfl) fun _ => rfl) ++
+    Codec.agentAction.table.map (·.lift Action.tag .agent (fun | .agent a => some a | _ => none)
       (fun _ => rfl) fun _ => rfl)
   small := by
     simp only [List.forall_mem_append, List.forall_mem_map]
-    exact ⟨⟨⟨by decide, Codec.roomAction.small⟩, Codec.swapAction.small⟩, Codec.dealAction.small⟩
+    exact ⟨⟨⟨⟨by decide, Codec.roomAction.small⟩, Codec.swapAction.small⟩, Codec.dealAction.small⟩,
+      Codec.agentAction.small⟩
   covers := by
     intro a
     cases a with
-    | room a | swap a | deal a => cases a <;> exact ⟨_, _, rfl, rfl, rfl⟩
+    | room a | swap a | deal a | agent a => cases a <;> exact ⟨_, _, rfl, rfl, rfl⟩
     | _ => exact ⟨_, _, rfl, rfl, rfl⟩
 
 /-- The table holds the actions whose fields are bounded. -/
@@ -269,6 +273,7 @@ theorem Action.fits_iff (a : Action) : actionKinds.Fits a ↔ Action.fieldsBound
   | room a => have h := RoomAction.fits_iff a; cases a <;> exact h
   | swap a => have h := SwapAction.fits_iff a; cases a <;> exact h
   | deal a => have h := DealAction.fits_iff a; cases a <;> exact h
+  | agent a => have h := AgentAction.fits_iff a; cases a <;> exact h
   | _ =>
     have id (x : UInt64) : x.toNat < 18446744073709551616 := x.toNat_lt
     simp [Kinds.Fits, Kinds.on, Kinds.find, actionKinds, ledgerKinds, Action.tag, fieldsBounded, id,

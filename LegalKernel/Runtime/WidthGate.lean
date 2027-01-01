@@ -30,9 +30,9 @@ proves what the refusal means where it matters:
   * `FaultProof.stepFunction_of_crossing`: the adjudicated step is a
     no-op too, so a sequencer that publishes a root including the write
     loses the dispute;
-  * `runtimeStep_budgetsFit` and `runtimeStep_nextWdId_fits`: every
-    accepted step keeps the two accumulating fields, the budgets
-    and the withdrawal counter, under their 8-byte heads.
+  * `runtimeStep_budgetsFit` and `runtimeStep_counters_fit`: every
+    accepted step keeps what accumulates, the budgets and the bridge's
+    two counters, under their 8-byte heads.
 
 This module is not part of the trusted computing base.
 -/
@@ -75,7 +75,7 @@ open LegalKernel.Bridge
   obtain ⟨e, he⟩ := runtimeStep_refused_of_width cfg p.state pos st hcross
   constructor
   · simp only [runtimeFold, he, ite_self]
-  · simp only [runtimeFoldLogged, he, ite_self]
+  · simp only [runtimeFoldLogged, runtimeFoldPlaced, he, ite_self]
 
 /-- **An oversized action is a no-op**: one that encodes past
     `MAX_SIGNED_ACTION_BYTES` cannot have passed the width gate, so a
@@ -118,27 +118,27 @@ def BudgetsFit (b : BudgetState) : Prop :=
   show b.balance a < 256 ^ 8
   omega
 
-/-- **An accepted step keeps the withdrawal counter under its head.** -/
-@[api] theorem runtimeStep_nextWdId_fits (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : LedgerAction) (hfit : es.bridge.nextWdId < 256 ^ 8)
+/-- **An accepted step keeps the bridge's two counters under their heads.** -/
+@[api] theorem runtimeStep_counters_fit {cfg : RuntimeConfig} {es es' : ExtendedState}
+    {idx : Nat} {st : LedgerAction}
+    (hfit : es.bridge.nextDeposit < 256 ^ 8 ∧ es.bridge.nextWdId < 256 ^ 8)
     (hok : runtimeStep cfg es idx st = .ok es') :
-    es'.bridge.nextWdId < 256 ^ 8 := by
+    es'.bridge.nextDeposit < 256 ^ 8 ∧ es'.bridge.nextWdId < 256 ^ 8 := by
   have hgate := widthGate_of_runtimeStep_ok cfg es es' idx st hok
   obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
   rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
-  have hbr : es.bridge = es.bridge := rfl
-  show (applyActionToBridgeState es.bridge st.action idx).nextWdId
-    < 256 ^ 8
-  have hwd : withdrawalIdFits st.action es.bridge.nextWdId = true := by
+  show (applyActionToBridgeState es.bridge st.action idx).nextDeposit < 256 ^ 8 ∧
+    (applyActionToBridgeState es.bridge st.action idx).nextWdId < 256 ^ 8
+  have hfits : countersFit st.action es.bridge.nextDeposit es.bridge.nextWdId = true := by
     unfold widthGate widthGateAt at hgate
     simp only [Bool.and_eq_true] at hgate
     exact hgate.1.2
-  unfold withdrawalIdFits at hwd
-  rw [hbr] at hwd ⊢
-  cases hact : st.action <;> rw [hact] at hwd <;>
+  unfold countersFit at hfits
+  cases hact : st.action <;> rw [hact] at hfits <;>
     first
       | exact hfit
-      | exact of_decide_eq_true hwd
+      | exact ⟨hfit.1, of_decide_eq_true hfits⟩
+      | exact ⟨of_decide_eq_true hfits, hfit.2⟩
 
 end Runtime
 end LegalKernel

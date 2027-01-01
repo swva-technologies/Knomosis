@@ -90,7 +90,7 @@ is on the ledger, and nothing can bring it to L1:
   in every step, and a refutation would have to prove it.
 - To collect it on L1 instead, each posting would have to bring ether, keep
   a sum and get its change back.  That is some 19,000 gas on top of a
-  posting's 80,000, to collect 8,000.
+  posting's 80,000, to collect 8,000 (at the prices of 2026).
 
 So the tenth goes, and an action costs a twelfth less.  If the pot turns
 out too small, section 7 has the next step.
@@ -105,8 +105,8 @@ When a period settles by a claim, `KnomosisClaimChain` sets aside a 128th of
 the pot for it.
 
 1. **The first complete claim** gets its cost: the gas of a claim and of
-   settling, 175,000, and its blobs, at the prices of the block it was made
-   in.  At most half of what is set aside.
+   settling, as the contract measures it, and its blobs, at the prices of the
+   block it was made in.  At most half of what is set aside.
 2. **The rest** is shared equally by all claims that were made in time, the
    first included.
 

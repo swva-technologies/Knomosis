@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {CBEDecode} from "./CBEDecode.sol";
 import {CBEEncode} from "./CBEEncode.sol";
@@ -37,8 +37,8 @@ library StepWrites {
     uint8 internal constant CELL_REGISTRY = 2;
     /// @notice The policy an account declared.
     uint8 internal constant CELL_LOCAL_POLICY = 3;
-    /// @notice A deposit that was credited.
-    uint8 internal constant CELL_BRIDGE_CONSUMED = 4;
+    /// @notice The number of the next deposit to credit.
+    uint8 internal constant CELL_BRIDGE_NEXT_DEPOSIT = 4;
     /// @notice A withdrawal that waits to be paid.
     uint8 internal constant CELL_BRIDGE_PENDING = 5;
     /// @notice The number of the next withdrawal.
@@ -58,6 +58,11 @@ library StepWrites {
     ///         ballot.
     uint8 internal constant CELL_DEAL = 22;
 
+    /// @notice The first of the cell kinds of the laws under a room's votes:
+    ///         its agent; then a budget of the agent, the open payment to all
+    ///         members, and the last one that a member was paid.
+    uint8 internal constant CELL_LAW = 27;
+
     /// @notice Whether an action orders a swap or pays one out.
     function isSwapAction(uint8 actionKind) internal pure returns (bool) {
         return actionKind == 33 || actionKind == 34;
@@ -73,13 +78,27 @@ library StepWrites {
         return actionKind >= 26 && actionKind <= 31;
     }
 
+    /// @notice Whether an action is a room's agent's, or pays its members.
+    function isAgentAction(uint8 actionKind) internal pure returns (bool) {
+        return actionKind >= 43 && actionKind <= 47;
+    }
+
+    /// @notice Whether `KnomosisLawGate` has a say about an action: Lean's
+    ///         `Action.lawWrites` names a record.
+    /// @param  actionKind the action's kind.
+    /// @param  fields its fields.
+    function isGated(uint8 actionKind, bytes calldata fields) internal pure returns (bool) {
+        return isAgentAction(actionKind)
+            || (actionKind == 31 && _cbeUint(fields, RoomFields.EFFECT_AT) >= RoomFields.AGENT);
+    }
+
     /// @notice One opened cell in a MULTIPROOF bundle: its identity and
     ///         its PRE-state value, and no proof of its own.
     ///
     /// @dev    `preValue` is not trusted: it enters the walk that has to
     ///         reproduce the pre-state root.
     struct OpenedCell {
-        /// @dev The cell-kind discriminator (0..26, less the holes 7 to 12 and 14).
+        /// @dev The cell-kind discriminator (0..30, less the holes 7 to 12 and 14).
         uint8 cellKind;
         /// @dev First key: resource / actor / depositId / withdrawal id.
         uint256 keyA;
@@ -204,8 +223,9 @@ library StepWrites {
     /* ---------------------------------------------------------- */
 
     /// @notice A counter's post-value: `pre + 1`.
-    /// @dev    Every action writes the signer's nonce this way, and
-    ///         `withdraw` the withdrawal counter.  The pending cell is
+    /// @dev    Every action writes the signer's nonce this way, a
+    ///         deposit the deposit counter, and `withdraw` the
+    ///         withdrawal counter.  The pending cell is
     ///         keyed by that counter's PRE-value, so a reset would let
     ///         a later withdrawal overwrite an earlier one.  Mirrors
     ///         `VerifierWrites.deriveCounterCellValue`.
@@ -351,7 +371,7 @@ library StepWrites {
 
     /// @notice `deposit`: a credit with no positivity clause.
     /// @dev    A bridge deposit's admissibility is settled by the
-    ///         bridge gate (the consumed-deposit cell, L1's record), not
+    ///         bridge gate (the deposit counter, L1's record), not
     ///         by the kernel transition, so `Laws.deposit.pre` asks only
     ///         that the sum fits: a zero deposit is taken, and must not
     ///         silently do nothing.
@@ -490,18 +510,6 @@ library StepWrites {
         return "";
     }
 
-    /// @notice `deposit` / `depositWithFee`'s consumed-deposit write:
-    ///         the resource and the whole amount the deposit locked.
-    /// @dev    Mirrors `Encoding.Bridge.DepositRecord.encode`.
-    function deriveConsumedCellValue(uint256 resource, uint256 amount)
-        internal
-        pure
-        returns (bytes memory)
-    {
-        return bytes.concat(
-            CBEEncode.uintValue(resource), CBEEncode.amountValue(amount));
-    }
-
     /// @notice `withdraw`'s pending-withdrawal write.
     /// @dev    Mirrors `Encoding.Bridge.PendingWithdrawal.encode`:
     ///         `uint resource || bytes recipient || amount amount ||
@@ -580,11 +588,16 @@ library StepWrites {
         return opened[i].preValue;
     }
 
-    /// @notice The proven number of the next withdrawal, or zero when the
+    /// @notice The proven value of a counter of the bridge, or zero when the
     ///         step does not open that cell.
-    function openedNextWdId(OpenedCell[] calldata opened) internal pure returns (uint256) {
+    /// @param  cellKind `CELL_BRIDGE_NEXT_DEPOSIT` or `CELL_BRIDGE_NEXT_WD_ID`.
+    function openedCounter(OpenedCell[] calldata opened, uint8 cellKind)
+        internal
+        pure
+        returns (uint256)
+    {
         for (uint256 i = 0; i < opened.length; i++) {
-            if (opened[i].cellKind == CELL_BRIDGE_NEXT_WD_ID) {
+            if (opened[i].cellKind == cellKind) {
                 return decodeCounter(opened[i].preValue);
             }
         }
@@ -598,7 +611,7 @@ library StepWrites {
     error UnknownCellKind(uint8 cellKind);
 
     /// @notice The highest frozen `Action` dispatcher index.
-    uint8 internal constant MAX_ACTION_KIND = 42;
+    uint8 internal constant MAX_ACTION_KIND = 47;
 
     /// @dev    One bit per retired kind: 1 to 3, 5 to 12, 17, 18 and 21 to
     ///         25, permanent holes the ledger's decoder refuses.
@@ -670,7 +683,7 @@ library StepWrites {
         uint256 nextWdIdPre
     ) internal pure returns (Cell[] memory out) {
         // Balance cells are kind 0; registry 2; localPolicy 3;
-        // bridgeConsumed 4; bridgePending 5; bridgeNextWdId 6.
+        // bridgeNextDeposit 4; bridgePending 5; bridgeNextWdId 6.
         if (actionKind == 0) {                          // transfer
             _need(actionKind, fields, 56);
             out = new Cell[](5);
@@ -695,8 +708,7 @@ library StepWrites {
             out[1] = Cell({
                 kind: 0, keyA: _fieldUint64(fields, 0), keyB: _fieldUint64(fields, 8)});
             _appendUniform(out, 2, signer);
-            // depositId sits AFTER the 32-byte amount, at 48.
-            out[4] = Cell({kind: 4, keyA: _fieldUint64(fields, 48), keyB: 0});
+            out[4] = Cell({kind: 4, keyA: 0, keyB: 0});
         } else if (actionKind == 14) {                  // withdraw
             _need(actionKind, fields, 100);
             out = new Cell[](6);
@@ -717,7 +729,7 @@ library StepWrites {
             out[1] = Cell({kind: 0, keyA: 0, keyB: recipient});
             out[2] = Cell({kind: 0, keyA: 0, keyB: GAS_POOL_ACTOR});
             out[3] = Cell({kind: 0, keyA: 0, keyB: AMM_RESERVE_ACTOR});
-            out[4] = Cell({kind: 4, keyA: _fieldUint64(fields, 72), keyB: 0});
+            out[4] = Cell({kind: 4, keyA: 0, keyB: 0});
             _appendUniform(out, 5, signer);
             out[7] = Cell({kind: 13, keyA: recipient, keyB: 0});
         } else if (actionKind == 20) {                  // topUpActionBudget
@@ -743,18 +755,17 @@ library StepWrites {
             out = new Cell[](8);
             uint64 from = _fieldUint64(fields, 8);
             uint64 account = isOrder ? signer : _fieldUint64(fields, 16);
-            Cell memory theirs = Cell({kind: 0, keyA: isOrder ? from : _paidIn(from), keyB: account});
-            Cell memory reserve = Cell({kind: 0, keyA: theirs.keyA, keyB: AMM_RESERVE_ACTOR});
-            (out[1], out[2]) = isOrder ? (theirs, reserve) : (reserve, theirs);
-            out[3] = Cell({kind: CELL_SWAP, keyA: 0, keyB: 0});
-            uint256 number = _fieldUint64(fields, 0);
-            out[4] = Cell({kind: CELL_SWAP + 1, keyA: number, keyB: 0});
-            out[5] = Cell({kind: CELL_SWAP + 2, keyA: number << 64 | from, keyB: account});
+            (out[1], out[2]) = isOrder
+                ? _payment(from, account, AMM_RESERVE_ACTOR)
+                : _payment(_paidIn(from), AMM_RESERVE_ACTOR, account);
+            _swapRecords(out, _fieldUint64(fields, 0), from, account);
             _appendUniform(out, 6, signer);
         } else if (isRoomAction(actionKind)) {
             out = _roomWrites(actionKind, fields, signer);
         } else if (isDealAction(actionKind)) {
             out = _dealWrites(actionKind, fields, signer);
+        } else if (isAgentAction(actionKind)) {
+            out = _agentWrites(actionKind, fields, signer);
         } else {
             revert UnknownActionKind(actionKind);
         }
@@ -779,7 +790,8 @@ library StepWrites {
         out = new Cell[](
             actionKind == 28 ? 4
                 : actionKind == 20 || actionKind == 29 || actionKind == 30 || actionKind == 33
-                    || actionKind == 37 || actionKind == 40 || isDeal ? 3 : 2
+                    || actionKind == 37 || actionKind == 40 || isDeal
+                    || (actionKind >= 43 && actionKind <= 46) ? 3 : 2
         );
         out[0] = Cell({kind: 2, keyA: signer, keyB: 0});
         out[1] = Cell({kind: 3, keyA: signer, keyB: 0});
@@ -806,7 +818,61 @@ library StepWrites {
             // A new deal looks at the pool that its terms name.
             uint64 pool = DealSteps.poolOf(fields[isDeal ? RoomFields.TERMS_AT : 9:]);
             out[2] = Cell({kind: CELL_DEAL, keyA: pool, keyB: 0});
+        } else if (actionKind == 44) {
+            // A trade is an order.
+            out[2] = Cell({kind: 0, keyA: _paidIn(_cbeUint(fields, 18)), keyB: AMM_RESERVE_ACTOR});
+        } else if (out.length == 3) {
+            // A payment looks at its agent, a pause at the room's steward,
+            // and a share at the member's role.
+            out[2] = Cell({
+                kind: actionKind == 43 ? CELL_LAW : actionKind == 45 ? CELL_ROOM : CELL_ROOM + 1,
+                keyA: _cbeUint(fields, 0),
+                keyB: actionKind == 46 ? _cbeUint(fields, 9) : 0
+            });
         }
+    }
+
+    /// @dev The records that an order writes, and a settlement: the pool, the
+    ///      round and the order.  They follow the two balances.
+    function _swapRecords(Cell[] memory out, uint256 number, uint64 from, uint64 account)
+        private
+        pure
+    {
+        out[3] = Cell({kind: CELL_SWAP, keyA: 0, keyB: 0});
+        out[4] = Cell({kind: CELL_SWAP + 1, keyA: number, keyB: 0});
+        out[5] = Cell({kind: CELL_SWAP + 2, keyA: number << 64 | from, keyB: account});
+    }
+
+    /// @dev What an action of a room's agent writes, or a payment to its
+    ///      members.  Mirrors `FaultProof.AgentAction.writeCells`: the
+    ///      balances of its payment, a trade's order, and then the records
+    ///      of its law.  Its fields are the ledger's own encoding.  The first
+    ///      place is the caller's.
+    function _agentWrites(uint8 actionKind, bytes calldata fields, uint64 signer)
+        private
+        pure
+        returns (Cell[] memory out)
+    {
+        uint256 room = _cbeUint(fields, 0);
+        out = new Cell[](actionKind == 44 ? 9 : actionKind == 45 ? 4 : actionKind == 46 ? 7 : 6);
+        uint256 law = 3;
+        if (actionKind == 45) {
+            law = 1;
+        } else {
+            (uint64 resource, uint64 payer, uint64 payee) = parties(actionKind, fields);
+            (out[1], out[2]) = _payment(resource, payer, payee);
+            if (actionKind == 44) {
+                _swapRecords(out, _cbeUint(fields, 9), resource, payer);
+                law = 6;
+            }
+        }
+        out[law] = actionKind == 43
+            ? Cell({kind: CELL_LAW + 1, keyA: room << 64 | _cbeUint(fields, 9), keyB: 0})
+            : Cell({kind: actionKind < 46 ? CELL_LAW : CELL_LAW + 2, keyA: room, keyB: 0});
+        if (actionKind == 46) {
+            out[4] = Cell({kind: CELL_LAW + 3, keyA: room, keyB: _cbeUint(fields, 9)});
+        }
+        _appendUniform(out, out.length - 2, signer);
     }
 
     /// @dev The resource an order that pays in `from` is paid in.  Mirrors
@@ -852,25 +918,34 @@ library StepWrites {
             out[1] = proposal;
             out[2] = Cell({kind: 18, keyA: number, keyB: signer});
             _appendUniform(out, 3, signer);
-        } else if (isPayment(actionKind, fields)) {      // enact: a payment, or a deal
-            (uint64 r, uint64 recipient,) = payment(fields);
-            bool isDeal = RoomFields.isDeal(fields);
-            out = new Cell[](isDeal ? 7 : 6);
-            out[1] = Cell({kind: 0, keyA: r, keyB: RoomFields.treasuryOf(room)});
-            out[2] = Cell({kind: 0, keyA: r, keyB: recipient});
+        } else if (isPayment(actionKind, fields)) {
+            // enact: a payment, a deal, or what is set aside for the members
+            uint64 effect = _cbeUint(fields, RoomFields.EFFECT_AT);
+            out = new Cell[](effect == RoomFields.PAYOUT ? 6 : 7);
+            (uint64 resource, uint64 payer, uint64 payee) = parties(actionKind, fields);
+            (out[1], out[2]) = _payment(resource, payer, payee);
             out[3] = proposal;
-            if (isDeal) {
-                out[4] = Cell({
-                    kind: CELL_DEAL + 3,
-                    keyA: uint256(RoomFields.treasuryOf(room)) << 64 | second,
-                    keyB: 0
-                });
+            if (effect == RoomFields.DEAL) {
+                out[4] = Cell({kind: CELL_DEAL + 3, keyA: uint256(payer) << 64 | second, keyB: 0});
+            } else if (effect == RoomFields.SHARES) {
+                out[4] = Cell({kind: CELL_LAW + 2, keyA: room, keyB: 0});
             }
             _appendUniform(out, out.length - 2, signer);
-        } else {                                        // enact: the room itself
+        } else {                                        // enact: the room itself, its agent or a budget
+            uint64 effect = _cbeUint(fields, RoomFields.EFFECT_AT);
             out = new Cell[](5);
-            out[1] = roomCell;
-            out[2] = proposal;
+            (out[1], out[2]) = effect == RoomFields.AGENT
+                ? (proposal, Cell({kind: CELL_LAW, keyA: room, keyB: 0}))
+                : effect == RoomFields.ALLOWANCE
+                    ? (
+                        proposal,
+                        Cell({
+                            kind: CELL_LAW + 1,
+                            keyA: uint256(room) << 64 | _cbeUint(fields, RoomFields.TERMS_AT),
+                            keyB: 0
+                        })
+                    )
+                    : (roomCell, proposal);
             _appendUniform(out, 3, signer);
         }
     }
@@ -960,35 +1035,81 @@ library StepWrites {
         (value,) = CBEDecode.readUint(fields, offset);
     }
 
-    /// @notice Whether an action enacts a payment from a treasury: a payout,
-    ///         or a deal.
+    /// @notice Whether an action makes a payment that a room voted for: the
+    ///         enactment of a payout, a deal or shares, or an action of its
+    ///         agent or to its members that moves money.
     /// @param  actionKind the action's kind.
     /// @param  fields its fields.
     /// @return whether it does.
     function isPayment(uint8 actionKind, bytes calldata fields) internal pure returns (bool) {
-        if (actionKind != 31) return false;
+        if (actionKind != 31) return isAgentAction(actionKind) && actionKind != 45;
         uint64 effect = _cbeUint(fields, RoomFields.EFFECT_AT);
-        return effect == RoomFields.PAYOUT || effect == RoomFields.DEAL;
+        return effect == RoomFields.PAYOUT || effect == RoomFields.DEAL
+            || effect == RoomFields.SHARES;
     }
 
-    /// @notice The payment an action enacts.
-    /// @param  fields the fields of an action `isPayment` accepts.
-    /// @return resource the resource paid.
-    /// @return recipient the account paid.
-    /// @return amount how much.
-    function payment(bytes calldata fields)
+    /// @notice Who pays and who is paid by an action `isPayment` accepts.
+    /// @param  actionKind the action's kind.
+    /// @param  fields its fields.
+    /// @return resource what is paid.
+    /// @return payer    the account that pays, which is the room's.
+    /// @return payee    the account paid.
+    function parties(uint8 actionKind, bytes calldata fields)
         internal
         pure
-        returns (uint64 resource, uint64 recipient, uint256 amount)
+        returns (uint64 resource, uint64 payer, uint64 payee)
     {
-        uint256 offset = RoomFields.EFFECT_AT + CBE_UINT_LEN;
-        if (RoomFields.isDeal(fields)) {
-            (resource, amount) = DealSteps.opening(fields[RoomFields.TERMS_AT:]);
-            return (resource, COURT_ACTOR, amount);
+        uint64 room = _cbeUint(fields, 0);
+        // What is set aside for the members pays them, and returns.
+        payer = actionKind >= 46 ? RoomFields.setAsideOf(room) : RoomFields.treasuryOf(room);
+        if (actionKind != 31) {
+            resource = _cbeUint(fields, actionKind == 47 ? 9 : 18);
+            payee = actionKind == 43 ? _cbeUint(fields, 27)
+                : actionKind == 44 ? AMM_RESERVE_ACTOR
+                : actionKind == 46 ? _cbeUint(fields, 9) : RoomFields.treasuryOf(room);
+        } else if (RoomFields.isDeal(fields)) {
+            (resource,) = DealSteps.opening(fields[RoomFields.TERMS_AT:]);
+            payee = COURT_ACTOR;
+        } else {
+            resource = _cbeUint(fields, 27);
+            payee = _cbeUint(fields, RoomFields.EFFECT_AT) == RoomFields.SHARES
+                ? RoomFields.setAsideOf(room) : _cbeUint(fields, 36);
         }
-        (resource, offset) = CBEDecode.readUint(fields, offset);
-        (recipient, offset) = CBEDecode.readUint(fields, offset);
-        (amount,) = CBEDecode.readAmount(fields, offset);
+    }
+
+    /// @notice How much an action `isPayment` accepts pays.
+    /// @param  actionKind the action's kind.
+    /// @param  fields its fields.
+    /// @return amount how much; 0, which no payment moves, where shares come
+    ///         to more than an amount.
+    function paidAmount(uint8 actionKind, bytes calldata fields)
+        internal
+        pure
+        returns (uint256 amount)
+    {
+        if (actionKind == 31) {
+            uint64 effect = _cbeUint(fields, RoomFields.EFFECT_AT);
+            if (effect == RoomFields.DEAL) {
+                (, amount) = DealSteps.opening(fields[RoomFields.TERMS_AT:]);
+                return amount;
+            }
+            if (effect == RoomFields.SHARES) {
+                (amount,) = CBEDecode.readAmount(fields, 36);
+                return product(amount, _cbeUint(fields, 69));
+            }
+            (amount,) = CBEDecode.readAmount(fields, 45);
+            return amount;
+        }
+        (amount,) = CBEDecode.readAmount(
+            fields, actionKind == 43 ? 36 : actionKind == 47 ? 18 : 27);
+    }
+
+    /// @notice `each * count`, or 0 where a word does not hold it.
+    function product(uint256 each, uint256 count) internal pure returns (uint256 total) {
+        unchecked {
+            total = each * count;
+            if (count != 0 && total / count != each) total = 0;
+        }
     }
 
     /// @dev Length guard, extracted so each arm reads as one line.
@@ -1021,25 +1142,25 @@ library StepWrites {
     ///         while producing different leaves, and the fold would
     ///         reach a root the sequencer never published.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..26, less the holes 7 to 12 and 14).
+    /// @param  cellKind the cell-kind discriminator (0..30, less the holes 7 to 12 and 14).
     /// @return the canonical absent bytes for that kind.
     function canonicalAbsentValue(uint8 cellKind)
         internal
         pure
         returns (bytes memory)
     {
-        // Balances ride the amount head; nonces, the withdrawal counter
-        // and budgets the uint head.
+        // Balances ride the amount head; nonces, the two counters of
+        // the bridge and budgets the uint head.
         if (cellKind == 0) return CBEEncode.amountValue(0);
-        if (cellKind == 1 || cellKind == 6 || cellKind == 13) return CBEEncode.uintValue(0);
-        // Registry, local policy, the two bridge records and the
-        // room, swap and deal records read as genuinely EMPTY when absent — which is why their present
-        // values go through the byte-string encoder, whose 9-byte head
+        if (cellKind == 1 || cellKind == 4 || cellKind == 6 || cellKind == 13) return CBEEncode.uintValue(0);
+        // Registry, local policy, pending withdrawals and the records of
+        // rooms, swaps, deals and agents read as genuinely EMPTY when
+        // absent — which is why their present values go through the byte-string encoder, whose 9-byte head
         // is there even for a zero-length payload.  Without that a
         // registration with the empty key would be indistinguishable
         // from an absent one, and registration is an admissibility
         // gate.
-        if ((cellKind >= 2 && cellKind <= 5) || (cellKind >= 15 && cellKind <= 26)) {
+        if (cellKind == 2 || cellKind == 3 || cellKind == 5 || (cellKind >= 15 && cellKind <= 30)) {
             return "";
         }
         revert UnknownCellKind(cellKind);
@@ -1066,7 +1187,7 @@ library StepWrites {
     ///         rather than packed because Lean's deposit and withdrawal
     ///         ids are unbounded naturals.
     ///
-    /// @param  cellKind the cell-kind discriminator (0..26, less the holes 7 to 12 and 14).
+    /// @param  cellKind the cell-kind discriminator (0..30, less the holes 7 to 12 and 14).
     /// @param  keyA     resource / actor / deposit id / withdrawal id;
     ///                  0 for the singletons.
     /// @param  keyB     the actor of a balance cell; 0 otherwise.

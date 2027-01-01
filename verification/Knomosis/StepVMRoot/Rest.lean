@@ -39,29 +39,28 @@ theorem written_iff {id : Nat} {t : CellTag} (ht : t.KeyBounded) (hb : ∀ u ∈
 
 set_option maxRecDepth 4000 in
 /-- **From the plan on.** -/
-theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre pf oo : U256} {bal : Nat → Nat} {rs : Nat → List UInt8}
+theorem verdict_enter {id position f0 p f q r fits applies : Nat} {x act pre pf off : U256} {bal : Nat → Nat} {rs : Nat → List UInt8}
     {plan : List ((ResourceId × ActorId) × Nat)}
     (hcd : ctx.calldata.length < 2 ^ 32) (hn : n < 2 ^ 20) (hf : f < 2 ^ 58)
     (hlen : wordOf ctx (Nat.toU256 4 + x).toNat = n.toU256)
     (hfit : fits < 2) (happ : applies < 2)
     (hc : ListAt m f0 q ((verifierCells st id).map rawOf)) (hbounded : ∀ t ∈ verifierCells st id, t.KeyBounded)
     (P : Planned m M f0 p f r bal fits applies (buyerOf st.action).toNat (budgetCreditTotal st.action)
-      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs len n.toU256 oo)
+      st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs)
     (O : Opening ctx (x + Nat.toU256 36) n tag read)
     (hr : (¬ ∀ i < n, Fine ctx (x + Nat.toU256 36) i) → ∀ z, Q (.reverted z))
     (hval : fits ≠ 0 → ∀ i < n, tag i ∈ verifierWriteCells st id →
       (∀ (Q' : Res → Prop) (M' : Memory) (f' : Nat) (ret : U256) (s' : List U256), f' < 2 ^ 60 →
         Planned m M' f0 p f' r bal fits applies (buyerOf st.action).toNat (budgetCreditTotal st.action)
-          st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs len n.toU256 oo →
+          st.signer.toNat (st.terms.charge + budgetSold st.action) st.terms.poster.toNat st.terms.pay rs →
         ListAt M' f' q ((verifierCells st id).map rawOf) →
         (∀ z, Q (.reverted z) → Q' (.reverted z)) →
         (∀ v, derivedCellValue read st position plan (tag i) = some v → NonceFits read st (tag i) → Gives Q' M' f' s' v.data.toList) →
-        Enter prog ctx 178 ⟨i.toU256 :: q.toU256 :: (x + Nat.toU256 36) :: n.toU256 :: (Nat.toU256 4 + act) ::
+        Enter prog ctx 160 ⟨i.toU256 :: q.toU256 :: (x + Nat.toU256 36) :: n.toU256 :: (Nat.toU256 4 + act) ::
           wordOf ctx 0x44 :: p.toU256 :: ret :: s', M'⟩ Q'))
     (hd : ∀ i < n, Distinct (tag i) (valueAt ctx (x + Nat.toU256 36) i) ∧
       Distinct (tag i) (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits i))
-    (hpf : Nat.toU256 4 + wordOf ctx 132 = pf)
-    (hroot : wordOf ctx 4 = pre)
+    (hpf : Nat.toU256 4 + off = pf)
     (hbad : ¬ Accepts ctx pf pre ((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag
       (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits))) → ∀ out, Q (.reverted out))
     (hgood : (∀ i < n, Fine ctx (x + Nat.toU256 36) i ∧ (fits ≠ 0 → tag i ∈ verifierWriteCells st id →
@@ -70,20 +69,21 @@ theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre
       (proofAt ctx pf).root keccak false (((List.range n).map (openedOf ctx (x + Nat.toU256 36) tag
         (newOf ctx (x + Nat.toU256 36) tag read st id position plan fits))).map (·.2.1)) =
         some (wordBytes r) → Q (.finished (r.toBytes ++ applies.toU256.toBytes))) :
-    Ends prog ctx t_1258_c161 ⟨p.toU256 :: x :: act :: (verifierWriteCells st id).length.toU256 :: q.toU256 :: s, M⟩ Q := by
+    Ends prog ctx t_0508_c142 ⟨p.toU256 :: x :: act :: (ctx.calldata.length.toU256 - off) :: pf :: off ::
+      (verifierWriteCells st id).length.toU256 :: pre :: q.toU256 :: q.toU256 :: s, M⟩ Q := by
   have hfree := hc.free
   have c0 := hfree.low
   have c1 := P.high
   have c2 := P.low
   have c3 := P.base
   have hf2 := P.spilled.free
-  have at_leaves {q : St} : Ends prog ctx t_1276_c161 q Q ↔ Enter prog ctx 182 q Q :=
-    (Enter.of (show prog[182]? = some t_1276_c161 from rfl)).symm
+  have at_leaves {q : St} : Ends prog ctx t_0527_c142 q Q ↔ Enter prog ctx 164 q Q :=
+    (Enter.of (show prog[164]? = some t_0527_c142 from rfl)).symm
   have hap : (Nat.toU256 (if applies = 0 then 1 else 0)).eqCheck 0 = applies.toU256 := by
     obtain rfl | rfl : applies = 0 ∨ applies = 1 := by omega
     all_goals decide +kernel
   have e1 : (Nat.toU256 128 + p.toU256).toNat = p + 128 := by rw [Nat.toU256_add_toU256, toNat_word (by omega)]; omega
-  steps_mem [code 161, e1, P.plan.applies, hap, hlen]
+  steps_mem [code 142, e1, P.plan.applies, hap, hlen]
   refine array_enter (p := f) (by rw [wordAt_extend]; exact hf2.ptr) (by omega) (by omega) (by omega) fun M1 h1 h2 h3 => ?_
   have g1 : Grown M M1 f (f + 32 + 128 * n) :=
     ⟨⟨h1, by omega, by omega, (h3.wordAt (by omega) (by omega)).trans (by rw [wordAt_extend]; exact hf2.zero)⟩, by omega,
@@ -108,7 +108,7 @@ theorem verdict_enter {id position f0 p f q r fits applies len : Nat} {x act pre
     (new := newOf ctx (x + Nat.toU256 36) tag read st id position plan fits)
     hcd hn (by omega) hlen (hc.spilled P.spilled) hw (by omega) (by omega) hr
     (fun i hi => named_of_is (O.bounded i hi) (is_iff.2 (O.raw i hi))) (fun i hi h4 h5 Q' M' f' ret s' g hf' hrev hg => ?_)
-    (fun i hi h4 => ?_) hd hpf hroot hbad hgood n 0 (f + 32 + 128 * n) M1 [] (by omega) (fun j hj => absurd hj (by omega)) (by omega)
+    (fun i hi h4 => ?_) hd hpf hbad hgood n 0 (f + 32 + 128 * n) M1 [] (by omega) (fun j hj => absurd hj (by omega)) (by omega)
     ⟨g1, by omega, h2, rfl, fun j hj => absurd hj (by simp), fun t ht => absurd ht (by simp), rfl⟩
   · rw [hm, hz] at h4
     rw [hmem hi] at h5

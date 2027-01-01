@@ -5,47 +5,20 @@
 // This is free software, and you are welcome to redistribute it
 // under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
-//! Indexer orchestration: dispatch events to the balance view and the
-//! budget view and advance the cursor, atomically, in one storage
-//! transaction.
+//! Take an entry into the index: the cells it changed, its events and the
+//! cursor, in one storage transaction.
 //!
-//! ## Dispatch table
-//!
-//! | Tag | Constructor              | Effect                                                      |
-//! |-----|--------------------------|-------------------------------------------------------------|
-//! | 0   | `BalanceChanged`         | `set(actor, resource, new_value)` (authoritative)           |
-//! | 9   | `WithdrawalRequested`    | `debit(sender, resource, amount)` if no `BalanceChanged`    |
-//! | 10  | `DepositCredited`        | `credit(recipient, resource, amount)` if no `BalanceChanged`|
-//! | 16, 17, 20 | budget events     | see [`crate::budget_view`]                                  |
-//! | 25 to 30    | `Room`           | see [`crate::room_view`]                                    |
-//! | 33, 34      | `Swap`           | see [`crate::swap_view`]                                    |
-//! | 35 to 42    | `Deal`           | see [`crate::deal_view`]                                    |
-//! | All other tags                 | no-op                                                |
-//!
-//! ## Atomicity
-//!
-//! An entry's events are applied inside a single storage transaction
-//! whose last operation is the cursor advance.  On any error the whole
-//! entry is rolled back, the cursor does not move, and the next
-//! subscription delivers it again.
-
-use std::collections::HashSet;
+//! On any error the whole entry is rolled back, the cursor does not move, and
+//! the next subscription delivers it again.
 
 use knomosis_cli_common::genesis::GenesisKey;
 use knomosis_storage::storage::{Storage, StorageTransaction};
 
-use crate::account::apply_account_event;
-use crate::balance::{BalanceError, BalanceTxView};
-use crate::budget_view::{apply_budget_event, BudgetError};
+use crate::cells::{encode_signer, put_cell, signer_key, CellError};
 use crate::cursor::{
     advance_cursor_in_tx, ensure_identifier, read_cursor, CursorError, GENESIS_KEYS_KEY,
 };
-use crate::deal_view::{apply_deal_event, DealError};
-use crate::decoder::DecodeError;
-use crate::event::{ActorId, Event, ResourceId};
 use crate::event_log::put_events;
-use crate::room_view::{apply_room_event, RoomError};
-use crate::swap_view::{apply_swap_events, SwapError};
 use crate::INDEXER_IDENTIFIER;
 
 /// Indexer-level errors.
@@ -54,21 +27,15 @@ pub enum IndexerError {
     /// Storage error (open / read / write / commit).
     #[error("storage error: {0}")]
     Storage(#[from] knomosis_storage::storage::StorageError),
-    /// Balance-view error (overflow / underflow / corrupt cell).
-    #[error("balance error: {0}")]
-    Balance(#[from] BalanceError),
-    /// Budget-view error (overflow / underflow / corrupt cell).
-    #[error("budget-view error: {0}")]
-    Budget(#[from] BudgetError),
-    /// Room-view error (missing or corrupt record).
-    #[error("room-view error: {0}")]
-    Room(#[from] RoomError),
-    /// Swap-view error (missing or corrupt record).
-    #[error("swap-view error: {0}")]
-    Swap(#[from] SwapError),
-    /// Deal-view error (missing or corrupt record).
-    #[error("deal-view error: {0}")]
-    Deal(#[from] DealError),
+    /// A cell of the entry was refused.
+    #[error("entry {seq}: {source}")]
+    Cell {
+        /// The entry.
+        seq: u64,
+        /// What is wrong with the cell.
+        #[source]
+        source: CellError,
+    },
     /// Cursor error (non-monotone / corrupt cell / identifier
     /// mismatch).
     #[error("cursor error: {0}")]
@@ -80,15 +47,6 @@ pub enum IndexerError {
          or delete the database and let it be rebuilt"
     )]
     OtherGenesisKeys,
-    /// CBE decoder error.
-    #[error("decoder error at seq {seq}: {source}")]
-    Decode {
-        /// The event sequence number whose payload failed.
-        seq: u64,
-        /// The underlying decoder error.
-        #[source]
-        source: DecodeError,
-    },
     /// The event's seq is at or before the cursor.
     #[error("stale event seq {seq} (cursor at {cursor})")]
     StaleEvent {
@@ -131,7 +89,7 @@ pub struct Indexer<'a, S: Storage + ?Sized> {
     /// Last-committed cursor value, mirrored in memory.
     cursor: u64,
     /// Poisoned by a previous `CursorRecoveryFailed`; subsequent
-    /// `apply_batch` calls reject with [`IndexerError::Poisoned`].
+    /// `apply_entry` calls reject with [`IndexerError::Poisoned`].
     poisoned: bool,
 }
 
@@ -186,18 +144,14 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
             _ => return Err(IndexerError::OtherGenesisKeys),
         }
         for entry in keys {
-            let registered = Event::IdentityRegistered {
-                actor: entry.actor,
-                key: entry.key.to_vec(),
-            };
-            apply_account_event(&mut *tx, &registered)?;
+            tx.put(&signer_key(entry.actor), &encode_signer(&entry.key))?;
         }
         tx.put(GENESIS_KEYS_KEY, &registry)?;
         tx.commit()?;
         Ok(())
     }
 
-    /// `true` if a previous `apply_batch` cascade-failed.
+    /// `true` if a previous `apply_entry` cascade-failed.
     #[must_use]
     pub fn is_poisoned(&self) -> bool {
         self.poisoned
@@ -209,13 +163,17 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         self.cursor
     }
 
-    /// Apply the events of entry `seq` ([`stage_entry`]) in one storage
-    /// transaction.
+    /// Apply entry `seq` ([`stage_entry`]) in one storage transaction.
     ///
     /// # Errors
     ///
     /// See [`IndexerError`].
-    pub fn apply_batch(&mut self, seq: u64, events: &[Event]) -> Result<(), IndexerError> {
+    pub fn apply_entry(
+        &mut self,
+        seq: u64,
+        events: &[Vec<u8>],
+        cells: &[Vec<u8>],
+    ) -> Result<(), IndexerError> {
         if self.poisoned {
             return Err(IndexerError::Poisoned);
         }
@@ -227,7 +185,7 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
         }
 
         let mut tx = self.storage.transaction()?;
-        stage_entry(&mut *tx, seq, events)?;
+        stage_entry(&mut *tx, seq, events, cells)?;
 
         // Commit.  On commit failure, re-sync the in-memory
         // cursor with disk (matching the v1 recovery discipline).
@@ -269,9 +227,10 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
     }
 }
 
-/// Stage everything entry `seq` changes in the index: the views, its own
-/// events ([`crate::event_log`]) and the cursor.  The gateway stages the
-/// entries that are not final yet with this too, over the index.
+/// Stage everything entry `seq` changes in the index: the cells
+/// ([`crate::cells`]), its own events ([`crate::event_log`]) and the cursor.
+/// The gateway stages the entries that are not final yet with this too, over
+/// the index.
 ///
 /// # Errors
 ///
@@ -279,444 +238,202 @@ impl<'a, S: Storage + ?Sized> Indexer<'a, S> {
 pub fn stage_entry(
     tx: &mut dyn StorageTransaction,
     seq: u64,
-    events: &[Event],
+    events: &[Vec<u8>],
+    cells: &[Vec<u8>],
 ) -> Result<(), IndexerError> {
-    // A `BalanceChanged` overrides the semantic events of its pair, which
-    // would count the same movement twice.
-    let bc_pairs: HashSet<(ActorId, ResourceId)> = events
-        .iter()
-        .filter_map(|e| match e {
-            Event::BalanceChanged {
-                actor, resource, ..
-            } => Some((*actor, *resource)),
-            _ => None,
-        })
-        .collect();
-    let mut balances = BalanceTxView::new(tx);
-    for event in events {
-        apply_balance_semantic_event(&mut balances, event, &bc_pairs)?;
+    for cell in cells {
+        put_cell(tx, cell).map_err(|source| IndexerError::Cell { seq, source })?;
     }
-    for event in events {
-        if let Event::BalanceChanged {
-            resource,
-            actor,
-            new_value,
-            ..
-        } = event
-        {
-            balances.set(*actor, *resource, *new_value)?;
-        }
-    }
-    // The kernel emits an action's budget credit before its charge, so log
-    // order never underflows.
-    for event in events {
-        apply_budget_event(tx, event)?;
-        apply_account_event(tx, event)?;
-        apply_room_event(tx, seq, event)?;
-        apply_deal_event(tx, seq, event)?;
-    }
-    apply_swap_events(tx, events)?;
     put_events(tx, seq, events)?;
     // Last, so nothing is staged after the advance.
     advance_cursor_in_tx(tx, seq)?;
     Ok(())
 }
 
-/// Apply a semantic event (`WithdrawalRequested` / `DepositCredited`) to the balance view, but only if `(actor,
-/// resource)` is not covered by a `BalanceChanged` in the same batch.
-fn apply_balance_semantic_event(
-    balances: &mut BalanceTxView<'_>,
-    event: &Event,
-    bc_pairs: &HashSet<(ActorId, ResourceId)>,
-) -> Result<(), IndexerError> {
-    match event {
-        Event::WithdrawalRequested {
-            resource,
-            sender,
-            amount,
-            ..
-        } => {
-            if bc_pairs.contains(&(*sender, *resource)) {
-                return Ok(());
-            }
-            balances.debit(*sender, *resource, *amount)?;
-        }
-        Event::DepositCredited {
-            resource,
-            recipient,
-            amount,
-            ..
-        } => {
-            if bc_pairs.contains(&(*recipient, *resource)) {
-                return Ok(());
-            }
-            balances.credit(*recipient, *resource, *amount)?;
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Indexer, IndexerError};
-    use crate::balance::BalanceView;
-    use crate::budget_view::{budget_key, read_budget};
-    use crate::event::{Event, RESOURCE_ID_ETH};
+    use crate::cells::{
+        balance_key, deal_key, deals_prefix, decode_signer, encode_amount, encode_count,
+        kernel_cell, order_key, pair, signer_key, CellError, SWAP_POOL_KEY,
+    };
+    use crate::cursor::{write_cursor, CursorError, IDENTIFIER_KEY};
     use knomosis_amount::Amount;
+    use knomosis_cli_common::genesis::GenesisKey;
     use knomosis_storage::sqlite::SqliteStorage;
     use knomosis_storage::storage::Storage;
 
-    /// Indexer is constructable + reads cursor 0 from a fresh DB.
-    #[test]
-    fn open_fresh_db() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let ix = Indexer::open(&s).unwrap();
-        assert_eq!(ix.cursor(), 0);
-        assert!(!ix.is_poisoned());
+    fn balance(account: u64, resource: u64, amount: u64) -> Vec<u8> {
+        let value = encode_amount(Amount::from_u64(amount));
+        kernel_cell(&balance_key(account, resource), &value)
     }
 
-    /// Reopen preserves the cursor across indexer instances.
+    /// The index holds the kernel's bytes under its own key, what an account
+    /// has lies together, and a cell without a value is gone.
     #[test]
-    fn reopen_preserves_cursor() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("ix.db");
-        {
-            let s = SqliteStorage::open(&path).unwrap();
-            let mut ix = Indexer::open(&s).unwrap();
-            let events = vec![Event::BalanceChanged {
-                resource: 1,
-                actor: 2,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(100),
-            }];
-            ix.apply_batch(1, &events).unwrap();
-            assert_eq!(ix.cursor(), 1);
-        }
-        let s = SqliteStorage::open(&path).unwrap();
-        let ix = Indexer::open(&s).unwrap();
-        assert_eq!(ix.cursor(), 1);
-    }
-
-    /// BalanceChanged sets the balance authoritatively.
-    #[test]
-    fn dispatch_balance_changed() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        ix.apply_batch(
-            1,
-            &[Event::BalanceChanged {
-                resource: 1,
-                actor: 42,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(500),
-            }],
-        )
-        .unwrap();
-        let bv = BalanceView::new(&s);
-        assert_eq!(bv.get(42, 1).unwrap(), Amount::from_u64(500));
-    }
-
-    /// DepositCredited credits the recipient.
-    #[test]
-    fn dispatch_deposit_credited() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        ix.apply_batch(
-            1,
-            &[Event::DepositCredited {
-                resource: 2,
-                recipient: 7,
-                amount: Amount::from_u64(100),
-                deposit_id: 0,
-            }],
-        )
-        .unwrap();
-        let bv = BalanceView::new(&s);
-        assert_eq!(bv.get(7, 2).unwrap(), Amount::from_u64(100));
-    }
-
-    /// WithdrawalRequested debits the sender; underflow halts.
-    #[test]
-    fn dispatch_withdrawal_underflow_halts() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        // Seed actor with 50.
-        ix.apply_batch(
-            1,
-            &[Event::BalanceChanged {
-                resource: 1,
-                actor: 1,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(50),
-            }],
-        )
-        .unwrap();
-        // Try withdraw 100 → underflow.
-        let result = ix.apply_batch(
-            2,
-            &[Event::WithdrawalRequested {
-                resource: 1,
-                sender: 1,
-                amount: Amount::from_u64(100),
-                recipient_l1: [0; 20],
-                withdrawal_id: 1,
-            }],
-        );
-        assert!(matches!(result, Err(IndexerError::Balance(_))));
-        // Cursor stays at 1.
-        assert_eq!(ix.cursor(), 1);
-        let bv = BalanceView::new(&s);
-        assert_eq!(bv.get(1, 1).unwrap(), Amount::from_u64(50));
-    }
-
-    /// An entry without events moves the cursor and nothing else.
-    #[test]
-    fn an_entry_may_have_no_events() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        let before = s.scan(b"").unwrap().len();
-        ix.apply_batch(3, &[]).unwrap();
-        assert_eq!(ix.cursor(), 3);
-        assert_eq!(s.scan(b"").unwrap().len(), before + 1);
-    }
-
-    /// `apply_batch` rejects a stale seq.
-    #[test]
-    fn stale_seq_rejected() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        ix.apply_batch(
-            5,
-            &[Event::BalanceChanged {
-                resource: 1,
-                actor: 1,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(100),
-            }],
-        )
-        .unwrap();
-        assert!(matches!(
-            ix.apply_batch(
-                5,
-                &[Event::BalanceChanged {
-                    resource: 1,
-                    actor: 1,
-                    old_value: Amount::from_u64(0),
-                    new_value: Amount::from_u64(200)
-                }]
-            ),
-            Err(IndexerError::StaleEvent { seq: 5, cursor: 5 })
-        ));
-        assert_eq!(ix.cursor(), 5);
-    }
-
-    /// **Audit-regression**: an external writer that already committed
-    /// this seq must not have its batch applied a second time.
-    ///
-    /// `apply_batch`'s entry guard only compares against the IN-MEMORY
-    /// cursor, so a second writer that commits seq N while this instance
-    /// still believes it is at N-1 sails past it.  The in-transaction
-    /// guard is the backstop, and it must reject `new_value == on-disk`
-    /// (not just `<`): otherwise the batch's credits are counted twice.
-    #[test]
-    fn batch_at_an_externally_committed_seq_is_rejected() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        ix.apply_batch(
-            1,
-            &[Event::BalanceChanged {
-                resource: 0,
-                actor: 1,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(500),
-            }],
-        )
-        .unwrap();
-
-        // Simulate the external writer: advance ONLY the on-disk cursor to
-        // seq 2, leaving this instance's in-memory cursor at 1.
-        crate::cursor::write_cursor(&s, 2).unwrap();
-
-        // A DepositCredited is non-authoritative (no BalanceChanged for the
-        // pair), so a double-apply would credit +100 twice.
-        let batch = [Event::DepositCredited {
-            resource: 0,
-            recipient: 1,
-            amount: Amount::from_u64(100),
-            deposit_id: 7,
-        }];
-        let err = ix.apply_batch(2, &batch).unwrap_err();
-        assert!(
-            matches!(
-                err,
-                IndexerError::Cursor(crate::cursor::CursorError::NonMonotonicAdvance {
-                    current: 2,
-                    attempted: 2
-                })
-            ),
-            "expected NonMonotonicAdvance at the externally-committed seq, got {err:?}"
-        );
-        // The transaction rolled back: the balance is untouched.
+    fn cells_are_stored_as_they_come() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        // The kernel's own key of resource 1 and account 2, byte by byte.
+        let mut kernel = vec![0; 65];
+        (kernel[32], kernel[64]) = (1, 2);
+        kernel.extend(encode_amount(Amount::from_u64(7)));
+        assert_eq!(kernel, balance(2, 1, 7));
+        let order = |round, from| kernel_cell(&order_key(2, round, from), &[1]);
+        let pool = kernel_cell(&SWAP_POOL_KEY, &[9]);
+        let cells = [kernel, balance(3, 1, 8), order(256, 0), order(3, 1), pool];
+        indexer.apply_entry(4, &[], &cells).unwrap();
+        let rows = |key: &[u8]| storage.scan(&key[..11]).unwrap();
+        let held = rows(&balance_key(2, 0));
         assert_eq!(
-            BalanceView::new(&s).get(1, 0).unwrap(),
-            Amount::from_u64(500)
+            held,
+            [(balance_key(2, 1).to_vec(), cells[0][65..].to_vec())]
         );
+        let orders = rows(&order_key(2, 0, 0));
+        let orders: Vec<_> = orders.iter().filter_map(|(key, _)| pair(key)).collect();
+        assert_eq!(orders, [(3, 1), (256, 0)]);
+        assert_eq!(storage.get(&SWAP_POOL_KEY).unwrap(), Some(vec![9]));
+
+        let gone = kernel_cell(&order_key(2, 3, 1), &[]);
+        indexer.apply_entry(5, &[], &[gone]).unwrap();
+        assert_eq!(rows(&order_key(2, 0, 0)).len(), 1);
     }
 
-    /// **Audit-regression**: a multi-event batch (transfer-shaped)
-    /// applies atomically.
+    /// An open deal is listed for its payer, the payer's agent and the payee.
     #[test]
-    fn transfer_shaped_batch_atomic() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        ix.apply_batch(
-            1,
-            &[Event::BalanceChanged {
-                resource: 0,
-                actor: 1,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(500),
-            }],
-        )
-        .unwrap();
-        ix.apply_batch(
-            2,
-            &[
-                Event::BalanceChanged {
-                    resource: 0,
-                    actor: 1,
-                    old_value: Amount::from_u64(500),
-                    new_value: Amount::from_u64(300),
-                },
-                Event::BalanceChanged {
-                    resource: 0,
-                    actor: 2,
-                    old_value: Amount::from_u64(0),
-                    new_value: Amount::from_u64(200),
-                },
-            ],
-        )
-        .unwrap();
-        let bv = BalanceView::new(&s);
-        assert_eq!(bv.get(1, 0).unwrap(), Amount::from_u64(300));
-        assert_eq!(bv.get(2, 0).unwrap(), Amount::from_u64(200));
-    }
-
-    /// A fee deposit moves the balance view and the budget view in one
-    /// batch, and the recipient's next action is charged from it.
-    #[test]
-    fn deposit_with_fee_credits_both_views() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        ix.apply_batch(
-            1,
-            &[
-                Event::BalanceChanged {
-                    resource: RESOURCE_ID_ETH,
-                    actor: 42,
-                    old_value: Amount::from_u64(0),
-                    new_value: Amount::from_u64(900),
-                },
-                Event::BalanceChanged {
-                    resource: RESOURCE_ID_ETH,
-                    actor: 1,
-                    old_value: Amount::from_u64(0),
-                    new_value: Amount::from_u64(100),
-                },
-                Event::DepositWithFeeCredited {
-                    recipient: 42,
-                    user_amount: Amount::from_u64(900),
-                    pool_amount: Amount::from_u64(100),
-                    units: 50,
-                    deposit_id: 7,
-                },
-            ],
-        )
-        .unwrap();
-        ix.apply_batch(
-            2,
-            &[Event::BudgetConsumed {
-                actor: 42,
-                amount: 1,
-            }],
-        )
-        .unwrap();
-        let bv = BalanceView::new(&s);
-        assert_eq!(bv.get(42, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(900));
-        assert_eq!(bv.get(1, RESOURCE_ID_ETH).unwrap(), Amount::from_u64(100));
-        assert_eq!(read_budget(&s, 42).unwrap(), Amount::from_u64(49));
-    }
-
-    /// **Atomicity**: a budget overflow halts the WHOLE batch,
-    /// balances included.
-    #[test]
-    fn budget_overflow_rolls_back_the_batch() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        s.put(&budget_key(42), &Amount::MAX.to_be_bytes()).unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        let result = ix.apply_batch(
-            1,
-            &[
-                Event::BalanceChanged {
-                    resource: 0,
-                    actor: 99,
-                    old_value: Amount::from_u64(0),
-                    new_value: Amount::from_u64(555),
-                },
-                Event::ActionBudgetTopUp {
-                    recipient: 42,
-                    signer: 42,
-                    units: 100,
-                    amount: Amount::from_u64(1),
-                },
-            ],
-        );
-        assert!(matches!(result, Err(IndexerError::Budget(_))));
-        assert_eq!(ix.cursor(), 0);
-        let bv = BalanceView::new(&s);
-        assert_eq!(bv.get(99, 0).unwrap(), Amount::from_u64(0));
-    }
-
-    /// Identifier mismatch on reopen rejects (preserved from v1).
-    #[test]
-    fn identifier_mismatch_on_reopen() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("ix.db");
-        {
-            let s = SqliteStorage::open(&path).unwrap();
-            s.put(crate::cursor::IDENTIFIER_KEY, b"other/v1").unwrap();
+    fn deals_are_listed_while_they_are_open() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        let deal = |rest: &[u8]| {
+            let parties = [5, 6, 7].map(encode_count).concat();
+            let value = [&[1; 50][..], &parties, rest].concat();
+            kernel_cell(&deal_key((5, 2)), &value)
+        };
+        let listed = |account| {
+            let rows = storage.scan(&deals_prefix(account)).unwrap();
+            rows.iter().map(|(key, _)| pair(key)).collect::<Vec<_>>()
+        };
+        for (seq, cell, lists) in [
+            (1, deal(&[1]), &[Some((5, 2))][..]),
+            (2, deal(&[2]), &[Some((5, 2))]),
+            (3, kernel_cell(&deal_key((5, 2)), &[]), &[]),
+        ] {
+            indexer.apply_entry(seq, &[], &[cell]).unwrap();
+            for account in [5, 6, 7] {
+                assert_eq!(listed(account), lists, "entry {seq}, account {account}");
+            }
         }
-        let s = SqliteStorage::open(&path).unwrap();
-        let result = Indexer::open(&s);
+        assert!(storage.get(&deal_key((5, 2))).unwrap().is_none());
+    }
+
+    /// An entry with something else than cells changes nothing.
+    #[test]
+    fn what_is_no_cell_is_refused_whole() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        let mut wide = balance(1, 0, 5);
+        wide[16] = 1;
+        let mut second = balance(1, 0, 5);
+        second[56] = 1;
+        let cut = kernel_cell(&deal_key((5, 2)), &[1; 60]);
+        for cell in [vec![0; 64], wide, second, cut] {
+            assert!(matches!(
+                indexer.apply_entry(1, &[vec![1]], &[balance(1, 0, 5), cell]),
+                Err(IndexerError::Cell {
+                    seq: 1,
+                    source: CellError::Malformed
+                })
+            ));
+        }
+        assert_eq!(
+            (indexer.cursor(), storage.scan(b"s/").unwrap().len()),
+            (0, 0)
+        );
+    }
+
+    /// An entry without events or cells moves the cursor and nothing else,
+    /// and a new indexer goes on from there.
+    #[test]
+    fn the_cursor_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("index.db");
+        {
+            let storage = SqliteStorage::open(&path).unwrap();
+            let mut indexer = Indexer::open(&storage).unwrap();
+            assert_eq!(indexer.cursor(), 0);
+            let before = storage.scan(b"").unwrap().len();
+            indexer.apply_entry(3, &[], &[]).unwrap();
+            assert_eq!(storage.scan(b"").unwrap().len(), before + 1);
+        }
+        let storage = SqliteStorage::open(&path).unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        assert_eq!(indexer.cursor(), 3);
         assert!(matches!(
-            result,
-            Err(IndexerError::Cursor(
-                crate::cursor::CursorError::IdentifierMismatch { .. }
-            ))
+            indexer.apply_entry(3, &[], &[]),
+            Err(IndexerError::StaleEvent { seq: 3, cursor: 3 })
         ));
     }
 
-    /// **Audit-regression**: cursor advance happens AFTER commit
-    /// success.  Pin on the happy path.
+    /// What another writer has committed meanwhile is not written again: the
+    /// transaction looks at the cursor on disk, not at the one in memory.
     #[test]
-    fn cursor_updates_on_commit_success() {
-        let s = SqliteStorage::open_in_memory().unwrap();
-        let mut ix = Indexer::open(&s).unwrap();
-        let pre = ix.cursor();
-        ix.apply_batch(
-            10,
-            &[Event::BalanceChanged {
-                resource: 0,
-                actor: 1,
-                old_value: Amount::from_u64(0),
-                new_value: Amount::from_u64(100),
-            }],
-        )
-        .unwrap();
-        assert_eq!(ix.cursor(), 10);
-        assert_ne!(ix.cursor(), pre);
-        let on_disk = crate::cursor::read_cursor(&s).unwrap();
-        assert_eq!(on_disk, 10);
+    fn an_entry_that_another_writer_committed_is_refused() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        indexer.apply_entry(1, &[], &[balance(1, 0, 5)]).unwrap();
+        write_cursor(&storage, 2).unwrap();
+        assert!(matches!(
+            indexer.apply_entry(2, &[], &[balance(1, 0, 6)]),
+            Err(IndexerError::Cursor(CursorError::NonMonotonicAdvance {
+                current: 2,
+                attempted: 2
+            }))
+        ));
+        let held = storage.get(&balance_key(1, 0)).unwrap();
+        assert_eq!(held, Some(encode_amount(Amount::from_u64(5))));
+    }
+
+    /// The keys of genesis are there before the first entry, and stay the
+    /// ones the index was built from.
+    #[test]
+    fn genesis_keys_come_first() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        let entry = |actor, byte| GenesisKey {
+            actor,
+            key: [byte; 33],
+        };
+        indexer
+            .register_genesis(&[entry(5, 2), entry(4, 1)])
+            .unwrap();
+        let held = storage.get(&signer_key(4)).unwrap().unwrap();
+        assert_eq!(decode_signer(&held), Some(&[1; 33][..]));
+        indexer.apply_entry(1, &[], &[]).unwrap();
+        for same in [&[entry(4, 1), entry(5, 2)][..], &[]] {
+            indexer.register_genesis(same).unwrap();
+        }
+        assert!(matches!(
+            indexer.register_genesis(&[entry(4, 3)]),
+            Err(IndexerError::OtherGenesisKeys)
+        ));
+        // Entries were read before any keys were given.
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        let mut indexer = Indexer::open(&storage).unwrap();
+        indexer.apply_entry(1, &[], &[]).unwrap();
+        assert!(matches!(
+            indexer.register_genesis(&[entry(4, 1)]),
+            Err(IndexerError::OtherGenesisKeys)
+        ));
+    }
+
+    /// Another program's database is left alone.
+    #[test]
+    fn another_identifier_is_refused() {
+        let storage = SqliteStorage::open_in_memory().unwrap();
+        storage.put(IDENTIFIER_KEY, b"other/v1").unwrap();
+        assert!(matches!(
+            Indexer::open(&storage),
+            Err(IndexerError::Cursor(CursorError::IdentifierMismatch { .. }))
+        ));
     }
 }

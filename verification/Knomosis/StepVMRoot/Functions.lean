@@ -30,6 +30,6 @@ theorem code (k : Nat) (h : k < prog.length := by decide +kernel) {ctx : Env} {s
     {Q : Res → Prop} : Enter prog ctx k s Q ↔ Ends prog ctx prog[k] s Q := enter h
 
 /-- `SmtMultiVerifier._join`. -/
-abbrev joinFn : Nat := 174
+abbrev joinFn : Nat := 156
 
 end Knomosis.StepVMRoot

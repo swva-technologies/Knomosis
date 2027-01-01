@@ -66,7 +66,7 @@ jobs:
         # actions/checkout v7.0.1.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Install Foundry v1.11.0 and solc 0.8.36
+      - name: Install Foundry v1.11.0 and solc 0.8.39
         # The same artefacts and hashes as `ci-solidity.yml`.
         run: |
           set -euo pipefail
@@ -75,8 +75,8 @@ jobs:
           echo "efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99  /tmp/foundry.tar.gz" | sha256sum -c -
           tar xzf /tmp/foundry.tar.gz -C "$HOME/.foundry/bin"
           echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
-          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux -o /tmp/solc
-          echo "c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6  /tmp/solc" | sha256sum -c -
+          curl -sSfL --retry 5 --retry-delay 3 --retry-connrefused https://github.com/ethereum/solidity/releases/download/v0.8.39/solc-static-linux -o /tmp/solc
+          echo "b8b0642d46838575d3177628b685564b52f51f2aee546cb4dce781951d23c666  /tmp/solc" | sha256sum -c -
           sudo install -m 0755 /tmp/solc /usr/local/bin/solc
 
       - name: Vendor dependencies (OpenZeppelin v5.7.0 + forge-std v1.18.0)

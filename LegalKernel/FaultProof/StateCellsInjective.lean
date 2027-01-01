@@ -137,14 +137,12 @@ theorem stateCellTags_nodup (es : ExtendedState) :
       obtain ⟨_, _, ht'⟩ := List.mem_flatMap.mp ht
       obtain ⟨_, _, rfl⟩ := List.mem_map.mp ht'
       exact List.mem_singleton.mpr rfl
-  have singletons : CellBlock [6] singletonCellTags :=
+  have singletons : CellBlock [4, 6] singletonCellTags :=
     ⟨by decide, by decide⟩
-  exact ((((((((balances.append
+  exact (((((((balances.append
     (.ofMap es.nonces.next CellTag.nonce 1 (by simp) (fun _ => rfl)) (by decide)).append
     (.ofMap es.registry CellTag.registry 2 (by simp) (fun _ => rfl)) (by decide)).append
     (.ofMap es.localPolicies CellTag.localPolicy 3 (by simp) (fun _ => rfl)) (by decide)).append
-    (.ofMap es.bridge.consumed CellTag.bridgeConsumed 4 (by simp) (fun _ => rfl))
-      (by decide)).append
     (.ofMap es.bridge.pending CellTag.bridgePending 5 (by simp) (fun _ => rfl))
       (by decide)).append
     (.ofMap es.budgets CellTag.budget 13 (by simp) (fun _ => rfl)) (by decide)).append
@@ -154,7 +152,7 @@ theorem stateCellTags_nodup (es : ExtendedState) :
 /-! ## Enumeration completeness for the keyed sub-states
 
 `StateCells` proves the balance and budget entries are
-enumerated.  The remaining five keyed sub-states need the same
+enumerated.  The remaining four keyed sub-states need the same
 statement, because the absent-cell lemma below reads them
 contrapositively: a cell that is not enumerated is a cell whose
 sub-state has no entry, hence one that reads canonically absent. -/
@@ -164,16 +162,16 @@ theorem nonce_tag_enumerated (es : ExtendedState) (a : ActorId) (n : Nonce)
     (h : es.nonces.next[a]? = some n) : CellTag.nonce a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, n), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))))
+  exact (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, n), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))))
 
 /-- A live registry entry is enumerated. -/
 theorem registry_tag_enumerated (es : ExtendedState) (a : ActorId) (pk : PublicKey)
     (h : es.registry[a]? = some pk) : CellTag.registry a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, pk), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))))
+  exact (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
+    ⟨(a, pk), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))
 
 /-- A live local-policy entry is enumerated. -/
 theorem localPolicy_tag_enumerated (es : ExtendedState) (a : ActorId)
@@ -181,17 +179,8 @@ theorem localPolicy_tag_enumerated (es : ExtendedState) (a : ActorId)
     CellTag.localPolicy a ∈ stateCellTags es := by
   unfold stateCellTags
   simp only [List.mem_append, List.mem_map]
-  exact (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(a, p), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩))))))
-
-/-- A live consumed-deposit entry is enumerated. -/
-theorem bridgeConsumed_tag_enumerated (es : ExtendedState) (d : DepositId)
-    (dr : DepositRecord) (h : es.bridge.consumed[d]? = some dr) :
-    CellTag.bridgeConsumed d ∈ stateCellTags es := by
-  unfold stateCellTags
-  simp only [List.mem_append, List.mem_map]
   exact (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr
-    ⟨(d, dr), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))
+    ⟨(a, p), Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h, rfl⟩)))))
 
 /-- A live pending-withdrawal entry is enumerated. -/
 theorem bridgePending_tag_enumerated (es : ExtendedState) (w : WithdrawalId)
@@ -246,13 +235,6 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     match h_p : es.localPolicies[a]? with
     | none   => simp only [getCellValue, canonicalAbsentValue, h_p]
     | some p => exact absurd (localPolicy_tag_enumerated es a p h_p) h
-  | bridgeConsumed d =>
-    match h_d : es.bridge.consumed[d]? with
-    | none    =>
-      simp only [getCellValue, canonicalAbsentValue,
-        Std.TreeMap.contains_eq_isSome_getElem?, h_d, Option.isSome_none,
-        Bool.false_eq_true, ite_false]
-    | some dr => exact absurd (bridgeConsumed_tag_enumerated es d dr h_d) h
   | bridgePending w =>
     match h_w : es.bridge.pending[w]? with
     | none    => simp only [getCellValue, canonicalAbsentValue, h_w]
@@ -262,7 +244,7 @@ theorem getCellValue_of_not_mem (es : ExtendedState) (t : CellTag)
     | none   => simp only [getCellValue, canonicalAbsentValue, BudgetState.balance, h_b, Option.getD_none]
     | some b => exact absurd (budget_tag_enumerated es a b
                   (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr h_b)) h
-  | bridgeNextWdId => exact absurd (singleton_tags_enumerated es _ (by decide)) h
+  | bridgeNextDeposit | bridgeNextWdId => exact absurd (singleton_tags_enumerated es _ (by decide)) h
   | record k =>
     cases hv : es.records.get k with
     | none => simp only [getCellValue, hv, Records.bytes, Option.elim_none, canonicalAbsentValue]

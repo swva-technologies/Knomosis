@@ -74,7 +74,7 @@ topic:
 | Project version | `v0.14.2` (Lean + Rust in lockstep; `kernelVersion` in `LegalKernel.lean`) |
 | Lean toolchain | `leanprover/lean4:v4.37.1` (pinned in [`../lean-toolchain`](../lean-toolchain)) |
 | Rust toolchain | stable **1.101** (pinned in `runtime/rust-toolchain.toml`; MSRV `1.101`) |
-| Solidity toolchain | Foundry **v1.11.0** + solc **0.8.36** (`evm_version = osaka`, `via_ir`, `optimizer_runs = 200`) |
+| Solidity toolchain | Foundry **v1.11.0** + solc **0.8.39** (`evm_version = osaka`, `via_ir`, `optimizer_runs = 200`) |
 | Vendored Solidity deps | OpenZeppelin **v5.7.0**, forge-std **v1.18.0** |
 | Kernel TCB | `LegalKernel/Kernel.lean`, `LegalKernel/RBMapLemmas.lean` (Lean core + Std core only) |
 | Kernel axioms | exactly `propext`, `Classical.choice`, `Quot.sound` — **no custom axioms** |
@@ -90,8 +90,8 @@ source ~/.elan/env            # put lean/lake on PATH for the current shell
 **The three canonical "did I break anything?" queries:**
 
 ```bash
-lake test                                   # Lean — ~1 380 tests across 133 suites
-(cd runtime  && cargo test --workspace)     # Rust — ~1 210 tests across the 15-crate workspace
+lake test                                   # Lean — ~1 200 tests across 124 suites
+(cd runtime  && cargo test --workspace)     # Rust — ~1 110 tests across the 15-crate workspace
 (cd solidity && forge test)                 # Solidity — ~470 tests across 59 suites
 ```
 
@@ -137,7 +137,7 @@ Knomosis develops on **Linux** and **macOS** (x86-64 and arm64); CI runs on
 macOS. macOS contributors provision per stack manually: `elan` + the Lean
 toolchain are macOS-native (see
 [§5.5](#55-per-stack-manual-setup-when-you-skip-setupsh)), Foundry installs via
-`foundryup`, and `solc 0.8.36` via a macOS build or package manager.
+`foundryup`, and `solc 0.8.39` via a macOS build or package manager.
 
 **You must have, before running setup:**
 
@@ -233,7 +233,7 @@ trust story:
    baked into the script.
 4. Installs `elan` (also SHA-256-pinned to a specific commit, never `master`) so
    you can switch toolchains later.
-5. Installs the Solidity toolchain: Foundry v1.11.0 + solc 0.8.36 (each
+5. Installs the Solidity toolchain: Foundry v1.11.0 + solc 0.8.39 (each
    checksum-pinned) and vendors OpenZeppelin + forge-std via
    `solidity/scripts/vendor-deps.sh`.  These install to `/usr/local`
    (matching the README + CI) when it is writable, and otherwise fall back to
@@ -522,7 +522,7 @@ make check-no-roles             # no contract has a privileged role
 `solidity/foundry.toml` pins the solc **binary path**
 (`solc = "/usr/local/bin/solc"`), `evm_version = osaka`, `via_ir = true`
 (required: a few functions are stack-too-deep without it), and
-`optimizer_runs = 200`. The 0.8.36 compiler version is enforced by `setup.sh`
+`optimizer_runs = 200`. The 0.8.39 compiler version is enforced by `setup.sh`
 and CI installing exactly that binary at that path — `foundry.toml` carries no
 `solc_version` constraint, so a different compiler placed at
 `/usr/local/bin/solc` would be used silently. CI's `forge` job uses

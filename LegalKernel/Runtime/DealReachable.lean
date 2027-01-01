@@ -66,7 +66,7 @@ def CourtGuardedPolicy (P : AuthorityPolicy) : Prop :=
   have h_pool : gasPoolActor ≠ courtActor := by decide
   cases act with
   | deal a => exact absurd rfl (h_other a)
-  | room a =>
+  | room a | agent a =>
     intro d hd
     cases h : a.payment? with
     | none => simp [Action.debits, h] at hd
@@ -80,13 +80,6 @@ def CourtGuardedPolicy (P : AuthorityPolicy) : Prop :=
     simp_all [signerBinding, Action.debits, Action.principal?]
 
 /-! ## One step -/
-
-/-- A position's turn, as a number. -/
-private theorem turnOf_toNat {idx : Nat} (h : idx < 2 ^ 64) :
-    (turnOf idx).toNat = idx / slotsPerTurn := by
-  unfold turnOf
-  rw [UInt64.toNat_ofNat_of_lt']
-  exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h
 
 /-- What the court has after an account paid into it. -/
 private theorem court_paid {s : State} {r : ResourceId} {payer : ActorId} {x : Amount}
@@ -158,7 +151,7 @@ private theorem runtimeStep_courtBooks {cfg : RuntimeConfig}
     {st : LedgerAction} (h_from : from_ ≤ idx) (h_idx : idx < 2 ^ 64)
     (hok : runtimeStep cfg es idx st = .ok es') (h : CourtBooks es from_) :
     CourtBooks es' (idx + 1) := by
-  obtain ⟨hbase, _, _, _, _, _, _, _, hd⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨hbase, _, _, _, _, _, _, _, hd, _⟩ := runtimeStep_fields cfg es es' idx st hok
   obtain ⟨hadm, _⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   have hpre : (st.action.toTransition st.signer).pre es.base := hadm.1.2.2.1
   have h_now := turnOf_toNat h_idx
@@ -327,7 +320,7 @@ private theorem runtimeStep_sits {cfg : RuntimeConfig} {es es' : ExtendedState} 
         ∀ {opened start : Turn}, opened ≤ turnOf idx → m.sits opened start = true →
           m'.sits opened start = true ∨
             st.signer = m.actor ∧ st.action = .deal (.setPlace q i 0) := by
-  obtain ⟨_, _, _, _, _, _, _, _, hd⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨_, _, _, _, _, _, _, _, hd, _⟩ := runtimeStep_fields cfg es es' idx st hok
   by_cases h_deal : ∃ a, st.action = .deal a
   · obtain ⟨a, h_a⟩ := h_deal
     rw [h_a] at hd ⊢
@@ -440,7 +433,7 @@ theorem juror_is_drawn (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat
       r.start.toNat / drawTurns + 1 < period.toNat ∧
       st.signer ≠ d.terms.payer ∧ st.signer ≠ d.terms.agent ∧ st.signer ≠ d.terms.payee ∧
       es.deals.ballot? n st.signer = none ∧ es'.deals.ballot? n st.signer = some choice := by
-  obtain ⟨_, _, _, _, _, _, _, _, hd⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨_, _, _, _, _, _, _, _, hd, _⟩ := runtimeStep_fields cfg es es' idx st hok
   rw [h_act] at hd
   simp only [nextDeals, DealAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
     guard_eq_some, Option.pure_def, Option.some.injEq] at hd
@@ -509,7 +502,7 @@ theorem juror_votes_once (cfg : RuntimeConfig) (p : ReplayPoint) (log : List (Na
     ((runtimeFoldLogged cfg p log).filterMap dealBallot).Nodup := by
   refine (logged_once cfg dealBallot (fun es k => (es.deals.ballot? k.1 k.2).isSome) ?_ p log).1
   intro es es' idx st hok
-  obtain ⟨_, _, _, _, _, _, _, _, hd⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨_, _, _, _, _, _, _, _, hd, _⟩ := runtimeStep_fields cfg es es' idx st hok
   obtain ⟨action, signer, origin⟩ := st
   by_cases h_deal : ∃ a, action = .deal a
   · obtain ⟨a, rfl⟩ := h_deal
@@ -559,7 +552,7 @@ private theorem runtimeStep_tallied {cfg : RuntimeConfig} (hguard : CourtGuarded
         es.deals.cast n + if (dealBallot st).any (·.1 = n) then 1 else 0) := by
   have h_books := runtimeStep_courtBooks hguard h_from h_idx hok h.toCourtBooks
   have h_rooms := runtimeStep_numbered hok h.rooms
-  obtain ⟨_, _, _, _, _, _, hg, _, hd⟩ := runtimeStep_fields cfg es es' idx st hok
+  obtain ⟨_, _, _, _, _, _, hg, _, hd, _⟩ := runtimeStep_fields cfg es es' idx st hok
   have h_enacted {n : DealId} (h_n : ∃ room pr, n.1 = treasuryOf room ∧ room < firstTreasury ∧
       es.governance.proposal? room n.2 = some pr ∧ pr.outcome = .enacted) : Taken es' n := by
     obtain ⟨room, pr, h₁, h₂, h₃, h₄⟩ := h_n
@@ -594,7 +587,7 @@ private theorem runtimeStep_tallied {cfg : RuntimeConfig} (hguard : CourtGuarded
     have h_low {number : UInt64} {t : DealTerms} (h_a : a = .openDeal number t) :
         signer < firstTreasury := by
       subst h_a
-      exact (nextGovernance_other hg nofun).2 signer (List.mem_singleton.mpr rfl)
+      exact (nextGovernance_other hg nofun nofun).2 signer (List.mem_singleton.mpr rfl)
     refine ⟨⟨h_books, h_rooms, fun n h_n => ?_⟩, fun n => ⟨fun h_n => ⟨h_taken n h_n, fun h_new => ?_⟩,
       cast_apply h_kept hd n⟩⟩
     · rcases deal_from_apply hd h_n with h_old | ⟨⟨t, h_a, _⟩, h_1, _, h_count, h_lt⟩
@@ -619,8 +612,8 @@ private theorem runtimeStep_tallied {cfg : RuntimeConfig} (hguard : CourtGuarded
     split at hd
     case isFalse => cases hd
     case isTrue h_payer =>
-    obtain ⟨pr, h_pr, h_pending, h_pr'⟩ := runtimeStep_payout hok
-    have h_low : room < firstTreasury := h.rooms.proposals _ _ h_pr
+    obtain ⟨pr, h_pr, _, h_pending, h_pr'⟩ := runtimeStep_enact hok
+    have h_low : room < firstTreasury := lt_firstTreasury (h.rooms.proposals _ _ h_pr)
     have h_cast := cast_openDeal hd
     simp only [DealState.openDeal, Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some,
       Option.pure_def, Option.some.injEq] at hd

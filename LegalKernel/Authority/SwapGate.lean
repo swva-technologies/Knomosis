@@ -32,9 +32,9 @@ def reserveOf (base : State) (r : ResourceId) : Amount :=
     balances `base`; `none` where a swap action does not apply. -/
 def nextSwaps (now : Governance.Turn) (action : Action) (signer : ActorId) (base : State)
     (s : SwapState) : Option SwapState :=
-  match action with
-  | .swap a => a.apply now signer (reserveOf base) s
-  | _ => some s
+  match action.swap? signer with
+  | some (account, a) => a.apply now account (reserveOf base) s
+  | none => some s
 
 end Authority
 end LegalKernel

@@ -103,6 +103,9 @@ pub struct PostingFees {
     pub slots: u32,
     /// The account of whoever posts, or 0.
     pub poster: u64,
+    /// The gas that recording it took on L1.  As long as there is no posting,
+    /// what earlier ones took stands in for it.
+    pub gas: u64,
     /// The base fee of the posting's block, in wei.  As long as there is no
     /// posting, that of the block that opened the turn stands in for it.
     pub base_fee: u64,
@@ -117,8 +120,9 @@ impl PostingFees {
     /// advice to those who sign.
     #[must_use]
     pub fn alone(&self) -> u64 {
-        // The gas of a posting with its share of the claims, and of a blob.
-        let cost = 80_000 * u128::from(self.base_fee) + 131_072 * u128::from(self.blob_base_fee);
+        // And of a blob.
+        let cost = u128::from(self.gas) * u128::from(self.base_fee)
+            + 131_072 * u128::from(self.blob_base_fee);
         u64::try_from((11 * cost).div_ceil(10_000_000_000).max(1)).unwrap_or(u64::MAX)
     }
 }
@@ -178,6 +182,7 @@ impl FollowRequest {
         out.extend_from_slice(&self.fees.slots.to_be_bytes());
         for number in [
             self.fees.poster,
+            self.fees.gas,
             self.fees.base_fee,
             self.fees.blob_base_fee,
         ] {
@@ -207,7 +212,7 @@ impl FollowRequest {
         {
             out.push(2);
             posted.write_head(&mut out);
-            for number in [fees.poster, fees.base_fee, fees.blob_base_fee] {
+            for number in [fees.poster, fees.gas, fees.base_fee, fees.blob_base_fee] {
                 out.extend_from_slice(&number.to_be_bytes());
             }
             out.extend_from_slice(&place_fee.to_be_bytes());
@@ -459,6 +464,7 @@ impl RelayRequest<'_> {
             self.turn,
             self.waits,
             self.fees.poster,
+            self.fees.gas,
             self.fees.base_fee,
             self.fees.blob_base_fee,
         ] {
@@ -638,7 +644,7 @@ impl EventsRequest {
     }
 }
 
-/// A log entry's events.
+/// A log entry's events, and the cells it changed.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LoggedEvents {
     /// The entry's position on L1's list.
@@ -647,6 +653,9 @@ pub struct LoggedEvents {
     pub hash: [u8; 32],
     /// The CBE bytes of its events.
     pub events: Vec<Vec<u8>>,
+    /// The cells of the ledger's state that it changed, each its key (Lean
+    /// `cellKeyPreimage`) and its new value.
+    pub cells: Vec<Vec<u8>>,
 }
 
 /// The kernel's answer to an [`EventsRequest`].
@@ -694,15 +703,16 @@ impl Events {
             count,
             hash: hash(words.next()?)?,
         };
+        let list = |text: &str| -> Option<Vec<Vec<u8>>> {
+            let items = text.split(',').filter(|_| !text.is_empty());
+            items.map(|item| hex::decode(item).ok()).collect()
+        };
         let entry = |mut words: std::str::Split<'_, char>| {
             Some(LoggedEvents {
                 position: words.next()?.parse().ok()?,
                 hash: hash(words.next()?)?,
-                events: words
-                    .next()?
-                    .split(',')
-                    .map(|event| hex::decode(event).ok())
-                    .collect::<Option<_>>()?,
+                events: list(words.next()?)?,
+                cells: list(words.next()?)?,
             })
         };
         Some(Self {
@@ -893,6 +903,7 @@ mod tests {
     fn what_an_action_alone_costs() {
         let alone = |base_fee, blob_base_fee| {
             super::PostingFees {
+                gas: 80_000,
                 base_fee,
                 blob_base_fee,
                 ..super::PostingFees::default()
@@ -963,13 +974,15 @@ mod tests {
             (3, 3272, 0)
         );
         assert_eq!(empty.end(), empty.behind);
-        let two = Events::parse(&format!("3 0 {zero}\n7 {one} 0a,0b0c\n9 {zero} ff")).unwrap();
+        let two = Events::parse(&format!("3 0 {zero}\n7 {one} 0a,0b0c 0d\n9 {zero}  ")).unwrap();
         let first = LoggedEvents {
             position: 7,
             hash: [1; 32],
             events: vec![vec![10], vec![11, 12]],
+            cells: vec![vec![13]],
         };
         assert_eq!(two.entries[0], first);
+        assert!(two.entries[1].events.is_empty() && two.entries[1].cells.is_empty());
         assert_eq!(
             two.end(),
             LogPoint {
@@ -983,7 +996,8 @@ mod tests {
             "3 0 00".to_owned(),
             format!("3 0 {zero}\n"),
             format!("3 0 {zero}\n7 {one}"),
-            format!("3 0 {zero}\n7 {one} 0"),
+            format!("3 0 {zero}\n7 {one} 0a"),
+            format!("3 0 {zero}\n7 {one} 0a 0"),
         ] {
             assert!(Events::parse(&text).is_err(), "{text}");
         }

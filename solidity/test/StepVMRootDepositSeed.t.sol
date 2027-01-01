@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Test} from "forge-std/Test.sol";
 
@@ -83,7 +83,7 @@ contract StepVMRootDepositSeedTest is Test {
     /// @notice The write set is the three balance cells in the law's
     ///         write order, in ETH — the pool and the reserve pinned to
     ///         their canonical actors, never read from calldata — then the
-    ///         consumed cell, the uniform pair, and the recipient's
+    ///         deposit counter, the uniform pair, and the recipient's
     ///         budget cell.
     function test_writeSet_is_the_three_legs_plus_records() public view {
         StepWrites.Cell[] memory cells =
@@ -100,8 +100,8 @@ contract StepVMRootDepositSeedTest is Test {
             cells[3].keyB, StepWrites.AMM_RESERVE_ACTOR,
             "cell 3 reserve"
         );
-        assertEq(cells[4].kind, 4, "cell 4 bridgeConsumed");
-        assertEq(cells[4].keyA, 42, "cell 4 depositId");
+        assertEq(cells[4].kind, 4, "cell 4 bridgeNextDeposit");
+        assertEq(cells[4].keyA, 0, "cell 4 key");
         assertEq(cells[5].kind, 1, "cell 5 nonce");
         assertEq(cells[5].keyA, SIGNER, "cell 5 signer");
         assertEq(cells[6].kind, 13, "cell 6 budget");

@@ -15,7 +15,7 @@ Property-based bridge tests, mirroring the §10.4 spec:
   * `prop_deposit_then_withdraw_roundtrip` — for any
     `(amount, recipient)`, depositing then withdrawing the same
     amount returns balances to their pre-deposit values (modulo
-    `nextWdId` + `consumed` records).
+    the bridge's two counters).
   * `prop_bridge_account_invariant_holds` — for any reachable state
     under the `bridgeLawSet : MonotonicLawSet` of §12.13, the
     per-resource accounting equation holds in the non-decreasing
@@ -113,8 +113,8 @@ def genDepositInput : Gen (ResourceId × EthAddress × Nat) := fun st0 =>
     state at `(r, recipient)` to its original value.
 
     Per the integration plan §10.4, the spec form quantifies over
-    bridge state and asserts return "modulo `nextWdId` + `consumed`
-    records".  The full bridge-state-side invariants (consumed
+    bridge state and asserts return "modulo the bridge's two
+    counters".  The full bridge-state-side invariants (deposit
     insertion, nextWdId bump) are exercised in the
     `bridge-admissible` and `bridge-state` value-level suites; this
     property tests only the kernel-balance-restoration half of the

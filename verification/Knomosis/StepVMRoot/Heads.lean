@@ -126,23 +126,23 @@ theorem InData.inside {pf a : U256} {k : Nat} (h : InData ctx pf a k) (hk : k �
 
 /-- The place of an array of bytes. -/
 theorem bytes_enter {pf a d : U256} {s : List U256} {m : Memory} {Q : Res → Prop} :
-    Enter prog ctx 116 ⟨pf :: a :: d :: s, m⟩ Q ↔
+    Enter prog ctx 120 ⟨pf :: a :: d :: s, m⟩ Q ↔
       if InData ctx pf a 0 then Q (.returned ⟨lenOf ctx pf a :: dataOf ctx pf a :: s, m⟩)
       else Q (.reverted (m.read 0 0).1) := by
   have h0 (x : U256) : x <<< 0 = x := by
     refine U256.toNat_inj _ _ ?_
     rw [U256.toNat_shiftLeft, Nat.shiftLeft_zero, Nat.mod_eq_of_lt (U256.toNat_lt _)]
   rw [← inData_checks, h0]
-  steps [code 116]
+  steps [code 120]
   rfl
 
 /-- The place of an array of words. -/
 theorem words_enter {pf a d : U256} {s : List U256} {m : Memory} {Q : Res → Prop} :
-    Enter prog ctx 172 ⟨pf :: a :: d :: s, m⟩ Q ↔
+    Enter prog ctx 154 ⟨pf :: a :: d :: s, m⟩ Q ↔
       if InData ctx pf a 5 then Q (.returned ⟨lenOf ctx pf a :: dataOf ctx pf a :: s, m⟩)
       else Q (.reverted (m.read 0 0).1) := by
   rw [← inData_checks]
-  steps [code 172]
+  steps [code 154]
   rfl
 
 /-! ### The proof -/
@@ -182,10 +182,9 @@ theorem InData.item {pf a : U256} {k i : Nat} (h : InData ctx pf a k) (hk : k �
   omega
 
 /-- **What the walk reads** is the proof there. -/
-noncomputable def readsAt {pf : U256} (hpf : Nat.toU256 4 + wordOf ctx 132 = pf)
+noncomputable def readsAt {pf : U256}
     (hm : InData ctx pf pf 0) (hcd : ctx.calldata.length < 2 ^ 63) :
     Reads ctx pf (maskWord ctx pf) (sibling ctx pf) where
-  place := hpf
   maskAt := dataOf ctx pf pf
   sibsAt := dataOf ctx pf (sibsHead pf)
   maskLen := lenOf ctx pf pf

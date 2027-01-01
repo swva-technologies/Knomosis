@@ -34,19 +34,22 @@ structure RoomCells where
   pool : Option Deals.JuryPool
   /-- That deal. -/
   deal : Option Deals.Deal
+  /-- The values that a room's own law does not look at: those of the cells of the newer laws among them. -/
+  rest : Nat → List UInt8
 
 /-- A cell's value: empty where it holds nothing. -/
 def cellBytes {α : Type} [Encodable α] : Option α → List UInt8
   | none => []
   | some a => Encodable.encode a
 
-/-- The twelve values of the contract; a room action opens the first four, and the cells of a deal and its pool. -/
+/-- The sixteen values of the contract; a room action opens the first four, and the cells of a deal and its pool, and of a
+newer law. -/
 def RoomCells.values (c : RoomCells) : Nat → List UInt8
   | 0 => cellBytes c.room
   | 1 => cellBytes c.role
   | 2 => cellBytes c.proposal
   | 3 => cellBytes c.vote
-  | i + 4 => if i = 3 then cellBytes c.pool else if i = 6 then cellBytes c.deal else []
+  | i + 4 => if i = 3 then cellBytes c.pool else if i = 6 then cellBytes c.deal else c.rest (i + 4)
 
 /-- **A deal opened** with these terms, on its pool's cell and its own (`DealState.openDeal`). -/
 def begunDeal (now : Turn) (p : Option Deals.JuryPool) (d : Option Deals.Deal) (t : Deals.DealTerms) : Option Deals.Deal := do
@@ -67,7 +70,7 @@ def roomDeal (now : Turn) (p : Option Deals.JuryPool) (d : Option Deals.Deal) : 
 /-- **The law of a room action** (`RoomAction.apply`), on the cells that its step opens. -/
 def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Option RoomCells
   | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule => do
-    guard (room < firstTreasury ∧ c.room = none ∧ charterRule.valid ∧ payoutRule.valid)
+    guard (room < roomLimit ∧ c.room = none ∧ charterRule.valid ∧ payoutRule.valid)
     return { c with room := some { registrar, steward, charterHash, exitAddress, members := 0, charterRule, payoutRule } }
   | .setRole _ _ true => do
     let r ← c.room
@@ -79,7 +82,7 @@ def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Opt
     return { c with room := some { r with members := r.members - 1 }, role := none }
   | .propose _ _ effect => do
     let r ← c.room
-    guard (c.role ≠ none ∧ c.proposal = none ∧ effect.valid)
+    guard (c.role ≠ none ∧ c.proposal = none ∧ effect.valid r.members)
     return { c with proposal := some { effect, rule := r.ruleFor effect, opened := now, electorate := r.members,
                                        approve := 0, reject := 0, abstain := 0, outcome := .pending } }
   | .castVote _ _ choice => do
@@ -97,8 +100,8 @@ def roomLaw (now : Turn) (signer : ActorId) (c : RoomCells) : RoomAction → Opt
     guard (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)
     let c := { c with proposal := some { p with outcome := .enacted } }
     match effect with
-    | .payout _ _ _ | .deal _ => return c
-    | _ =>
+    | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => return c
+    | .charter .. | .officers .. =>
       let r ← c.room
       return { c with room := some (r.enact effect) }
 
@@ -106,7 +109,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {d ret :
   {f C : Nat} {P : Nat → Nat} {now : Turn} {signer : ActorId} {c : RoomCells} {a : RoomAction}
 
 /-- The length of an empty value, and of one that is not. -/
-theorem Table.length {i : Nat} {v : Nat → List UInt8} (t : Table m f C P v) (hi : i < 12) :
+theorem Table.length {i : Nat} {v : Nat → List UInt8} (t : Table m f C P v) (hi : i < 16) :
     m.wordAt (C + 32 * i) = (P i).toU256 ∧ m.wordAt (P i) = (v i).length.toU256 ∧ P i + 32 + (v i).length ≤ f ∧ 96 ≤ P i :=
   ⟨t.ptr i hi, (t.held i hi).str.1, (t.held i hi).high, (t.held i hi).low⟩
 
@@ -228,11 +231,6 @@ theorem word_sub {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 256) : a.toU256 - b.toU
   refine eq_word ?_
   rw [U256.toNat_sub, toNat_word ha, toNat_word (by omega), Nat.lowBits_eq]; omega
 
-/-- Reading what is not written. -/
-theorem read_below {a b k : Nat} {zs : Bytes} (h : b + k ≤ a) : ((m.write a zs).read b k).1 = (m.read b k).1 := by
-  rw [Memory.read_eq_map, Memory.read_eq_map]
-  exact List.map_congr_left fun i hi => Memory.byteAt_write_of_lt (by have := List.mem_range.1 hi; omega)
-
 /-- A word less a literal, as the compiler writes it. -/
 theorem lit_sub' {n k : Nat} (h : k < n) (hn : n < 2 ^ 256) : ~~~ Nat.toU256 k + n.toU256 = (n - (k + 1)).toU256 := by
   rw [U256.add_comm, sub_lit h hn]
@@ -240,13 +238,13 @@ theorem lit_sub' {n k : Nat} (h : k < n) (hn : n < 2 ^ 256) : ~~~ Nat.toU256 k +
 /-- **A number's record**, made in free memory. -/
 theorem made_enter {f v : Nat} {ret : U256} (hf : Free m f) (hp : f + 128 < 2 ^ 64) (hv : v < 2 ^ 64)
     (hQ : ∀ M, Grown m M f (f + 64) → Held M (f + 64) f (num v) → Q (.returned ⟨f.toU256 :: s, M⟩)) :
-    Enter prog ctx 229 ⟨v.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 236 ⟨v.toU256 :: ret :: s, m⟩ Q := by
   obtain ⟨M, e, g, h⟩ := num_made hf (by omega) hv
   have r41 {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := 41) (ret := r) (s := s') (Q := Q') (p := f) (by omega)
   have hg : ¬ (Nat.toU256 v).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) ≠ 0 := by
     rw [ne_eq, not_not, gt_mask64, toNat_word (by omega)]; omega
-  steps_mem [code 229, reverse_enter, hf.ptr, r41]
+  steps_mem [code 236, reverse_enter, hf.ptr, r41]
   rw [ite_eq_left (not_not.1 hg)]
   exact e ▸ hQ M g h
 
@@ -257,7 +255,7 @@ theorem putWord_comm (k : Nat) (w : U256) :
 
 /-- **A number of a value changed in place**, as the compiler writes it. -/
 theorem Table.count {f C i q n k : Nat} {w : U256} {P : Nat → Nat} {v : Nat → List UInt8} {a b : List UInt8} (h : Table m f C P v)
-    (hi : i < 12) (hv : v i = a ++ (num n ++ b)) (hq : q = P i + a.length + 33) (hk : k < 2 ^ 64) (hw : w = putWord k (m.wordAt q)) :
+    (hi : i < 16) (hv : v i = a ++ (num n ++ b)) (hq : q = P i + a.length + 33) (hk : k < 2 ^ 64) (hw : w = putWord k (m.wordAt q)) :
     Table ((m.extend q 32).write q w.toBytes) f C P (upd v i (a ++ (num k ++ b))) := by
   refine (h.extend (a := q) (n := 32)).put hi hv ?_
   have h' := puts_write (m := m.extend q 32) (a := q) (v := k) hk
@@ -265,7 +263,7 @@ theorem Table.count {f C i q n k : Nat} {w : U256} {P : Nat → Nat} {v : Nat �
   rwa [wordAt_extend] at h'
 
 /-- **A value emptied.** -/
-theorem Table.clear {f C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (hi : i < 12) (hf : f + 32 < 2 ^ 64) :
+theorem Table.clear {f C i : Nat} {P : Nat → Nat} {v : Nat → List UInt8} (h : Table m f C P v) (hi : i < 16) (hf : f + 32 < 2 ^ 64) :
     Table ((((m.extend 64 32).write 64 (f + 32).toU256.toBytes).write f (Nat.toU256 0).toBytes).write (C + 32 * i) f.toU256.toBytes)
       (f + 32) C (fun j => if j = i then f else P j) (upd v i []) := by
   have h0 := h.free.low
@@ -279,9 +277,9 @@ theorem top_test {v : Nat} (hv : v < 2 ^ 64) : v.toU256.eqCheck (Nat.toU256 1 <<
 
 /-- **One more**, where a number has room for it. -/
 theorem succ_enter {v : Nat} {ret : U256} (hv : v + 1 < 2 ^ 64) :
-    Enter prog ctx 230 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
+    Enter prog ctx 242 ⟨v.toU256 :: ret :: s, m⟩ Q ↔ Q (.returned ⟨(v + 1).toU256 :: s, m⟩) := by
   have hg : (Nat.toU256 (v + 1)).gtCheck (Nat.toU256 1 <<< 64 - Nat.toU256 1) = 0 := by
     rw [gt_mask64, toNat_word (by omega)]; omega
-  steps [code 230, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
+  steps [code 242, and_mask, and_mask', low64 (show v < 2 ^ 64 by omega), low64' (show v < 2 ^ 64 by omega), Nat.toU256_add_toU256, Nat.add_comm 1 v, hg, ite_true]
 
 end Knomosis.StepLaws

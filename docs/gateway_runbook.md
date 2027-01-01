@@ -62,7 +62,7 @@ says up to which entry it goes (`seq`) and up to which it is final
 |---|---|---|
 | `GET /healthz` | Liveness (always `200` while the process runs). | exempt |
 | `GET /readyz` | Readiness: probes each configured upstream. | exempt |
-| `GET /v1/info` | Deployment + protocol metadata + the config echo. | required |
+| `GET /v1/info` | Deployment + protocol metadata, and when deposits end. | required |
 | `GET /v1/addresses/{address}`, `GET /v1/actors/{id}` | An account: its signer address and next nonce.  L1's inbox says which account an address has. | required |
 | `GET /v1/rooms/{room}[/proposals/{proposal}]` | A governed room; a proposal and its tally. | required |
 | `GET /v1/actors/{id}/deals`, `GET /v1/deals/{payer}/{deal}` | An account's open deals; one deal with its terms, its offers and its juries. | required |
@@ -175,9 +175,8 @@ Secrets (the auth token file) are passed **by path, never argv/env value**.
     repeated value, which is the intended behaviour rather than a
     limitation.
   * **`/v1/info`:** the deployment id, the host's wire `PROTOCOL_VERSION`,
-    the indexer's cursor
-    + schema version, and the **budget/pool config echo** (so a §10 drift is
-    observable).
+    the indexer's cursor and schema version, and when L1 takes the last
+    deposit.
   * **Graceful stop:** send **SIGTERM** or **SIGINT** (§7).
   * **TLS certificate rotation (native HTTPS):** replace the `--tls-cert` /
     `--tls-key` (and, for mTLS, `--mtls-client-ca`) files in place, then send

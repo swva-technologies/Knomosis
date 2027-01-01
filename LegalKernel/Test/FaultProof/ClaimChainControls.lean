@@ -34,8 +34,8 @@ open LegalKernel.Meta.Witnesses (countingLedger countingRefuter countingRefuter_
 
 set_option maxRecDepth 100000
 
-/-- The runs' transactions, with their blocks. -/
-abbrev Run := List (Nat × Transaction Nat)
+/-- The runs' transactions, with their moments. -/
+abbrev Run := List (Moment × Transaction Nat)
 
 /-- The elements of a claim that says `root` after every segment, in a period
     whose turns have one segment each. -/
@@ -93,7 +93,7 @@ theorem honest_bond_needs_watcher :
       L.Idle ((init genesis).run R (ts ++ us)) →
       bond ∈ ((init genesis).run R ts).bonds →
       Honest R L ((init genesis).run R (ts ++ us)) bond ((init genesis).run R ts) us →
-      (∀ block, (block, .release bond) ∉ us) →
+      (∀ now, (now, .release bond) ∉ us) →
       bond ∈ ((init genesis).run R (ts ++ us)).bonds := fun h =>
   absurd (h countingRefuter countingLedger 0 outrun
     [(52225, .settle (some 0)), (52226, .burnSettled 1 ⟨0, 0, 0⟩)] 1 (countingRefuter_decides _)
@@ -103,7 +103,7 @@ theorem honest_bond_needs_watcher :
 /-- A true claim, and a false one shown against it that nobody removes. -/
 def blocked : Run :=
   [ (0, .bond), (0, .bond), (1, .record 0 1 false), (1825, .claim 0 0 0 (always 1) true),
-    (1826, .claim 1 0 0 (always 7) true), (1827, .showRival 0 1 ⟨0, 0, 0⟩), (300000, .close) ]
+    (1826, .claim 1 0 0 (always 7) true), (1827, .showRival 0 1 ⟨0, 0, 0⟩), (200000, .giveNotice), (300000, .close) ]
 
 /-- **With a refuter that never refutes, anybody can close the chain**, however
     well it is attended: the false claim holds the true one up for good. -/
@@ -132,7 +132,7 @@ theorem open_chain_needs_attendance :
 /-- A run in which `rule` says what a transaction does. -/
 def runBy (rule : ClaimChain Nat → Transaction Nat → Option (ClaimChain Nat))
     (c : ClaimChain Nat) (ts : Run) : ClaimChain Nat :=
-  ts.foldl (fun c t => if c.block ≤ t.1 then (rule { c with block := t.1 } t.2).getD c else c) c
+  ts.foldl (fun c t => if c.now ≤ t.1 then (rule { c with now := t.1 } t.2).getD c else c) c
 
 /-- The machine's own rule. -/
 abbrev real : ClaimChain Nat → Transaction Nat → Option (ClaimChain Nat) := act countingRefuter
@@ -159,7 +159,7 @@ def rivalsByBlob (c : ClaimChain Nat) : Transaction Nat → Option (ClaimChain N
     let k ← c.claimOf bond s.period
     let k' ← c.claimOf rival s.period
     guard (c.closed = none ∧ c.marker ≤ s.period ∧ k'.since.isSome ∧ k.start = k'.start ∧
-      k.elements ≠ k'.elements ∧ k.since.any (c.block + cutoffBlocks < · + standBlocks))
+      k.elements ≠ k'.elements ∧ k.since.any (fun m => ¬ m + rivalBlocks ≤ c.now))
     pure { c with claims := c.claims.map fun x =>
       if x.bond = bond ∧ x.period = s.period then { x with rivals := rival :: x.rivals } else x }
   | t => real c t
@@ -177,9 +177,9 @@ def twoTrue : Run :=
 theorem rivals_judged_by_roots :
     let c := runBy rivalsByBlob (init 0) twoTrue
     c.claims.length = 2 ∧ (∀ k ∈ c.claims, k.IsTrue countingLedger c) ∧ ¬ exposed c ∧
-      (∀ block, ∀ k ∈ c.claims, c.canSettle block k = false) ∧
+      (∀ now, ∀ k ∈ c.claims, { c with now }.canSettle k = false) ∧
       ((init 0).run countingRefuter (twoTrue ++ [(52225, .settle (some 0))])).marker = 1 := by
-  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun block k h_k => ?_,
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun now k h_k => ?_,
     by decide +kernel⟩
   have h : ∀ k ∈ (runBy rivalsByBlob (init 0) twoTrue).claims,
       k.rivals.all (· ∉ (runBy rivalsByBlob (init 0) twoTrue).bonds) = false := by decide +kernel
@@ -251,18 +251,19 @@ def servedBlocks : Nat := 4096 * 32
 def oldData (c : ClaimChain Nat) : Transaction Nat → Option (ClaimChain Nat)
   | .join bond period start other => do
     guard (c.closed = none ∧ bond ∈ c.bonds ∧ c.marker ≤ period ∧ c.hasBatch period ∧
-      periodCloses period ≤ c.block ∧ c.block + standBlocks ≤ exitOpens period ∧
+      periodCloses period ≤ c.now.block ∧ c.now.block < exitOpens period ∧
       c.claimOf bond period = none)
     let k ← c.claimOf other period
     guard k.since.isSome
-    pure (c.putClaim ⟨bond, period, start, k.elements, k.oldest, some c.block, []⟩)
+    pure (c.putClaim ⟨bond, period, start, k.elements, k.oldest, some c.now, []⟩)
   | t => real c t
 
 /-- Bond 2 joins the claim with the false start once its blobs are gone, and
     bond 0 has let the first period wait. -/
 def joinedUnserved : Run :=
-  [ (3625 + servedBlocks, .join 2 1 1 1), (3625 + servedBlocks, .settle (some 0)),
-    (3625 + servedBlocks + standBlocks, .settle (some 2)) ]
+  let late : Moment := 3625
+  [ (late + servedBlocks, .join 2 1 1 1), (late + servedBlocks, .settle (some 0)),
+    (late + servedBlocks + standBlocks, .settle (some 2)) ]
 
 /-- **Without the age limit a false root settles unseen**: while its blobs
     were served there was nothing to delete, and the claim that is false came
@@ -271,7 +272,7 @@ theorem data_has_age_limit :
     ¬ exposed (runBy oldData (init 0) falseStart) ∧
       (runBy oldData (init 0) (falseStart ++ joinedUnserved)).settled.map (·.root) = [1, 5] ∧
       (∀ k ∈ (runBy oldData (init 0) (falseStart ++ joinedUnserved)).claims, k.bond = 2 →
-        k.since.any (k.oldest + servedBlocks ≤ ·) = true) ∧
+        k.since.any (k.oldest + servedBlocks ≤ ·.block) = true) ∧
       ((init 0).run countingRefuter (falseStart ++ joinedUnserved)).settled.map (·.root) = [1] ∧
       ((init 0).run countingRefuter (falseStart ++ joinedUnserved)).claims.all (·.bond ≠ 2) := by
   decide +kernel
@@ -281,7 +282,7 @@ theorem data_has_age_limit :
 /-- A posting is refused if posting is paused in its own block. -/
 def pausedNow (c : ClaimChain Nat) : Transaction Nat → Option (ClaimChain Nat)
   | .record turn slots blob => do
-    guard (blob = true → c.block ≤ periodOpens c.marker + pauseBlocks)
+    guard (blob = true → c.now.block ≤ periodOpens c.marker + pauseBlocks)
     real c (.record turn slots blob)
   | t => real c t
 
@@ -294,7 +295,7 @@ def stuck : ClaimChain Nat := (init 0).run countingRefuter [(1, .record 0 1 fals
 theorem pause_judged_at_opening :
     stuck.paused 2160 = false ∧
       (∀ i < turnCloses 2160 - (turnOpens 2160 + 1),
-        let c := { stuck with block := turnOpens 2160 + 1 + i }
+        let c := { stuck with now := ⟨turnOpens 2160 + 1 + i, 0⟩ }
         pausedNow c (.record 2160 1 true) = none ∧
           (real c (.record 2160 1 true)).isSome = true) := by
   decide +kernel

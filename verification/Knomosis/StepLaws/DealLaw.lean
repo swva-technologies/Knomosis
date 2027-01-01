@@ -34,7 +34,7 @@ structure DealCells where
 /-- No cell holds anything. -/
 def DealCells.empty : DealCells := ⟨none, none, none, none, none⟩
 
-/-- The twelve values of the contract. -/
+/-- The sixteen values of the contract. -/
 def DealCells.values (c : DealCells) : Nat → List UInt8
   | 7 => cellBytes c.pool
   | 8 => cellBytes c.place

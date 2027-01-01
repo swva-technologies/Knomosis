@@ -151,7 +151,6 @@ This does it once, over all fifteen kinds. -/
     one. -/
 def CellTag.appendOnly : CellTag → Bool
   | .registry _       => true
-  | .bridgeConsumed _ => true
   | .bridgePending _  => true
   | _                 => false
 
@@ -183,13 +182,6 @@ private theorem cellDatum_of_absent {es : ExtendedState} {t : CellTag}
     | some pk =>
       rw [h_r] at h
       exact absurd h (empty_ne (by simp [Encodable.encode, encodeBytesList, cborHeadEncode]))
-  | bridgeConsumed d =>
-    simp only [cellDatum] at h ⊢
-    cases h_r : es.bridge.consumed[d]? with
-    | none => simp [ExtendedState.empty, BridgeState.empty]
-    | some rec =>
-      rw [h_r] at h
-      exact absurd h (empty_ne (by simp [Bridge.DepositRecord.encode, Encodable.encode, cborHeadEncode]))
   | bridgePending w =>
     simp only [cellDatum] at h ⊢
     cases h_r : es.bridge.pending[w]? with
@@ -258,19 +250,6 @@ theorem cellDatum_setCell_getCellValue
           (localPolicy_bounded_of_canonicalBounds source a p h_p h_bounds)
       simp only [setCell, getCellValue_localPolicy, h_p, hne, ite_false, hd, cellDatum,
         LocalPolicies.declare, LegalKernel.RBMap.find?_insert_self]
-  | bridgeConsumed d =>
-    cases h_d : source.bridge.consumed[d]? with
-    | none =>
-      exact absent rfl (by rw [getCellValue_bridgeConsumed, h_d]) rfl
-        (by simp only [setCell, hz, ite_true])
-    | some rec =>
-      have hne : ¬ (depositCellValue rec).size = 0 := byteArray_mk_size_ne_zero _
-        (by simp [Bridge.DepositRecord.encode, Encodable.encode, cborHeadEncode])
-      have hd : Bridge.DepositRecord.decode (depositCellValue rec).data.toList = .ok (rec, []) := by
-        simpa [depositCellValue] using depositRecord_roundtrip rec []
-          (depositRecord_bounded_of_canonicalBounds source d rec h_d h_bounds)
-      simp only [setCell, getCellValue_bridgeConsumed, h_d, hne, ite_false, hd, cellDatum,
-        BridgeState.markConsumed, LegalKernel.RBMap.find?_insert_self]
   | bridgePending w =>
     cases h_w : source.bridge.pending[w]? with
     | none =>
@@ -286,6 +265,8 @@ theorem cellDatum_setCell_getCellValue
           pendingWithdrawal_roundtrip pw [] h_res h_amt h_fee h_idx h_wid
       simp only [setCell, getCellValue_bridgePending, h_w, hne, ite_false, hd, cellDatum,
         LegalKernel.RBMap.find?_insert_self]
+  | bridgeNextDeposit =>
+    simp only [setCell, getCellValue_bridgeNextDeposit, nat h_bounds.bs_dep, cellDatum]
   | bridgeNextWdId =>
     simp only [setCell, getCellValue_bridgeNextWdId, nat h_bounds.bs_nxt, cellDatum]
   | budget a =>
@@ -344,6 +325,10 @@ when nothing else moved. -/
     on-chain is the step VM's handler job. -/
 def stepCellWrites (pre post : ExtendedState) (st : LedgerAction) : List CellWrite :=
   (st.writeCellsAt pre).map (fun t => (t, getCellValue post t))
+
+/-- Those that change a cell, each once. -/
+def changedCells (pre post : ExtendedState) (st : LedgerAction) : List CellWrite :=
+  (stepCellWrites pre post st).eraseDups.filter fun w => getCellValue pre w.1 ≠ w.2
 
 /-- **The declared write set is complete for a step.**
 
@@ -438,7 +423,7 @@ rather than slipping through a `| _ =>` catch-all. -/
     Each hypothesis says: this field moved only at keys the write set
     declares.  The six bridge scalars take an unconditional equation
     because no `Action` constructor touches them —
-    `applyActionToBridgeState` writes `consumed`, `pending` and
+    `applyActionToBridgeState` writes `nextDeposit`, `pending` and
     `nextWdId` and nothing else — so making them conditional would
     invite a caller to believe otherwise. -/
 theorem writeSetComplete_of_field_footprints
@@ -451,8 +436,8 @@ theorem writeSetComplete_of_field_footprints
       post.registry[a]? = pre.registry[a]?)
     (h_lp : ∀ a, CellTag.localPolicy a ∉ st.writeCellsAt pre →
       post.localPolicies[a]? = pre.localPolicies[a]?)
-    (h_cons : ∀ d, CellTag.bridgeConsumed d ∉ st.writeCellsAt pre →
-      post.bridge.consumed[d]? = pre.bridge.consumed[d]?)
+    (h_dep : CellTag.bridgeNextDeposit ∉ st.writeCellsAt pre →
+      post.bridge.nextDeposit = pre.bridge.nextDeposit)
     (h_pend : ∀ w, CellTag.bridgePending w ∉ st.writeCellsAt pre →
       post.bridge.pending[w]? = pre.bridge.pending[w]?)
     (h_nxt : CellTag.bridgeNextWdId ∉ st.writeCellsAt pre →
@@ -469,8 +454,8 @@ theorem writeSetComplete_of_field_footprints
   | nonce a => rw [getCellValue_nonce, getCellValue_nonce, h_nonce a h_notin]
   | registry a => rw [getCellValue_registry, getCellValue_registry, h_reg a h_notin]
   | localPolicy a => rw [getCellValue_localPolicy, getCellValue_localPolicy, h_lp a h_notin]
-  | bridgeConsumed d =>
-    rw [getCellValue_bridgeConsumed, getCellValue_bridgeConsumed, h_cons d h_notin]
+  | bridgeNextDeposit =>
+    rw [getCellValue_bridgeNextDeposit, getCellValue_bridgeNextDeposit, h_dep h_notin]
   | bridgePending w =>
     rw [getCellValue_bridgePending, getCellValue_bridgePending, h_pend w h_notin]
   | bridgeNextWdId =>

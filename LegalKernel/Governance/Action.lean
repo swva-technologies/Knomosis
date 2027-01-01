@@ -8,6 +8,7 @@
 -/
 
 import LegalKernel.Governance.State
+import LegalKernel.Laws.AmountBound
 
 /-!
 # The six room actions, and what each does to the rooms
@@ -65,6 +66,15 @@ def firstTreasury : UInt64 := 0x8000000000000000
     bit set, so it is a treasury whatever the number. -/
 def treasuryOf (room : RoomId) : ActorId := firstTreasury ||| room
 
+/-- Rooms are numbered below this, so that each has two accounts. -/
+def roomLimit : UInt64 := 0x4000000000000000
+
+/-- The account that holds what a room has set aside for its members. -/
+def setAsideOf (room : RoomId) : ActorId := treasuryOf (roomLimit ||| room)
+
+/-- The room that an account from `firstTreasury` up belongs to. -/
+def roomOf (account : ActorId) : RoomId := account &&& (roomLimit - 1)
+
 /-- Every treasury is in the treasuries' half of the accounts. -/
 theorem firstTreasury_le_treasuryOf (room : RoomId) : firstTreasury ≤ treasuryOf room := by
   rw [UInt64.le_iff_toNat_le, treasuryOf, UInt64.toNat_or]
@@ -82,13 +92,15 @@ def RoomAction.payment? : RoomAction → Option (ResourceId × ActorId × ActorI
     some (resource, treasuryOf room, recipient, amount)
   | .enact room _ (.deal terms) =>
     some (terms.resource, treasuryOf room, Bridge.courtActor, terms.amount + terms.deposit)
+  | .enact room _ (.shares resource each count _) =>
+    some (resource, treasuryOf room, setAsideOf room, each * count.toNat)
   | _ => none
 
 /-- A payment comes out of a treasury. -/
 theorem RoomAction.payment?_ne {a : RoomAction} {r : ResourceId} {treasury recipient : ActorId}
     {amount : Amount} (h : a.payment? = some (r, treasury, recipient, amount)) {other : ActorId}
     (hother : other < firstTreasury) : treasury ≠ other := by
-  rcases a with _ | _ | _ | _ | _ | ⟨room, _, _ | _ | _ | _⟩ <;>
+  rcases a with _ | _ | _ | _ | _ | ⟨room, _, _ | _ | _ | _ | _ | _ | _⟩ <;>
     cases h <;> exact treasuryOf_ne hother room
 
 /-! ## Rules and tallies -/
@@ -104,34 +116,44 @@ def segmentSlots : Nat := 4
 /-- The turn of a log position. -/
 def turnOf (idx : Nat) : Turn := UInt64.ofNat (idx / slotsPerTurn)
 
+/-- A position's turn, as a number. -/
+theorem turnOf_toNat {idx : Nat} (h : idx < 2 ^ 64) : (turnOf idx).toNat = idx / slotsPerTurn := by
+  unfold turnOf
+  rw [UInt64.toNat_ofNat_of_lt']
+  exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h
+
 /-- Both shares are shares, and there is a turn to vote in and one to
     enact in. -/
 def VoteRule.valid (r : VoteRule) : Bool :=
   r.quorumBps ≤ 10000 && r.thresholdBps ≤ 10000 && 0 < r.window && 0 < r.grace
 
-/-- The rules an effect writes are valid. -/
-def Effect.valid : Effect → Bool
+/-- The rules an effect writes are valid, a budget has periods, and a payment
+    to all members is an amount and is for all of them. -/
+def Effect.valid (members : UInt64) : Effect → Bool
   | .charter _ _ charterRule payoutRule => charterRule.valid && payoutRule.valid
-  | .officers _ _ | .payout _ _ _ | .deal _ => true
+  | .allowance _ terms => terms.perPeriod = 0 || 0 < terms.period
+  | .shares _ each count _ =>
+    count = members && 0 < count && 0 < each && each * count.toNat < Laws.maxAmount
+  | .officers .. | .payout .. | .deal _ | .agent .. => true
 
 /-- The steward may stop any proposal but one that would replace it or the
     registrar: otherwise the seat would be permanent. -/
 def Effect.cancellable : Effect → Bool
-  | .officers _ _ => false
-  | .charter _ _ _ _ | .payout _ _ _ | .deal _ => true
+  | .officers .. => false
+  | .charter .. | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => true
 
 /-- The rule a proposal with this effect is voted under. -/
 def Room.ruleFor (r : Room) : Effect → VoteRule
-  | .payout _ _ _ | .deal _ => r.payoutRule
-  | .charter _ _ _ _ | .officers _ _ => r.charterRule
+  | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => r.payoutRule
+  | .charter .. | .officers .. => r.charterRule
 
-/-- The room after an enacted effect.  A payout and a deal leave it
+/-- The room after an enacted effect.  Those under the payout rule leave it
     alone. -/
 def Room.enact (r : Room) : Effect → Room
   | .charter charterHash exitAddress charterRule payoutRule =>
     { r with charterHash, exitAddress, charterRule, payoutRule }
   | .officers registrar steward => { r with registrar, steward }
-  | .payout _ _ _ | .deal _ => r
+  | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => r
 
 /-- Enough members voted, and enough of them approved. -/
 def Proposal.passes (p : Proposal) : Bool :=
@@ -163,7 +185,7 @@ def Proposal.addVote (p : Proposal) : Choice → Proposal
 def RoomAction.apply (now : Turn) (signer : ActorId) (g : GovernanceState) :
     RoomAction → Option GovernanceState
   | .openRoom room registrar steward charterHash exitAddress charterRule payoutRule => do
-    guard (room < firstTreasury ∧ g.room? room = none ∧ charterRule.valid ∧ payoutRule.valid)
+    guard (room < roomLimit ∧ g.room? room = none ∧ charterRule.valid ∧ payoutRule.valid)
     let r := { registrar, steward, charterHash, exitAddress, members := 0, charterRule, payoutRule }
     return { g with rooms := g.rooms.insert room r }
   | .setRole room actor true => do
@@ -180,7 +202,7 @@ def RoomAction.apply (now : Turn) (signer : ActorId) (g : GovernanceState) :
       roles := g.roles.erase (room, actor) }
   | .propose room number effect => do
     let r ← g.room? room
-    guard (g.role? room signer ≠ none ∧ g.proposal? room number = none ∧ effect.valid)
+    guard (g.role? room signer ≠ none ∧ g.proposal? room number = none ∧ effect.valid r.members)
     let p := { effect, rule := r.ruleFor effect, opened := now, electorate := r.members,
                approve := 0, reject := 0, abstain := 0, outcome := .pending }
     return { g with proposals := g.proposals.insert (room, number) p }
@@ -202,8 +224,8 @@ def RoomAction.apply (now : Turn) (signer : ActorId) (g : GovernanceState) :
     guard (p.effect = effect ∧ p.outcome = .pending ∧ p.passes ∧ p.enactable now)
     let proposals := g.proposals.insert (room, number) { p with outcome := .enacted }
     match effect with
-    | .payout _ _ _ | .deal _ => return { g with proposals }
-    | _ =>
+    | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => return { g with proposals }
+    | .charter .. | .officers .. =>
       let r ← g.room? room
       return { g with proposals, rooms := g.rooms.insert room (r.enact effect) }
 

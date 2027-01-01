@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -61,6 +61,8 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
 
     /// The deposit that no settled state credits.
     Made private late;
+    /// How many deposits the state has counted.
+    uint64 private counted;
 
     function setUp() public override {
         _etchBold();
@@ -165,6 +167,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
     /// The deposit that the last call logged.
     function _logged(uint64 id, uint64 account, uint64 resource, uint256 owner, uint256 pool)
         private
+        view
         returns (Made memory made)
     {
         Vm.Log[] memory logs = vm.getRecordedLogs();
@@ -190,6 +193,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
 
     /// Deposits, a first period that settles, and one more deposit.
     function _live() private {
+        counted = 2;
         vm.prank(ann);
         vault.depositETH{value: ETH_HELD + 1 ether}(ETH_HELD);
         vm.prank(ben);
@@ -204,10 +208,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
         _hold(StepWrites.CELL_SWAP + 1, ROUND, 0, _round());
         _hold(StepWrites.CELL_SWAP + 2, uint256(ROUND) << 64, bensAccount, _balance(1 ether));
         _hold(StepWrites.CELL_DEAL + 3, uint256(bensAccount) << 64 | 1, 0, _deal());
-        _hold(StepWrites.CELL_BRIDGE_CONSUMED, 0, 0, StepWrites.deriveConsumedCellValue(ETH, ETH_HELD));
-        _hold(
-            StepWrites.CELL_BRIDGE_CONSUMED, 1, 0, StepWrites.deriveConsumedCellValue(BOLD_ID, BOLD_HELD)
-        );
+        _hold(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(counted));
         _hold(
             StepWrites.CELL_BRIDGE_PENDING,
             0,
@@ -221,8 +222,11 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
 
     /// Close the chain in the first block that lets anybody.
     function _close() private {
-        uint256 stuck = (late.turn / 60 + 1) * PERIOD + 30 * DAY + DAY;
+        uint256 over = (late.turn / 60 + 1) * PERIOD + 23 * DAY;
+        uint256 stuck = over + 8 * DAY;
         while (chain.marker() < late.turn / 60) chain.settleEmpty();
+        _goto(over);
+        chain.giveNotice();
         _goto(stuck - 1);
         vm.expectRevert(KnomosisClaimChain.CannotClose.selector);
         chain.close();
@@ -297,7 +301,7 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             late.first,
             late.deposit,
             ann,
-            _one(StepWrites.CELL_BRIDGE_CONSUMED, late.deposit.id, 0, "")
+            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(counted))
         );
     }
 
@@ -474,13 +478,11 @@ contract KnomosisExitTest is InboxTestBase, BoldTestSupport, StateTree {
             if (++made.first == 64) (made.turn, made.first) = (made.turn + 1, 0);
         }
         _close();
-        KnomosisBridge.Opening[] memory openings = _one(
-            StepWrites.CELL_BRIDGE_CONSUMED, 0, 0, StepWrites.deriveConsumedCellValue(ETH, ETH_HELD)
-        );
+        KnomosisBridge.Opening[] memory openings =
+            _one(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, CBEEncode.uintValue(counted));
         vm.expectRevert(KnomosisBridge.NothingOwed.selector);
         vault.exitDeposit(made.turn, made.first, made.deposit, ann, openings);
 
-        openings = _one(StepWrites.CELL_BRIDGE_CONSUMED, 2, 0, "");
         for (uint256 i = 0; i < 5; ++i) {
             Made memory other = late;
             if (i == 0) ++other.turn;

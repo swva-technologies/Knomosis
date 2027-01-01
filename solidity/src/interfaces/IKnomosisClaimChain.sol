@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 /// @title IKnomosisClaimChain
 /// @notice What the inbox and the bridge ask of settlement.
@@ -10,11 +10,13 @@ interface IKnomosisClaimChain {
     /// @notice The first period that is not settled.
     function marker() external view returns (uint256);
 
-    /// @notice 0 for as long as the chain is not closed for good.
+    /// @notice When the chain was closed for good, in L1's time; 0 while it is
+    ///         open.
     function closed() external view returns (uint256);
 
     /// @notice Whether a turn takes no blobs, because the oldest unsettled
-    ///         period was more than nine days old when it opened.
+    ///         period was more than nine days old when it opened and nothing
+    ///         had settled for two.  What settles later opens it again.
     function paused(uint256 turn) external view returns (bool);
 
     /// @notice The state root after a settled period.  Once there is one it

@@ -61,10 +61,14 @@ theorem Making.item {i : Nat} {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
   have h2 := h.grown.free.top
   exact item_enter (by omega) hi hn
 
+/-- A place is in the array. -/
+macro "in_array" : tactic => `(tactic|
+  first | omega | (simp only [List.length_set]; omega) | (simp; done))
+
 /-- After the writes that make a cell and put it in place `i`: the array so far has it. -/
 macro "put_cell" h:term "," i:term "," c:term "=>" h':ident : tactic => `(tactic| (
   refine Making.put $h $i $c ?_ ?_ ?_ (And.intro ?_ (And.intro ?_ ?_)) ?_ ?_ ?_ fun _ $h' => ?_
-  · first | omega | (rw [List.length_set]; omega) | simp
+  · in_array
   · omega
   iterate 5
     · read_word
@@ -107,10 +111,9 @@ local macro "uniform_of" fn:num i:num j:num name:ident : command => `(
     steps []
     exact hQ _ (h4.extend hf))
 
-uniform_of 127 2 3 uniform2_enter
-uniform_of 125 3 4 uniform3_enter
-uniform_of 150 5 6 uniform5_enter
-uniform_of 153 6 7 uniform6_enter
+uniform_of 131 2 3 uniform2_enter
+uniform_of 129 3 4 uniform3_enter
+uniform_of 176 5 6 uniform5_enter
 
 /-- **`_appendUniform`** at any place: the signer's nonce cell, then its budget cell. -/
 theorem uniform_enter {i signer : Nat} {ret : U256} (hf : Free m₀ f₀) (h : Making m₀ f₀ m f p cs)
@@ -118,7 +121,7 @@ theorem uniform_enter {i signer : Nat} {ret : U256} (hf : Free m₀ f₀) (h : M
     (hQ : ∀ m', Making m₀ f₀ m' (f + 192) p
       ((cs.set i (some (Nat.toU256 1, signer.toU256, Nat.toU256 0))).set (i + 1)
         (some (Nat.toU256 13, signer.toU256, Nat.toU256 0))) → Q (.returned ⟨s, m'⟩)) :
-    Enter prog ctx 220 ⟨p.toU256 :: i.toU256 :: signer.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 185 ⟨p.toU256 :: i.toU256 :: signer.toU256 :: ret :: s, m⟩ Q := by
   have h1 := h.cells.low
   have h2 := h.cells.high
   have hw := h.cells.len
@@ -127,7 +130,7 @@ theorem uniform_enter {i signer : Nat} {ret : U256} (hf : Free m₀ f₀) (h : M
       (show f + 96 < 2 ^ 64 by omega)
   have hg : i.toU256.gtCheck (i + 1).toU256 = 0 :=
     U256.gtCheck_eq_zero_of_toNat_le (by rw [toNat_word (by omega), toNat_word (by omega)]; omega)
-  steps [code 220, h.grown.free.ptr, ha, low64 hsg, Nat.toU256_add_toU256,
+  steps [code 185, h.grown.free.ptr, ha, low64 hsg, Nat.toU256_add_toU256,
     toNat_word (show f < 2 ^ 256 by omega),
     toNat_word (show f + 32 < 2 ^ 256 by omega), toNat_word (show f + 64 < 2 ^ 256 by omega)]
   rw [h.item (by read_word; exact hw) (by omega)]
@@ -162,7 +165,7 @@ macro "uniform_last" h:term "," i:num "," hf:term "," hsg:term "=>" h':ident : t
   have hb2 := ($h).cells.high
   have hw := ($h).cells.len
   simp only [List.length_set, List.length_replicate] at hb2 hw
-  steps_lit [code 92, toNat_word (show _ < 2 ^ 256 from Nat.lt_trans (Nat.lt_of_le_of_lt
+  steps_lit [code 86, toNat_word (show _ < 2 ^ 256 from Nat.lt_trans (Nat.lt_of_le_of_lt
       (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _) hb2))
       ($h).grown.free.top) (by decide)), hw, (two_less (n := $i) (by decide)).1,
     (two_less (n := $i) (by decide)).2]
@@ -186,17 +189,29 @@ local macro "index_of" fn:num i:num name:ident : command => `(
       ite_true]
     rw [show ∀ k, k + p = p + k from fun k => Nat.add_comm k p])
 
-index_of 122 1 index1
-index_of 124 2 index2
-index_of 148 3 index3
-index_of 144 4 index4
-index_of 146 5 index5
-index_of 151 7 index7
+index_of 126 1 index1
+index_of 128 2 index2
+index_of 175 3 index3
+index_of 171 4 index4
+index_of 173 5 index5
+index_of 177 7 index7
+
+/-- `out[6]`. -/
+theorem item6 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
+    (h : Making m₀ f₀ m f p cs) (hi : 6 < cs.length) :
+    Enter prog ctx itemFn ⟨p.toU256 :: Nat.toU256 6 :: ret :: s, m'⟩ Q ↔
+      Q (.returned ⟨(p + 32 + 32 * 6).toU256 :: s, m'.extend p 32⟩) := h.item hn hi
+
+/-- `out[7]`. -/
+theorem item7 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
+    (h : Making m₀ f₀ m f p cs) (hi : 7 < cs.length) :
+    Enter prog ctx itemFn ⟨p.toU256 :: Nat.toU256 7 :: ret :: s, m'⟩ Q ↔
+      Q (.returned ⟨(p + 32 + 32 * 7).toU256 :: s, m'.extend p 32⟩) := h.item hn hi
 
 /-- `out[0]`. -/
 theorem index0 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
     (h : Making m₀ f₀ m f p cs) (hi : 0 < cs.length) :
-    Enter prog ctx 129 ⟨p.toU256 :: ret :: s, m'⟩ Q ↔
+    Enter prog ctx 132 ⟨p.toU256 :: ret :: s, m'⟩ Q ↔
       Q (.returned ⟨(p + 32 + 32 * 0).toU256 :: s, m'.extend p 32⟩) := by
   rw [show p + 32 + 32 * 0 = p + 32 from rfl]
   have h1 := h.cells.high
@@ -206,7 +221,7 @@ theorem index0 {ret : U256} (hn : m'.wordAt p = cs.length.toU256)
       have e := congrArg U256.toNat e
       rw [toNat_word (by omega)] at e
       exact absurd (show cs.length = 0 from e) (by omega)
-  steps [code 129, toNat_word (show p < 2 ^ 256 by omega), hn, hne, Nat.toU256_add_toU256,
+  steps [code 132, toNat_word (show p < 2 ^ 256 by omega), hn, hne, Nat.toU256_add_toU256,
     ite_true, Nat.add_comm]
 
 end Knomosis.StepVMRoot

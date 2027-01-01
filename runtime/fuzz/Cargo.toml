@@ -49,7 +49,6 @@ arbitrary = { version = "1", features = ["derive"] }
 knomosis-gateway = { path = "../knomosis-gateway" }
 knomosis-host = { path = "../knomosis-host" }
 knomosis-l1 = { path = "../knomosis-l1" }
-knomosis-indexer = { path = "../knomosis-indexer" }
 
 # Release-profile debug symbols so a crash's stack trace is legible in
 # the CI artifact, without disabling optimisation (fuzzing throughput
@@ -72,8 +71,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "indexer_decode_event"
-path = "fuzz_targets/indexer_decode_event.rs"
+name = "event_decode"
+path = "fuzz_targets/event_decode.rs"
 test = false
 doc = false
 bench = false

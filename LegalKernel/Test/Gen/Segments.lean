@@ -165,6 +165,7 @@ def genAimedAction (es : ExtendedState) (draws : Nat → Option UInt64) (turn : 
   let kind ← if dealEpoch ≤ turn then weighted any [(1, any), (3, range 35 42)] else any
   if kind ∈ [26, 27, 28, 29, 30, 31] then genRoomStep es (UInt64.ofNat turn) kind
   else if kind ∈ [33, 34] then genSwapStep es (UInt64.ofNat turn) kind
+  else if 43 ≤ kind then genAgentStep es (UInt64.ofNat turn) kind
   else if 35 ≤ kind then
     let other ← word
     let step ← genDealStep es (UInt64.ofNat turn) (fun period => (draws period).getD other) kind
@@ -242,7 +243,9 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (draws : Nat → Opt
         let caller ← if signer = bridgeActor then pick 4 users else pure signer
         pure (listed (.queued caller action) caller action)),
       (3, do
-        let id ← below record.length
+        -- Nearly always the next one.
+        let id ← weighted (below record.length)
+          [(7, pure es.bridge.nextDeposit), (1, below record.length)]
         pure (match record[id]? with
           | some d => listed (.deposit id) bridgeActor (d.action id)
           | none => ⟨first, first + 1, .nothing⟩)),
@@ -254,8 +257,8 @@ def genBatch (es : ExtendedState) (record : List L1Deposit) (draws : Nat → Opt
         let isRelay ← chance 1 3
         let placeFee ← range 0 (10 ^ 9 * count)
         let fees : PostingFees :=
-          { poster := ← genActor, baseFee := ← range 0 (40000 * count),
-            blobBaseFee := ← range 0 15000000
+          { poster := ← genActor, gas := ← range 50000 150000
+            baseFee := ← range 0 (40000 * count), blobBaseFee := ← range 0 15000000
             relay? := if isRelay then some placeFee else none }
         let slots ← genPostedSlots es record draws (fees.rates count) turn
           (turn * Governance.slotsPerTurn + first) wanted
@@ -302,12 +305,12 @@ def genSegments (seed n : Nat) : List GenSegment := (replicateGen n genSegment).
 def batchAbi (b : Batch) : Abi :=
   let (kind, account, count, fees, data) : Nat × Nat × Nat × PostingFees × Stream :=
     match b.content with
-    | .nothing => (0, 0, 0, ⟨0, 0, 0, none⟩, [])
+    | .nothing => (0, 0, 0, ⟨0, 0, 0, 0, none⟩, [])
     | .posted count fees slots =>
         (if fees.relay?.isSome then 3 else 1, fees.poster.toNat, count, fees, (slots.flatMap slotToElements).flatten)
-    | .listed _ account short => (2, account.toNat, 0, ⟨0, 0, 0, none⟩, short)
+    | .listed _ account short => (2, account.toNat, 0, ⟨0, 0, 0, 0, none⟩, short)
   .struct [.nat kind, .nat account, .nat b.first, .nat b.stop,
-    .nat count, .nat fees.baseFee, .nat fees.blobBaseFee, .nat (fees.relay?.getD 0),
+    .nat count, .nat fees.gas, .nat fees.baseFee, .nat fees.blobBaseFee, .nat (fees.relay?.getD 0),
     .bytes ⟨data.toArray⟩]
 
 /-- Entries from the state `es` on, each with the state before it. -/
@@ -371,7 +374,7 @@ def tests : List TestCase :=
         let mut early := 0
         let mut late := 0
         let mut cut := 0
-        for g in genSegments 41 120 do
+        for g in genSegments 41 150 do
           for (slot, (_, e)) in (List.range' (segmentSlots * g.segment) segmentSlots).zip g.seg do
             if let some st := e.action? g.record g.es then
               kinds := st.action.tag :: kinds

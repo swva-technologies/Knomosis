@@ -28,7 +28,7 @@ binds, beside Foundry's own EIP-712
 (`runtime/knomosis-action/tests/lean_encoders.rs`).  Licio builds the
 last two in TypeScript, beside viem's EIP-712.  Each rebuilds
 every row from `(kind, fieldsHex, signer, nonce, maxCharge, lastTurn, relayOnly,
-deploymentIdHex, sigHex)` alone.
+chainId, bridge, sigHex)` alone.
 
 The message holds two digests, so only a keccak build writes the corpus
 (`writeHashDependentFixture`).
@@ -54,10 +54,20 @@ namespace SigningInput
 
 /-! ## Fixed fixture parameters -/
 
-/-- The fixture's deployment id: 32 bytes of `0xDD` (the shape of a
-    real genesis-state hash, value arbitrary but frozen). -/
-def fixtureDeploymentId : ByteArray :=
-  ByteArray.mk (Array.replicate 32 (0xDD : UInt8))
+/-- A deployment: its L1 and its bridge. -/
+structure Deployment where
+  /-- L1's chain id. -/
+  chainId : Nat
+  /-- The bridge. -/
+  bridge  : Bridge.EthAddress
+
+/-- The deployment's id as the bridge computes it: the hash of the EIP-712
+    domain. -/
+def Deployment.id (d : Deployment) : ByteArray :=
+  let H := Runtime.hashBytes
+  H (H "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)".toUTF8
+    ++ H "Knomosis".toUTF8 ++ H "1".toUTF8
+    ++ Bridge.encodeUint256BE d.chainId ++ Bridge.encodeUint256BE d.bridge.toNat)
 
 /-- `2^64 - 1`, the largest value an 8-byte CBE uint head represents. -/
 def maxU64 : Nat := 18446744073709551615
@@ -71,7 +81,7 @@ def fixtureSig : ByteArray :=
 
 /-- One row.  Every derived column is computed by the Lean reference
     functions, never by the encoders under test. -/
-def mkRow (category : String) (st : SignedAction) (deploymentId : ByteArray) : Json :=
+def mkRow (category : String) (st : SignedAction) (deployment : Deployment) : Json :=
   let cbe := ByteArray.mk (Encodable.encode (T := Action) st.action).toArray
   .obj
     [ ("category",        .str category)
@@ -81,31 +91,32 @@ def mkRow (category : String) (st : SignedAction) (deploymentId : ByteArray) : J
     , ("maxCharge",       .num st.limits.maxCharge.toNat)
     , ("lastTurn",        .num st.limits.lastTurn.toNat)
     , ("relayOnly",       .bool st.limits.relayOnly)
-    , ("deploymentIdHex", .str (hexFromBytes deploymentId))
+    , ("chainId", .num deployment.chainId)
+    , ("bridge", .str (hexFromBytes deployment.bridge.toBytes))
+    , ("deploymentIdHex", .str (hexFromBytes deployment.id))
     , ("sigHex",          .str (hexFromBytes st.sig))
     , ("fieldsHex",       .str (hexFromBytes (StepVMCoherence.actionFieldsForL1 st.action)))
     , ("typeString",      .str (Authority.typeString st.action))
     , ("cbeActionHex",    .str (hexFromBytes cbe))
     , ("signingInputHex", .str (hexFromBytes
-        (Authority.signingInput st.action st.signer st.nonce st.limits deploymentId)))
+        (Authority.signingInput st.action st.signer st.nonce st.limits deployment.id)))
     , ("signedActionHex", .str (hexFromBytes
         (ByteArray.mk (Encodable.encode (T := SignedAction) st).toArray)))
     ]
-
-/-- A hand-written row. -/
-def mkEntry (category : String) (action : Action) (signer nonce : Nat)
-    (deploymentId : ByteArray := fixtureDeploymentId)
-    (limits : Limits := { maxCharge := 40000, lastTurn := 12 }) : Json :=
-  mkRow category { action, signer := UInt64.ofNat signer, nonce, sig := fixtureSig, limits }
-    deploymentId
-
-/-! ## Sample payloads for the opaque variants -/
 
 /-- A 20-byte L1 recipient address (`0x0102…14`). -/
 def sampleRecipientL1 : Bridge.EthAddress :=
   (Bridge.EthAddress.ofBytes
     (ByteArray.mk (Array.ofFn (n := 20) fun i => (i.val + 1).toUInt8))).getD
     Bridge.EthAddress.zero
+
+/-- A hand-written row. -/
+def mkEntry (category : String) (action : Action) (signer nonce : Nat)
+    (limits : Limits := { maxCharge := 40000, lastTurn := 12 }) : Json :=
+  mkRow category { action, signer := UInt64.ofNat signer, nonce, sig := fixtureSig, limits }
+    { chainId := 11155111, bridge := sampleRecipientL1 }
+
+/-! ## Sample payloads for the opaque variants -/
 
 /-- A compressed-key-shaped 33-byte registry payload. -/
 def samplePk : ByteArray :=
@@ -115,7 +126,7 @@ def samplePk : ByteArray :=
 
 /-- One canonical entry per `Action` constructor, plus
     boundary rows: max-u64 identifiers and signer/nonce, a wide
-    amount, an empty registry key, and the empty deployment id. -/
+    amount and an empty registry key. -/
 def handWritten : List Json :=
   [ mkEntry "transfer:canonical" (.transfer 1 7 8 30) 7 3
   , mkEntry "replaceKey:canonical" (.replaceKey 7 (ByteArray.mk #[1, 2, 3])) 7 2
@@ -134,8 +145,6 @@ def handWritten : List Json :=
   , mkEntry "transfer:no-limits" (.transfer 1 7 8 30) 7 3 (limits := {})
   , mkEntry "transfer:relay-only" (.transfer 1 7 8 30) 7 3
       (limits := { maxCharge := 0, lastTurn := 0, relayOnly := true })
-  , mkEntry "transfer:empty-deployment-id" (.transfer 1 7 8 30) 7 3
-      (deploymentId := ByteArray.empty)
   ]
 
 /-- Generated rows of each live kind. -/
@@ -145,23 +154,23 @@ def rowsPerKind : Nat := 8
 def corpusSeed : Nat := 1
 
 /-- The generated rows with their signed actions, kind by kind. -/
-def generated : List (SignedAction × ByteArray) :=
+def generated : List (SignedAction × Deployment) :=
   (liveActionTags.flatMapM fun kind =>
     Gen.replicateGen rowsPerKind do
-      pure (← Gen.wireSignedAction kind, ← Gen.wireDeploymentId)).run' corpusSeed
+      pure (← Gen.wireSignedAction kind, ⟨← Gen.range 1 (2 ^ 32), ← Gen.wireAddress⟩)).run' corpusSeed
 
 /-- The whole corpus. -/
 def entries : List Json :=
-  handWritten ++ generated.mapIdx fun i (st, deploymentId) =>
-    mkRow s!"generated:{i}" st deploymentId
+  handWritten ++ generated.mapIdx fun i (st, deployment) =>
+    mkRow s!"generated:{i}" st deployment
 
 /-- The fixture's JSON value: header + entries. -/
 def buildFixture : Json :=
   let header : Json := .obj
-    [ ("identifier", .str "knomosis-faultproof/signing-input/v4")
+    [ ("identifier", .str "knomosis-faultproof/signing-input/v5")
     , ("count",      .num entries.length)
     , ("note",
-        .str "typeString, cbeActionHex, signingInputHex and signedActionHex are Lean's; every encoder must reproduce them from (kind, fieldsHex, signer, nonce, maxCharge, lastTurn, relayOnly, deploymentIdHex, sigHex) alone")
+        .str "typeString, cbeActionHex, signingInputHex and signedActionHex are Lean's; every encoder must reproduce them from (kind, fieldsHex, signer, nonce, maxCharge, lastTurn, relayOnly, chainId, bridge, sigHex) alone")
     ]
   .obj [ ("header", header), ("entries", .arr entries) ]
 

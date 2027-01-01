@@ -92,6 +92,23 @@ struct InfoDto {
     indexer_seq: String,
     #[serde(rename = "indexerSchemaVersion")]
     indexer_schema_version: Option<u32>,
+    #[serde(rename = "depositsEnd")]
+    deposits_end: Option<String>,
+}
+
+/// When L1 takes the deployment's last deposit, or `None` if the gateway has
+/// no L1 node to ask or that one does not answer.
+fn deposits_end(state: &AppState) -> Option<u64> {
+    if let Some(end) = state.deposits_end.get() {
+        return Some(*end);
+    }
+    match state.config.l1_inbox.as_ref()?.deposits_end() {
+        Ok(end) => Some(*state.deposits_end.get_or_init(|| end)),
+        Err(e) => {
+            tracing::warn!(error = %e, "L1 did not say when deposits end");
+            None
+        }
+    }
 }
 
 /// `GET /v1/info` — deployment + protocol metadata.
@@ -121,6 +138,7 @@ pub fn info_view(state: &AppState) -> RouteOutcome {
         submit_protocol_version: knomosis_host::PROTOCOL_VERSION,
         indexer_seq: indexer_seq.to_string(),
         indexer_schema_version,
+        deposits_end: deposits_end(state).map(|end| end.to_string()),
     };
     let body = serde_json::to_string(&dto).unwrap_or_else(|_| "{}".to_string());
     RouteOutcome::json(200, body)
@@ -368,6 +386,7 @@ fn read_failed(title: &str, detail: &str) -> RouteOutcome {
 mod tests {
     use super::{info_view, readyz, CONTRACT_VERSION, READINESS_CACHE_TTL};
     use crate::config::Config;
+    use crate::mock_l1::{MockL1, DEPOSITS_END};
     use crate::state::AppState;
     use knomosis_indexer::cursor::{ensure_identifier, CURSOR_KEY};
     use knomosis_indexer::INDEXER_IDENTIFIER;
@@ -406,7 +425,7 @@ mod tests {
         // The indexer schema version is reported when reads are enabled.
         assert_eq!(
             v["indexerSchemaVersion"],
-            knomosis_storage::migration::target_schema_version()
+            knomosis_storage::schema::SCHEMA_VERSION
         );
         drop(writer);
     }
@@ -420,7 +439,26 @@ mod tests {
         assert_eq!(v["deploymentId"], "");
         // No indexer → null schema version.
         assert!(v["indexerSchemaVersion"].is_null());
+        // No L1 node → nobody to ask.
+        assert!(v["depositsEnd"].is_null());
         drop(state);
+    }
+
+    #[test]
+    fn info_says_until_when_l1_takes_deposits() {
+        let l1 = MockL1::start(&[], &[]).expect("a port");
+        let mut cfg = Config::test_default();
+        cfg.l1_inbox = Some(l1.reader().clone());
+        let state = AppState::new(cfg).expect("open state");
+        let end = || -> serde_json::Value {
+            let info: serde_json::Value =
+                serde_json::from_str(&info_view(&state).body).expect("JSON");
+            info["depositsEnd"].clone()
+        };
+        assert_eq!(end(), DEPOSITS_END.to_string());
+        // It is asked once.
+        drop(l1);
+        assert_eq!(end(), DEPOSITS_END.to_string());
     }
 
     #[test]

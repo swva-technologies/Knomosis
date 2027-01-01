@@ -28,19 +28,19 @@ structure Desk (m : Memory) (f C : Nat) (P : Nat → Nat) (v : Nat → List UInt
   /-- What was read. -/
   opened : OpenedAt m O c
   /-- It is past the array of the values. -/
-  low : C + 384 ≤ O
+  low : C + 512 ≤ O
   /-- It is in use. -/
   high : O + 1408 ≤ f
   /-- No value shares memory with it. -/
-  clear : ∀ i < 12, P i + 32 + (v i).length ≤ O ∨ O + 1408 ≤ P i
+  clear : ∀ i < 16, P i + 32 + (v i).length ≤ O ∨ O + 1408 ≤ P i
 
 /-- It stays when memory is read. -/
 theorem Desk.extend {a n : Nat} (h : Desk m f C P v O c) : Desk (m.extend a n) f C P v O c :=
   ⟨h.table.extend, h.opened.same .extend, h.low, h.high, h.clear⟩
 
 /-- The table stays when a word is written where no value is. -/
-theorem Table.poke {a : Nat} {w : U256} (t : Table m f C P v) (low : C + 384 ≤ O)
-    (clear : ∀ i < 12, P i + 32 + (v i).length ≤ O ∨ O + 1408 ≤ P i) (h1 : O ≤ a) (h2 : a + 32 ≤ O + 1408) : Table (m.write a w.toBytes) f C P v := by
+theorem Table.poke {a : Nat} {w : U256} (t : Table m f C P v) (low : C + 512 ≤ O)
+    (clear : ∀ i < 16, P i + 32 + (v i).length ≤ O ∨ O + 1408 ≤ P i) (h1 : O ≤ a) (h2 : a + 32 ≤ O + 1408) : Table (m.write a w.toBytes) f C P v := by
   have := t.low
   have F := t.free
   refine ⟨⟨(wordAt_other (by omega)).trans F.ptr, F.low, F.top, (wordAt_other (by omega)).trans F.zero⟩, t.low, t.high,
@@ -54,7 +54,7 @@ theorem Desk.poke {a : Nat} {w : U256} (h : Desk m f C P v O c) (h1 : O ≤ a) (
   ⟨h.table.poke h.low h.clear h1 h2, o, h.low, h.high, h.clear⟩
 
 /-- **A value replaced.** -/
-theorem Desk.put {i : Nat} {x : List UInt8} (h : Desk m f C P v O c) (hi : i < 12) (g : Grown m m' f f') (hx : Held m' f' p x) (hp : f ≤ p) :
+theorem Desk.put {i : Nat} {x : List UInt8} (h : Desk m f C P v O c) (hi : i < 16) (g : Grown m m' f f') (hx : Held m' f' p x) (hp : f ≤ p) :
     Desk (m'.write (C + 32 * i) p.toU256.toBytes) f' C (fun j => if j = i then p else P j) (upd v i x) O c := by
   have := h.low; have := h.high; have := h.table.low; have := g.le
   refine ⟨h.table.set hi g hx (.inl hp), h.opened.same (.trans (g.same.part (by omega) (by omega)) (.word (.inr (by omega)))), h.low, by omega, fun j hj => ?_⟩
@@ -64,7 +64,7 @@ theorem Desk.put {i : Nat} {x : List UInt8} (h : Desk m f C P v O c) (hi : i < 1
 
 /-- **The deal's value cut to its terms.** -/
 theorem Table.cut {d : Deal} (t : Table m f C P v) (hv : v 10 = Encodable.encode d) (ht : d.terms.text.size = 32) :
-    C + 384 ≤ P 10 ∧ Table (m.write (P 10) (Nat.toU256 194).toBytes) f C P (upd v 10 (Encodable.encode d.terms)) := by
+    C + 512 ≤ P 10 ∧ Table (m.write (P 10) (Nat.toU256 194).toBytes) f C P (upd v 10 (Encodable.encode d.terms)) := by
   have F := t.free
   have F0 := F.low; have T0 := t.low
   have hh := t.held 10 (by decide)
@@ -73,7 +73,7 @@ theorem Table.cut {d : Deal} (t : Table m f C P v) (hv : v 10 = Encodable.encode
     (Encodable.encode d.offered ++ (Encodable.encode d.first ++ Encodable.encode d.appeal))))))) := rfl
   have ht := terms_length ht
   have hl : (Encodable.encode d.terms).length ≤ (v 10).length := by rw [hv, e, List.length_append]; omega
-  have hP : C + 384 ≤ P 10 := hP.resolve_left fun e => by rw [e.2, ht] at hl; simp at hl
+  have hP : C + 512 ≤ P 10 := hP.resolve_left fun e => by rw [e.2, ht] at hl; simp at hl
   have h1 := hh.high; have h2 := hh.low
   have lu (j : Nat) : (upd v 10 (Encodable.encode d.terms) j).length ≤ (v j).length := by
     unfold upd; split

@@ -2,13 +2,14 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Vm} from "forge-std/Vm.sol";
 import {KnomosisAdmission} from "src/contracts/KnomosisAdmission.sol";
 import {KnomosisClaimChain} from "src/contracts/KnomosisClaimChain.sol";
 import {KnomosisInbox} from "src/contracts/KnomosisInbox.sol";
 import {KnomosisRefuter} from "src/contracts/KnomosisRefuter.sol";
+import {KnomosisLawGate} from "src/contracts/KnomosisLawGate.sol";
 import {KnomosisStepLaws} from "src/contracts/KnomosisStepLaws.sol";
 import {KnomosisStepVMRoot} from "src/contracts/KnomosisStepVMRoot.sol";
 import {IKnomosisClaimChain} from "src/interfaces/IKnomosisClaimChain.sol";
@@ -18,6 +19,7 @@ import {L1Root} from "src/lib/L1Root.sol";
 import {PolicyTableDecode} from "src/lib/PolicyTableDecode.sol";
 import {CalldataActionSource} from "./BlobActionSource.t.sol";
 import {BlobFee} from "./utils/BlobFee.sol";
+import {ToldInbox} from "./utils/ToldInbox.sol";
 import {L1Blocks} from "./utils/L1Blocks.sol";
 import {ClaimRunner} from "./utils/ClaimRunner.sol";
 import {TwoSeats} from "./utils/InboxTestBase.sol";
@@ -49,6 +51,7 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee, L1Blocks {
         uint256 kind;
         address caller;
         uint256 random;
+        uint256 gasUsed;
         uint256 baseFee;
         uint256 blobBaseFee;
         uint256[] numbers;
@@ -58,7 +61,7 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee, L1Blocks {
 
     address internal constant BRIDGE = address(99);
 
-    KnomosisInbox internal real;
+    ToldInbox internal real;
     KnomosisRefuter internal refuter;
     bytes internal policyTable;
     bytes32 internal deploymentId;
@@ -80,9 +83,9 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee, L1Blocks {
         KnomosisAdmission admission =
             new KnomosisAdmission(this.hashOfTable(d.policyTable), d.deploymentId);
         CalldataActionSource source = new CalldataActionSource();
-        KnomosisStepVMRoot step = new KnomosisStepVMRoot(new KnomosisStepLaws());
+        KnomosisStepVMRoot step = new KnomosisStepVMRoot(new KnomosisStepLaws(), new KnomosisLawGate());
         address to = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 2);
-        real = new KnomosisInbox(IKnomosisClaimChain(to), seats, BRIDGE);
+        real = new ToldInbox(IKnomosisClaimChain(to), seats, BRIDGE);
         inbox = real;
         refuter = new KnomosisRefuter(real, source, admission, step);
         chain = new KnomosisClaimChain(real, refuter, BOND, L1Root.whole(bytes32(d.genesis)));
@@ -103,6 +106,7 @@ contract L1RunsTest is ClaimRunner, SlotSigner, BlobFee, L1Blocks {
             _signSlot(c.data, s.slot, s.secret, uint64(s.nonce), deploymentId);
         }
         vm.fee(c.baseFee);
+        real.tell(c.gasUsed);
         if (c.kind == 2 || c.kind == 3) _setBlobBaseFee(c.blobBaseFee);
         bytes32[] memory blobs = new bytes32[](c.kind == 2 || c.kind == 3 ? 1 : 0);
         if (blobs.length != 0) blobs[0] = keccak256(c.data);

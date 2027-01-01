@@ -28,10 +28,9 @@ construction.
   distinct.  Each logged action carries its signer's expected nonce
   (admissibility condition 4), and each step raises the signer's
   expected nonce by one and lowers no actor's.
-* `deposit_never_reapplied`: the logged deposit ids are distinct and
-  none was consumed at the start.  Each logged deposit was unconsumed
-  when admitted (bridge conjunct 7), its step consumes it, and
-  no step unconsumes an id.
+* `deposit_never_reapplied`: the logged deposits have numbers that follow
+  one another, from the state's next deposit on.  Each was the next one
+  when admitted (bridge conjunct 7), and its step counts it.
 
 This module is not part of the trusted computing base.
 -/
@@ -100,44 +99,18 @@ private theorem runtimeStep_nonce (cfg : RuntimeConfig) (es es' : ExtendedState)
       · exact hk
   all_goals exact ⟨nofun, fun _ hk => hk⟩
 
-/-- An accepted step's deposit id was unconsumed, is consumed after it,
-    and every id consumed before it stays consumed.  Strategy: as for
-    the nonce, through the unbudgeted bridge step; a deposit marks its
-    id, and no bridge update removes one. -/
-private theorem runtimeStep_consumed (cfg : RuntimeConfig) (es es' : ExtendedState)
-    (idx : Nat) (st : LedgerAction) (hok : runtimeStep cfg es idx st = .ok es') :
-    (∀ d, st.depositId? = some d →
-        es.bridge.consumed.contains d = false ∧ es'.bridge.consumed.contains d = true) ∧
-      ∀ d, es.bridge.consumed.contains d = true → es'.bridge.consumed.contains d = true := by
-  obtain ⟨h, hagree⟩ := runtimeStep_agreeOffBudget cfg es es' idx st hok
-  have hb : es'.bridge = applyActionToBridgeState es.bridge st.action idx := by
-    have h0 := congrArg ExtendedState.bridge hagree
-    exact h0
-  obtain ⟨_, _, h_new⟩ := h
-  rw [hb]
-  obtain ⟨action, signer, origin⟩ := st
-  constructor
-  · intro d hd
-    cases action with
-    | deposit r recipient amount d' =>
-      have hdd : d' = d := by simpa [LedgerAction.depositId?] using hd
-      rw [← hdd]
-      exact ⟨h_new d' rfl, Std.TreeMap.contains_insert_self⟩
-    | depositWithFee recipient ua pa d' sa =>
-      have hdd : d' = d := by simpa [LedgerAction.depositId?] using hd
-      rw [← hdd]
-      exact ⟨h_new d' rfl, Std.TreeMap.contains_insert_self⟩
-    | _ => simp [LedgerAction.depositId?] at hd
-  · intro d hd
-    cases action with
-    | deposit _ _ _ _ =>
-      simp only [applyActionToBridgeState, BridgeState.markConsumed]
-      rw [Std.TreeMap.contains_insert]; simp [hd]
-    | depositWithFee _ _ _ _ _ =>
-      simp only [applyActionToBridgeState, BridgeState.markConsumed]
-      rw [Std.TreeMap.contains_insert]; simp [hd]
-    | withdraw _ _ _ _ => exact hd
-    | _ => exact hd
+/-- An accepted deposit is the next one, and each step counts the deposit that
+    it credits. -/
+theorem runtimeStep_nextDeposit {cfg : RuntimeConfig} {es es' : ExtendedState} {idx : Nat}
+    {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es') :
+    (∀ id, st.depositId? = some id → es.bridge.nextDeposit = id) ∧
+      es'.bridge.nextDeposit = es.bridge.nextDeposit + st.depositId?.toList.length := by
+  obtain ⟨h, happ⟩ := (runtimeStep_ok_iff ..).mp hok
+  refine ⟨h.2.2, ?_⟩
+  rw [apply_bridge_admissible_with_budget_eq_with_budgets happ]
+  show (applyActionToBridgeState es.bridge st.action idx).nextDeposit = _
+  unfold LedgerAction.depositId?
+  cases st.action <;> rfl
 
 /-! ## Along a trace -/
 
@@ -186,20 +159,36 @@ theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
   (logged_once cfg LedgerAction.usedNonce? (fun es k => k.2 < expectsNonce es k.1)
     (fun _ _ _ _ hok => runtimeStep_nonce _ _ _ _ _ hok) p log).1
 
-/-- **No L1 deposit is credited twice.**  Along any fold of the
-    runtime, the logged deposit ids are distinct, and none was consumed
-    at the start.  Strategy: `logged_once`, a consumed id being used. -/
+/-- **No L1 deposit is credited twice.**  Along any fold of the runtime the
+    credited deposits are the ones that come next, each once and in order, and
+    the ledger has counted them.  Strategy: induction over the run. -/
 @[headline "E-C" "No L1 deposit is credited twice"]
 theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
     (log : List (Nat × LedgerAction)) :
-    ((runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?).Nodup ∧
-      ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?,
-        p.state.bridge.consumed.contains d = false := by
-  have h := logged_once cfg LedgerAction.depositId?
-    (fun es d => es.bridge.consumed.contains d = true)
-    (fun es es' idx st hok => by
-      simpa only [Bool.not_eq_true] using runtimeStep_consumed cfg es es' idx st hok) p log
-  exact ⟨h.1, fun d hd => Bool.not_eq_true _ ▸ (h.2.1 d hd).1⟩
+    let ids := (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?
+    ids = List.range' p.state.bridge.nextDeposit ids.length ∧
+      (runtimeFold cfg p log).state.bridge.nextDeposit =
+        p.state.bridge.nextDeposit + ids.length := by
+  refine runtimeFold_induction (cfg := cfg) (motive := fun p q logged =>
+    let ids := logged.filterMap LedgerAction.depositId?
+    ids = List.range' p.state.bridge.nextDeposit ids.length ∧
+      q.state.bridge.nextDeposit = p.state.bridge.nextDeposit + ids.length)
+    (fun _ => ⟨rfl, rfl⟩) ?_ p log
+  intro p pos st es' q logged _ hok ⟨h_ids, h_next⟩
+  obtain ⟨h_id, h_count⟩ := runtimeStep_nextDeposit hok
+  dsimp only at h_ids h_next h_count ⊢
+  rw [List.filterMap_cons]
+  cases h : st.depositId? with
+  | none =>
+    rw [h] at h_count
+    rw [h_count] at h_ids h_next
+    exact ⟨h_ids, h_next⟩
+  | some id =>
+    rw [h] at h_count
+    rw [h_count] at h_ids h_next
+    rw [List.length_cons, List.range'_succ, h_id id h]
+    rw [h_id id h] at h_ids h_next
+    exact ⟨congrArg (id :: ·) h_ids, h_next.trans (Nat.add_right_comm _ 1 _)⟩
 
 end Runtime
 end LegalKernel

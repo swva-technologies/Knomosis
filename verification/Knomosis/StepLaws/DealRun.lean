@@ -43,11 +43,11 @@ theorem DealLawful.back {Q' : Res → Prop} {s' : List U256} {o : Option DealCel
 theorem named_enter (w : Desk m f C P v O c) (hv : v = c.values) (hk : k ∈ [38, 39, 40, 41, 42])
     (no : c.deal = none → ∀ M, Looked m M → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (accept : k = 38 → ∀ d, c.deal = some d → ∀ M, Looked m M →
-      Enter prog ctx 310 ⟨C.toU256 :: (O + 128).toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: Nat.toU256 2086 :: ret :: s, M⟩ (Then prog ctx t_0826_c210 Q))
+      Enter prog ctx 310 ⟨C.toU256 :: (O + 128).toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: Nat.toU256 2172 :: ret :: s, M⟩ (Then prog ctx t_087c_c206 Q))
     (rest : ∀ j z, k = 39 ∧ j = 309 ∧ z = O + 128 ∨ k = 40 ∧ j = 308 ∧ z = O ∨ k = 41 ∧ j = 307 ∧ z = O + 128 ∨ k = 42 ∧ j = 306 ∧ z = O + 128 →
       ∀ d, c.deal = some d → ∀ M, Looked m M →
-      Enter prog ctx j ⟨C.toU256 :: z.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: Nat.toU256 2086 :: ret :: s, M⟩ (Then prog ctx t_0826_c210 Q)) :
-    Then prog ctx t_0aa3_c210 Q (.returned ⟨O.toU256 :: Nat.toU256 255 :: C.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: k.toU256 :: ret :: s, m⟩) := by
+      Enter prog ctx j ⟨C.toU256 :: z.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: Nat.toU256 2172 :: ret :: s, M⟩ (Then prog ctx t_087c_c206 Q)) :
+    Then prog ctx t_0dba_c206 Q (.returned ⟨O.toU256 :: Nat.toU256 255 :: C.toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: k.toU256 :: ret :: s, m⟩) := by
   have := w.low; have := w.high; have := w.table.low
   have := w.table.free.top
   have W := w.words
@@ -61,7 +61,7 @@ theorem named_enter (w : Desk m f C P v O c) (hv : v = c.values) (hk : k ∈ [38
     have hz : (v 10).length = 0 := by subst hv; show (cellBytes c.deal).length = 0; rw [hd]; rfl
     obtain rfl | rfl | rfl | rfl | rfl := hk
     all_goals
-      steps_mem [low8 hk', kind_is, not_false_eq_true, ite_true, a1, a2, hz, code 13]
+      steps_mem [low8 hk', kind_is, not_false_eq_true, ite_true, a1, a2, hz, code 21]
       exact no hd _ (by only_read)
   | some d =>
     have hz : (v 10).length ≠ 0 := by subst hv; show (cellBytes c.deal).length ≠ 0; rw [hd]; exact deal_nonempty d
@@ -74,19 +74,19 @@ theorem named_enter (w : Desk m f C P v O c) (hv : v = c.values) (hk : k ∈ [38
     · exact rest 306 _ (.inr (.inr (.inr ⟨rfl, rfl, rfl⟩))) d hd _ (by only_read)
 
 /-- **`run`** of the laws of deals decides the action's law on what its cells hold. -/
-theorem deals_enter (a : DealAction) (T : Table m f C P v) (h : Question ctx (a.tag) xs signer.toNat pos cs n room) (hl : l = xs.length) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 26)
+theorem deals_enter (a : DealAction) (T : Table m f C P v) (h : Question ctx (a.tag) xs signer.toNat pos cs n room) (hl : l = xs.length) (hk : ∀ i < n, (cs i).1.1.toNat ≤ 30)
     (once : ∀ i < n, ∀ i' < i, (cs i').1.1.toNat = (cs i).1.1.toNat → (cs i).1.1.toNat < 22) (hf : f + 2 ^ 22 < 2 ^ 64)
     (hx : BytesIn ctx D xs) (he : xs = Codec.dealAction.encodeFields a) (ha : DealAction.fieldsBounded a) (hh : DrawAgrees a) (hv : ∀ c, DealDrew cs n c → v = c.values)
     (no : ∀ i < n, ∀ c, (∀ c', ¬ DealTakes (cs i).1.1.toNat (cs i).2 c c') → ∀ z, Q (.reverted z))
     (hQ : ∀ c, DealDrew cs n c → DealLawful Q s (f + 1408) C c (dealLaw now signer c a)) :
-    Enter prog ctx 210 ⟨C.toU256 :: (a.tag).toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (cellsAt l).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
-  steps_mem [code 210]
+    Enter prog ctx 206 ⟨C.toU256 :: (a.tag).toU256 :: D :: xs.length.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 :: (cellsAt l).toU256 :: n.toU256 :: ret :: s, m⟩ Q := by
+  steps_mem [code 206]
   refine readDeals_enter h hl hk once T.free (by omega) no fun M c dc o g => ?_
   replace hQ := hQ c dc
   replace hv := hv c dc
   have w : Desk M (f + 1408) C P v f c := ⟨T.grown g, o, T.high, Nat.le_refl _, fun i hi => .inl (T.length hi).2.2.1⟩
   obtain ⟨bd, bq⟩ := dc.bounded
-  have back (a : U256) (M : Memory) (h : Q (.returned ⟨a :: s, M⟩)) : Then prog ctx t_0826_c210 Q (.returned ⟨a :: ret :: s, M⟩) := by
+  have back (a : U256) (M : Memory) (h : Q (.returned ⟨a :: s, M⟩)) : Then prog ctx t_087c_c206 Q (.returned ⟨a :: ret :: s, M⟩) := by
     steps_mem []
     exact h
   cases a with

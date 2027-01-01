@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {fixedLimit} from "./utils/BridgeArgs.sol";
 import {Vm} from "forge-std/Vm.sol";
@@ -33,7 +33,6 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
         recorder = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
         super.setUp();
         KnomosisBridge.ConstructorArgs memory a;
-        a.knomosisVersionTag = "deposits";
         a.ethLimit = fixedLimit(LIMIT);
         a.inbox = inbox;
         a.maxFeeBps = 5000;
@@ -57,7 +56,7 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
 
     /// The deposits the last calls logged, and that each is what its record
     /// says.
-    function _deposited() internal returns (KnomosisInbox.Entry[] memory out, bytes[] memory acts) {
+    function _deposited() internal view returns (KnomosisInbox.Entry[] memory out, bytes[] memory acts) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         uint256 count = 0;
         for (uint256 i = 0; i < logs.length; ++i) {
@@ -276,6 +275,8 @@ contract KnomosisInboxDepositsTest is InboxTestBase {
     function test_a_closed_chain_takes_nothing() public {
         vm.prank(ann);
         inbox.enqueue{value: 1 ether}(hex"0301", type(uint256).max);
+        _goto(24 * DAY);
+        chain.giveNotice();
         _goto(32 * DAY);
         chain.close();
         vm.startPrank(ann);

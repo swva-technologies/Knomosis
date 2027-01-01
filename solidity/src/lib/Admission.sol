@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {ActionSignature} from "./ActionSignature.sol";
 import {CBEDecode} from "./CBEDecode.sol";
@@ -80,9 +80,10 @@ library Admission {
         bool isDeposit = kind == 13 || kind == 19;
         if (isDeposit != (action.queued && signer == StepWrites.BRIDGE_ACTOR)) return false;
         if (isDeposit) {
-            return StepWrites.openedValue(
-                opened, StepWrites.CELL_BRIDGE_CONSUMED,
-                _uint64(action.fields, kind == 13 ? 48 : 72), 0).length == 0;
+            // They are credited in the order of their numbers.
+            return StepWrites.decodeCounter(
+                StepWrites.openedValue(opened, StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0))
+                == _uint64(action.fields, kind == 13 ? 48 : 72);
         }
         Facts memory facts = _facts(kind, action.fields);
         return _tablePermits(table, kind, signer, facts)

@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {freeInbox} from "./FreeInbox.sol";
@@ -15,7 +15,6 @@ function fixedLimit(uint128 limit) pure returns (KnomosisBridge.Limit memory) {
 /// @notice A bridge for ETH alone, of every size and fee that one may have.
 ///         A test changes what it is about.
 function bridgeArgs() returns (KnomosisBridge.ConstructorArgs memory args) {
-    args.knomosisVersionTag = keccak256("knomosis-test-v1");
     args.ethLimit = fixedLimit(type(uint128).max);
     args.inbox = freeInbox();
     args.maxFeeBps = 5000;

@@ -42,6 +42,13 @@ def movedBalances (a : Action) (signer : ActorId) (x y z : Nat) : Nat × Nat × 
   | .swap (.settle _ _ acc v) => two (moved (3 = acc.toNat) x y v)
   | .room (.enact r _ (.payout _ acc v)) => two (moved ((Governance.treasuryOf r).toNat = acc.toNat) x y v)
   | .room (.enact r _ (.deal t)) => two (moved ((Governance.treasuryOf r).toNat = 2) x y (t.amount + t.deposit))
+  | .room (.enact r _ (.shares _ each count _)) =>
+    two (moved ((Governance.treasuryOf r).toNat = (Governance.setAsideOf r).toNat) x y (each * count.toNat))
+  | .agent (.spend r _ _ acc v) => two (moved ((Governance.treasuryOf r).toNat = acc.toNat) x y v)
+  | .agent (.trade r _ _ v _) => two (moved ((Governance.treasuryOf r).toNat = 3) x y v)
+  | .agent (.payShare r acc _ v) => two (moved ((Governance.setAsideOf r).toNat = acc.toNat) x y v)
+  | .agent (.returnShares r _ v) =>
+    two (moved ((Governance.setAsideOf r).toNat = (Governance.treasuryOf r).toNat) x y v)
   | _ => (1, x, y, z)
 
 /-- Who pays, and then who is paid. -/
@@ -80,7 +87,7 @@ theorem balances_three {k len signer : Nat} {cells : List Raw} {F : (Nat → Nat
     (hk : ¬ IsDeal k) (h1 : ∀ b, (F b).1 < 2)
     (h : ∀ b, (∀ i < 4, b i < 2 ^ 256) → (F b).2 3 = b 3 ∧
       ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-        Enter prog ctx 196 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
+        Enter prog ctx 188 ⟨k.toU256 :: d :: len.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 ::
             (b 2).toU256 :: ret :: s, m⟩ Q ↔
           Q (.returned ⟨((F b).2 2).toU256 :: ((F b).2 1).toU256 :: ((F b).2 0).toU256 :: (F b).1.toU256 :: s, m⟩)) :
     BalancesAs ctx k d len signer cells F := ⟨h1, fun h => absurd h hk, fun _ => h⟩
@@ -90,7 +97,7 @@ theorem balances_two {k signer : Nat} {xs : List UInt8} {cells : List Raw} {F : 
     (hk : k < 256 ∧ k ≠ 19 ∧ ¬ IsDeal k) (h1 : ∀ b, (F b).1 < 2)
     (h : ∀ b, b 0 < 2 ^ 256 → b 1 < 2 ^ 256 → (F b).2 2 = b 2 ∧ (F b).2 3 = b 3 ∧
       ∀ {Q : Res → Prop} {m : Memory} {ret : U256} {s : List U256},
-        Enter prog ctx 260 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 :: ret :: s, m⟩ Q ↔
+        Enter prog ctx 256 ⟨k.toU256 :: d :: xs.length.toU256 :: signer.toU256 :: (b 0).toU256 :: (b 1).toU256 :: ret :: s, m⟩ Q ↔
           Q (.returned ⟨((F b).2 1).toU256 :: ((F b).2 0).toU256 :: (F b).1.toU256 :: s, m⟩)) :
     BalancesAs ctx k d xs.length signer cells F := balances_three hk.2.2 h1 fun b hb => by
   obtain ⟨e, e', he⟩ := h b (hb 0 (by omega)) (hb 1 (by omega))
@@ -130,6 +137,16 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
       (newBalances a signer) := by
   have hs := signer.toNat_lt
   have h1 := newBalances_applies a signer
+  have pay {k : Nat} {xs : List UInt8} {payer payee amt : Nat} {cells : List Raw} {F : (Nat → Nat) → Nat × (Nat → Nat)}
+      (h1 : ∀ b, (F b).1 < 2) (hk : k ∈ [31, 43, 44, 46, 47]) (hp : PaysAs ctx k d xs.length payer payee amt)
+      (hF : ∀ b : Nat → Nat, b 0 < 2 ^ 256 → ((F b).1, (F b).2 0, (F b).2 1) = moved (payer = payee) (b 0) (b 1) amt ∧
+        (F b).2 2 = b 2 ∧ (F b).2 3 = b 3) : BalancesAs ctx k d xs.length signer.toNat cells F := by
+    refine balances_two ?_ h1 fun b hx hy => ?_
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
+      rcases hk with rfl | rfl | rfl | rfl | rfl <;> exact of_decide_eq_true rfl
+    · obtain ⟨e, e2, e3⟩ := hF b hx
+      refine ⟨e2, e3, fun {Q m ret s} => ?_⟩
+      rw [planned_payment hk hp hx hy, ← e]
   cases a with
   | transfer r x y v =>
     refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
@@ -167,30 +184,57 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
       cases e with
       | charter =>
         refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
-        exact planned_enact (e := 0) h (by has) (by omega)
+        exact planned_enact (e := 0) h (by has) (by omega) (by omega)
       | officers =>
         refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
-        exact planned_enact (e := 1) h (by has) (by omega)
+        exact planned_enact (e := 1) h (by has) (by omega) (by omega)
+      | agent =>
+        refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
+        exact planned_enact (e := 4) h (by has) (by omega) (by omega)
+      | allowance =>
+        refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, ?_⟩
+        exact planned_enact (e := 5) h (by has) (by omega) (by omega)
       | payout u x v =>
-        refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, fun {Q m ret s} => ?_⟩
-        have := planned_payout (Q := Q) (m := m) (ret := ret) (s := s) (signer := signer.toNat) (room := r.toNat)
-          (r := u.toNat) (acc := x.toNat) (amt := v) h (by has) r.toNat_lt (by has) (by has) u.toNat_lt (by has)
-          x.toNat_lt (by has) hw hx hy
-        simp only [← treasury_nat] at this
-        exact this
+        refine pay h1 (of_decide_eq_true rfl) (treasury_nat r ▸ pays_payout h (by has) r.toNat_lt hw (by has) (by has) u.toNat_lt (by has)
+          x.toNat_lt (by has)) fun b _ => ⟨rfl, rfl, rfl⟩
       | deal t =>
         obtain ⟨ht, h4, -, h5⟩ : Encoding.DealTerms.fieldsBounded t := hw
-        refine balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl, fun {Q m ret s} => ?_⟩
-        have := planned_opening (Q := Q) (m := m) (ret := ret) (s := s) (signer := signer.toNat) (room := r.toNat)
-          (res := t.resource.toNat) (amount := t.amount) (minPay := t.minPay) h (by has) r.toNat_lt (by has) (by has)
-          t.resource.toNat_lt (by has) h4 (by has) h5 hx hy
-        simp only [← treasury_nat] at this
-        exact this
+        refine pay h1 (of_decide_eq_true rfl) (treasury_nat r ▸ pays_deal h (by has) r.toNat_lt (amt := t.amount + t.deposit) ?_ (by has) (by has)
+          t.resource.toNat_lt (by has) h4 (by has) h5 rfl) fun b _ => ⟨rfl, rfl, rfl⟩
+        have key (a p : Nat) (ha : a < 2 ^ 112) (hp : p < 2 ^ 112) : a + 3 * max p (a / 30) < 2 ^ 256 := by omega
+        exact key _ _ h4 h5
+      | shares q v c w =>
+        have hc := c.toNat_lt
+        refine pay h1 (of_decide_eq_true rfl) (setAside_nat r ▸ treasury_nat r ▸ pays_shares h (by has) r.toNat_lt
+          (amt := if v * c.toNat < 2 ^ 256 then v * c.toNat else 0) (by split <;> omega) (by has) (by has)
+          q.toNat_lt (by has) hw (by has) hc rfl) fun b hx => ?_
+        refine ⟨?_, rfl, rfl⟩
+        show moved _ (b 0) (b 1) (v * c.toNat) = _
+        split
+        · rfl
+        next hn => unfold moved; rw [ite_eq_right (fun h => hn (Nat.lt_of_le_of_lt h.2 hx)), ite_eq_right (fun h => absurd h.1 (Nat.lt_irrefl 0))]
     | _ =>
       exact balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl,
         planned_none (of_decide_eq_true rfl) (of_decide_eq_true rfl)⟩
+  | agent a =>
+    cases a with
+    | spend r n q x v =>
+      exact pay h1 (of_decide_eq_true rfl) (treasury_nat r ▸ pays_agent h (by has) r.toNat_lt hw (by has) q.toNat_lt (by has)
+        x.toNat_lt (by has)) fun b _ => ⟨rfl, rfl, rfl⟩
+    | trade r n q v o =>
+      exact pay h1 (of_decide_eq_true rfl) (treasury_nat r ▸ pays_trade h (by has) r.toNat_lt hw.1 (by has) q.toNat_lt (by has))
+        fun b _ => ⟨rfl, rfl, rfl⟩
+    | pauseAgent =>
+      exact balances_two (of_decide_eq_true rfl) h1 fun b hx hy => ⟨rfl, rfl,
+        planned_none (of_decide_eq_true rfl) (of_decide_eq_true rfl)⟩
+    | payShare r x q v =>
+      exact pay h1 (of_decide_eq_true rfl) (setAside_nat r ▸ pays_claim h (by has) r.toNat_lt hw (by has) q.toNat_lt (by has)
+        x.toNat_lt (by has)) fun b _ => ⟨rfl, rfl, rfl⟩
+    | returnShares r q v =>
+      exact pay h1 (of_decide_eq_true rfl) (setAside_nat r ▸ treasury_nat r ▸ pays_back h (by has) r.toNat_lt hw (by has)
+        q.toNat_lt (by has)) fun b _ => ⟨rfl, rfl, rfl⟩
   | deal a =>
-    refine ⟨h1, fun _ b bb {Q m f g C ret s} hf hf' h288 hg hC hb hQ => ?_, fun hk => absurd ?_ hk⟩
+    refine ⟨h1, fun _ b bb {Q m f g C ret s} hf hf' h160 hg hC hb hQ => ?_, fun hk => absurd ?_ hk⟩
     swap
     · cases a <;> exact of_decide_eq_true rfl
     have hl : ctx.calldata.length < 2 ^ 256 := by omega
@@ -204,7 +248,7 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
         rfl
       · simp only [newBalances, e] at hQ; exact hQ
     have none (e : a.payment? signer = none) (hk : a.tag = 35 ∨ a.tag = 36 ∨ a.tag = 38) :
-        Enter prog ctx 195 ⟨a.tag.toU256 :: d :: (fieldsOf (.deal a)).length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
+        Enter prog ctx 187 ⟨a.tag.toU256 :: d :: (fieldsOf (.deal a)).length.toU256 :: C.toU256 :: g.toU256 :: ret :: s, m⟩ Q := by
       refine (payOut_none hk).2 ?_
       simp only [newBalances, e] at hQ
       exact hQ m f hf (by omega) (by omega) hb fun _ _ _ _ _ => .refl
@@ -214,19 +258,19 @@ theorem balances_of {a : Action} {signer : ActorId} {id : Nat} {c : Raw} {more :
       have ht := hw.1
       obtain ⟨h4, -, h5⟩ := hh
       obtain ⟨o1, o2⟩ := one rfl
-      exact payOut_open h (by has) t.resource.toNat_lt (by has) h4 (by has) h5 hf hf' h288 hg o1 hb bb hl o2
+      exact payOut_open h (by has) t.resource.toNat_lt (by has) h4 (by has) h5 hf hf' h160 hg o1 hb bb hl o2
     | offer x v file r e =>
       obtain ⟨-, ht, he⟩ : v < 256 ^ 32 ∧ file.size = 32 ∧ e < 256 ^ 32 := hw
       obtain ⟨o1, o2⟩ := one rfl
-      exact payOut_one (.inl ⟨rfl, rfl⟩) h (by has) he hf hf' h288 hg o1 hb bb hl o2
+      exact payOut_one (.inl ⟨rfl, rfl⟩) h (by has) he hf hf' h160 hg o1 hb bb hl o2
     | ballot x p b seat i u z c r v =>
       obtain ⟨o1, o2⟩ := one rfl
-      exact payOut_one (.inr (.inl ⟨rfl, rfl⟩)) h (by has) hw hf hf' h288 hg o1 hb bb hl o2
+      exact payOut_one (.inr (.inl ⟨rfl, rfl⟩)) h (by has) hw hf hf' h160 hg o1 hb bb hl o2
     | appeal x r v =>
       obtain ⟨o1, o2⟩ := one rfl
-      exact payOut_one (.inr (.inr ⟨rfl, rfl⟩)) h (by has) hw hf hf' h288 hg o1 hb bb hl o2
+      exact payOut_one (.inr (.inr ⟨rfl, rfl⟩)) h (by has) hw hf hf' h160 hg o1 hb bb hl o2
     | close x r y z u v w =>
       obtain ⟨o1, o2⟩ := one rfl
-      exact payOut_close h (by has) hw.1 (by has) hw.2.1 (by has) hw.2.2 hf hf' h288 hg o1 hb bb hl o2
+      exact payOut_close h (by has) hw.1 (by has) hw.2.1 (by has) hw.2.2 hf hf' h160 hg o1 hb bb hl o2
 
 end Knomosis.StepVMRoot

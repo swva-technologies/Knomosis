@@ -24,7 +24,7 @@ by their logical sub-state + key:
   * `nonce a`       — actor `a`'s next-expected nonce.
   * `registry a`    — actor `a`'s registered public key (CBE bytes).
   * `localPolicy a` — actor `a`'s declared local policy.
-  * `bridgeConsumed d` — whether L1 deposit `d` has been credited.
+  * `bridgeNextDeposit` — how many L1 deposits have been credited.
   * `bridgePending wd` — pending L2→L1 withdrawal `wd`'s payload.
   * `bridgeNextWdId`  — the next-withdrawal-id counter.
   * `room`, `role`, `proposal`, `vote` — a governed room's records.
@@ -67,12 +67,8 @@ abbrev StateCommit : Type := ByteArray
 /-! ## `CellTag` (§12.1.4) -/
 
 /-- The tag identifying which sub-state + cell key an opening
-    references.  Each variant maps to exactly one of the five
-    sub-state SMTs (the kernel's inner `BalanceMap` tree, the
-    nonce ledger, the key registry, the local-policies table,
-    the bridge consumed-deposit map) or to the standalone
-    `bridgeNextWdId` counter (which has no SMT — it's a single
-    `Nat`).
+    references.  Each variant maps to an entry of one of the state's
+    maps or to one of the bridge's two counters.
 
     The ordering here is the canonical CBE-encoder order; the
     Solidity-side `CellTag` enum mirrors this byte-for-byte.
@@ -89,9 +85,9 @@ inductive CellTag
   | registry       (actor : ActorId)
   /-- An actor's declared local policy.  Frozen tag 3. -/
   | localPolicy    (actor : ActorId)
-  /-- A bridge `consumed` map entry indexed by `DepositId`.
+  /-- The bridge `nextDeposit` counter (no key needed; singleton).
       Frozen tag 4. -/
-  | bridgeConsumed (depositId : DepositId)
+  | bridgeNextDeposit
   /-- A bridge `pending` map entry indexed by `WithdrawalId`.
       Frozen tag 5. -/
   | bridgePending  (withdrawalId : WithdrawalId)
@@ -145,23 +141,24 @@ end CellTag
     encoding and equality dispatch.  Aligns with the Solidity-side
     enum.  The frozen tag indices are:
     0 = balance, 1 = nonce, 2 = registry, 3 = localPolicy,
-    4 = bridgeConsumed, 5 = bridgePending, 6 = bridgeNextWdId,
+    4 = bridgeNextDeposit, 5 = bridgePending, 6 = bridgeNextWdId,
     7 to 12 = RETIRED (mirrors of the L1 bridge; permanent holes,
     never reused),
     13 = budget, 14 = RETIRED, 15 = room, 16 = role,
     17 = proposal, 18 = vote, 19 = swapPool, 20 = swapRound,
     21 = swapOrder, 22 = juryPool, 23 = juryPlace, 24 = dealCount,
-    25 = deal, 26 = ballot.
+    25 = deal, 26 = ballot, 27 = agent, 28 = allowance, 29 = shares,
+    30 = last share.
 
     **0–6 are frozen** (they are mirrored in the Solidity `CellKind`
-    enum and pinned by the cross-stack corpus); 7–26 append to them.
+    enum and pinned by the cross-stack corpus); 7–30 append to them.
     Indices are never reused or reordered. -/
 def CellTag.kindIndex : CellTag → Nat
   | .balance _ _                => 0
   | .nonce _                    => 1
   | .registry _                 => 2
   | .localPolicy _              => 3
-  | .bridgeConsumed _           => 4
+  | .bridgeNextDeposit          => 4
   | .bridgePending _            => 5
   | .bridgeNextWdId             => 6
   -- 7 to 12 are RETIRED mirrors of the L1 bridge, reserved holes.
@@ -177,8 +174,8 @@ def CellTag.keyParts : CellTag → Nat × Nat
   | .nonce a                    => (a.toNat, 0)
   | .registry a                 => (a.toNat, 0)
   | .localPolicy a              => (a.toNat, 0)
-  -- `DepositId` / `WithdrawalId` are `Nat` already, so no `.toNat`.
-  | .bridgeConsumed d           => (d, 0)
+  -- A `WithdrawalId` is a `Nat` already, so no `.toNat`.
+  | .bridgeNextDeposit          => (0, 0)
   | .bridgePending w            => (w, 0)
   | .bridgeNextWdId             => (0, 0)
   | .budget a              => (a.toNat, 0)

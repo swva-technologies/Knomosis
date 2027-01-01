@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
-import {DepositEventDecoder} from "test/utils/DepositEventDecoder.sol";
+import {expectDeposit} from "test/utils/ExpectDeposit.sol";
 import {BoldTestSupport} from "test/utils/BoldTestSupport.sol";
 import {Test} from "forge-std/Test.sol";
-import {Vm} from "forge-std/Vm.sol";
 
 import {KnomosisBridge} from "src/contracts/KnomosisBridge.sol";
 import {FeeSplitMath} from "test/utils/FeeSplitMath.sol";
@@ -14,15 +13,11 @@ import {boldArgs, fixedLimit} from "./utils/BridgeArgs.sol";
 /// @notice Workstream GP.11.2 as re-cut by Workstream SB: a fee
 ///         deposit's `poolAmount` splits into the swap pool's seed,
 ///         `floor(poolAmount * ammSeedRatioBps / 10000)`, and the gas
-///         pool's remainder.  The seed is credited ON L2, from the
-///         event; the L1 keeps no book of it and the wei stays in
+///         pool's remainder.  The seed is credited ON L2; the L1 keeps no book of it and the wei stays in
 ///         general escrow.
 ///
-/// @dev    The event carries `ammSeedAmount` and the receipt binds it,
-///         so the L2 reads the split from one event and a replay with a
-///         tampered split hashes differently.  Only ETH pays a fee, so
-///         only ETH seeds.
-contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
+/// @dev    Only ETH pays a fee, so only ETH seeds.
+contract AmmDepositSeedingTest is Test, BoldTestSupport {
     address private alice = address(0xA1);
 
 
@@ -61,71 +56,69 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         return new KnomosisBridge(args);
     }
 
-    /// @notice Deposit `value` as alice at `feeBps` and check that the
-    ///         receipt, the reference split and the bridge's accounting
-    ///         agree.
+    /// @notice Deposit `value` as alice at `feeBps` and check what the
+    ///         inbox is told, and the bridge's accounting, against the
+    ///         reference.
+    /// @return poolAmount the fee.
+    /// @return seed       the swap pool's part of it.
     function _depositAndCheck(KnomosisBridge bridge, uint256 value, uint16 feeBps, uint256 ratio)
         internal
-        returns (DepositReceipt memory r)
+        returns (uint256 poolAmount, uint256 seed)
     {
         uint256 lockedBefore = bridge.lockedOf(0);
         uint256 balanceBefore = address(bridge).balance;
-        (uint256 userAmount, uint256 poolAmount) = FeeSplitMath.split(value, feeBps);
-        (uint256 seed, uint256 freePool) = FeeSplitMath.ammSeedSplit(poolAmount, ratio);
+        uint256 userAmount;
+        uint256 freePool;
+        (userAmount, poolAmount) = FeeSplitMath.split(value, feeBps);
+        (seed, freePool) = FeeSplitMath.ammSeedSplit(poolAmount, ratio);
+        assertEq(seed + freePool, poolAmount, "seed + freePool == poolAmount");
 
-        vm.recordLogs();
+        expectDeposit(bridge, alice, 0, userAmount, poolAmount, seed);
         vm.prank(alice);
         bridge.depositETHWithFee{value: value}(value, feeBps);
-        r = _findDepositReceipt(vm.getRecordedLogs());
 
-        assertEq(r.userAmount, userAmount, "userAmount");
-        assertEq(r.poolAmount, poolAmount, "poolAmount");
-        assertEq(r.ammSeedAmount, seed, "seed == reference");
-        assertEq(r.ammSeedAmount + freePool, r.poolAmount, "seed + freePool == poolAmount");
-        assertEq(r.receiptHash, _receiptHashOf(bridge.deploymentId(), r), "receiptHash");
         assertEq(bridge.lockedOf(0), lockedBefore + value, "the FULL deposit is locked");
         assertEq(address(bridge).balance, balanceBefore + value, "escrow holds the FULL deposit");
     }
 
+    /// @notice The seed of such a deposit.
+    function _seedOf(KnomosisBridge bridge, uint256 value, uint16 feeBps, uint256 ratio)
+        internal
+        returns (uint256 seed)
+    {
+        (, seed) = _depositAndCheck(bridge, value, feeBps, ratio);
+    }
+
     // ------------------------------------------------------------------
-    // The seed in the event
+    // The seed
     // ------------------------------------------------------------------
 
     /// @notice Half the pool fee at a 50% seed ratio.
-    function test_deposit_eventCarriesSplit() public {
-        assertEq(_depositAndCheck(_deploy(5000), 1 ether, 1000, 5000).ammSeedAmount, 0.05 ether);
+    function test_deposit_seedsItsShare() public {
+        assertEq(_seedOf(_deploy(5000), 1 ether, 1000, 5000), 0.05 ether);
     }
 
     /// @notice 80% of the pool fee at the maximum ratio.
     function test_deposit_seedsAtMaxRatio() public {
-        assertEq(_depositAndCheck(_deploy(8000), 5 ether, 2500, 8000).ammSeedAmount, 1 ether);
+        assertEq(_seedOf(_deploy(8000), 5 ether, 2500, 8000), 1 ether);
     }
 
     /// @notice Ratio 0 disables the swap pool.
     function test_deposit_noSeed_whenDisabled() public {
-        assertEq(_depositAndCheck(_deploy(0), 2 ether, 1000, 0).ammSeedAmount, 0);
+        assertEq(_seedOf(_deploy(0), 2 ether, 1000, 0), 0);
     }
 
     /// @notice No fee, no seed.
     function test_deposit_noSeed_whenPoolFeeZero() public {
-        assertEq(_depositAndCheck(_deploy(8000), 3 ether, 0, 8000).ammSeedAmount, 0);
+        assertEq(_seedOf(_deploy(8000), 3 ether, 0, 8000), 0);
     }
 
     /// @notice A dust fee's seed floors to zero: 2 wei at 50% leave a
     ///         1-wei fee, and a tenth of it is nothing.
     function test_deposit_noSeed_whenDustFloors() public {
-        DepositReceipt memory r = _depositAndCheck(_deploy(1000), 2, 5000, 1000);
-        assertEq(r.poolAmount, 1, "dust pool fee");
-        assertEq(r.ammSeedAmount, 0, "dust seed floors to zero");
-    }
-
-    /// @notice The receipt binds the seed: changing it alone changes
-    ///         the hash.
-    function test_receiptHash_bindsAmmSeedAmount() public {
-        KnomosisBridge bridge = _deploy(5000);
-        DepositReceipt memory r = _depositAndCheck(bridge, 4 ether, 2000, 5000);
-        r.ammSeedAmount = 0;
-        assertTrue(r.receiptHash != _receiptHashOf(bridge.deploymentId(), r), "seed is bound");
+        (uint256 poolAmount, uint256 seed) = _depositAndCheck(_deploy(1000), 2, 5000, 1000);
+        assertEq(poolAmount, 1, "dust pool fee");
+        assertEq(seed, 0, "dust seed floors to zero");
     }
 
     /// @notice Non-circular anchor for the `FeeSplitMath.ammSeedSplit`
@@ -167,8 +160,8 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
     // Deposits that seed nothing
     // ------------------------------------------------------------------
 
-    /// @notice A deposit past the limit reverts, so no event carries a
-    ///         seed for it.
+    /// @notice A deposit past the limit reverts, so nothing is
+    ///         seeded for it.
     function test_depositPastTheLimit_revertsAndDoesNotSeed() public {
         KnomosisBridge bridge = _deployLimited(8000, 1 ether);
         _depositAndCheck(bridge, 1 ether, 5000, 8000);
@@ -178,20 +171,12 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         bridge.depositETHWithFee{value: 1 wei}(1 wei, 5000);
     }
 
-    /// @notice `depositETH` pays no fee, so it emits no fee receipt and
-    ///         seeds nothing.
+    /// @notice `depositETH` pays no fee, so it seeds nothing.
     function test_plainDepositETH_doesNotSeed() public {
         KnomosisBridge bridge = _deploy(8000);
-        vm.recordLogs();
+        expectDeposit(bridge, alice, 0, 5 ether, 0, 0);
         vm.prank(alice);
         bridge.depositETH{value: 5 ether}(5 ether);
-        Vm.Log[] memory logs = vm.getRecordedLogs();
-        uint256 events;
-        // L1 itself logs the transfer of ether too (EIP-7708).
-        for (uint256 i = 0; i < logs.length; ++i) {
-            if (logs[i].emitter == address(bridge)) ++events;
-        }
-        assertEq(events, 1, "only the plain deposit's event");
         assertEq(bridge.lockedOf(0), 5 ether, "the plain deposit is locked");
     }
 
@@ -202,7 +187,7 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
     /// @notice COMPARATIVE gas-regression guard: measure the warm
     ///         `depositETHWithFee` gas on an AMM-DISABLED and an AMM-ENABLED
     ///         bridge under identical inputs, and bound the seeding OVERHEAD
-    ///         (the warm reserve SSTORE + the seed arithmetic).  This
+    ///         (the seed arithmetic).  This
     ///         isolates the GP.11.2 cost — far tighter than an absolute
     ///         envelope, which an unrelated change could pass while seeding
     ///         silently doubled in cost.  A real regression (a cold SSTORE
@@ -212,9 +197,8 @@ contract AmmDepositSeedingTest is Test, BoldTestSupport, DepositEventDecoder {
         uint256 seededGas = _warmDepositGas(_deploy(5000));
 
         assertGe(seededGas, disabledGas, "seeding cannot be cheaper than no-seed");
-        // Warm SSTORE ~5k + the seed multiply/divide + (no event delta, the
-        // ammSeedAmount field is present in both).  Generous headroom, but
-        // far below the ~150k absolute path cost.
+        // The seed multiply/divide.  Generous headroom, but far below the
+        // ~150k absolute path cost.
         assertLt(seededGas - disabledGas, 15_000, "seeding overhead regression");
     }
 

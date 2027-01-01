@@ -13,8 +13,7 @@
 # The Lean kernel is hash-AGNOSTIC: `hashBytes` is an `@[extern]`
 # swap-point whose default body is the dependency-free FNV-1a-64 fallback
 # (so `lake build` / `lake test` run standalone).  Every hash-bound
-# cross-stack corpus (`keccak256.json`, the deposit-receipt / fee-split /
-# BOLD receiptHash corpora, the SMT corpus, the block-header goldens, ...)
+# cross-stack corpus (`keccak256.json`, the SMT corpus, the block-header goldens, ...)
 # is committed under real keccak, and a fallback build skips the
 # assertions that need it.
 #

@@ -11,7 +11,7 @@
 //!
 //!   * `daemon` (default if no subcommand given) — long-running
 //!     daemon that follows the event stream of knomosis-host and
-//!     maintains the views in the configured storage database.
+//!     keeps the ledger's state in the configured storage database.
 //!   * `query <actor> <resource>` — one balance.
 //!   * `query-budget <actor>` — one actor's remaining action budget.
 //!
@@ -64,21 +64,9 @@ pub struct DaemonConfig {
     /// Maximum reconnects before surfacing a hard failure.  `0`
     /// disables the limit (loop forever).
     pub max_reconnects: u32,
-    /// Optional `--verify-against-knomosis` URL.  When set, the
-    /// daemon periodically queries knomosis-host for each indexed
-    /// (actor, resource) and asserts equality.  Plumbed but not
-    /// wired (the knomosis-host getBalance endpoint doesn't ship
-    /// yet); operators set the flag to surface a clear
-    /// "not-yet-implemented" message until the dependency lands.
-    pub verify_against_knomosis: Option<String>,
-    /// Optional `--verify-budget-against-knomosis` URL.
-    /// Symmetric stub for budget-view verification; surfaces a
-    /// NotImplemented exit when set (until the knomosis-host
-    /// budget endpoint lands).
-    pub verify_budget_against_knomosis: Option<String>,
 }
 
-/// Query-mode configuration (balance view).
+/// Query-mode configuration.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct QueryConfig {
     /// Path to the SQLite storage database.
@@ -184,8 +172,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
     let mut genesis_keys = Vec::new();
     let mut reconnect_backoff_ms = DEFAULT_RECONNECT_BACKOFF_MS;
     let mut max_reconnects = DEFAULT_MAX_RECONNECTS;
-    let mut verify_against_knomosis: Option<String> = None;
-    let mut verify_budget_against_knomosis: Option<String> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -231,18 +217,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
                     .ok_or_else(|| ConfigError::MissingFlag("max-reconnects".to_string()))?;
                 max_reconnects = parse_u32(v, "max-reconnects")?;
             }
-            "--verify-against-knomosis" => {
-                let v = iter.next().ok_or_else(|| {
-                    ConfigError::MissingFlag("verify-against-knomosis".to_string())
-                })?;
-                verify_against_knomosis = Some(v.clone());
-            }
-            "--verify-budget-against-knomosis" => {
-                let v = iter.next().ok_or_else(|| {
-                    ConfigError::MissingFlag("verify-budget-against-knomosis".to_string())
-                })?;
-                verify_budget_against_knomosis = Some(v.clone());
-            }
             "--help" | "-h" => return Err(ConfigError::HelpRequested),
             "--version" | "-V" => return Err(ConfigError::VersionRequested),
             other => return Err(ConfigError::Unknown(other.to_string())),
@@ -256,8 +230,6 @@ fn parse_daemon(args: &[String]) -> Result<Subcommand, ConfigError> {
         genesis_keys,
         reconnect_backoff_ms,
         max_reconnects,
-        verify_against_knomosis,
-        verify_budget_against_knomosis,
     }))
 }
 
@@ -364,7 +336,7 @@ USAGE:
 
 SUBCOMMANDS:
     daemon (default)   Long-running daemon: follow the event stream of knomosis-host
-                       and maintain the balance and budget views.
+                       and keep the ledger's state.
     query <actor> <resource>
                        One-shot balance lookup.
     query-budget <actor>
@@ -380,10 +352,6 @@ DAEMON OPTIONS:
     --reconnect-backoff-ms <MS>            Backoff between reconnects (default: 1000).
     --max-reconnects <N>                   Max reconnects before giving up
                                            (default: 1000; 0 = infinite).
-    --verify-against-knomosis <URL>        Periodically verify balance view
-                                           against knomosis-host (not yet wired).
-    --verify-budget-against-knomosis <URL> Same, for the budget view (not yet
-                                           wired).
 
 QUERY OPTIONS:
     --storage <PATH>                       SQLite database path (required).
@@ -398,7 +366,6 @@ EXIT CODES:
     0   Clean exit.
     1   General failure (CLI parse error).
     2   Operator-actionable failure (DB open, connect, identifier mismatch).
-    3   NotImplemented (e.g. --verify-against-knomosis with no knomosis-host endpoint).
    75   Transient failure (server temporarily unavailable; retry).
 ";
 
@@ -481,7 +448,6 @@ mod tests {
                 assert_eq!(cfg.subscribe_endpoint, DEFAULT_SUBSCRIBE_ENDPOINT);
                 assert_eq!(cfg.reconnect_backoff_ms, DEFAULT_RECONNECT_BACKOFF_MS);
                 assert_eq!(cfg.max_reconnects, DEFAULT_MAX_RECONNECTS);
-                assert_eq!(cfg.verify_against_knomosis, None);
             }
             _ => panic!("expected Daemon variant"),
         }
@@ -501,8 +467,6 @@ mod tests {
             "500",
             "--max-reconnects",
             "10",
-            "--verify-against-knomosis",
-            "http://localhost:7654",
         ]))
         .unwrap();
         match parsed {
@@ -511,10 +475,6 @@ mod tests {
                 assert_eq!(cfg.subscribe_endpoint, "10.0.0.1:1234".parse().unwrap());
                 assert_eq!(cfg.reconnect_backoff_ms, 500);
                 assert_eq!(cfg.max_reconnects, 10);
-                assert_eq!(
-                    cfg.verify_against_knomosis.as_deref(),
-                    Some("http://localhost:7654")
-                );
             }
             _ => panic!("expected Daemon variant"),
         }
@@ -642,8 +602,6 @@ mod tests {
             genesis_keys: Vec::new(),
             reconnect_backoff_ms: 100,
             max_reconnects: 10,
-            verify_against_knomosis: None,
-            verify_budget_against_knomosis: None,
         };
         let b = a.clone();
         assert_eq!(a, b);
@@ -655,28 +613,6 @@ mod tests {
         };
         let q2 = q.clone();
         assert_eq!(q, q2);
-    }
-
-    /// `--verify-budget-against-knomosis` parses, and is unset by
-    /// default.
-    #[test]
-    fn daemon_verify_budget_flag() {
-        for (extra, want) in [
-            (vec![], None),
-            (
-                vec!["--verify-budget-against-knomosis", "http://localhost:7654"],
-                Some("http://localhost:7654"),
-            ),
-        ] {
-            let mut argv = vec!["knomosis-indexer", "daemon", "--storage", "/tmp/i.db"];
-            argv.extend(extra);
-            match parse_args(&args(&argv)).unwrap() {
-                Subcommand::Daemon(cfg) => {
-                    assert_eq!(cfg.verify_budget_against_knomosis.as_deref(), want);
-                }
-                _ => panic!("expected Daemon variant"),
-            }
-        }
     }
 
     /// `query-budget` subcommand parses.
@@ -713,15 +649,10 @@ mod tests {
         }
     }
 
-    /// HELP_TEXT names every subcommand and the budget flag.
+    /// HELP_TEXT names every subcommand.
     #[test]
     fn help_text_lists_every_surface() {
-        for surface in [
-            "daemon",
-            "query <actor>",
-            "query-budget",
-            "--verify-budget-against-knomosis",
-        ] {
+        for surface in ["daemon", "query <actor>", "query-budget"] {
             assert!(HELP_TEXT.contains(surface), "{surface}");
         }
     }

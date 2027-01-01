@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {CBEDecode} from "./CBEDecode.sol";
 import {DealSteps} from "./DealSteps.sol";
@@ -135,7 +135,8 @@ library SlotReader {
             ? _policy(c)
             : StepWrites.isRoomAction(kind)
                 ? _room(c, kind)
-                : StepWrites.isDealAction(kind) ? _deal(c, kind) : _plain(c, kind);
+                : StepWrites.isDealAction(kind) || StepWrites.isAgentAction(kind)
+                    ? _deal(c, kind) : _plain(c, kind);
     }
 
     /// @dev The bytes the first slot claims, put side by side.  No slots
@@ -288,10 +289,10 @@ library SlotReader {
         return _copy(start, c.pos - start);
     }
 
-    /// @dev Read the short form of a deal action's fields and write each in
+    /// @dev Read the short form of a deal or agent action's fields and write each in
     ///      CBE.  A hash is its 32 bytes, and a yes or no and a side are
     ///      numbers.  An amount that no deal can hold is refused, because
-    ///      nobody shows the cells of such an action.  Mirrors the deal
+    ///      nobody shows the cells of such an action.  Mirrors those
     ///      kinds of `readShortAction`.
     function _deal(Cursor memory c, uint8 kind) private pure returns (bytes memory fields) {
         bytes memory list = RoomFields.actionFields(kind);

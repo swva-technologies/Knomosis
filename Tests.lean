@@ -87,6 +87,7 @@ import LegalKernel.Test.Runtime.Step
 import LegalKernel.Test.Runtime.Reachable
 import LegalKernel.Test.Runtime.ReplayProtection
 import LegalKernel.Test.Runtime.GovernanceReachable
+import LegalKernel.Test.Runtime.AgentReachable
 import LegalKernel.Test.Runtime.DealReachable
 import LegalKernel.Test.Runtime.SwapReachable
 import LegalKernel.Test.Runtime.Exit
@@ -123,7 +124,6 @@ import LegalKernel.Test.Bridge.Accounting
 import LegalKernel.Test.Bridge.CrossCheck.Framework
 import LegalKernel.Test.Bridge.CrossCheck.EcdsaVerify
 import LegalKernel.Test.Bridge.CrossCheck.Keccak256
-import LegalKernel.Test.Bridge.CrossCheck.DepositReceiptHash
 import LegalKernel.Test.Bridge.CrossCheck.DepositFeeSplit
 import LegalKernel.Test.Bridge.CrossCheck.SigningInput
 import LegalKernel.Test.Bridge.CrossCheck.BlobSlots
@@ -135,14 +135,13 @@ import LegalKernel.Test.Bridge.CrossCheck.WithdrawalClaim
 import LegalKernel.Test.Bridge.CrossCheck.WithdrawalSale
 import LegalKernel.Test.Bridge.CrossCheck.ClaimWatch
 import LegalKernel.Test.Bridge.CrossCheck.EventCbe
-import LegalKernel.Test.Bridge.CrossCheck.RoomRecords
-import LegalKernel.Test.Bridge.CrossCheck.DealRecords
-import LegalKernel.Test.Bridge.CrossCheck.SwapRecords
+import LegalKernel.Test.Bridge.CrossCheck.LedgerRuns
 import LegalKernel.Test.Bridge.CrossCheck.Goldens
 -- Workstream H — fault-proof migration test suites.
 import LegalKernel.Test.FaultProof.Cell
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Governance.State
+import LegalKernel.Test.Agents.Laws
 import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Checks.Sentences
 import LegalKernel.Test.Swaps.Rounds
@@ -195,8 +194,6 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-framework" Bridge.CrossCheck.tests)
   failed := failed + (← runAll "crosscheck-ecdsa-verify" Bridge.CrossCheck.EcdsaVerify.tests)
   failed := failed + (← runAll "crosscheck-keccak256" Bridge.CrossCheck.Keccak256.tests)
-  failed := failed + (← runAll "crosscheck-deposit-receipt"
-    Bridge.CrossCheck.DepositReceiptHash.tests)
   failed := failed + (← runAll "crosscheck-deposit-fee-split"
     Bridge.CrossCheck.DepositFeeSplit.tests)
   failed := failed + (← runAll "crosscheck-inbox-log" Bridge.CrossCheck.InboxLog.tests)
@@ -207,9 +204,7 @@ def runHashSuites : IO Nat := do
   failed := failed + (← runAll "crosscheck-event-cbe" Bridge.CrossCheck.EventCbe.tests)
   failed := failed + (← runAll "crosscheck-claim-watch" Bridge.CrossCheck.ClaimWatch.tests)
   failed := failed + (← runAll "crosscheck-dear-segments" Gen.DearSegments.tests)
-  failed := failed + (← runAll "crosscheck-room-records" Bridge.CrossCheck.RoomRecords.tests)
-  failed := failed + (← runAll "crosscheck-swap-records" Bridge.CrossCheck.SwapRecords.tests)
-  failed := failed + (← runAll "crosscheck-deal-records" Bridge.CrossCheck.DealRecords.tests)
+  failed := failed + (← runAll "crosscheck-ledger-runs" Bridge.CrossCheck.LedgerRuns.tests)
   failed := failed + (← runAll "crosscheck-exit-claim" Bridge.CrossCheck.ExitClaim.tests)
   failed := failed + (← runAll "crosscheck-withdrawal-claim"
     Bridge.CrossCheck.WithdrawalClaim.tests)
@@ -290,6 +285,7 @@ def runSuites : IO UInt32 := do
   failed := failed + (← runAll "runtime-governance-reachable" Runtime.GovernanceReachable.tests)
   failed := failed + (← runAll "runtime-swap-reachable" Runtime.SwapReachable.tests)
   failed := failed + (← runAll "runtime-deal-reachable" Runtime.DealReachable.tests)
+  failed := failed + (← runAll "runtime-agent-reachable" Runtime.AgentReachable.tests)
   failed := failed + (← runAll "runtime-exit" Runtime.Exit.tests)
   failed := failed + (← runAll "runtime-ext-transition" Runtime.ExtTransitionTests.tests)
   failed := failed + (← runAll "runtime-width-gate" Runtime.WidthGateTests.tests)
@@ -339,6 +335,7 @@ def runSuites : IO UInt32 := do
                                     LegalKernel.Test.Governance.Laws.tests)
   failed := failed + (← runAll "governance-state"
                                     LegalKernel.Test.Governance.State.tests)
+  failed := failed + (← runAll "agents-laws" LegalKernel.Test.Agents.Laws.tests)
   failed := failed + (← runAll "deals-laws" LegalKernel.Test.Deals.Laws.tests)
   failed := failed + (← runAll "swaps-rounds"
                                     LegalKernel.Test.Swaps.Rounds.tests)

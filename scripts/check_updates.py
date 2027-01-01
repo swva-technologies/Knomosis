@@ -49,9 +49,8 @@ PINS = [
 HELD = {
     "solc": (
         "0.9.0",
-        "the proofs in verification/ are about the bytes that 0.8.36 makes, and the bugs"
-        " fixed since do not touch our contracts; it moves with GL.9, which redoes those"
-        " proofs",
+        "OpenZeppelin's files ask for a 0.8 compiler; with every move of solc the proofs"
+        " in verification/ have to be redone, because they are about the bytes it makes",
     ),
 }
 

@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {CBEDecode} from "./CBEDecode.sol";
 import {CBEEncode} from "./CBEEncode.sol";
@@ -71,7 +71,7 @@ library RoomSteps {
     /// @param  opened every cell the step opens.
     /// @return applies whether the law applies.
     function run(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         uint8 kind,
         bytes calldata fields,
         uint64 signer,
@@ -92,15 +92,15 @@ library RoomSteps {
 
     /// @dev The fields are the room's number and then the room, without
     ///      its count of members.
-    function _open(bytes[12] memory cells, bytes calldata fields) private pure returns (bool applies) {
-        if (_field(fields, 0) >= RoomFields.FIRST_TREASURY || cells[ROOM].length != 0
+    function _open(bytes[16] memory cells, bytes calldata fields) private pure returns (bool applies) {
+        if (_field(fields, 0) >= RoomFields.ROOM_LIMIT || cells[ROOM].length != 0
             || !_rulesValid(fields)) return false;
         cells[ROOM] = bytes.concat(
             fields[9:9 + ROOM_MEMBERS], CBEEncode.uintValue(0), fields[9 + ROOM_MEMBERS:]);
         applies = true;
     }
 
-    function _setRole(bytes[12] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
+    function _setRole(bytes[16] memory cells, bytes calldata fields, uint64 signer, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -111,18 +111,18 @@ library RoomSteps {
         if (_field(fields, 18) == 1) {
             if (cells[ROLE].length != 0 || members == type(uint64).max) return false;
             cells[ROLE] = CBEEncode.uintValue(turn);
-            _put(room, ROOM_MEMBERS, members + 1);
+            put(room, ROOM_MEMBERS, members + 1);
         } else {
             if (cells[ROLE].length == 0) return false;
             cells[ROLE] = "";
             // The count of a room that has a member is above zero; Lean's
             // `UInt64` wraps where it is not.
-            unchecked { _put(room, ROOM_MEMBERS, members - 1); }
+            unchecked { put(room, ROOM_MEMBERS, members - 1); }
         }
         applies = true;
     }
 
-    function _propose(bytes[12] memory cells, bytes calldata fields, uint64 turn)
+    function _propose(bytes[16] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -132,7 +132,7 @@ library RoomSteps {
             return false;
         }
         uint64 effect = _field(fields, RoomFields.EFFECT_AT);
-        if (effect == RoomFields.CHARTER && !_rulesValid(fields)) return false;
+        if (!_effectValid(effect, fields, _num(room, ROOM_MEMBERS))) return false;
         // Nine zero bytes encode zero, so the counts start at zero and the
         // outcome is pending.
         bytes memory proposal =
@@ -141,15 +141,33 @@ library RoomSteps {
         uint256 rule =
             effect >= RoomFields.PAYOUT ? ROOM_PAYOUT_RULE : ROOM_CHARTER_RULE;
         for (uint256 i = 0; i < RULE_LEN; i += 9) {
-            _put(proposal, tally + i, _num(room, rule + i));
+            put(proposal, tally + i, _num(room, rule + i));
         }
-        _put(proposal, tally + OPENED, turn);
-        _put(proposal, tally + ELECTORATE, _num(room, ROOM_MEMBERS));
+        put(proposal, tally + OPENED, turn);
+        put(proposal, tally + ELECTORATE, _num(room, ROOM_MEMBERS));
         cells[PROPOSAL] = proposal;
         applies = true;
     }
 
-    function _castVote(bytes[12] memory cells, bytes calldata fields, uint64 turn)
+    /// @dev Mirrors `Effect.valid`: a charter's rules are valid, a budget has
+    ///      periods, and a payment to all members is an amount and is for
+    ///      all of them.
+    function _effectValid(uint64 effect, bytes calldata fields, uint64 members)
+        private
+        pure
+        returns (bool)
+    {
+        if (effect == RoomFields.CHARTER) return _rulesValid(fields);
+        uint256 effectAt = RoomFields.EFFECT_AT;
+        if (effect == RoomFields.ALLOWANCE) {
+            (uint256 perPeriod,) = CBEDecode.readAmount(fields, effectAt + 69);
+            return perPeriod == 0 || _field(fields, effectAt + 102) != 0;
+        }
+        return effect != RoomFields.SHARES
+            || (_field(fields, effectAt + 51) == members && StepWrites.paidAmount(31, fields) != 0);
+    }
+
+    function _castVote(bytes[16] memory cells, bytes calldata fields, uint64 turn)
         private
         pure
         returns (bool applies)
@@ -165,26 +183,27 @@ library RoomSteps {
         if (_num(cells[ROLE], 0) >= opened || _num(proposal, tally + OUTCOME) != 0
             || turn >= uint256(opened) + _num(proposal, tally + RULE_WINDOW)
             || votes == type(uint64).max) return false;
-        _put(proposal, count, votes + 1);
+        put(proposal, count, votes + 1);
         cells[VOTE] = fields[18:];
         applies = true;
     }
 
-    function _cancel(bytes[12] memory cells, uint64 signer) private pure returns (bool applies) {
+    function _cancel(bytes[16] memory cells, uint64 signer) private pure returns (bool applies) {
         bytes memory proposal = cells[PROPOSAL];
         if (cells[ROOM].length == 0 || proposal.length == 0) return false;
         uint256 outcome = proposal.length - TALLY_LEN + OUTCOME;
         // A steward may not keep a proposal for new officers from passing.
         if (signer != _num(cells[ROOM], ROOM_STEWARD) || _num(proposal, outcome) != 0
             || _num(proposal, 0) == RoomFields.OFFICERS) return false;
-        _put(proposal, outcome, CANCELLED);
+        put(proposal, outcome, CANCELLED);
         applies = true;
     }
 
-    /// @dev The balances of a payout and of a deal are planned with the other kinds'
-    ///      (`StepPlan`): they move by the law of a transfer.
+    /// @dev The balances of an effect that pays are planned with the other kinds'
+    ///      (`StepPlan`): they move by the law of a transfer.  What the
+    ///      effects about the agent and the members write is `AgentSteps`'.
     function _enact(
-        bytes[12] memory cells,
+        bytes[16] memory cells,
         DealSteps.Pool memory pool,
         bytes calldata fields,
         uint64 turn
@@ -217,7 +236,7 @@ library RoomSteps {
                 _copy(cells[ROOM], ROOM_CHARTER_RULE, effect[split:]);
             }
         }
-        _put(proposal, tally + OUTCOME, ENACTED);
+        put(proposal, tally + OUTCOME, ENACTED);
     }
 
     /* ---------------------------------------------------------- */
@@ -277,12 +296,20 @@ library RoomSteps {
         return uint64(SmtMultiVerifier.reverseBytes(word));
     }
 
-    /// @dev Change the number whose tag byte is at `offset` in a record.
-    function _put(bytes memory record, uint256 offset, uint64 value) private pure {
+    /// @notice Change the number whose tag byte is at `offset` in a record.
+    function put(bytes memory record, uint256 offset, uint64 value) internal pure {
         uint256 word = SmtMultiVerifier.reverseBytes(value);
         assembly ("memory-safe") {
             let slot := add(add(record, 0x21), offset)
             mstore(slot, or(word, shr(64, shl(64, mload(slot)))))
+        }
+    }
+
+    /// @notice Change the amount whose tag byte is at `offset` in a record.
+    function putAmount(bytes memory record, uint256 offset, uint256 value) internal pure {
+        uint256 word = SmtMultiVerifier.reverseBytes(value);
+        assembly ("memory-safe") {
+            mstore(add(add(record, 0x21), offset), word)
         }
     }
 

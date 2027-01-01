@@ -39,16 +39,19 @@ included.**
 | Segment | 4 slots; one claimed root follows each | |
 | Turn | A window of L1 blocks with its own list of slots | 30 blocks, about 6 minutes; at most 3,272 slots, 818 segments |
 | Period | What one claim covers | 60 turns, 1,800 blocks, 6 hours |
-| T | How long a claim stands before it can settle | 50,400 blocks, 7 days, 28 periods |
-| Cut-off | A rival shown later than this before the end of a claim's T does not count | 7,200 blocks, 1 day |
+| T | How long a claim stands before it can settle | 50,400 blocks and 7 days; 28 periods |
+| Cut-off | A rival shown later than this after the claim does not count | 43,200 blocks and 6 days |
 | Data age | A period is claimed only while its data is younger | 72,000 blocks, 10 days |
-| Pause | A turn takes no blob data if it opens later than this after the start of the oldest unsettled period | 64,800 blocks, 9 days |
-| Exit | The time of every claim of a period is over this long after its end | 216,000 blocks, 30 days |
-| Notice | What can settle at the exit has this long before anybody may close the chain | 7,200 blocks, 1 day |
+| Pause | A turn takes no blob data if it opens later than this after the start of the oldest unsettled period, and nothing has settled for 2 days (14,400 blocks) | 64,800 blocks, 9 days |
+| Exit | A period takes no claim from this long after its end, and anybody may give notice that the chain is stuck | 165,600 blocks, 23 days |
+| Notice | The time of the last claim and a day to settle it: then anybody may close the chain | 57,600 blocks and 8 days |
 | Ring | Periods for which L1 keeps records | 128, or 32 days |
 
-Every length is in L1 blocks of 12 seconds, counted from one deployment
-block.  All of them are constants of the contracts.
+Lengths are in L1 blocks of 12 seconds, counted from one deployment block.
+Where a length protects somebody it is given in time as well, and is over
+only when both have passed: neither shorter slots nor an L1 that stands
+still can cut it (`contract_changes_design.md` §3).  All of them are
+constants of the contracts.
 
 **Why the ring has 128 places.**  A period needs its record until it is
 settled, and the chain can be closed 31 days, or 124 periods, after its
@@ -86,7 +89,7 @@ calldata of whoever uses it.
 
 **When.**  Once the last turn of the period has closed, which is 25
 blocks after it ends (§10.8 of the plan), and while the period is not
-settled.  A claim whose T would end after the exit opens is refused.
+settled.  From 23 days after its end a period takes no claim.
 
 **The named block.**  Whoever claims or joins names an L1 block after the
 period closed, by number and hash.  If an L1 reorganisation changes the data of the
@@ -235,7 +238,8 @@ its period to end, and T.
 |---|---|
 | 9 | Turns that open from now on take no blob data. Queue entries go on, their data does not expire |
 | 10 | The period can no longer be claimed, unless somebody posts its blobs again |
-| 31, after the end of a period with a batch | Anyone may close the chain for good, and the bridge pays out from the last settled root (BF.8a) |
+| 23, after the end of a period | The period takes no claim any more, and anyone may give notice |
+| 31, 8 days after the notice | If the period has still not settled, anyone may close the chain for good, and the bridge pays out from the last settled root (BF.8a) |
 
 **The pause is decided at the turn's opening block**, not when the data is
 posted.  A sequencer that saw its turn open for data can always post, and
@@ -244,10 +248,10 @@ keeps its promises.
 **Posting again.**  Anyone may post the blobs of a period again.  Their
 hashes are compared with the records, and the period has 10 new days.
 
-**Closing** leaves whatever can settle a day.  The time of the last claim
-of a period is over 30 days after its end at the latest, and until then no
-one can close the chain; after that anyone who wants the period settled has
-a day to send one transaction.  L1 cannot itself see whether some claim could
+**Closing** leaves whatever can settle a day.  The notice comes after the
+last claim, and 8 days pass from it to the closing: 7 in which that claim's
+time ends, and one in which anyone who wants the period settled can send a
+transaction.  L1 cannot itself see whether some claim could
 settle, since it keeps a word for each and no list, and a count of them would
 have to follow every bond that burns.  After the closing nothing is accepted: no batch, no claim, no deposit.  False claims can still be
 burned for a day, and then every bond that is left is free.
@@ -365,7 +369,7 @@ None of them has an owner or a proxy.
 | `KnomosisInbox` (DG.2) | Batch records and turn counts | Yes |
 | `KnomosisRefuter` | Opens slots, folds the segment, stores `advance` | Yes |
 | `KnomosisAdmission` (AD.6) | Is this action admissible on these cells? | No |
-| `KnomosisStepVMRoot`, `KnomosisStepLaws` | The root after an admitted action | No |
+| `KnomosisStepVMRoot`, `KnomosisStepLaws`, `KnomosisLawGate` | The root after an admitted action | No |
 
 A refutation goes to the claim chain, which opens the two roots and asks
 the refuter whether the second follows from the first.  So the refuter knows

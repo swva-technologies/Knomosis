@@ -65,6 +65,7 @@ import LegalKernel.Bridge.State
 import LegalKernel.Governance.Action
 import LegalKernel.Swaps.Action
 import LegalKernel.Deals.Action
+import LegalKernel.Agents.Action
 
 namespace LegalKernel
 namespace Authority
@@ -93,15 +94,13 @@ inductive Action
       effect (registry update) happens in `apply_admissible`. -/
   | replaceKey (actor : ActorId) (newKey : PublicKey)
   /-- Bridge deposit (Workstream C.4 / §7.4) at frozen index 13.
-      Credits `amount` units of resource `r` to `recipient` on L2,
-      marking the L1 `depositId` as consumed.
+      Credits `amount` units of resource `r` to `recipient` on L2.
 
       Kernel-level effect: `Laws.deposit`-shaped balance increment.
-      Bridge-level effect: `BridgeState.consumed` is updated via
-      `applyActionToBridgeState` (Workstream C.0).  The `depositId`
-      uniqueness check lives at the bridge-admissibility layer
-      (`BridgeAdmissibleWith`); the kernel-level precondition is
-      trivial. -/
+      Bridge-level effect: `applyActionToBridgeState` counts it in
+      `BridgeState.nextDeposit`.  That `depositId` is the next one is
+      checked at the bridge-admissibility layer
+      (`BridgeAdmissibleWith`). -/
   | deposit (r : ResourceId) (recipient : ActorId)
             (amount : Amount) (depositId : Bridge.DepositId)
   /-- Bridge withdrawal (Workstream C.4 / §7.4) at frozen index 14.
@@ -179,6 +178,11 @@ inductive Action
       35 to 42 (`Deals.DealAction.tag`).  Its effect on the deals is
       `Deals.DealAction.apply`, run by the admission layer. -/
   | deal (a : Deals.DealAction)
+  /-- A payment, a trade or a pause of a room's agent, or a payment to the
+      room's members (Genesis Plan §8.14), frozen indices 43 to 47
+      (`Agents.AgentAction.tag`).  Its effect on the records is
+      `AgentAction.apply`, run by the admission layer. -/
+  | agent (a : Agents.AgentAction)
   -- Indices 1 to 3, 5 to 12, 17, 18 and 21 to 25 are retired: every decoder
   -- refuses them and none is ever used again.
   deriving Repr, DecidableEq
@@ -198,14 +202,16 @@ inductive Action
     * a room action that pays → `Laws.transfer` out of the treasury;
     * a swap action → `Laws.transfer` into the reserve or out of it;
     * a deal action that pays → `Laws.payOut` into the court or out of
-      it. -/
+      it;
+    * an action under a room's votes that pays → `Laws.transfer` out of the
+      room's accounts. -/
 def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
   match a with
   | .transfer r s r' a            => Laws.transfer r s r' a
   | .replaceKey _ _               => Laws.noop
   -- Workstream C: bridge actions.  Compile to the corresponding
-  -- balance-mutating laws.  The bridge-level effects (`consumed`
-  -- map insertion, `pending` map insertion + `nextWdId` bump) are
+  -- balance-mutating laws.  The bridge-level effects (`nextDeposit`
+  -- bump, `pending` map insertion + `nextWdId` bump) are
   -- handled separately by `applyActionToBridgeState` inside
   -- `apply_bridge_admissible_with`.
   | .deposit r recipient amount d   => Laws.deposit  r recipient amount d
@@ -238,6 +244,18 @@ def Action.toTransition (a : Action) (signer : ActorId) : Transition :=
     match a.payment? signer with
     | some (r, payer, credits) => Laws.payOut r payer credits
     | none => Laws.noop
+  | .agent a =>
+    match a.payment? with
+    | some (r, payer, payee, amount) => Laws.transfer r payer payee amount
+    | none => Laws.noop
+
+/-- The swap action that an action is, and for whom: a room's agent orders
+    for the treasury. -/
+def Action.swap? (signer : ActorId) : Action → Option (ActorId × Swaps.SwapAction)
+  | .swap a => some (signer, a)
+  | .agent (.trade k round fromResource amount minOut) =>
+    some (Governance.treasuryOf k, .order round fromResource amount minOut)
+  | _ => none
 
 end Authority
 end LegalKernel

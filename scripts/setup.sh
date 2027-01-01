@@ -172,14 +172,14 @@ FOUNDRY_VERSION="v1.11.0"
 FOUNDRY_SHA256_X86="efd0d8fedb6d8d07c33a66ce3743fe146b63d5f7f673f3e5b77538a0e9088b99"
 FOUNDRY_SHA256_ARM="cd35b56bfe3522b5cf2c60315ae687ae25a271abe0dcfbecd19712a3eb606c9c"
 
-# solc 0.8.36 static binary (linux x86_64 only — the upstream v0.8.36
+# solc 0.8.39 static binary (linux x86_64 only — the upstream v0.8.39
 # release does not ship an ARM static binary; ARM users must build
 # from source or install via package manager).  Bumping requires
 # recomputing the SHA in the same commit; regenerate via:
-#   curl -fsSL "https://github.com/ethereum/solidity/releases/download/v0.8.36/solc-static-linux" \
+#   curl -fsSL "https://github.com/ethereum/solidity/releases/download/v0.8.39/solc-static-linux" \
 #     | sha256sum
-SOLC_VERSION="v0.8.36"
-SOLC_SHA256_X86="c8d35afdddc3cd2743ee88b8f25e0fecd16e2bdd5f2120f37e52cd9cc45ae0e6"
+SOLC_VERSION="v0.8.39"
+SOLC_SHA256_X86="b8b0642d46838575d3177628b685564b52f51f2aee546cb4dce781951d23c666"
 
 # -------- Parse toolchain spec --------
 if [ ! -f "${LEAN_TOOLCHAIN_FILE}" ]; then
@@ -232,8 +232,8 @@ _path_writable_or_creatable() {
 
 # Match a `--version` line for an EXACT version token, not an arbitrary
 # substring.  The pinned version must be delimited by a non-version character
-# (or a string edge) on BOTH sides, so a future "1.11.01" / "0.8.360" release is
-# NOT accepted as the pinned "1.11.0" / "0.8.36".  Dots in the pin are escaped so
+# (or a string edge) on BOTH sides, so a future "1.11.01" / "0.8.390" release is
+# NOT accepted as the pinned "1.11.0" / "0.8.39".  Dots in the pin are escaped so
 # they match literally (not as the regex "any char").  Handles both observed
 # forge formats ("1.11.0-stable" and "...-v1.11.0") and the solc format.  Reads
 # the version output on stdin; returns grep's exit status.
@@ -453,7 +453,7 @@ do_solidity_install() {
   # build (e.g. "...-v1.11.0" vs "1.11.0-stable"), so match the v-stripped version
   # as a bounded TOKEN (`_version_token_match`) rather than a bare substring —
   # otherwise a future "1.11.01" would satisfy the "1.11.0" pin.  The solc check
-  # below uses the same helper for the same reason ("0.8.36" vs "0.8.360").
+  # below uses the same helper for the same reason ("0.8.39" vs "0.8.390").
   if ! "${foundry_install_dir}/forge" --version 2>/dev/null | _version_token_match "${FOUNDRY_VERSION#v}"; then
     echo "error: forge at ${foundry_install_dir} is not the pinned ${FOUNDRY_VERSION} (or fails to run)" >&2
     return 1

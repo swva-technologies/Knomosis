@@ -75,6 +75,7 @@ pub mod dispatch;
 pub mod events;
 pub mod http;
 pub mod index;
+pub mod ledger;
 pub mod logging;
 pub mod mock_events;
 pub mod mock_l1;

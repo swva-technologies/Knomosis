@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 /// @title Refund
 /// @notice Gives whoever burned a bond the gas of its transaction back, out of
@@ -31,13 +31,15 @@ library Refund {
     /// @notice Pay the caller for the gas used since `before`.  The bond is
     ///         burned whether it takes the money or not.
     /// @param  before what `gasleft()` was.
+    /// @param  apart  the part of that gas that took new storage.  The least
+    ///                for the data does not cover it (EIP-8037).
     /// @param  bond   the bond that burned, the most that is paid.
     /// @param  data   the most bytes an honest call has.
-    function pay(uint256 before, uint256 bond, uint256 data) internal {
+    function pay(uint256 before, uint256 apart, uint256 bond, uint256 data) internal {
         if (msg.data.length < data) data = msg.data.length;
-        uint256 used = before - gasleft() + UNMEASURED_GAS + BYTE_GAS * data;
+        uint256 used = before - gasleft() - apart + UNMEASURED_GAS + BYTE_GAS * data;
         uint256 least = LEAST_BYTE_GAS * data;
-        uint256 refund = (TRANSACTION_GAS + (used < least ? least : used)) * (block.basefee + TIP);
+        uint256 refund = (TRANSACTION_GAS + apart + (used < least ? least : used)) * (block.basefee + TIP);
         // forge-lint: disable-next-line(unchecked-call)
         msg.sender.call{value: refund < bond ? refund : bond}("");
     }

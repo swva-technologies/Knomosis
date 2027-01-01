@@ -7,6 +7,7 @@
   under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 -/
 
+import LegalKernel.Checks.Agents
 import LegalKernel.Checks.Deals
 import LegalKernel.Checks.Rooms
 import LegalKernel.Checks.Swaps
@@ -164,6 +165,11 @@ def creditChecks (r : ResourceId) : Laws.Credits → State → List ActionCheck
   | (a, x) :: cs, s =>
     .roomForMoney a (getBalance s r a) x :: creditChecks r cs (setBalance s r a (getBalance s r a + x))
 
+/-- What a payment that a law may make asks. -/
+def someChecks (s : State) : Option (ResourceId × ActorId × ActorId × Amount) → List ActionCheck
+  | some (r, payer, payee, amount) => payChecks s r payer payee amount
+  | none => []
+
 /-- What the law of the balances asks (`Action.toTransition`). -/
 def moneyChecks (s : State) (signer : ActorId) : Action → List ActionCheck
   | .transfer r payer payee amount => payChecks s r payer payee amount
@@ -171,9 +177,8 @@ def moneyChecks (s : State) (signer : ActorId) : Action → List ActionCheck
     [.paysSomething amount, .enoughMoney r payer (getBalance s r payer) amount]
   | .topUpActionBudget _ units => payChecks s 0 signer Bridge.gasPoolActor (weiPerBudgetUnit * units)
   | .sellBudget units => payChecks s 0 Bridge.gasPoolActor signer (weiPerBudgetUnit * units)
-  | .room a => match a.payment? with
-    | some (r, payer, payee, amount) => payChecks s r payer payee amount
-    | none => []
+  | .room a => someChecks s a.payment?
+  | .agent a => someChecks s a.payment?
   | .swap a => match a.payment signer with
     | (r, payer, payee, amount) => payChecks s r payer payee amount
   | .deal a => match a.payment? signer with
@@ -190,6 +195,7 @@ def gateChecks (es : ExtendedState) (st : LedgerAction) : List ActionCheck :=
     (match st.action with
       | .replaceKey _ pk => [.keyLength pk.size]
       | .withdraw .. => [.roomForWithdrawal es.bridge.nextWdId]
+      | .deposit .. | .depositWithFee .. => [.lawTakesIt (decide (es.bridge.nextDeposit + 1 < 2 ^ 64))]
       | .topUpActionBudget .. => [.mayTopUp (topUpGate st.action st.signer es)]
       | _ => []) ++
     [.roomForBudget (budgetCreditFits st es.budgets.balance),
@@ -211,8 +217,14 @@ def consentChecks (cfg : RuntimeConfig) (es : ExtendedState) (now : Turn) (st : 
      .inTimeAgreed now limits.lastTurn, .relayedIfAsked (terms.relayed || !limits.relayOnly)]
   | _ => []
 
-/-- What the action's own law asks: of the rooms, the swap rounds or the
-    deals. -/
+/-- What the swap rounds ask of an action that orders or settles. -/
+def swapAnswers (es : ExtendedState) (now : Turn) (signer : ActorId) (a : Action) : List Answer :=
+  match a.swap? signer with
+  | some (account, a) => (swapChecks now account (reserveOf es.base) es.swaps a).map SwapCheck.answer
+  | none => []
+
+/-- What the action's own law asks: of the rooms, their agents, the swap
+    rounds or the deals. -/
 def lawAnswers (es : ExtendedState) (now : Turn) (signer : ActorId) : Action → List Answer
   | .room a =>
     (roomChecks now signer es.governance a).map RoomCheck.answer ++
@@ -220,10 +232,14 @@ def lawAnswers (es : ExtendedState) (now : Turn) (signer : ActorId) : Action →
       | .enact room number (.deal terms) =>
         (ActionCheck.roomPays terms.payer (treasuryOf room)).answer ::
           (openDealChecks now es.deals number terms).map DealCheck.answer
+      | .enact room _ effect => (setUpChecks now room (es.records.declared (.room a)) effect).map AgentCheck.answer
       | _ => []
+  | .agent a =>
+    (agentChecks now signer (Action.heldBefore es.base (.agent a)) (es.records.declared (.agent a)) a).map AgentCheck.answer ++
+      swapAnswers es now signer (.agent a)
   | a =>
+    swapAnswers es now signer a ++
     (match a with
-      | .swap a => (swapChecks now signer (reserveOf es.base) es.swaps a).map SwapCheck.answer
       | .deal a => (dealChecks now signer es.deals a).map DealCheck.answer
       | _ => []) ++
     [(ActionCheck.notARoomsMoney ((a.controls signer).all (· < Governance.firstTreasury))).answer]
@@ -264,11 +280,11 @@ theorem moneyChecks_iff (s : State) (signer : ActorId) (a : Action) :
   | transfer | topUpActionBudget | sellBudget => exact payChecks_iff ..
   | swap a => exact payChecks_iff ..
   | withdraw => simp [moneyChecks, Action.toTransition, Laws.withdraw, ActionCheck.holds]
-  | room a =>
+  | room a | agent a =>
     simp only [moneyChecks, Action.toTransition]
     split
     · next h => simp only [h]; exact payChecks_iff ..
-    · next h => simp [h, Laws.noop]
+    · next h => simp [h, someChecks, Laws.noop]
   | deal a =>
     simp only [moneyChecks, Action.toTransition]
     split
@@ -293,7 +309,7 @@ theorem gateChecks_iff (es : ExtendedState) (st : LedgerAction) :
   rw [h_paid]
   unfold gateChecks widthGate widthGateAt
   cases st.action <;>
-    simp [ActionCheck.holds, registeredKeyFits, withdrawalIdFits, topUpGate, and_assoc, and_comm, and_left_comm]
+    simp [ActionCheck.holds, registeredKeyFits, countersFit, topUpGate, and_assoc, and_comm, and_left_comm]
 
 /-- The law's answers are the gate of the records. -/
 theorem lawAnswers_iff (es : ExtendedState) (now : Turn) (signer : ActorId) (a : Action) :
@@ -305,20 +321,48 @@ theorem lawAnswers_iff (es : ExtendedState) (now : Turn) (signer : ActorId) (a :
   cases a with
   | room a =>
     simp only [lawAnswers, List.forall_mem_append, List.forall_mem_map, RoomCheck.answer, Answer.of, ← roomChecks_iff]
-    refine and_congr Iff.rfl ?_
-    unfold nextSwaps nextDeals
+    refine and_congr_right fun h_room => ?_
+    have h_swaps : nextSwaps now (.room a) signer es.base es.swaps = some es.swaps := rfl
+    rw [h_swaps]
     split
     · simp only [List.forall_mem_cons, List.forall_mem_map, DealCheck.answer, Answer.of, ← openDealChecks_iff]
+      simp only [nextDeals, nextLaws, lawRule, enactLaw]
       split <;> simp_all [ActionCheck.answer, Answer.of, ActionCheck.holds]
-    · split <;> simp_all
+    · next room number effect h_deal =>
+      cases effect with
+      | shares resource each count window =>
+        have h_there : ((es.records.declared (.room (.enact room number (.shares resource each count window))))
+            (.proposal room number)).isSome := by
+          cases hp : es.governance.proposal? room number with
+          | none => simp [Governance.RoomAction.apply, hp] at h_room
+          | some p =>
+            have h_get : es.records.get (.proposal room number) = some p := hp
+            simp [Records.declared, Records.reader, Action.lawWrites, Action.lawReads, h_get]
+        simp only [List.forall_mem_map, AgentCheck.answer, Answer.of, ← setUpChecks_iff _ _ number _ _ h_there]
+        simp only [nextDeals, nextLaws, lawRule, Option.isSome_map, Option.isSome_some, true_and]
+        rfl
+      | deal terms => exact (h_deal _ rfl).elim
+      | _ => simp [setUpChecks, nextDeals, nextLaws, lawRule, enactLaw]
+    · next h_deal h_enact =>
+      cases a with
+      | enact => exact (h_enact _ _ _ rfl).elim
+      | _ => simp [nextDeals, nextLaws, lawRule]
   | swap a =>
-    simp only [lawAnswers, List.forall_mem_append, List.forall_mem_map, SwapCheck.answer, Answer.of, ← swapChecks_iff]
-    simp [nextGovernance, nextSwaps, nextDeals, h_free, ActionCheck.answer, Answer.of, ActionCheck.holds, and_comm]
+    simp only [lawAnswers, swapAnswers, Action.swap?, List.forall_mem_append, List.forall_mem_map, SwapCheck.answer,
+      Answer.of, ← swapChecks_iff]
+    simp [nextGovernance, nextSwaps, nextDeals, nextLaws, lawRule, Action.swap?, h_free, ActionCheck.answer, Answer.of,
+      ActionCheck.holds, and_comm]
+  | agent a =>
+    simp only [lawAnswers, List.forall_mem_append, List.forall_mem_map, AgentCheck.answer, Answer.of, ← agentChecks_iff]
+    simp only [nextGovernance, nextDeals, nextLaws, lawRule, nextSwaps, swapAnswers]
+    split <;> simp [*, SwapCheck.answer, Answer.of, ← swapChecks_iff, and_comm] <;> first | rfl | exact fun _ => rfl
   | deal a =>
     simp only [lawAnswers, List.forall_mem_append, List.forall_mem_map, DealCheck.answer, Answer.of, ← dealChecks_iff]
-    simp [nextGovernance, nextSwaps, nextDeals, h_free, ActionCheck.answer, Answer.of, ActionCheck.holds, and_comm]
+    simp [nextGovernance, nextSwaps, nextDeals, nextLaws, lawRule, swapAnswers, Action.swap?, h_free, ActionCheck.answer,
+      Answer.of, ActionCheck.holds, and_comm]
   | _ =>
-    simp [lawAnswers, nextGovernance, nextSwaps, nextDeals, h_free, ActionCheck.answer, Answer.of, ActionCheck.holds]
+    simp [lawAnswers, nextGovernance, nextSwaps, nextDeals, nextLaws, lawRule, swapAnswers, Action.swap?, h_free,
+      ActionCheck.answer, Answer.of, ActionCheck.holds]
 
 /-- The signature is good under the account's key. -/
 def SignatureGood (cfg : RuntimeConfig) (es : ExtendedState) (st : LedgerAction) : Prop :=

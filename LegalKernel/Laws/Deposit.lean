@@ -45,8 +45,7 @@ namespace LegalKernel
 namespace Laws
 
 /-- Bridge deposit: credit `amount` units of resource `r` to actor
-    `recipient`, marking `depositId` as consumed (the bridge-level
-    effect happens in `applyActionToBridgeState`).
+    `recipient`.  The bridge counts it (`applyActionToBridgeState`).
 
     * Kernel precondition: the credit fits (`AmountBounded`).  That the
       deposit id is fresh is `BridgeAdmissibleWith`'s to check:

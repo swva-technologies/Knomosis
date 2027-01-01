@@ -13,7 +13,10 @@ readers of `knomosis serve` (docs/abi.md §8.2; remediation plan OP.1b).
 
 An entry records an action and not what came of it, so its events are read
 off the states before and after it (`Events.extractEvents`), as the runtime
-does when it logs the action.  A reader takes the entries in order.  The
+does when it logs the action.  With them come the cells that the action
+changed (`changedCells`), and `changedCells_complete` says that it changed no
+other: a reader that stores them has the ledger's state and needs no rule of
+its.  A reader takes the entries in order.  The
 state behind the last one it took is kept for it, so that going on costs one
 step an entry, and the tree of the state's cells is not needed for that.
 
@@ -27,14 +30,17 @@ This module is non-TCB.
 
 import LegalKernel.Encoding.Event
 import LegalKernel.Events.Extract
+import LegalKernel.FaultProof.StepWriteSets
 import LegalKernel.Runtime.HexFormat
 import LegalKernel.Runtime.History
+import LegalKernel.Runtime.WidthGate
 
 namespace LegalKernel
 namespace Runtime
 
 open LegalKernel.Authority
 open LegalKernel.Encoding
+open LegalKernel.FaultProof
 open LegalKernel.Runtime.HexFormat
 
 /-- Where a reader wants to go on. -/
@@ -62,8 +68,36 @@ def eventEntries : Nat := 64
 /-- How many readers keep their state: more than ever read at once. -/
 def eventReaders : Nat := 4
 
-/-- The events of `entries`, one line for each entry: its position, its hash
-    and its events, in hex with commas between.  Also the state after them. -/
+/-- **What the cells of a step say is the state after it.**  Each that is
+    sent has its value there, and every other has the one it had. -/
+@[api] theorem changedCells_complete {cfg : RuntimeConfig} {es es' : ExtendedState} {idx : Nat}
+    {st : LedgerAction} (hok : runtimeStep cfg es idx st = .ok es') :
+    (∀ w ∈ changedCells es es' st, getCellValue es' w.1 = w.2) ∧
+      ∀ t, t ∉ (changedCells es es' st).map (·.1) → getCellValue es' t = getCellValue es t := by
+  constructor
+  · intro w hw
+    simp only [changedCells, List.mem_filter, List.mem_eraseDups, stepCellWrites, List.mem_map] at hw
+    obtain ⟨⟨t, _, rfl⟩, _⟩ := hw
+    rfl
+  · intro t ht
+    obtain ⟨h, happ⟩ := (runtimeStep_ok_iff cfg es es' idx st).mp hok
+    have hstep : es' = stepFunction es st idx := by
+      rw [stepFunction_of_width (widthGate_of_runtimeStep_ok cfg es es' idx st hok)]
+      rw [apply_bridge_admissible_with_budget_eq] at happ
+      split at happ <;> cases happ
+      rfl
+    by_cases hmem : t ∈ st.writeCellsAt es
+    · apply Classical.byContradiction
+      intro hne
+      refine ht (List.mem_map.2 ⟨(t, getCellValue es' t), ?_, rfl⟩)
+      simp only [changedCells, List.mem_filter, List.mem_eraseDups, stepCellWrites, List.mem_map]
+      exact ⟨⟨t, hmem, rfl⟩, by simpa using fun h => hne h.symm⟩
+    · subst hstep
+      exact writeSetComplete_stepFunction es st idx t hmem
+
+/-- The events of `entries`, one line for each entry: its position, its hash,
+    its events, in hex with commas between, and the cells it changed likewise,
+    each its key (`cellKeyPreimage`) and its value.  Also the state after them. -/
 def eventLines (cfg : RuntimeConfig) (es : ExtendedState) :
     List LogEntry → Except ReplayError (String × ExtendedState)
   | [] => .ok ("", es)
@@ -71,7 +105,10 @@ def eventLines (cfg : RuntimeConfig) (es : ExtendedState) :
     let .ok next := runtimeStep cfg es e.position e.action | throw (.notAdmissible e.position)
     let events := (Events.extractEvents es next e.action).map fun event =>
       bytesHex ⟨(Encodable.encode event).toArray⟩
-    let line := s!"\n{e.position} {bytesHex e.hash} {",".intercalate events}"
+    let cells := (changedCells es next e.action).map fun (tag, value) =>
+      bytesHex (cellKeyPreimage tag ++ value)
+    let line :=
+      s!"\n{e.position} {bytesHex e.hash} {",".intercalate events} {",".intercalate cells}"
     let (lines, last) ← eventLines cfg next rest
     return (line ++ lines, last)
 

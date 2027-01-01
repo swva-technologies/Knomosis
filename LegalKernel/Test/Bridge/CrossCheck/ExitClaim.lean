@@ -28,7 +28,7 @@ namespace ExitClaim
 open LegalKernel.Authority
 open LegalKernel.Bridge
 open LegalKernel.FaultProof
-open LegalKernel.Governance (Turn firstTreasury treasuryOf)
+open LegalKernel.Governance (Turn firstTreasury roomLimit treasuryOf setAsideOf)
 open LegalKernel.Runtime
 open LegalKernel.Test
 open LegalKernel.Test.Gen
@@ -94,7 +94,7 @@ def Case.pays (c : Case) : Option Payment := do
 /-- Any claim there may be on a state. -/
 def genClaim (es : ExtendedState) : Gen ExitClaim := do
   let a ← weighted genActor
-    [(5, pick 4 users), (3, do pure (treasuryOf (← pick 1 rooms))), (1, genActor)]
+    [(5, pick 4 users), (3, do pure (treasuryOf (← pick 1 rooms))), (3, do pure (setAsideOf (← pick 1 rooms))), (1, genActor)]
   match ← below 9 with
   | 5 | 6 =>
     -- L1 holds nothing of the third resource.
@@ -182,7 +182,7 @@ def genCases (es : ExtendedState) (other : StateCommit) : Gen (List Case) := do
 def cases : List Case := Gen.run' (seed := 11) do
   let mut out := []
   let mut other := commitExtendedState .empty
-  for _ in List.range 12 do
+  for _ in List.range 16 do
     let es ← genState
     for _ in List.range 10 do out := out ++ (← genCases es other)
     other := commitExtendedState es
@@ -214,7 +214,8 @@ def buildFixture : Json :=
 
 /-- The kinds of claims. -/
 def kindOf : ExitClaim → String
-  | .balance _ a => if firstTreasury ≤ a then "treasury" else "balance"
+  | .balance _ a => 
+      if a < firstTreasury then "balance" else if a &&& roomLimit = 0 then "treasury" else "set aside"
   | .budget _ => "budget"
   | .deposit _ => "deposit"
   | .order .. => "order"
@@ -230,7 +231,7 @@ def tests : List TestCase :=
         for change in ["", "owner", "claim", "count", "root", "time", "deposit", "opening"] do
           let n := cases.countP (·.change == change)
           assertThat (n ≥ 15) s!"{n} claims changed in: {change}"
-        for kind in ["treasury", "balance", "budget", "deposit", "order"] ++
+        for kind in ["treasury", "set aside", "balance", "budget", "deposit", "order"] ++
             ([.payer, .payee, .appellant] : List Deals.Deal.Party).map (s!"deal, {reprStr ·}") do
           let n := cases.countP fun c => c.change.isEmpty && kindOf c.claim == kind && c.pays.isSome
           assertThat (n ≥ 3) s!"{n} claims are paid of the kind: {kind}" }
@@ -239,7 +240,7 @@ def tests : List TestCase :=
         for es in Gen.run' (seed := 12) (replicateGen 3 genState) do
           let cs := CommittedState.of es
           let now : Turn := .ofNat dealEpoch
-          for a in users ++ rooms.map treasuryOf do
+          for a in users ++ rooms.map treasuryOf ++ rooms.map setAsideOf do
             let deposits := record.zipIdx.filterMap fun (d, id) =>
               if d.recipient = a then some (placed id d) else none
             let paid := (List.range 20).flatMap fun page =>

@@ -45,7 +45,7 @@ theorem nums_at {i : Nat} (hi : i < l.length) (hn : l[i] < 2 ^ 64) : Num (E ++ n
   exact num_after (by rw [List.length_append, nums_length, List.length_take]; omega) hn
 
 /-- **One of them changed in place.** -/
-theorem Table.tally {j i q k : Nat} {w : U256} (h : Table m f C P v) (hj : j < 12) (hv : v j = E ++ nums l) (hi : i < l.length)
+theorem Table.tally {j i q k : Nat} {w : U256} (h : Table m f C P v) (hj : j < 16) (hv : v j = E ++ nums l) (hi : i < l.length)
     (hq : q = P j + E.length + 9 * i + 33) (hk : k < 2 ^ 64)
     (hw : w = putWord k (m.wordAt q)) :
     Table ((m.extend q 32).write q w.toBytes) f C P (upd v j (E ++ nums (l.set i k))) := by
@@ -55,7 +55,7 @@ theorem Table.tally {j i q k : Nat} {w : U256} (h : Table m f C P v) (hj : j < 1
   exact h.count hj (by rw [hv, h', List.append_assoc]) (by rw [List.length_append, nums_length, List.length_take]; omega) hk hw
 
 /-- **One of them changed** by `_put`. -/
-theorem Table.tallied {m' : Memory} {j i k : Nat} (h : Table m f C P v) (hj : j < 12) (hv : v j = E ++ nums l) (hi : i < l.length)
+theorem Table.tallied {m' : Memory} {j i k : Nat} (h : Table m f C P v) (hj : j < 16) (hv : v j = E ++ nums l) (hi : i < l.length)
     (hp : Puts m m' (P j + (E.length + 9 * i) + 33) k) : Table m' f C P (upd v j (E ++ nums (l.set i k))) := by
   have h' := nums_split hi l[i]
   rw [List.set_getElem_self] at h'
@@ -74,6 +74,9 @@ def effectTag : Effect → Nat
   | .officers .. => 1
   | .payout .. => 2
   | .deal .. => 3
+  | .agent .. => 4
+  | .allowance .. => 5
+  | .shares .. => 6
 
 /-- A proposal's record. -/
 theorem proposal_bytes (p : Proposal) : cellBytes (some p) = Encodable.encode p.effect ++ nums (tally p) := by
@@ -100,8 +103,8 @@ theorem tally_lt (p : Proposal) : ∀ n ∈ tally p, n < 2 ^ 64 := by
   simp only [tally, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, UInt64.toNat_lt, true_and]
   omega
 
-/-- There are four. -/
-theorem effectTag_lt (e : Effect) : effectTag e < 4 := by cases e <;> simp [effectTag]
+/-- There are seven. -/
+theorem effectTag_lt (e : Effect) : effectTag e < 7 := by cases e <;> simp [effectTag]
 
 /-- A steward may cancel all but one of them. -/
 theorem effectTag_one {e : Effect} : effectTag e = 1 ↔ ¬ e.cancellable := by cases e <;> simp [effectTag, Effect.cancellable]
@@ -138,6 +141,23 @@ theorem effect_length {e : Effect} (h : Effect.fieldsBounded e) : 27 ≤ (Encoda
   | deal t =>
     have : (Encodable.encode (Effect.deal t)).length = (num 3).length + (Encodable.encode t).length := List.length_append
     simp only [num_length, terms_length (show DealTerms.fieldsBounded t from h).1] at this
+    omega
+  | agent a l =>
+    have : (Encodable.encode (Effect.agent a l)).length = (num 4 ++ (num a.toNat ++ (encodeAmount l.mostEth ++ (encodeAmount l.mostBold ++
+      (encodeAmount l.keepEth ++ (encodeAmount l.keepBold ++ num l.interval.toNat)))))).length := rfl
+    have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
+    simp only [List.length_append, num_length, amount] at this
+    omega
+  | allowance n l =>
+    have : (Encodable.encode (Effect.allowance n l)).length = (num 5 ++ (num n.toNat ++ (num l.resource.toNat ++ (num l.recipient.toNat ++
+      (encodeAmount l.perPayment ++ (encodeAmount l.perPeriod ++ (num l.period.toNat ++ num l.last.toNat))))))).length := rfl
+    have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
+    simp only [List.length_append, num_length, amount] at this
+    omega
+  | shares r a n w =>
+    have : (Encodable.encode (Effect.shares r a n w)).length = (num 6 ++ (num r.toNat ++ (encodeAmount a ++ (num n.toNat ++ num w.toNat)))).length := rfl
+    have amount (n : Nat) : (encodeAmount n).length = 33 := cborAmountHeadEncode_length n
+    simp only [List.length_append, num_length, amount] at this
     omega
 
 /-- A proposal's record is not empty. -/

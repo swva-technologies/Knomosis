@@ -146,8 +146,6 @@ structure Sound (H : ByteArray → ByteArray) (shown : SegmentId → List (List 
   genesis : c.genesis = element H S.genesis
   /-- Every segment can be judged. -/
   ready : ∀ s, c.isSegment s = true → SegmentReady (S.stateBefore c s) (S.entries s)
-  /-- Every queued action and deposit has the widths L1 read it with. -/
-  fits : ∀ s, c.isSegment s = true → ∀ e ∈ S.entries s, e.2.Fits S.record
   /-- Somebody who knows the ledger shows the honest bundles. -/
   honest : ∀ s, c.isSegment s = true →
     segmentBundles H S.cfg S.record (S.stateBefore c s) (S.entries s) ∈ shown s
@@ -182,7 +180,7 @@ theorem refuter_decides {shown : SegmentId → List (List MultiBundle)} (h : S.S
   · intro h_ne
     refine ⟨_, h.honest s h_s, ?_⟩
     exact (refute_complete h.hash S.cfg S.table h.policy S.record _ _ _
-      (h.ready s h_s) (h.fits s h_s) (h.keys s h_s)).trans (ite_eq_right h_ne)
+      (h.ready s h_s) (h.keys s h_s)).trans (ite_eq_right h_ne)
 
 end Setting
 end ClaimChain

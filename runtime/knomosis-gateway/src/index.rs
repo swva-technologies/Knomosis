@@ -25,7 +25,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use knomosis_event_stream::{EventStream, Frame, Scope, StreamError, Subscribe};
 use knomosis_indexer::cursor::{decode_cursor, CursorError, CURSOR_KEY};
-use knomosis_indexer::decoder::decode_event;
 use knomosis_indexer::event_log::{read_events, EntryEvents};
 use knomosis_indexer::indexer::{stage_entry, IndexerError};
 use knomosis_storage::sqlite::SqliteStorage;
@@ -432,12 +431,12 @@ impl Index {
                 self.set_open_turn(Some(open));
             }
             match stream.next_frame()? {
-                Frame::Entry { seq, events } => {
+                Frame::Entry { seq, events, cells } => {
                     let base = self.storage.snapshot()?;
                     if let Some(next) = &mut next {
-                        stage(&*base, next, seq, &events)?;
+                        stage(&*base, next, seq, &events, &cells)?;
                     } else {
-                        stage(&*base, &mut self.lock(), seq, &events)?;
+                        stage(&*base, &mut self.lock(), seq, &events, &cells)?;
                         self.changed.notify_all();
                     }
                 }
@@ -518,16 +517,12 @@ fn stage(
     live: &mut Live,
     seq: u64,
     events: &[Vec<u8>],
+    cells: &[Vec<u8>],
 ) -> Result<(), IndexerError> {
     let cursor = cursor_of(base)?;
     if seq <= cursor {
         return Ok(());
     }
-    let events = events
-        .iter()
-        .map(|event| decode_event(event))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|source| IndexerError::Decode { seq, source })?;
     let mut stage = Box::new(Stage {
         base,
         cursor,
@@ -535,7 +530,7 @@ fn stage(
         seq,
         cells: BTreeMap::new(),
     });
-    stage_entry(&mut *stage, seq, &events)?;
+    stage_entry(&mut *stage, seq, events, cells)?;
     Ok(stage.commit()?)
 }
 
@@ -546,12 +541,13 @@ pub(crate) mod testing {
     use std::time::Duration;
 
     use knomosis_amount::Amount;
-    use knomosis_indexer::event::Event;
+    use knomosis_indexer::cells::{balance_key, encode_amount, kernel_cell};
     use knomosis_indexer::indexer::Indexer;
     use knomosis_storage::sqlite::{ReadOnlyOpenOptions, SqliteStorage};
 
     use super::Index;
-    use crate::mock_events::MockEvents;
+    use crate::ledger::event::Event;
+    use crate::mock_events::{bytes_of, Change, MockEvents};
 
     /// An index over a database that a test fills as the indexer does.
     pub(crate) struct Fixture {
@@ -591,9 +587,10 @@ pub(crate) mod testing {
         }
 
         /// The indexer takes in a final entry.
-        pub(crate) fn commit(&self, seq: u64, events: &[Event]) {
+        pub(crate) fn commit(&self, seq: u64, changes: &[Change]) {
             let mut indexer = Indexer::open(&self.writer).unwrap();
-            indexer.apply_batch(seq, events).unwrap();
+            let (events, cells) = bytes_of(changes);
+            indexer.apply_entry(seq, &events, &cells).unwrap();
         }
     }
 
@@ -628,25 +625,28 @@ pub(crate) mod testing {
         panic!("it never happened");
     }
 
-    pub(crate) fn balance(actor: u64, resource: u64, amount: u64) -> Event {
-        Event::BalanceChanged {
+    pub(crate) fn balance(actor: u64, resource: u64, amount: u64) -> Change {
+        let new_value = Amount::from_u64(amount);
+        let changed = Event::BalanceChanged {
             resource,
             actor,
             old_value: Amount::from_u64(0),
-            new_value: Amount::from_u64(amount),
-        }
+            new_value,
+        };
+        let key = balance_key(actor, resource);
+        (changed, vec![kernel_cell(&key, &encode_amount(new_value))])
     }
 }
 
 #[cfg(test)]
 mod tests {
     use knomosis_amount::Amount;
-    use knomosis_indexer::balance::balance_key;
-    use knomosis_indexer::event::Event;
+    use knomosis_indexer::cells::{balance_key, encode_amount};
     use knomosis_storage::storage::{KeyValuePairs, Storage, StorageSnapshot};
 
     use super::testing::{balance, follow, host, until, Fixture};
     use super::{Index, Marks, MAX_LIVE_CELLS};
+    use crate::ledger::event::Event;
 
     fn cells(index: &Index) -> KeyValuePairs {
         let mut cells = index.view().unwrap().scan(b"").unwrap();
@@ -690,7 +690,7 @@ mod tests {
     /// range, while the database has only what is final.
     #[test]
     fn a_view_is_what_the_indexer_would_have() {
-        let revoked = [Event::LocalPolicyRevoked { actor: 1 }];
+        let revoked = [(Event::LocalPolicyRevoked { actor: 1 }, vec![])];
         let entries = [
             (1, vec![balance(1, 0, 10), balance(1, 1, 5)]),
             (3, vec![balance(2, 0, 7), balance(1, 1, 0)]),
@@ -717,13 +717,13 @@ mod tests {
         assert!(view.get(&balance_key(3, 0)).unwrap().is_none());
         assert!(!view.confirming());
         let key = balance_key(1, 0);
-        let three = Amount::from_u64(3).to_be_bytes().to_vec();
+        let three = encode_amount(Amount::from_u64(3));
         assert_eq!(view.get(&key).unwrap(), Some(three));
         assert!(view.confirming());
         for limit in 0..5 {
             assert_eq!(
-                view.range(b"b", b"f", limit).unwrap(),
-                full.view().unwrap().range(b"b", b"f", limit).unwrap()
+                view.range(b"e", b"t", limit).unwrap(),
+                full.view().unwrap().range(b"e", b"t", limit).unwrap()
             );
         }
         drop(view);

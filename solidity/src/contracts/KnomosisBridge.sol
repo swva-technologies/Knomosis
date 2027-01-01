@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity ^0.8.36;
+pragma solidity ^0.8.39;
 
 import {IKnomosisDepositInbox} from "src/interfaces/IKnomosisDepositInbox.sol";
 import {ILiquityV2TroveManager} from "src/interfaces/ILiquityV2TroveManager.sol";
@@ -14,6 +14,7 @@ import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 import {CBEDecode} from "src/lib/CBEDecode.sol";
 import {ClaimClock} from "src/lib/ClaimClock.sol";
 import {DealSteps} from "src/lib/DealSteps.sol";
+import {deploymentIdOf} from "src/lib/DeploymentId.sol";
 import {RoomFields} from "src/lib/RoomFields.sol";
 import {SmtMultiVerifier} from "src/lib/SmtMultiVerifier.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -59,11 +60,11 @@ contract KnomosisBridge is ReentrancyGuard {
 
     // ---- Workstream GP.5.1: user-chosen fee-split deposits ----
 
-    /// @notice Reverts on a zero-value fee-split deposit.  Defends
-    ///         against a degenerate-deposit DoS where an attacker
-    ///         would otherwise consume the per-depositor `depositNonce`
-    ///         indefinitely at zero cost.
+    /// @notice A deposit of nothing, which would only take a place in the
+    ///         inbox.
     error ZeroDeposit();
+    /// @notice Deposits have ended (`depositsEnd`).
+    error DepositsEnded();
     /// @notice The call has to bring at least this much: what is deposited
     ///         in ETH, and the inbox's fee.
     error ValueTooLow(uint256 needed);
@@ -135,7 +136,7 @@ contract KnomosisBridge is ReentrancyGuard {
     // Constitutional / immutable parameters
     // ------------------------------------------------------------------
 
-    bytes32 public immutable knomosisVersionTag;
+    /// @notice The deployment's id, which every signature on its ledger is for.
     bytes32 public immutable deploymentId;
 
     /// @notice Where deposits are recorded for the ledger to credit.
@@ -143,6 +144,14 @@ contract KnomosisBridge is ReentrancyGuard {
 
     /// @notice The block of the deployment, from which every limit rises.
     uint256 public immutable openedAt;
+
+    /// @notice For how long a deployment takes deposits.
+    uint256 public constant DEPOSIT_TIME = 730 days;
+
+    /// @notice When deposits end.  Nobody can change this deployment, so a
+    ///         better one is a new one, and this is when to have moved.
+    ///         Nothing but deposits looks at it.
+    uint256 public immutable depositsEnd;
 
     /// @notice Immutable deployment lower bound on the user-chosen fee
     ///         (basis points).  Typically 0 (allow purely-balance
@@ -302,10 +311,6 @@ contract KnomosisBridge is ReentrancyGuard {
     // Mutable state
     // ------------------------------------------------------------------
 
-    /// @notice Per-depositor counter; ensures `receiptHash`
-    ///         determinism within a block.
-    mapping(address => uint64) public depositNonce;
-
     /// @notice One bit per withdrawal that was paid.
     mapping(uint256 word => uint256 bits) private _redeemed;
 
@@ -365,7 +370,6 @@ contract KnomosisBridge is ReentrancyGuard {
     // ------------------------------------------------------------------
 
     struct ConstructorArgs {
-        bytes32 knomosisVersionTag;
         Limit ethLimit;
         IKnomosisDepositInbox inbox;
         // Workstream GP.5.1 fee-split parameters.
@@ -471,8 +475,8 @@ contract KnomosisBridge is ReentrancyGuard {
         }
 
         // ---- Pin every immutable
-        knomosisVersionTag = args.knomosisVersionTag;
         openedAt = block.number;
+        depositsEnd = block.timestamp + DEPOSIT_TIME;
         inbox = args.inbox;
         minFeeBps = args.minFeeBps;
         maxFeeBps = args.maxFeeBps;
@@ -485,7 +489,7 @@ contract KnomosisBridge is ReentrancyGuard {
         // Workstream GP.11.1 — validated `<= MAX_AMM_SEED_RATIO_BPS` above.
         ammSeedRatioBps = args.ammSeedRatioBps;
 
-        deploymentId = keccak256(abi.encode(block.chainid, address(this), args.knomosisVersionTag));
+        deploymentId = deploymentIdOf(block.chainid, address(this));
 
         // ---- Wire the resource map
         // The arrays must be the same length; resource id 0 is
@@ -557,19 +561,10 @@ contract KnomosisBridge is ReentrancyGuard {
     // What a call brings above both goes back.
     // ------------------------------------------------------------------
 
-    event DepositInitiated(
-        address indexed depositor,
-        uint64 indexed resourceId,
-        address token,
-        uint256 amount,
-        uint64 depositorNonce,
-        bytes32 receiptHash
-    );
-
     /// @notice Deposit `amount` of native ETH for the caller's account.
     function depositETH(uint256 amount) external payable nonReentrant {
         uint256 left = _pay(amount);
-        _refund(_registerDeposit(RESOURCE_ID_NATIVE_ETH, address(0), amount, left));
+        _refund(_registerDeposit(RESOURCE_ID_NATIVE_ETH, amount, left));
     }
 
     /// @notice Deposit an ERC-20 token.  `amount` is debited from
@@ -611,7 +606,7 @@ contract KnomosisBridge is ReentrancyGuard {
         if (received != amount) {
             revert TransferAmountMismatch(amount, received);
         }
-        left = _registerDeposit(resourceId, address(token), amount, left);
+        left = _registerDeposit(resourceId, amount, left);
         if (forBudget > 0) left = _registerDepositWithFee(0, forBudget, left);
         _refund(left);
     }
@@ -647,34 +642,28 @@ contract KnomosisBridge is ReentrancyGuard {
         }
     }
 
-    /// @dev Count a deposit, if its asset's limit has room for it.
+    /// @dev Count a deposit, if deposits have not ended and its asset's limit
+    ///      has room for it.
     function _lock(uint64 resourceId, uint256 amount) private {
+        // Two years: some seconds make no difference.
+        // forge-lint: disable-next-line(block-timestamp)
+        if (block.timestamp >= depositsEnd) revert DepositsEnded();
         uint256 limit = limitOf(resourceId);
         uint256 locked = _assets[resourceId].locked + amount;
         if (locked > limit) revert LimitReached(limit);
         _assets[resourceId].locked = locked;
     }
 
-    /// @notice Common deposit bookkeeping.  Computes the canonical
-    ///         `receiptHash` (matching Lean `DepositId`), bumps the
-    ///         per-depositor counter, counts what is locked, emits, and records
-    ///         the deposit in the inbox.
+    /// @notice Count what a deposit locks and record it in the inbox, whose
+    ///         log is the one that is read.
     /// @param  left what the call brought besides the deposit.
     /// @return what is left of it.
-    function _registerDeposit(uint64 resourceId, address token, uint256 amount, uint256 left)
+    function _registerDeposit(uint64 resourceId, uint256 amount, uint256 left)
         internal
         returns (uint256)
     {
         if (amount == 0) revert ZeroDeposit();
         _lock(resourceId, amount);
-
-        uint64 nonce = depositNonce[msg.sender];
-        bytes32 receiptHash =
-            keccak256(abi.encode(deploymentId, msg.sender, resourceId, token, amount, nonce));
-        unchecked {
-            depositNonce[msg.sender] = nonce + 1;
-        }
-        emit DepositInitiated(msg.sender, resourceId, token, amount, nonce, receiptHash);
         return _recordInInbox(resourceId, amount, 0, 0, left);
     }
 
@@ -682,33 +671,13 @@ contract KnomosisBridge is ReentrancyGuard {
     // GP.5.1 Fee-split deposit entry points
     // ------------------------------------------------------------------
 
-    /// @notice Emitted when a deposit pays the gas pool.  ETH only.
-    ///         On L2 `userAmount` is credited to the depositor;
-    ///         `ammSeedAmount` of the pool fee goes to the swap pool's
-    ///         reserve and the rest to the gas pool; and the depositor
-    ///         is credited one unit of action budget for each whole
-    ///         gwei the gas pool keeps.
-    /// @dev    `receiptHash` binds the `deploymentId`, the ETH resource
-    ///         id and every other emitted field, so a replayed event
-    ///         with modified fields, or one replayed against another
-    ///         deployment, hashes differently.  Seven words, where a
-    ///         plain deposit's receipt binds six, so the two kinds
-    ///         cannot share a receipt.
-    event DepositWithFeeInitiated(
-        address indexed sender,
-        uint256 userAmount,
-        uint256 poolAmount,
-        uint256 ammSeedAmount,
-        uint64 depositorNonce,
-        bytes32 receiptHash
-    );
-
     /// @notice Deposit native ETH with a user-chosen fee split.  The
     ///         caller picks `chosenFeeBps` within the deployment's
     ///         immutable `[minFeeBps, maxFeeBps]` range; the fee
     ///         (`poolAmount`) accrues to the gas pool and the remainder
     ///         (`userAmount`) is credited to the caller on L2, with the
-    ///         action budget the fee buys.
+    ///         action budget the fee buys: one unit for each whole gwei the
+    ///         gas pool keeps.
     /// @param  amount       What is split, in wei.
     /// @param  chosenFeeBps The fee in basis points (1/10000).  Must
     ///         lie in `[minFeeBps, maxFeeBps]`.
@@ -742,14 +711,8 @@ contract KnomosisBridge is ReentrancyGuard {
     }
 
     /// @notice Fee deposit bookkeeping: holds the whole deposit against
-    ///         ether's limit, computes the swap pool's seed, bumps the
-    ///         per-depositor nonce, emits the receipt and records the
+    ///         ether's limit, computes the swap pool's seed and records the
     ///         deposit in the inbox.
-    /// @dev    The receipt binds `ammSeedAmount` as an INDEPENDENT
-    ///         field because it is not a function of `poolAmount` and
-    ///         `ammSeedRatioBps` alone: `_ammSeedSplit` also returns
-    ///         zero without BOLD.
-    ///         An ingestor reads it from the event.
     /// @param  left what the call brought besides the deposit.
     /// @return what is left of it.
     function _registerDepositWithFee(uint256 userAmount, uint256 poolAmount, uint256 left)
@@ -763,25 +726,6 @@ contract KnomosisBridge is ReentrancyGuard {
         // counted in what is locked; it backs the L2 reserve
         // actor's balance.
         uint256 ammSeedAmount = _ammSeedSplit(poolAmount);
-
-        uint64 nonce = depositNonce[msg.sender];
-        bytes32 receiptHash = keccak256(
-            abi.encode(
-                deploymentId,
-                msg.sender,
-                RESOURCE_ID_NATIVE_ETH,
-                userAmount,
-                poolAmount,
-                ammSeedAmount,
-                nonce
-            )
-        );
-        unchecked {
-            depositNonce[msg.sender] = nonce + 1;
-        }
-        emit DepositWithFeeInitiated(
-            msg.sender, userAmount, poolAmount, ammSeedAmount, nonce, receiptHash
-        );
         return _recordInInbox(RESOURCE_ID_NATIVE_ETH, userAmount, poolAmount, ammSeedAmount, left);
     }
 
@@ -790,9 +734,7 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         SPLIT of a pool fee — without accruing any L1 reserve.
     ///         The seed leg is credited ON L2: the L2 `depositWithFee`
     ///         law's third leg credits `Bridge.ammReserveActor` with the
-    ///         `ammSeedAmount` this function reports (read from the
-    ///         canonical `DepositWithFeeInitiated` event, bound in the
-    ///         receipt hash), and the wei itself stays in this contract's
+    ///         `ammSeedAmount` this function reports, and the wei itself stays in this contract's
     ///         GENERAL ESCROW backing that L2 balance — counted
     ///         as locked like any deposit.  (The excised L1 books
     ///         are gone; the L2 reserve actor's balances ARE the pool.)
@@ -1141,7 +1083,7 @@ contract KnomosisBridge is ReentrancyGuard {
     ///         credited.
     /// @param  turn     the turn it was recorded for, as the inbox logged it.
     /// @param  first    its slot there, counted from the first of the deposits'.
-    /// @param  openings the cell of its credit, which is empty.
+    /// @param  openings the deposit counter's cell.
     function exitDeposit(
         uint256 turn,
         uint256 first,
@@ -1151,10 +1093,11 @@ contract KnomosisBridge is ReentrancyGuard {
     ) external nonReentrant {
         if (!inbox.hasDeposit(turn, first, d)) revert NoSuchDeposit();
         (bytes32 cell, address to) =
-            _claim(StepWrites.CELL_BRIDGE_CONSUMED, d.id, 0, d.account, owner, openings, 1);
-        if (openings[0].value.length != 0) revert NothingOwed();
+            _claim(StepWrites.CELL_BRIDGE_NEXT_DEPOSIT, 0, 0, d.account, owner, openings, 1);
+        // The ledger credits them in order.
+        if (d.id < StepWrites.decodeCounter(openings[0].value)) revert NothingOwed();
         // Only ether has a part for the pool.
-        _payExit(cell, to, d.forPool == 0 ? d.resource : RESOURCE_ID_NATIVE_ETH, d.forOwner + d.forPool);
+        _payExit(keccak256(abi.encode(cell, d.id)), to, d.forPool == 0 ? d.resource : RESOURCE_ID_NATIVE_ETH, d.forOwner + d.forPool);
     }
 
     /// @dev Open the cell a claim is about, the first of `openings`, and say
@@ -1175,7 +1118,7 @@ contract KnomosisBridge is ReentrancyGuard {
         cell = _open(kind, keyA, keyB, openings[0]);
         if (isRoom) {
             Opening calldata room = openings[cells - 1];
-            _open(StepWrites.CELL_ROOM, account - RoomFields.FIRST_TREASURY, 0, room);
+            _open(StepWrites.CELL_ROOM, RoomFields.roomOf(account), 0, room);
             // The address is behind the registrar, the steward and the hash of
             // the charter.
             if (room.value.length != 0) (to,) = CBEDecode.readAddressExact(room.value, 59);
@@ -1280,7 +1223,7 @@ contract KnomosisBridge is ReentrancyGuard {
     // ------------------------------------------------------------------
 
     /// @notice Reject bare ETH transfers; users must call
-    ///         `depositETH()` so the receipt is registered.
+    ///         `depositETH()` so the inbox records the deposit.
     receive() external payable {
         revert("KnomosisBridge: bare ETH transfers not allowed; use depositETH()");
     }

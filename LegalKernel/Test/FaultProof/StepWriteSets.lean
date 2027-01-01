@@ -68,7 +68,7 @@ def sign (a : Authority.Action)
 def probes : List CellTag :=
   [ .balance 5 20, .balance 5 7, .balance 1 21
   , .nonce 20, .nonce 21, .registry 20, .localPolicy 20
-  , .bridgeConsumed 77, .bridgePending 99
+  , .bridgePending 99
   , .budget 20
   , .room 1, .role 1 20, .proposal 1 0, .vote 1 0 20
   , .swapRound 7, .swapOrder 7 0 20
@@ -357,12 +357,6 @@ def tests : List TestCase :=
                   != (deriveDeclaredPolicyCellValue
                        Authority.LocalPolicy.empty).toList)
           "revoked and declared-empty must not be the same cell value"
-        check (.deposit 1 8 5 3) (CellTag.bridgeConsumed 3)
-          (deriveConsumedCellValue
-            { resource := 1, amount := 5 })
-        check (.depositWithFee 8 5 1 4 1) (CellTag.bridgeConsumed 4)
-          (deriveConsumedCellValue
-            { resource := 0, amount := 6 })
         -- `withdraw`'s pending cell is keyed by the PRE-state's
         -- counter, which is itself a cell the verifier reads.
         check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
@@ -377,11 +371,11 @@ def tests : List TestCase :=
               -- to state it, and the advance's value is the pre-state
               -- counter.
             , wdId := base.bridge.nextWdId })
-        match deriveCounterCellValue (getCellValue base CellTag.bridgeNextWdId) with
-        | some derived =>
-          check (.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2)
-            CellTag.bridgeNextWdId derived
-        | none => throw <| IO.userError "the counter derivation refused an honest cell"
+        for (action, counter) in [(.withdraw 1 7 5 LegalKernel.Bridge.EthAddress.zero 2, .bridgeNextWdId),
+            (.deposit 1 8 5 3, .bridgeNextDeposit), (.depositWithFee 8 5 1 4 1, .bridgeNextDeposit)] do
+          match deriveCounterCellValue (getCellValue base counter) with
+          | some derived => check action counter derived
+          | none => throw <| IO.userError "the counter derivation refused an honest cell"
     }
   , { name := "an action's static write set is the whole one, but for a withdrawal"
     , body := do

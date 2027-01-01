@@ -16,6 +16,7 @@ level API stability for the headline round-trip and injectivity
 theorems.
 -/
 
+import LegalKernel.Test.Agents.Laws
 import LegalKernel.Test.Deals.Laws
 import LegalKernel.Test.Governance.Laws
 import LegalKernel.Test.Swaps.Rounds
@@ -419,6 +420,7 @@ def sampleActions : List Action :=
   ]
   ++ Governance.Laws.sampleRoomActions.map .room ++ [.sellBudget 3]
   ++ Swaps.Rounds.sampleSwapActions.map .swap ++ Deals.Laws.sampleDealActions.map .deal
+  ++ Agents.Laws.sampleAgentActions.map .agent
 
 /-- The frozen tag every `Action` constructor must carry.  Total over
     `Action` — see the section note above. -/
@@ -448,8 +450,13 @@ def requiredActionTag : Action → Nat
   | .deal (.ballot ..)         => 40
   | .deal (.appeal ..)         => 41
   | .deal (.close ..)          => 42
+  | .agent (.spend ..)         => 43
+  | .agent (.trade ..)         => 44
+  | .agent (.pauseAgent ..)    => 45
+  | .agent (.payShare ..)      => 46
+  | .agent (.returnShares ..)  => 47
 
-/-- The sweep covers exactly the live frozen tags — 0..42 minus the
+/-- The sweep covers exactly the live frozen tags — 0..47 minus the
     retired ones — in order, and `Action.tag` agrees with the
     hand-spelled table. -/
 def actionSweepCoversAllTags : TestCase := {
@@ -457,7 +464,7 @@ def actionSweepCoversAllTags : TestCase := {
   body := do
     let tags := (sampleActions.map Action.tag).eraseReps
     assertEq liveActionTags tags
-      "sample tags are 0..42 minus the retired ones, in order"
+      "sample tags are 0..47 minus the retired ones, in order"
     for a in sampleActions do
       assertEq (requiredActionTag a) (Action.tag a)
         s!"Action.tag agrees with requiredActionTag for tag {requiredActionTag a}"

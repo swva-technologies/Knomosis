@@ -56,13 +56,13 @@ def ReserveGuardedPolicy (P : AuthorityPolicy) : Prop :=
   ∀ signer act, P.authorized signer act → Action.sparesReserve signer act
 
 /-- **The binary's table guards the reserve.**  It signs nothing, every
-    signer is bound to its own balance, and a room pays from its treasury. -/
+    signer is bound to its own balance, and a room pays from its own accounts. -/
 @[api] theorem binaryTable_reserveGuarded : ReserveGuardedPolicy binaryTable.toPolicy := by
   intro signer act hauth
   obtain ⟨_, _, hne, hbind⟩ := (binaryTable_authorized_iff signer act).1 hauth
   cases act with
   | swap a => trivial
-  | room a =>
+  | room a | agent a =>
     intro d hd
     cases h : a.payment? with
     | none => simp [Action.debits, h] at hd
@@ -87,12 +87,17 @@ private theorem sparesReserve_of_deposit {st : LedgerAction} (h : st.depositId?.
 
 /-! ## One step -/
 
-/-- The swap actions among a run's, each with its signer. -/
+/-- The swap actions among a run's, each with the account it is for. -/
 def swapLog (log : List LedgerAction) : SwapLog :=
-  log.filterMap fun st =>
-    match st.action with
-    | .swap a => some (st.signer, a)
-    | _ => none
+  log.filterMap fun st => st.action.swap? st.signer
+
+/-- An order for somebody is paid like their own. -/
+private theorem toTransition_of_swap? {action : Action} {signer account : ActorId} {a : SwapAction}
+    (h : action.swap? signer = some (account, a)) :
+    action.toTransition signer = Laws.transfer (a.payment account).1 (a.payment account).2.1
+      (a.payment account).2.2.1 (a.payment account).2.2.2 := by
+  unfold Action.swap? at h
+  split at h <;> cases h <;> rfl
 
 /-- A payment that goes through moves its amount between two accounts and
     touches no other cell. -/
@@ -124,14 +129,21 @@ private theorem runtimeStep_tracked {cfg : RuntimeConfig} (hguard : ReserveGuard
   obtain ⟨hbase, _, _, _, _, _, _, hs, _⟩ := runtimeStep_fields cfg es es' idx st hok
   obtain ⟨hadm, _⟩ := (runtimeStep_ok_iff cfg es es' idx st).1 hok
   obtain ⟨action, signer, origin⟩ := st
-  cases action with
-  | swap a =>
-    have hpre : (Laws.transfer (a.payment signer).1 (a.payment signer).2.1 (a.payment signer).2.2.1
-        (a.payment signer).2.2.2).pre es.base := hadm.1.2.2.1
-    refine h.step (now := Governance.turnOf idx) (signer := signer) hs ?_
-    have h_account : (a.payment signer).2.1 ≠ (a.payment signer).2.2.1 := by
+  unfold nextSwaps at hs
+  have h_log : swapLog [⟨action, signer, origin⟩] = (action.swap? signer).toList := by
+    unfold swapLog; cases h : action.swap? signer <;> simp [h]
+  rw [h_log]
+  cases h_swap : action.swap? signer with
+  | some s =>
+    obtain ⟨account, a⟩ := s
+    have hpre := hadm.1.2.2.1
+    dsimp only at hpre hs hbase
+    rw [toTransition_of_swap? h_swap] at hpre hbase
+    rw [h_swap] at hs
+    refine h.step (now := Governance.turnOf idx) (signer := account) hs ?_
+    have h_account : (a.payment account).2.1 ≠ (a.payment account).2.2.1 := by
       cases a <;>
-        simp only [nextSwaps, SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
+        simp only [SwapAction.apply, Option.bind_eq_bind, Option.bind_eq_some_iff,
           guard_eq_some] at hs
       · obtain ⟨_, ⟨_, _, h_signer⟩, _⟩ := hs; exact h_signer
       · obtain ⟨_, ⟨_, h_payee⟩, _⟩ := hs; exact Ne.symm h_payee
@@ -141,17 +153,20 @@ private theorem runtimeStep_tracked {cfg : RuntimeConfig} (hguard : ReserveGuard
     cases a with
     | order n r q m => exact ⟨h_to, fun r' hr => h_rest r' hr _⟩
     | settle n r x out => exact ⟨h_from, fun r' hr => h_rest r' hr _⟩
-  | _ =>
-    have h_same : es'.swaps = es.swaps := (Option.some.inj hs).symm
-    have h_log : ∀ L : SwapLog, L ++ [] = L := List.append_nil
-    rw [h_same]
-    show Tracked floor (L ++ []) _ _
-    rw [h_log]
+  | none =>
+    dsimp only at hs
+    rw [h_swap] at hs
+    rw [← Option.some.inj hs, Option.toList_none, List.append_nil]
     refine h.gift fun r => ?_
     unfold reserveOf
     rw [hbase]
-    exact balance_nondecreasing_of_not_debited _ _ _ _ _ fun hd =>
-      (hadm.authorized_or_deposit.elim (hguard _ _) sparesReserve_of_deposit) _ hd rfl
+    refine balance_nondecreasing_of_not_debited _ _ _ _ _ fun hd => ?_
+    have h_spares : Action.sparesReserve signer action :=
+      hadm.authorized_or_deposit.elim (hguard _ _) sparesReserve_of_deposit
+    unfold Action.sparesReserve at h_spares
+    split at h_spares
+    · cases h_swap
+    · exact h_spares _ hd rfl
 
 /-! ## Any run -/
 

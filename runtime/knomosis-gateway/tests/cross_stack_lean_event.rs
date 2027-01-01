@@ -10,10 +10,9 @@
 //! The gateway's `events::decode::render_entry` decodes the CBE bytes of the
 //! kernel's events and renders the §6.2 JSON envelope.  The byte authority is
 //! the Lean `Encoding.Event.encode` instance, captured by the Lean-generated
-//! fixture `solidity/test/CrossCheck/fixtures/event_cbe.json` (the one the
-//! `knomosis-indexer` byte-round-trip pin consumes).  For every live
+//! fixture `solidity/test/CrossCheck/fixtures/event_cbe.json`.  For every live
 //! constructor the gateway renders the real Lean bytes, under the event's
-//! canonical name.
+//! canonical name, and its own encoder gives the same bytes back.
 //!
 //! Gated on the Lean-generated fixture's presence (written by `lake test`);
 //! skips locally when absent, fails under CI.
@@ -21,12 +20,13 @@
 use std::path::PathBuf;
 
 use knomosis_gateway::events::decode::render_entry;
+use knomosis_gateway::ledger::codec::{decode_event, encode_event};
 use serde::Deserialize;
 
 /// The highest event tag the frozen Lean `Event` set defines
-/// (`proposalEnacted`).  A fixture tag above this means the Lean
+/// (`sharesReturned`).  A fixture tag above this means the Lean
 /// corpus grew ahead of this pin — update both in lockstep.
-const MAX_KNOWN_TAG: u64 = 42;
+const MAX_KNOWN_TAG: u64 = 47;
 
 /// Pinned generator identifier (a Lean-side version bump forces an explicit
 /// update here, so the fixture can never silently change shape).
@@ -45,10 +45,10 @@ struct Header {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Entry {
-    /// The Lean constructor name — the canonical §11A.5 event-type name the
+    /// The Lean constructor name — the canonical §5.3 event-type name the
     /// gateway must render (e.g. `"balanceChanged"`, `"reserveSeeded"`).
     kind: String,
-    /// The frozen constructor tag (`0..=42`).
+    /// The frozen constructor tag (`0..=47`).
     tag: u64,
     /// `"canonical"` (one per tag) or an edge-case label.
     category: String,
@@ -133,6 +133,8 @@ fn gateway_renders_every_frozen_lean_event_type() {
             e.tag,
         );
         let bytes = decode_hex(&e.expected_cbe);
+        let event = decode_event(&bytes).expect("decodes");
+        assert_eq!(encode_event(&event), bytes, "{} ({})", e.kind, e.category);
         let seq = 1_000 + i as u64;
         let mut rendered = render_entry(seq, &[bytes], &[]).unwrap_or_else(|err| {
             panic!(
@@ -163,7 +165,7 @@ fn gateway_renders_every_frozen_lean_event_type() {
         tags_seen.insert(e.tag);
     }
     // Every live frozen tag is exercised.
-    assert_eq!(tags_seen.len(), 31);
+    assert_eq!(tags_seen.len(), 36);
     assert_eq!(
         tags_seen.iter().max().map(|tag| tag + 1),
         Some(fx.header.known_tag_count)

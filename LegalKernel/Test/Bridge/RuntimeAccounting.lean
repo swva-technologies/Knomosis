@@ -19,7 +19,7 @@ import LegalKernel.Test.Runtime.BridgeAdmission
   `BridgeAction`; neutral actions leave both the
   bridge ledger and per-resource supply unchanged.
 * CB.3/CB.4: a runtime trace from an empty bridged genesis through a
-  deposit, two transfers and a withdrawal keeps `totalWithdrawn + TotalSupply = totalDeposited`
+  deposit, two transfers and a withdrawal keeps `totalWithdrawn + TotalSupply = credited`
   and the escrow identity at the bridged resource after every step.
 * API pins with full type ascriptions for every theorem of both modules.
 -/
@@ -84,10 +84,10 @@ def traceCfg : RuntimeConfig :=
     deploymentId := Runtime.BridgeAdmission.testDeploymentId }
 
 /-- Whether the conservation equation and the escrow identity hold at
-    resource `r`. -/
-def ledgerBalanced (es : ExtendedState) (r : ResourceId) : Bool :=
-  totalWithdrawn es r + TotalSupply es.base r == totalDeposited es r &&
-    totalDeposited es r == totalWithdrawn es r + bridgeEscrowBalance es r
+    resource `r`, after `log`. -/
+def ledgerBalanced (log : List LedgerAction) (es : ExtendedState) (r : ResourceId) : Bool :=
+  totalWithdrawn es r + TotalSupply es.base r == credited log r &&
+    credited log r == totalWithdrawn es r + bridgeEscrowBalance (credited log r) es r
 
 /-- CB.3/CB.4 along an admitted runtime trace. -/
 def runtimeTrace : TestCase := {
@@ -97,21 +97,23 @@ def runtimeTrace : TestCase := {
     let signed (a : Action) (es : ExtendedState) : LedgerAction :=
       Runtime.BridgeAdmission.mkSignedAction a 10 es
     let steps : List (ExtendedState → LedgerAction) :=
-      [ fun _ => Runtime.BridgeAdmission.recorded (.deposit 1 10 5000 7)
+      [ fun _ => Runtime.BridgeAdmission.recorded (.deposit 1 10 5000 0)
       , signed (.transfer 1 10 ammReserveActor 2000)
       , signed (.transfer 1 10 11 500)
       , signed (.withdraw 1 10 1000 rcp 2) ]
-    assertThat (ledgerBalanced bridgedGenesis 1) "genesis is balanced"
+    assertThat (ledgerBalanced [] bridgedGenesis 1) "genesis is balanced"
     let mut es := bridgedGenesis
+    let mut log : List LedgerAction := []
     let mut idx := 0
     for entry in steps do
       match runtimeStep traceCfg es idx (entry es) with
       | .error e => throw <| IO.userError s!"step {idx} rejected: {repr e}"
       | .ok es' =>
+        log := log ++ [entry es]
         es := es'
         idx := idx + 1
-        assertThat (ledgerBalanced es 1) s!"balanced after step {idx}"
-    assertEq (expected := 5000) (actual := totalDeposited es 1) "deposited"
+        assertThat (ledgerBalanced log es 1) s!"balanced after step {idx}"
+    assertEq (expected := 5000) (actual := credited log 1) "deposited"
     assertEq (expected := 1000) (actual := totalWithdrawn es 1) "withdrawn"
     assertEq (expected := 4000) (actual := TotalSupply es.base 1) "supply"
     assertEq (expected := 2000) (actual := getBalance es.base 1 ammReserveActor)
@@ -131,51 +133,45 @@ def apiPins : TestCase := {
       @totalSupply_step_of_neutral
     let _ : ∀ (a : Action), a.supplyClass = .bridgeBacked → ∃ ba : BridgeAction, a = ba.toAction :=
       @exists_bridgeAction_of_bridgeBacked
-    let _ : ∀ (verify : PublicKey → ByteArray → Signature → Bool) (P : AuthorityPolicy)
-        (d : ByteArray) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-        (h : BridgeAdmissibleWith verify P d es st),
-        st.action.supplyClass = .bridgeBacked → ∀ (r : ResourceId),
-          WithdrawalsMonotonic es →
-            totalWithdrawn es r + TotalSupply es.base r = totalDeposited es r →
-              let es' := apply_bridge_admissible_with verify P d es st idx h
-              totalWithdrawn es' r + TotalSupply es'.base r = totalDeposited es' r :=
-      @bridgeConserves_step_of_bridgeBacked
-    let _ : ∀ {bridged : List ResourceId} {es es' : ExtendedState},
+    let _ : ∀ {verify : PublicKey → ByteArray → Signature → Bool} {P : AuthorityPolicy}
+        {dep : ByteArray} {es : ExtendedState} {st : LedgerAction} {idx : Nat} {ba : BridgeAction},
+        st.action = ba.toAction → ∀ (h : BridgeAdmissibleWith verify P dep es st),
+          WithdrawalsMonotonic es → ∀ (r : ResourceId) {deposited : Nat},
+            totalWithdrawn es r + TotalSupply es.base r = deposited →
+              let es' := apply_bridge_admissible_with verify P dep es st idx h
+              totalWithdrawn es' r + TotalSupply es'.base r = deposited + st.action.credited r :=
+      @bridgeConserves_step_at
+    let _ : ∀ {bridged : List ResourceId} {deposited : ResourceId → Nat} {es es' : ExtendedState},
         es.base = es'.base → es.bridge = es'.bridge →
-          BridgeGenesisOk bridged es → BridgeGenesisOk bridged es' :=
-      @bridgeGenesisOk_congr
+          BridgeBooks bridged deposited es → BridgeBooks bridged deposited es' :=
+      @bridgeBooks_congr
     let _ : ∀ (bs : BridgeState) (a : Action) (idx : Nat),
         a.supplyClass ≠ .bridgeBacked → applyActionToBridgeState bs a idx = bs :=
       @applyActionToBridgeState_of_not_bridgeBacked
-    let _ : ∀ (bridged : List ResourceId) (verify : PublicKey → ByteArray → Signature → Bool)
+    let _ : ∀ (bridged : List ResourceId) {deposited : ResourceId → Nat}
+        (verify : PublicKey → ByteArray → Signature → Bool)
         (P : AuthorityPolicy) (d : ByteArray) (es : ExtendedState) (st : LedgerAction) (idx : Nat)
-        (h : BridgeAdmissibleWith verify P d es st), BridgeGenesisOk bridged es →
-          BridgeGenesisOk bridged (apply_bridge_admissible_with verify P d es st idx h) :=
-      @bridgeGenesisOk_step
-    let _ : ∀ (bridged : List ResourceId) (verify : PublicKey → ByteArray → Signature → Bool)
-        (P : AuthorityPolicy) (d : ByteArray) {es es' : ExtendedState},
-        AdmissibleReachable verify P d es es' →
-          BridgeGenesisOk bridged es → BridgeGenesisOk bridged es' :=
-      @bridgeGenesisOk_of_admissibleReachable
-    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (p q : ReplayPoint),
-        RuntimeReachable cfg p q →
-          BridgeGenesisOk bridged p.state → BridgeGenesisOk bridged q.state :=
+        (h : BridgeAdmissibleWith verify P d es st), BridgeBooks bridged deposited es →
+          BridgeBooks bridged (fun r => deposited r + st.action.credited r)
+            (apply_bridge_admissible_with verify P d es st idx h) :=
+      @bridgeBooks_step
+    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (deposited : ResourceId → Nat)
+        (p : ReplayPoint) (log : List (Nat × LedgerAction)), BridgeBooks bridged deposited p.state →
+          BridgeBooks bridged (fun r => deposited r + credited (runtimeFoldLogged cfg p log) r)
+            (runtimeFold cfg p log).state :=
       @chain_conserves
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis : ExtendedState),
-        BridgeGenesisOk bridged genesis → ∀ (log : List (Nat × LedgerAction)),
-          BridgeGenesisOk bridged (runtimeReplay cfg genesis log) :=
-      @bridgeGenesisOk_runtimeReplay
-    let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis : ExtendedState),
-        BridgeGenesisOk bridged genesis →
+        BridgeBooks bridged (fun _ => 0) genesis →
           ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
             totalWithdrawn (runtimeReplay cfg genesis log) r ≤
-              totalDeposited (runtimeReplay cfg genesis log) r :=
+              credited (runtimeFoldLogged cfg ⟨0, genesis⟩ log) r :=
       @chain_solvent
     let _ : ∀ (cfg : RuntimeConfig) (bridged : List ResourceId) (genesis : ExtendedState),
-        BridgeGenesisOk bridged genesis →
+        BridgeBooks bridged (fun _ => 0) genesis →
           ∀ (log : List (Nat × LedgerAction)) (r : ResourceId), r ∈ bridged →
             let es := runtimeReplay cfg genesis log
-            totalDeposited es r = totalWithdrawn es r + bridgeEscrowBalance es r :=
+            let deposited := credited (runtimeFoldLogged cfg ⟨0, genesis⟩ log) r
+            deposited = totalWithdrawn es r + bridgeEscrowBalance deposited es r :=
       @chain_accounting_equation
     pure ()
 }

@@ -24,6 +24,9 @@ use crate::events::decode::hex;
 /// Where the inbox is.
 const INBOX: Address = [0xA1; 20];
 
+/// When its bridge takes the last deposit, in Unix seconds.
+pub const DEPOSITS_END: u64 = 1_861_920_000;
+
 /// The longest request read.
 const MAX_REQUEST_BYTES: u64 = 4096;
 
@@ -56,10 +59,12 @@ impl MockL1 {
             let call = call_data("drawOf(uint256)", &[word(*period)]);
             (hex(&call), *random)
         };
+        let constant = |(name, value)| (hex(&call_data(name, &[])), value);
         let answers: Vec<_> = owners
             .iter()
             .map(account)
             .chain(draws.iter().map(draw))
+            .chain([("BRIDGE()", 1), ("depositsEnd()", DEPOSITS_END)].map(constant))
             .collect();
         let stopped = Arc::clone(&stop);
         let serving = std::thread::Builder::new()

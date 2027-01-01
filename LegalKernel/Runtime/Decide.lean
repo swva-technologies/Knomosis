@@ -45,13 +45,12 @@ instance BridgeAdmissibleWith.decidable
     (es : ExtendedState) (st : LedgerAction) :
     Decidable (BridgeAdmissibleWith verify P d es st) := by
   unfold BridgeAdmissibleWith
-  have : Decidable (∀ id, st.depositId? = some id → es.bridge.consumed.contains id = false) :=
+  have : Decidable (∀ id, st.depositId? = some id → es.bridge.nextDeposit = id) :=
     match st.depositId? with
     | none => isTrue nofun
-    | some id => decidable_of_iff (es.bridge.consumed.contains id = false)
+    | some id => decidable_of_iff (es.bridge.nextDeposit = id)
         ⟨fun h _ h_id => Option.some.inj h_id ▸ h, fun h => h id rfl⟩
   exact inferInstance
-
 
 end Runtime
 end LegalKernel

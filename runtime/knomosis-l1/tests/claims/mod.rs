@@ -70,7 +70,8 @@ impl L1 {
     /// Give the newest block this number.  The numbers between stay without a
     /// block, because the local node needs half an hour to mine a week.  The one
     /// after the newest has to be there, for it names the slot of that one's
-    /// blobs.
+    /// blobs.  L1's time passes as well, and for the blocks before too, which the
+    /// local node mines at once.
     pub(crate) fn jump_to(&self, dir: &Path, block: u64) {
         self.tell("anvil_mine", &json!(["0x1"]));
         let dump = self.node.call("anvil_dumpState", &json!([])).unwrap();
@@ -100,6 +101,8 @@ impl L1 {
         let state = json!([hex(state.to_string().as_bytes())]);
         let loaded = self.node.call("anvil_loadState", &state).unwrap();
         assert_eq!(loaded, true);
+        let passed = json!([12 * block]);
+        self.node.call("evm_increaseTime", &passed).unwrap();
     }
 
     /// Lock a bond for a key and return its number.
@@ -117,7 +120,8 @@ impl L1 {
     /// What the chain logged when a bond made its claims.  The third topic is
     /// the period.
     pub(crate) fn claim_logs(&self, bond: u64) -> Vec<Value> {
-        let topic = "Claimed(uint256,uint256,(uint256,uint256,bytes32,bytes32[],uint256,uint256))";
+        let topic =
+            "Claimed(uint256,uint256,(uint256,uint256,bytes32,bytes32[],uint256,uint256,uint256))";
         let topics = [hex(&Keccak256::digest(topic)), hex(&word(bond))];
         let filter = json!([{
             "address": self.contract(CHAIN), "fromBlock": "0x0", "topics": topics,
@@ -130,7 +134,7 @@ impl L1 {
     pub(crate) fn claimed(&self, bond: u64) -> Option<Vec<u8>> {
         let logs = self.claim_logs(bond);
         let data = logs.first()?["data"].as_str()?;
-        Some(hex::decode(&data[2..]).unwrap().split_off(7 * 32))
+        Some(hex::decode(&data[2..]).unwrap().split_off(8 * 32))
     }
 
     /// Claim the first period with a blob that holds these elements.

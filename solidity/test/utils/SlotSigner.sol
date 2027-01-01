@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Test} from "forge-std/Test.sol";
 import {SignInput} from "src/lib/SignInput.sol";
@@ -42,7 +42,7 @@ abstract contract SlotSigner is Test {
         returns (bytes32)
     {
         return SignInput.signingDigest(
-            a.kind, a.fields, a.signer, nonce, a.approval.limits, abi.encodePacked(id)
+            a.kind, a.fields, a.signer, nonce, a.approval.limits, id
         );
     }
 

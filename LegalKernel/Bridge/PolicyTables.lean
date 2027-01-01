@@ -74,7 +74,7 @@ def binaryRule : PolicyRule where
     binaryRule.allows a act = true ↔ signerBinding a act := by
   cases act <;> (try rename_i ra; cases ra) <;>
     simp [binaryRule, PolicyRule.allows, PolicyRule.grantFor, selfBoundGrant,
-      Governance.RoomAction.tag, Swaps.SwapAction.tag, Deals.DealAction.tag, KindGrant.allows, Action.tag, Action.resource?,
+      Governance.RoomAction.tag, Swaps.SwapAction.tag, Deals.DealAction.tag, Agents.AgentAction.tag, KindGrant.allows, Action.tag, Action.resource?,
       Action.principal?, Action.amount?, signerBinding, Option.all]
 
 /-- **The table the `knomosis` binary runs.**  The gas pool, the court
@@ -127,6 +127,9 @@ def binaryTable : PolicyTable where
       a.payment? signer ≠ some (r, gasPoolActor, cs) := by
     have hcourt : gasPoolActor ≠ courtActor := by decide
     cases a <;> simp_all [Deals.DealAction.payment?, eq_comm]
+  have hagent (a : Agents.AgentAction) (x : ActorId) (v : Amount) :
+      a.payment? ≠ some (0, gasPoolActor, x, v) :=
+    fun h => a.payment?_ne h (by decide : gasPoolActor < _) rfl
   cases act <;>
     simp_all [signerBinding, Action.sparesPool, Action.debits, Action.principal?, Option.all]
 

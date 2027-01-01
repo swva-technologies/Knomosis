@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
@@ -173,7 +173,7 @@ contract KnomosisAdmissionTest is Test {
         returns (bytes32)
     {
         return SignInput.signingDigest(
-            SELL, actionFields, SIGNER, nonce, limits, abi.encodePacked(deployment));
+            SELL, actionFields, SIGNER, nonce, limits, deployment);
     }
 
     function _hash(bytes memory encoding) private pure returns (bytes32) {

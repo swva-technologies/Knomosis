@@ -53,9 +53,9 @@ entry for the cell key. -/
     * `balance`: a CBE `0` on the 33-byte amount head — the same
       head a present balance uses, so absent and present cells are
       read by one decoder path.
-    * `nonce`, `bridgeNextWdId`: a CBE `0` on the 9-byte uint head
+    * `nonce`, `bridgeNextDeposit`, `bridgeNextWdId`: a CBE `0` on the 9-byte uint head
       (counters, not wei).
-    * `registry`, `localPolicy`, `bridgeConsumed`, `bridgePending`:
+    * `registry`, `localPolicy`, `bridgePending`:
       empty bytes.
     * The bridge scalars and the flags: a CBE `0` on the head their present form uses (amount head for
       the value-carrying ones, uint head for counters and flags), so
@@ -67,7 +67,7 @@ def canonicalAbsentValue : CellTag → ByteArray
   | .nonce _                    => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .registry _                 => ByteArray.empty
   | .localPolicy _              => ByteArray.empty
-  | .bridgeConsumed _           => ByteArray.empty
+  | .bridgeNextDeposit          => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .bridgePending _            => ByteArray.empty
   | .bridgeNextWdId             => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
   | .budget _                   => ByteArray.mk (Encodable.encode (T := Nat) 0).toArray
@@ -117,14 +117,9 @@ def getCellValue (es : ExtendedState) (tag : CellTag) : ByteArray :=
     | some p => ByteArray.mk
                   (Encodable.encode (T := Authority.LocalPolicy) p).toArray
     | none   => ByteArray.empty
-  | .bridgeConsumed d =>
-    if es.bridge.consumed.contains d then
-      -- Encode the deposit-record bytes (an opaque marker is enough
-      -- for cell-value comparison; canonical is the encoded record).
-      match es.bridge.consumed[d]? with
-      | some rec => ByteArray.mk (Bridge.DepositRecord.encode rec).toArray
-      | none     => ByteArray.empty
-    else ByteArray.empty
+  | .bridgeNextDeposit =>
+    ByteArray.mk
+      (Encodable.encode (T := Nat) es.bridge.nextDeposit).toArray
   | .bridgePending wd =>
     match es.bridge.pending[wd]? with
     | some pw => ByteArray.mk (Bridge.PendingWithdrawal.encode pw).toArray
@@ -213,12 +208,11 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
       match Encodable.decode (T := Authority.LocalPolicy) value.data.toList with
       | .ok (p, _) => { es with localPolicies := es.localPolicies.declare a p }
       | .error _   => es
-  | .bridgeConsumed d =>
-    if value.size = 0 then es  -- empty ⇒ no change
-    else
-      match Bridge.DepositRecord.decode value.data.toList with
-      | .ok (rec, _) => { es with bridge := es.bridge.markConsumed d rec }
-      | .error _     => es
+  | .bridgeNextDeposit =>
+    match Encodable.decode (T := Nat) value.data.toList with
+    | .ok (n, _) =>
+      { es with bridge := { es.bridge with nextDeposit := n } }
+    | .error _   => es
   | .bridgePending wd =>
     -- Inverse of `getCellValue`'s arm, which encodes
     -- `es.bridge.pending[wd]?` through `PendingWithdrawal.encode`.
@@ -232,8 +226,7 @@ def setCell (es : ExtendedState) (tag : CellTag) (value : ByteArray) :
     -- `bridgePending <nextWdId>`, so leaving the arm inert made that
     -- action's post-state unreachable from its own proven writes.
     --
-    -- Empty ⇒ no change, matching `bridgeConsumed`: removal happens
-    -- at finalisation, not inside a step.
+    -- Empty ⇒ no change: no step removes a withdrawal.
     if value.size = 0 then es
     else
       match Bridge.PendingWithdrawal.decode value.data.toList with

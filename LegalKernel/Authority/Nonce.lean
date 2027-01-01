@@ -52,6 +52,7 @@ import LegalKernel.Authority.Crypto
 import LegalKernel.Authority.Identity
 import LegalKernel.Authority.LocalPolicy
 import LegalKernel.Authority.Budget
+import LegalKernel.Authority.LawRecords
 import LegalKernel.Bridge.State
 import LegalKernel.Governance.State
 import LegalKernel.Swaps.State
@@ -108,9 +109,8 @@ structure ExtendedState where
       public keys.  Mutable by `replaceKey` actions through
       `apply_admissible`. -/
   registry : KeyRegistry
-  /-- The bridge ledger (Workstream C.1.2).  Tracks consumed L1
-      deposit-receipt hashes (with per-deposit `(resource, amount)`
-      metadata) and pending L2 withdrawals.  Mutable by `deposit` /
+  /-- The bridge ledger (Workstream C.1.2).  Counts the L1 deposits
+      credited and holds the pending L2 withdrawals.  Mutable by `deposit` /
       `withdraw` actions through `apply_bridge_admissible_with`;
       preserved by every other admissibility path
       (`apply_admissible_with_preserves_bridge`).
@@ -151,6 +151,8 @@ structure ExtendedState where
   swaps : Swaps.SwapState := .empty
   /-- The jury pools, the open deals and the ballots (`Deals/State.lean`). -/
   deals : Deals.DealState := .empty
+  /-- The records of the newer laws (`Authority/LawRecords.lean`). -/
+  laws : LawRecords := ∅
   deriving Repr
 
 /-- The genesis extended state: empty `base`, empty nonce ledger,

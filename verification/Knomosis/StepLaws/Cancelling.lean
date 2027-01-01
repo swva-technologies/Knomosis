@@ -39,7 +39,7 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
   cases hroom : c.room with
   | none =>
     have hz : (c.values 0).length = 0 := room_empty.2 hroom
-    steps_mem [code 315, code 41, code 24, hp0, hp2, hlen0, hz]
+    steps_mem [code 315, code 62, code 48, hp0, hp2, hlen0, hz]
     refine hQ.no ?_ t.extend.extend.extend (by omega)
     simp only [roomLaw, hroom]; rfl
   | some r =>
@@ -47,7 +47,7 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
   | none =>
     have hz : (c.values 0).length ≠ 0 := by rw [ne_eq, show (c.values 0).length = 0 ↔ _ from room_empty, hroom]; simp
     have hz2 : (c.values 2).length = 0 := proposal_empty.2 hprop
-    steps_mem [code 315, code 41, code 24, hp0, hp2, hlen0, hlen2, hz, hz2, zero_test hl0]
+    steps_mem [code 315, code 62, code 48, hp0, hp2, hlen0, hlen2, hz, hz2, zero_test hl0]
     refine hQ.no ?_ t.extend.extend.extend.extend (by omega)
     simp only [roomLaw, hroom, hprop]; rfl
   | some p =>
@@ -72,7 +72,7 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
     have lo := outcome_lt p.outcome
     have lt := effectTag_lt p.effect
     have ls' := r.steward.toNat_lt
-    steps_mem [code 41, hp0, hlen2, hz2, sub_lit, yes_gt, yes_lt, yes_eq_zero, reverse_enter, and_mask, and_mask', w9, low64 ls, yes_eq,
+    steps_mem [code 62, hp0, hlen2, hz2, sub_lit, yes_gt, yes_lt, yes_eq_zero, reverse_enter, and_mask, and_mask', w9, low64 ls, yes_eq,
       show ¬ e + 108 < e + 108 - 108 by omega, show ¬ e + 108 - 9 < e + 108 - 108 by omega, not_false_eq_true, yes_not, wo, zero_test]
     have no (g : ¬ (signer = r.steward ∧ p.outcome = .pending ∧ p.effect.cancellable)) :
         roomLaw now signer c (.cancelProposal room proposal) = none := by
@@ -80,22 +80,22 @@ theorem cancel_enter {room proposal : UInt64} (t : Table m f C P c.values)
     by_cases g1 : signer.toNat = r.steward.toNat
     on_goal 2 =>
       simp only [g1, not_false_eq_true, not_true_eq_false, ite_true, ite_false]
-      steps_mem [code 44]
+      steps_mem [code 65]
       exact hQ.no (no fun g => g1 (by rw [g.1])) t.extend.extend.extend.extend.extend.extend.extend (by omega)
     simp only [g1, not_true_eq_false, ite_false]
     have g1 := UInt64.toNat_inj.1 g1
     by_cases g2 : p.outcome.ctorIdx = 0
     on_goal 2 =>
       simp only [g2, not_false_eq_true]
-      steps_mem [code 42, code 43, yes_eq_zero, yes_not]
+      steps_mem [code 63, code 64, yes_eq_zero, yes_not]
       simp only [not_true_eq_false, not_false_eq_true, ite_true, ite_false]
-      steps_mem [code 44]
+      steps_mem [code 65]
       exact hQ.no (no fun g => g2 (outcome_zero.2 g.2.1)) t.extend.extend.extend.extend.extend.extend.extend.extend (by omega)
     simp only [g2, not_true_eq_false]
-    steps_mem [code 42, code 43, yes_eq_zero, yes_not, reverse_enter, and_mask, wt, yes_eq, lit_sub', not_not]
+    steps_mem [code 63, code 64, yes_eq_zero, yes_not, reverse_enter, and_mask, wt, yes_eq, lit_sub', not_not]
     by_cases g3 : effectTag p.effect = 1
     · simp only [g3, not_true_eq_false, ite_false]
-      steps_mem [code 44]
+      steps_mem [code 65]
       exact hQ.no (no fun g => effectTag_one.1 g3 g.2.2) t.extend.extend.extend.extend.extend.extend.extend.extend.extend (by omega)
     simp only [g3, not_false_eq_true, ite_true]
     have g3 : p.effect.cancellable := by simpa using mt effectTag_one.2 g3

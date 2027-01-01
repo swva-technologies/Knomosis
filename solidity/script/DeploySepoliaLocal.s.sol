@@ -2,7 +2,7 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
 import {DeploySepolia} from "script/DeploySepolia.s.sol";
 import {TestBold} from "script/TestBold.sol";
@@ -19,7 +19,7 @@ contract DeploySepoliaLocal is DeploySepolia {
 
         DeployConfig memory cfg = _readConfig();
         cfg.boldToken = address(bold);
-        if (cfg.ammSeedRatioBps == 0) cfg.ammSeedRatioBps = 1_000;
+        if (cfg.ammSeedRatioBps == 0) cfg.ammSeedRatioBps = 1000;
         _deployAll(cfg);
     }
 }

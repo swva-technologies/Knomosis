@@ -5,7 +5,7 @@
 # under certain conditions. See: https://github.com/swva-technologies/Knomosis/blob/main/LICENSE
 
 # `knomosis-indexer` — RH-E.1.  Follows the final entries of
-# `knomosis-host`'s event stream and maintains views of the ledger in a
+# `knomosis-host`'s event stream and keeps the ledger's state in a
 # `knomosis-storage` database, for its own `query` subcommands and for the
 # gateway.
 
@@ -30,13 +30,7 @@ path = "src/main.rs"
 knomosis-cli-common = { workspace = true }
 knomosis-storage = { path = "../knomosis-storage" }
 knomosis-event-stream = { path = "../knomosis-event-stream" }
-# `knomosis-amount` supplies the 256-bit `Amount` this crate's balance
-# and pool views carry.  See that crate's docs for why the width is
-# exactly 256 bits.
 knomosis-amount = { path = "../knomosis-amount" }
-# `k256` and `sha3` give the L1 address of a registered public key.
-k256 = { workspace = true }
-sha3 = { workspace = true }
 # `thiserror` derives our typed errors with `Display` /
 # `std::error::Error` impls and `#[from]` conversions.  Same
 # discipline as knomosis-host.
@@ -48,18 +42,8 @@ tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
 [dev-dependencies]
-# `proptest` powers the random-balance-op property tests.
-proptest = { workspace = true }
 # `tempfile` provides isolated tempdirs for per-test database files.
 tempfile = { workspace = true }
-# `serde` / `serde_json` / `hex` are dev-only: they parse the
-# Lean-generated `event_cbe.json` cross-stack fixture so
-# `tests/cross_stack_lean_event.rs` can prove this crate's
-# `decode_event` / `encode_event` round-trips REAL Lean `Event.encode`
-# bytes byte-for-byte for tags 0..15 (GP.6.3).
-serde = { workspace = true }
-serde_json = { workspace = true }
-hex = { workspace = true }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

@@ -64,8 +64,8 @@ FIXED_TIP_GWEI = 2.0           # refunded on top of the base fee
 BLOCKS_PER_DAY = 7_200
 STAND_BLOCKS = 7 * BLOCKS_PER_DAY    # how long a claim stands
 NOTICE_BLOCKS = BLOCKS_PER_DAY       # a watcher's time to notice and prepare
-CUTOFF_BLOCKS = BLOCKS_PER_DAY       # no rival counts later than this
-EXIT_BLOCKS = 31 * BLOCKS_PER_DAY    # an unsettled period closes the chain
+RIVAL_BLOCKS = 6 * BLOCKS_PER_DAY    # no rival counts later than this
+EXIT_BLOCKS = 31 * BLOCKS_PER_DAY    # the 23 days a period can be claimed, and the notice
 ETH_SUPPLY = 121_000_000.0     # roughly; what no attacker has
 
 # Refutations a block takes without going over its gas target (half its
@@ -109,7 +109,7 @@ def blocks_until_broke(base_fee_gwei: float, budget_eth: float) -> int:
 # `LegalKernel/Runtime/SlotPrice.lean`'s numbers, in budget units (gwei).
 # --------------------------------------------------------------------------
 
-POSTING_GAS = 80_000
+POSTING_GAS = 165_000          # measured by L1; this is what one takes today
 BLOB_GAS = 131_072
 SLOTS_PER_BLOB = 1_024
 TURNS_PER_DAY = BLOCKS_PER_DAY // 30
@@ -179,7 +179,7 @@ def section_claims() -> bool:
             print(f"  !! TOO SLOW: {bonds:,} refutations do not fit")
             ok = False
     overflow = window * REFUTATIONS_PER_BLOCK
-    late = CUTOFF_BLOCKS * REFUTATIONS_PER_BLOCK
+    late = (STAND_BLOCKS - RIVAL_BLOCKS) * REFUTATIONS_PER_BLOCK
     stall = late + (EXIT_BLOCKS - STAND_BLOCKS) * REFUTATIONS_PER_BLOCK
     print(f"\n- To leave one false claim standing takes more than {overflow:,} bonds, "
           f"{overflow * CLAIM_BOND_ETH:,.0f} ETH.")

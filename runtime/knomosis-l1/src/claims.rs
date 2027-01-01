@@ -30,16 +30,16 @@ pub const STAND_BLOCKS: u64 = 50_400;
 /// How long blobs are used (`ClaimClock.DATA_BLOCKS`).
 pub const DATA_BLOCKS: u64 = 72_000;
 
-/// A claim's time ends so long after its period
+/// A period can be claimed until so long after its end
 /// (`ClaimClock.EXIT_BLOCKS`).
-pub const EXIT_BLOCKS: u64 = 216_000;
+pub const EXIT_BLOCKS: u64 = 165_600;
 
 /// A claim that is complete this soon after its period closed is paid
 /// (`ClaimClock.PAID_BLOCKS`).
 const PAID_BLOCKS: u64 = 600;
 
 /// The type of a `Claim` in a function's signature.
-const CLAIM: &str = "(uint256,uint256,bytes32,bytes32[],uint256,uint256)";
+const CLAIM: &str = "(uint256,uint256,bytes32,bytes32[],uint256,uint256,uint256)";
 
 /// The type of a `Witness`.
 const WITNESS: &str = "(uint256,bytes,(bytes,bytes)[],((uint8,uint256,uint256,bytes)[],\
@@ -110,6 +110,8 @@ pub struct Claim {
     pub oldest: u64,
     /// The block of the last one, or 0 while more may come.
     pub since: u64,
+    /// The time of that block, or 0.
+    pub time: u64,
 }
 
 impl Claim {
@@ -119,23 +121,24 @@ impl Claim {
             return None;
         };
         let word = |i: usize| data.get(32 * i..32 * i + 32);
-        // The words are the offset of the struct, its six fields, and the
+        // The words are the offset of the struct, its seven fields, and the
         // blobs' hashes behind their number.
-        let count = usize::from(number::<u8>(word(7)?)?);
+        let count = usize::from(number::<u8>(word(8)?)?);
         let claim = Self {
             bond: number(word(1)?)?,
             period: number(word(2)?)?,
             start: word(3)?.try_into().ok()?,
-            blobs: (8..8 + count)
+            blobs: (9..9 + count)
                 .map(|i| word(i)?.try_into().ok())
                 .collect::<Option<_>>()?,
             oldest: number(word(5)?)?,
             since: number(word(6)?)?,
+            time: number(word(7)?)?,
         };
         let as_logged = number(bond) == Some(claim.bond)
             && number(period) == Some(claim.period)
             && number::<u64>(word(0)?)? == 32
-            && number::<u64>(word(4)?)? == 6 * 32;
+            && number::<u64>(word(4)?)? == 7 * 32;
         as_logged.then_some(claim)
     }
 
@@ -157,6 +160,7 @@ impl Claim {
             words(&self.blobs),
             Part::Word(word(self.oldest)),
             Part::Word(word(self.since)),
+            Part::Word(word(self.time)),
         ])
     }
 }
@@ -490,7 +494,7 @@ impl ClaimChain {
         let opened = period * PERIOD_BLOCKS;
         Ok(period_closes(period) <= head
             && head < posted.max(opened) + DATA_BLOCKS
-            && head + STAND_BLOCKS <= opened + PERIOD_BLOCKS + EXIT_BLOCKS)
+            && head < opened + PERIOD_BLOCKS + EXIT_BLOCKS)
     }
 
     /// Whether somebody ran the first `slots` slots of a segment from `pre`.

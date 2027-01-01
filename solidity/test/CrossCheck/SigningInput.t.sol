@@ -2,8 +2,9 @@
 //
 //  Knomosis  - A Societal Kernel
 //  Copyright (C) 2026  Adam Hall
-pragma solidity 0.8.36;
+pragma solidity 0.8.39;
 
+import {deploymentIdOf} from "src/lib/DeploymentId.sol";
 import {Limits} from "src/lib/LedgerAction.sol";
 import {SignInput} from "src/lib/SignInput.sol";
 import {StepWrites} from "src/lib/StepWrites.sol";
@@ -33,7 +34,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
     string internal constant FIXTURE = "test/CrossCheck/fixtures/signing_input.json";
 
     /// The corpus schema this suite is written against.
-    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v4";
+    string internal constant IDENTIFIER = "knomosis-faultproof/signing-input/v5";
 
     /// Limits for the rows that revert before anyone reads them.
     Limits internal none;
@@ -44,7 +45,8 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         uint64 signer;
         uint64 nonce;
         Limits limits;
-        bytes deploymentId;
+        uint256 chainId;
+        address bridge;
         string typeString;
         bytes message;
     }
@@ -59,7 +61,8 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             uint64(vm.parseJsonUint(json, string.concat(base, ".lastTurn"))),
             vm.parseJsonBool(json, string.concat(base, ".relayOnly"))
         );
-        r.deploymentId = _bytes(json, base, ".deploymentIdHex");
+        r.chainId = vm.parseJsonUint(json, string.concat(base, ".chainId"));
+        r.bridge = vm.parseJsonAddress(json, string.concat(base, ".bridge"));
         r.typeString = vm.parseJsonString(json, string.concat(base, ".typeString"));
         r.message = _bytes(json, base, ".signingInputHex");
     }
@@ -83,8 +86,14 @@ contract SigningInputCrossCheck is CrossCheckFramework {
             string memory base = string.concat(".entries[", vm.toString(i), "]");
             beginEntry(base);
             Row memory r = _row(json, base);
+            bytes32 id = deploymentIdOf(r.chainId, r.bridge);
+            assertEq(
+                abi.encodePacked(id),
+                _bytes(json, base, ".deploymentIdHex"),
+                string.concat("Lean has another id at ", base)
+            );
             bytes32 digest = this.signingDigest(
-                r.kind, r.fields, r.signer, r.nonce, r.limits, r.deploymentId);
+                r.kind, r.fields, r.signer, r.nonce, r.limits, id);
             assertEq(digest, keccak256(r.message), string.concat("Lean differs at ", base));
             assertEq(
                 digest,
@@ -96,12 +105,12 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// Retired kinds and the first unassigned one revert.
     function test_unknown_and_retired_kinds_revert() public {
-        uint8[12] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 24, 25, 43];
+        uint8[12] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 24, 25, 48];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(SignInput.UnknownActionKind.selector, refused[i])
             );
-            this.signingDigest(refused[i], "", 0, 0, none, "");
+            this.signingDigest(refused[i], "", 0, 0, none, 0);
         }
     }
 
@@ -114,7 +123,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
                     SignInput.FieldsWrongLength.selector, 0, lengths[i], 56
                 )
             );
-            this.signingDigest(0, new bytes(lengths[i]), 0, 0, none, "");
+            this.signingDigest(0, new bytes(lengths[i]), 0, 0, none, 0);
         }
     }
 
@@ -123,7 +132,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         vm.expectRevert(
             abi.encodeWithSelector(SignInput.FieldsWrongLength.selector, 4, 7, 8)
         );
-        this.signingDigest(4, new bytes(7), 0, 0, none, "");
+        this.signingDigest(4, new bytes(7), 0, 0, none, 0);
     }
 
     /// @dev External because the library reads the fields as calldata.
@@ -133,7 +142,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         uint64 signer,
         uint64 nonce,
         Limits calldata limits,
-        bytes calldata deploymentId
+        bytes32 deploymentId
     ) external pure returns (bytes32) {
         return SignInput.signingDigest(kind, fields, signer, nonce, limits, deploymentId);
     }
@@ -147,12 +156,14 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         string memory types;
         string memory values;
         uint256 offset = 0;
+        bool tagged = StepWrites.isRoomAction(r.kind) || StepWrites.isDealAction(r.kind)
+            || StepWrites.isAgentAction(r.kind);
         for (uint256 i = 0; i < members.length; i++) {
             string[] memory m = vm.split(members[i], " ");
             string memory value;
             if (i + 5 >= members.length) {
                 value = _signed(r, i + 5 - members.length);
-            } else if (StepWrites.isRoomAction(r.kind) || StepWrites.isDealAction(r.kind)) {
+            } else if (tagged) {
                 // An effect's tag names no member: the type does.
                 if (i == 2 && (r.kind == 28 || r.kind == 31)) offset += 9;
                 (value, offset) = r.kind == 40 && _same(m[1], "choice")
@@ -169,10 +180,15 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         assertEq(offset, r.fields.length, "the type string does not cover the fields");
         return string.concat(
             '{"types":{"EIP712Domain":[{"name":"name","type":"string"},',
-            '{"name":"version","type":"string"},{"name":"salt","type":"bytes32"}],"',
+            '{"name":"version","type":"string"},{"name":"chainId","type":"uint256"},',
+            '{"name":"verifyingContract","type":"address"}],"',
             string.concat(head[0], '":[', types, ']},"primaryType":"', head[0]),
-            '","domain":{"name":"Knomosis","version":"1","salt":"',
-            vm.toString(keccak256(r.deploymentId)),
+            string.concat(
+                '","domain":{"name":"Knomosis","version":"1","chainId":',
+                vm.toString(r.chainId),
+                ',"verifyingContract":"',
+                vm.toString(r.bridge)
+            ),
             string.concat('"},"message":{', values, "}}")
         );
     }
@@ -202,7 +218,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         return fields[offset + 1] == 0 ? "payer" : "payee";
     }
 
-    /// @dev The same for a room or deal action, whose fields are the ledger's own
+    /// @dev The same for an action of a room, a deal or an agent, whose fields are the ledger's own
     ///      encoding: a tag byte, then a number least significant byte
     ///      first, or a length in that form and the bytes.
     function _taggedField(bytes memory fields, uint256 offset, string memory t)

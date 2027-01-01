@@ -50,6 +50,11 @@ def withNextId (n : Nat) : ExtendedState :=
   { nonceWitnessGenesis with
       bridge := { nonceWitnessGenesis.bridge with nextWdId := n } }
 
+/-- `n` of L1's deposits are credited. -/
+def withDeposits (n : Nat) : ExtendedState :=
+  { nonceWitnessGenesis with
+      bridge := { nonceWitnessGenesis.bridge with nextDeposit := n } }
+
 /-- A key has exactly the verifier's length, or is empty, which switches
     signing off. -/
 def keyLength : TestCase := {
@@ -98,19 +103,19 @@ def capEncoding : TestCase := {
     | .error _ => assertThat false "the wide cap decodes"
 }
 
-/-- Deposit ids and the sum of a fee deposit's amounts fit their heads. -/
+/-- The deposit counter and the sum of a fee deposit's amounts fit their heads. -/
 def depositWidths : TestCase := {
-  name := "BD.2a: deposit id and deposited amounts are bounded"
+  name := "BD.2a: the deposit counter and deposited amounts are bounded"
   body := do
-    let fee (user pool id : Nat) : Bool :=
-      gateAdmits (.depositWithFee 9 user pool id pool) nonceWitnessGenesis
-    assertThat (gateAdmits (.deposit 0 9 1 (2 ^ 64 - 1)) nonceWitnessGenesis)
-      "the last deposit id is admitted"
-    assertThat (! gateAdmits (.deposit 0 9 1 (2 ^ 64)) nonceWitnessGenesis)
-      "deposit id 2^64 refused"
-    assertThat (fee 1 (2 ^ 256 - 2) 1) "the widest sum is admitted"
-    assertThat (! fee 1 (2 ^ 256 - 1) 1) "a sum of 2^256 refused"
-    assertThat (! fee 1 1 (2 ^ 64)) "fee deposit id 2^64 refused"
+    let fee (user pool : Nat) (es : ExtendedState) : Bool :=
+      gateAdmits (.depositWithFee 9 user pool 1 pool) es
+    assertThat (gateAdmits (.deposit 0 9 1 1) (withDeposits (2 ^ 64 - 2)))
+      "a count of 2^64 - 1 is admitted"
+    assertThat (! gateAdmits (.deposit 0 9 1 1) (withDeposits (2 ^ 64 - 1)))
+      "a count of 2^64 refused"
+    assertThat (fee 1 (2 ^ 256 - 2) nonceWitnessGenesis) "the widest sum is admitted"
+    assertThat (! fee 1 (2 ^ 256 - 1) nonceWitnessGenesis) "a sum of 2^256 refused"
+    assertThat (! fee 1 1 (withDeposits (2 ^ 64 - 1))) "a count of 2^64 refused, with a fee"
 }
 
 /-- The credited balance, not only the grant, stays under the head. -/
@@ -205,9 +210,10 @@ def apiPins : TestCase := {
         BudgetsFit es.budgets →
         runtimeStep cfg es idx st = .ok es' → BudgetsFit es'.budgets :=
       @runtimeStep_budgetsFit
-    let _ : ∀ (cfg : RuntimeConfig) (es es' : ExtendedState) (idx : Nat) (st : LedgerAction),
-        es.bridge.nextWdId < 256 ^ 8 → runtimeStep cfg es idx st = .ok es' →
-        es'.bridge.nextWdId < 256 ^ 8 := @runtimeStep_nextWdId_fits
+    let _ : ∀ {cfg : RuntimeConfig} {es es' : ExtendedState} {idx : Nat} {st : LedgerAction},
+        es.bridge.nextDeposit < 256 ^ 8 ∧ es.bridge.nextWdId < 256 ^ 8 →
+        runtimeStep cfg es idx st = .ok es' →
+        es'.bridge.nextDeposit < 256 ^ 8 ∧ es'.bridge.nextWdId < 256 ^ 8 := @runtimeStep_counters_fit
     pure ()
 }
 

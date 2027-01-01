@@ -11,7 +11,8 @@
 //! A sequence number is one more than an entry's position on L1's list, so
 //! "up to `seq`" and "every position before `seq`" say the same.  A
 //! subscriber names the number it has read up to.  It gets the entries after
-//! it, each with all of its events, and two marks:
+//! it, each with all of its events and every cell of the ledger's state that it
+//! changed, and two marks:
 //!
 //! - [`Frame::Final`]: everything up to this number has been sent and is
 //!   final.
@@ -25,8 +26,8 @@ use std::io::{BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
-/// The longest frame: far more than one entry's events, which come from an
-/// action of at most 2 KB.
+/// The longest frame: far more than one entry's events and cells, which come
+/// from an action of at most 2 KB.
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 
 /// The longest action that somebody can ask about, which is the longest there
@@ -135,12 +136,15 @@ pub struct Subscribe {
 /// A frame of the stream.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Frame {
-    /// A log entry's events, in the order the kernel gives them.
+    /// A log entry: what happened, and what the ledger holds now because of it.
     Entry {
         /// The entry's sequence number.
         seq: u64,
-        /// The CBE bytes of its events.
+        /// The CBE bytes of its events, in the order the kernel gives them.
         events: Vec<Vec<u8>>,
+        /// The cells it changed, each its 65-byte key and its new value.  No
+        /// other cell is different.
+        cells: Vec<Vec<u8>>,
     },
     /// Everything up to `seq` has been sent and is final.
     Final {
@@ -221,7 +225,16 @@ impl Frame {
     /// The other end is gone.
     pub fn write(&self, to: &mut impl Write) -> std::io::Result<()> {
         let (kind, number, rest) = match self {
-            Self::Entry { seq, events } => (0, seq, join_events(events)),
+            Self::Entry { seq, events, cells } => {
+                // There are fewer than a frame has bytes.
+                let count = u32::try_from(events.len()).unwrap_or(u32::MAX);
+                let parts = [
+                    &count.to_be_bytes()[..],
+                    &join_events(events),
+                    &join_events(cells),
+                ];
+                (0, seq, parts.concat())
+            }
             Self::Final { seq } => (1, seq, Vec::new()),
             Self::Back { seq } => (2, seq, Vec::new()),
             Self::Turn { turn, charge } => (3, turn, charge.to_be_bytes().to_vec()),
@@ -263,10 +276,7 @@ impl Frame {
         };
         let seq = u64::from_be_bytes(*number);
         match (kind, rest) {
-            (0, events) => Ok(Self::Entry {
-                seq,
-                events: split_events(events).ok_or(StreamError::Protocol("cut event"))?,
-            }),
+            (0, entry) => read_entry(seq, entry).ok_or(StreamError::Protocol("cut entry")),
             (1, []) => Ok(Self::Final { seq }),
             (2, []) => Ok(Self::Back { seq }),
             (3, charge) => Ok(Self::Turn {
@@ -288,6 +298,16 @@ impl Frame {
             _ => Err(StreamError::Protocol("unknown kind")),
         }
     }
+}
+
+/// Read what an entry's frame has behind the sequence number: how many events
+/// there are, they and the cells.
+fn read_entry(seq: u64, entry: &[u8]) -> Option<Frame> {
+    let (count, rest) = entry.split_first_chunk()?;
+    let mut events = split_events(rest)?;
+    let count = usize::try_from(u32::from_be_bytes(*count)).ok()?;
+    let cells = (count <= events.len()).then(|| events.split_off(count))?;
+    Some(Frame::Entry { seq, events, cells })
 }
 
 /// A subscriber's connection.
@@ -379,9 +399,11 @@ mod tests {
                 Frame::Entry {
                     seq: 7,
                     events: vec![vec![1, 2], Vec::new()],
+                    cells: vec![vec![3]],
                 },
                 &[
-                    0, 0, 0, 19, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 2, 1, 2, 0, 0, 0, 0,
+                    0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 2, 0, 0, 0, 2, 1, 2, 0, 0, 0,
+                    0, 0, 0, 0, 1, 3,
                 ][..],
             ),
             (
@@ -437,7 +459,9 @@ mod tests {
             &[0, 0, 0, 8],
             &[0, 0, 0, 9, 3, 0, 0, 0, 0, 0, 0, 0, 7],
             &[0, 0, 0, 10, 1, 0, 0, 0, 0, 0, 0, 0, 7, 0],
+            &[0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0],
             &[0, 0, 0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 1],
+            &[0, 0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 1],
             &[0, 0, 0, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0xff],
         ] {
             assert!(matches!(
@@ -448,6 +472,7 @@ mod tests {
         let long = Frame::Entry {
             seq: 1,
             events: vec![vec![0; MAX_FRAME_BYTES]],
+            cells: Vec::new(),
         };
         assert!(long.write(&mut Vec::new()).is_err());
     }

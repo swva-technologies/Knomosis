@@ -31,7 +31,7 @@ theorem rewrite_enter (w : Desk m f C P v O c) (hv : v 10 = Encodable.encode d) 
     (T : Table m' f C P v) (ht : d'.terms = d.terms) (hd : Deal.fieldsBounded d') (hf : f + 2 ^ 19 < 2 ^ 64)
     (hQ : ∀ (M : Memory) (f' : Nat) (P' : Nat → Nat) (p : Nat), Table (M.write (C + 320) p.toU256.toBytes) f' C P' (upd v 10 (Encodable.encode d')) → f ≤ f' → f' ≤ f + 2 ^ 13 →
       Same m' M O 1408 → Q (.returned ⟨p.toU256 :: s, M⟩)) :
-    Enter prog ctx 249 ⟨(O + 128).toU256 :: (P 10).toU256 :: ret :: s, m'⟩ Q := by
+    Enter prog ctx 267 ⟨(O + 128).toU256 :: (P 10).toU256 :: ret :: s, m'⟩ Q := by
   have lo := w.low; have hi := w.high; have lt := T.low
   have cl := w.clear 10 (by omega)
   have ts := hd.1.1
@@ -90,20 +90,20 @@ theorem accept_enter {deal : DealId} (w : Desk m f C P v O c) (hv : v = c.values
   simp only [Nat.reduceMul] at V
   by_cases a1 : signer.toNat = d.terms.payee.toNat
   case neg =>
-    steps_mem [code 310, code 67, code 68, code 44, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1]
+    steps_mem [code 310, code 89, code 90, code 65, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1]
     exact no (by still_table w.table) fun e => a1 (congrArg _ e.1)
   cases a2 : d.accepted with
   | true =>
     rw [a2] at W2
-    steps_mem [code 310, code 67, code 68, code 44, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1, f1]
+    steps_mem [code 310, code 89, code 90, code 65, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1, f1]
     exact no (by still_table w.table) fun e => by simp [a2] at e
   | false =>
     rw [a2] at W2
     by_cases a3 : now.toNat < d.terms.last.toNat
     case neg =>
-      steps_mem [code 310, code 67, code 68, code 44, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1, f0, a3]
+      steps_mem [code 310, code 89, code 90, code 65, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1, f0, a3]
       exact no (by still_table w.table) fun e => a3 e.2.2
-    steps_mem [code 310, code 67, code 68, code 44, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1, f0, a3, V]
+    steps_mem [code 310, code 89, code 90, code 65, W, W2, low64 ls, low64 lp, low64' lp, low64 ln, low64' ll, low64 ll, yes_eq, yes_lt, yes_not, yes_eq_zero, not_true_eq_false, not_false_eq_true, a1, f0, a3, V]
     have w' := (((w.extend (a := O + 128 + 96) (n := 32)).extend (a := O + 128 + 352) (n := 32)).extend (a := O + 128 + 224) (n := 32))
     have a := w'.opened.deal
     rw [hd] at a

@@ -47,7 +47,7 @@ namespace LegalKernel.Runtime
 
 open LegalKernel.Authority LegalKernel.Bridge LegalKernel.FaultProof
 open LegalKernel.Deals (DealId Deal)
-open LegalKernel.Governance (firstTreasury Turn)
+open LegalKernel.Governance (firstTreasury roomOf Turn)
 open LegalKernel.Swaps (RoundId paidIn)
 
 /-! ## What is owed -/
@@ -77,14 +77,14 @@ structure Payment where
   deriving Repr, DecidableEq
 
 /-- **Whom L1 pays for an account**: the address in the charter for a room's
-    account, and the address that has the number for any other.  The gas pool,
+    accounts, and the address that has the number for any other.  The gas pool,
     the court and the swap pool belong to nobody, and nothing is sent to the zero
     address. -/
 def payee (book : AddressBook) (es : ExtendedState) (a : ActorId) : Option EthAddress :=
   let to :=
     if a = gasPoolActor ∨ a = courtActor ∨ a = ammReserveActor then none
     else if a < firstTreasury then book.lookupRev a
-    else (es.governance.room? (a - firstTreasury)).map (·.exitAddress)
+    else (es.governance.room? (roomOf a)).map (·.exitAddress)
   to.filter (· ≠ EthAddress.zero)
 
 /-- The payment of `amount` to an account; `none` for nothing. -/
@@ -101,7 +101,7 @@ def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) 
   | balance r a => payTo book es a r (getBalance es.base r a)
   | budget a => payTo book es a 0 (weiPerBudgetUnit * es.budgets.balance a)
   | deposit id => record[id]?.bind fun d =>
-    if es.bridge.consumed[id]? = none then
+    if es.bridge.nextDeposit ≤ id then
       payTo book es d.recipient d.resource (d.userAmount + d.poolAmount)
     else none
   | order n r a => (es.swaps.round? n).bind fun round =>
@@ -116,14 +116,14 @@ def payment (book : AddressBook) (record : List L1Deposit) (es : ExtendedState) 
 /-- The cells that name an account's payee: the room's, for a room's
     account. -/
 def payeeCells (a : ActorId) : List CellTag :=
-  if a < firstTreasury then [] else [.room (a - firstTreasury)]
+  if a < firstTreasury then [] else [.room (roomOf a)]
 
 /-- The cells that say what a claim is worth. -/
 def cells (record : List L1Deposit) : ExitClaim → List CellTag
   | balance r a => .balance r a :: payeeCells a
   | budget a => .budget a :: payeeCells a
   | deposit id => match record[id]? with
-    | some d => .bridgeConsumed id :: payeeCells d.recipient
+    | some d => .bridgeNextDeposit :: payeeCells d.recipient
     | none => []
   | order n r a => .swapOrder n r a :: .swapRound n :: payeeCells a
   | deal n _ a => .deal n :: payeeCells a
@@ -173,7 +173,7 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
       · split
         · rfl
         · next h_a =>
-          have := h (.room (a - firstTreasury)) (by simp [payeeCells, h_a])
+          have := h (.room (roomOf a)) (by simp [payeeCells, h_a])
           have : es.governance.room? _ = es'.governance.room? _ := CellDatum.record_inj this
           rw [this]
     funext r amount
@@ -193,8 +193,8 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
     | none => rfl
     | some d =>
       simp only [cells, h_d] at h
-      have h₁ : es.bridge.consumed[id]? = es'.bridge.consumed[id]? :=
-        CellDatum.deposit.inj (h (.bridgeConsumed id) List.mem_cons_self)
+      have h₁ : es.bridge.nextDeposit = es'.bridge.nextDeposit :=
+        CellDatum.counter.inj (h .bridgeNextDeposit List.mem_cons_self)
       rw [Option.bind_some, Option.bind_some, h₁,
         h_payTo d.recipient fun t ht => h t (List.mem_cons_of_mem _ ht)]
   | order n r a =>
@@ -210,20 +210,15 @@ theorem payment_congr (book : AddressBook) (record : List L1Deposit) {es es' : E
     rw [payment, payment, h₁, h_payTo a fun t ht => h t (List.mem_cons_of_mem _ ht)]
 
 /-- The keys of a claim's cells fit. -/
-theorem cells_keyBounded {record : List L1Deposit} (h_ids : record.length ≤ 2 ^ 64)
-    (c : ExitClaim) : ∀ t ∈ c.cells record, t.KeyBounded := by
-  have h_payee (a : ActorId) (id : Nat) : .bridgeConsumed id ∉ payeeCells a ∧
-      .bridgePending id ∉ payeeCells a := by unfold payeeCells; split <;> simp
-  refine fun t ht => CellTag.keyBounded_of_bridge ?_ ?_ <;> rintro id rfl <;> cases c
-  case refine_1.deposit d =>
-    cases h_d : record[d]? with
-    | none => simp [cells, h_d] at ht
-    | some x =>
-      obtain rfl : id = d := by simpa [cells, h_d, h_payee] using ht
-      have := (List.getElem?_eq_some_iff.mp h_d).1
-      exact Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le this h_ids) (by decide)
-  case refine_2.deposit d => cases h_d : record[d]? <;> simp [cells, h_d, h_payee] at ht
-  all_goals simp [cells, h_payee] at ht
+theorem cells_keyBounded (record : List L1Deposit) (c : ExitClaim) :
+    ∀ t ∈ c.cells record, t.KeyBounded := by
+  have h_payee (a : ActorId) (id : Nat) : .bridgePending id ∉ payeeCells a := by
+    unfold payeeCells; split <;> simp
+  refine fun t ht => CellTag.keyBounded_of_bridge ?_
+  rintro id rfl
+  cases c with
+  | deposit d => cases h_d : record[d]? <;> simp [cells, h_d, h_payee] at ht
+  | _ => simp [cells, h_payee] at ht
 
 /-- The openings of a list of cells that all have the state's bytes read as the
     state does. -/
@@ -263,7 +258,6 @@ private theorem shown_eq {H : ByteArray → ByteArray} {book : AddressBook}
 theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
     (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim)
     (openings : List Opening) (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_ids : record.length ≤ 2 ^ 64)
     (h_cf : CollisionFreeOn (c.preimages H record es openings) (cutHash H)) (p : Payment)
     (h : c.shown H book record (commitExtendedStateWith H es) now openings = some p) :
     c.payment book record es now = some p := by
@@ -277,7 +271,7 @@ theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : A
     · assumption
     · cases h_guard
   obtain ⟨h_distinct, h_key⟩ := separated_shown hH
-    (keyInjective_shown h_wf (cells_keyBounded h_ids c)
+    (keyInjective_shown h_wf (cells_keyBounded record c)
       ((collisionFreeOn_of_cutHash h_cf).mono fun _ hx => List.mem_append_right _ hx))
   rw [← shown_eq h_bounds h_len h_all fun x hx => ?_]
   · exact h_shown
@@ -291,12 +285,11 @@ theorem exit_claim_sound {H : ByteArray → ByteArray} (hH : Hash32 H) (book : A
 theorem exit_claim_complete {H : ByteArray → ByteArray} (hH : Hash32 H) (book : AddressBook)
     (record : List L1Deposit) (es : ExtendedState) (now : Turn) (c : ExitClaim)
     (h_wf : StateCellsWellFormed es) (h_bounds : ExtendedState.CanonicalBounds es)
-    (h_ids : record.length ≤ 2 ^ 64)
     (h_cf : CollisionFreeOn ((c.keyCells record es).map cellKeyPreimage) H) :
     c.shown H book record (commitExtendedStateWith H es) now (c.openings H record es) =
       c.payment book record es now := by
   obtain ⟨h_distinct, h_key⟩ := separated_shown hH
-    (keyInjective_shown h_wf (cells_keyBounded h_ids c) h_cf)
+    (keyInjective_shown h_wf (cells_keyBounded record c) h_cf)
   have h_zip : (c.cells record).zip (c.openings H record es) =
       (c.cells record).map fun t => (t, getCellValue es t, proveStateCells H es [t]) := by
     unfold openings
