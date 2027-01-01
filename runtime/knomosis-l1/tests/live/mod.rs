@@ -53,7 +53,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
 fn tell(node: &Rpc, method: &'static str, params: &Value) {
     let answer = node.call(method, params);
     assert!(
-        matches!(answer, Err(L1Error::Nothing)),
+        matches!(answer, Err(L1Error::Nothing(_))),
         "{method}: {answer:?}"
     );
 }

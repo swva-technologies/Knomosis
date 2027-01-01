@@ -307,6 +307,8 @@ fn a_deposit_comes_back_out() {
     assert_eq!(paying().0, 404);
     let made = l1.inbox.head().unwrap();
     l1.jump_to(stack.dir.path(), made + STAND_BLOCKS);
+    // The node has no final block until that many follow the jump.
+    l1.mine_to(made + STAND_BLOCKS + FINAL);
     until_mined(&l1, "the period does not settle", || {
         period < l1.inbox.marker().unwrap()
     });
