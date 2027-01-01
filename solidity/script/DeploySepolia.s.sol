@@ -77,14 +77,15 @@ contract DeploySepolia is Script {
     /// @notice The hash of the step verifier's code that `verification/` proves
     ///         right.  `verification/check.sh` compares it with the proofs.
     bytes32 internal constant PROVED_STEP_VM =
-        0xbe491868ef319ca4d0c303ac912fa9a1585359ee3fdddb87bd8b553050ad92eb;
+        0xe695ca59936ddebb2d342747ff897f7aabfa941dc612ae9197d456d29bc0fa85;
 
     /// @notice The same of its laws.
     bytes32 internal constant PROVED_STEP_LAWS =
-        0xacd0f3530812e1cb1923fea071c480a6adb18626870f7a616dc88489eab89565;
+        0xf6ffcf41e3828731ecbc774be3de1a59194df6d183984d6f93a16587c661e7bb;
 
     /// @notice The same of its law gate.
-    bytes32 internal constant PROVED_LAW_GATE = bytes32(0);
+    bytes32 internal constant PROVED_LAW_GATE =
+        0x3e04c44ee80395547a67901bd71fc78a7ced1982dc1842efd565ca3c6dea6a0e;
 
     function run() external virtual {
         _deployAll(_readConfig());
@@ -155,10 +156,10 @@ contract DeploySepolia is Script {
         address deployer = msg.sender;
         vm.startBroadcast();
         uint64 nonce = vm.getNonce(deployer);
-        KnomosisInbox inboxAt = KnomosisInbox(vm.computeCreateAddress(deployer, nonce + 5));
-        ISequencerSeats seatsAt = ISequencerSeats(vm.computeCreateAddress(deployer, nonce + 6));
+        KnomosisInbox inboxAt = KnomosisInbox(vm.computeCreateAddress(deployer, nonce + 6));
+        ISequencerSeats seatsAt = ISequencerSeats(vm.computeCreateAddress(deployer, nonce + 7));
         IKnomosisClaimChain chainAt =
-            IKnomosisClaimChain(vm.computeCreateAddress(deployer, nonce + 8));
+            IKnomosisClaimChain(vm.computeCreateAddress(deployer, nonce + 9));
 
         d.bridge = new KnomosisBridge(
             KnomosisBridge.ConstructorArgs({

@@ -282,7 +282,8 @@ fn buy_by_hand(story: &Story) {
 }
 
 /// Another deposit is not claimed for 23 days.  Then anybody says so, and eight
-/// days later closes the chain and has its owner paid it and everything they have on the ledger.
+/// days later closes the chain and has its owner paid it and everything they have
+/// on the ledger.
 fn everybody_leaves(l1: &L1, dir: &Path) {
     let anybody = key(0x35).address();
     let call = |contract: &str, data: &[u8]| l1.send(anybody, contract, data, 0);
