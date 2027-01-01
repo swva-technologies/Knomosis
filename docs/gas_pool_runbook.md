@@ -220,30 +220,30 @@ in their bridging UX; the `withdrawWithProof` exit leg is a measured
 
 | Operation (scenario) | User tx (gas, measured) | of which calldata (gas) | $ @ 30 gwei, $3k/ETH |
 |---|---:|---:|---:|
-| `depositETH` (v1.0 reference, first deposit) | 431 453 | 264 | ~$38.8 |
-| `depositETHWithFee` (first deposit) | 435 179 | 404 | ~$39.2 |
-| `depositETHWithFee` (repeat deposit) | 227 142 | 404 | ~$20.4 |
-| `depositERC20` of BOLD (first deposit) | 464 669 | 912 | ~$41.8 |
-| `depositERC20` of BOLD (repeat deposit) | 256 632 | 912 | ~$23.1 |
-| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 422 658 | 984 | ~$38.0 |
-| BOLD `approve` (prerequisite, fresh allowance) | 127 881 | 644 | ~$11.5 |
-| `buyWithdrawal` ETH | 169 816 | 1 756 | ~$15.3 |
-| `buyWithdrawal` BOLD | 196 649 | 1 768 | ~$17.7 |
-| `withdrawWithProof` ETH (24 siblings) | 117 130 | 14 536 | ~$10.5 |
-| `withdrawWithProof` BOLD (24 siblings) | 140 139 | 14 548 | ~$12.6 |
-| Auto-trigger close (first branch, ETH, in shutdown) | 136 223 | 64 | ~$12.3 |
-| Auto-trigger close (last branch, rETH, in shutdown) | 152 551 | 64 | ~$13.7 |
-| Auto-trigger probe (no shutdown — reverts) | 42 703 | 64 | ~$3.8 |
+| `depositETH` (v1.0 reference, first deposit) | 318 206 | 264 | ~$28.6 |
+| `depositETHWithFee` (first deposit) | 321 981 | 404 | ~$29.0 |
+| `depositETHWithFee` (repeat deposit) | 211 864 | 404 | ~$19.1 |
+| `depositERC20` of BOLD (first deposit) | 351 364 | 912 | ~$31.6 |
+| `depositERC20` of BOLD (repeat deposit) | 241 247 | 912 | ~$21.7 |
+| `depositERC20` of BOLD with ETH for budget (repeat deposit) | 404 004 | 984 | ~$36.4 |
+| BOLD `approve` (prerequisite, fresh allowance) | 127 878 | 644 | ~$11.5 |
+| `buyWithdrawal` ETH | 169 910 | 1 756 | ~$15.3 |
+| `buyWithdrawal` BOLD | 196 733 | 1 768 | ~$17.7 |
+| `withdrawWithProof` ETH (24 siblings) | 117 142 | 14 536 | ~$10.5 |
+| `withdrawWithProof` BOLD (24 siblings) | 140 141 | 14 548 | ~$12.6 |
+| Auto-trigger close (first branch, ETH, in shutdown) | 136 217 | 64 | ~$12.3 |
+| Auto-trigger close (last branch, rETH, in shutdown) | 152 539 | 64 | ~$13.7 |
+| Auto-trigger probe (no shutdown — reverts) | 42 691 | 64 | ~$3.8 |
 | `executeStepToRootMulti` (one action, 7 distinct cells) | 191 384 | 14 228 | ~$17.2 |
 | `executeStepToRootMulti` (one action, one cell deduped, 6 cells) | 175 000 | 13 516 | ~$15.8 |
-| `KnomosisInbox.post` (one full blob, after the first lap) | 61 376 | 356 | ~$5.5 |
-| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 86 127 | 780 | ~$7.8 |
-| `KnomosisInbox.relay` (one full blob, after the first lap) | 85 356 | 356 | ~$7.7 |
-| `KnomosisClaimChain.claim` (one blob, after the first lap) | 82 054 | 1 300 | ~$7.4 |
-| `KnomosisClaimChain.join` (after the first lap) | 63 348 | 2 712 | ~$5.7 |
-| `KnomosisClaimChain.settle` (one claim, no rival) | 128 522 | 3 224 | ~$11.6 |
-| `KnomosisClaimChain.refute` (the dearest segment, in a ground state) | 8 256 949 | 1 514 332 | ~$743.1 |
-| `KnomosisRefuter.advance` (one swap order, each cell 256 levels deep) | 5 771 893 | 1 522 728 | ~$519.5 |
+| `KnomosisInbox.post` (one full blob, after the first lap) | 62 042 | 356 | ~$5.6 |
+| `KnomosisInbox.enqueue` (a transfer, after the first lap) | 86 140 | 780 | ~$7.8 |
+| `KnomosisInbox.relay` (one full blob, after the first lap) | 86 328 | 356 | ~$7.8 |
+| `KnomosisClaimChain.claim` (one blob, after the first lap) | 83 488 | 1 300 | ~$7.5 |
+| `KnomosisClaimChain.join` (after the first lap) | 63 932 | 2 888 | ~$5.8 |
+| `KnomosisClaimChain.settle` (one claim, no rival) | 129 584 | 3 412 | ~$11.7 |
+| `KnomosisClaimChain.refute` (the dearest segment, in a ground state) | 8 259 631 | 1 514 732 | ~$743.4 |
+| `KnomosisRefuter.advance` (one swap order, each cell 256 levels deep) | 5 774 236 | 1 522 880 | ~$519.7 |
 <!-- END GP.11.9 GENERATED BASELINE TABLE -->
 
 ### 4.3 Cost-structure observations
