@@ -43,7 +43,7 @@ theorem mul_enter {x y : Nat} {ret : U256} (h : x * y < 2 ^ 256) (hx : x < 2 ^ 2
 
 /-- One of a proposal's numbers, read. -/
 theorem tally_word {p : Proposal} {v : Nat → List UInt8} (t : Table m f C P v) (hv : v 2 = cellBytes (some p)) {e k : Nat}
-    (hE : (Encodable.encode p.effect).length = e) (i : Nat) (hi : i < 16) (hk : k = P 2 + (18 + e) + 15 + 9 * i) :
+    (hE : (Encodable.encode p.effect).length = e) (i : Nat) (hi : i < 12) (hk : k = P 2 + (18 + e) + 15 + 9 * i) :
     (reverse (m.wordAt k)).toNat % 2 ^ 64 = (tally p)[i]'(by rw [tally_length]; exact hi) := by
   have h := num_word (t.held 2 (by omega)).str (hv ▸ tally_at p i hi)
   rwa [hE, show P 2 + 33 + (e + 9 * i) = k by omega] at h
@@ -331,18 +331,11 @@ theorem settle_enter {f0 : Nat} {room number : UInt64} {effect : Effect} {p : Pr
   have hv2 : c.values 2 = cellBytes (some p) := congrArg cellBytes hprop
   have lt := effectTag_lt effect
   have law : roomLaw now signer c (.enact room number effect) = (match effect with
-      | .payout _ _ _ | .deal _ => some { c with proposal := some { p with outcome := .enacted } }
+      | .payout .. | .deal _ | .agent .. | .allowance .. | .shares .. => some { c with proposal := some { p with outcome := .enacted } }
       | _ => c.room.bind fun r => some { c with proposal := some { p with outcome := .enacted }, room := some (r.enact effect) }) := by
     simp only [roomLaw, hprop, Option.bind_eq_bind, Option.bind_some, ok, and_self, guard, ite_true]; cases effect <;> rfl
   cases effect with
-  | payout rs am rc =>
-    steps_mem [code 69, code 70, ↓at35, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag]
-    simp only [g, not_false_eq_true, ite_true]
-    refine mark_enter t hv2 (by rw [ok.1, hE]) (by omega) fun M t1 => hQ.yes (P := P) law ?_ hff
-    refine Eq.mp (congrArg (Table _ _ _ _) (funext fun i => ?_)) t1
-    match i with
-    | 2 | 0 | 1 | 3 | _ + 4 => rfl
-  | deal x =>
+  | payout | deal | agent | allowance | shares =>
     steps_mem [code 69, code 70, ↓at35, yes_eq_zero, yes_not, lit_sub', sub_lit, effectTag]
     simp only [g, not_false_eq_true, ite_true]
     refine mark_enter t hv2 (by rw [ok.1, hE]) (by omega) fun M t1 => hQ.yes (P := P) law ?_ hff

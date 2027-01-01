@@ -119,6 +119,26 @@ macro "gather_of" n:num fn:num name:ident xs:ident* : command => do
         rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
       steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)])
 
+/-- The loop where what it has gathered stands before its count. -/
+macro "gather_on" n:num fn:num name:ident : command => `(
+  /-- The loop over the bytes of a number. -/
+  theorem $name {ctx : Env} {Q : Res → Prop} {m : Memory} {w : U256} {s : List U256} (k : Nat) : ∀ i, i + k = $n →
+      (Enter prog ctx $fn ⟨w :: gather w i :: i.toU256 :: s, m⟩ Q ↔ Enter prog ctx $fn ⟨w :: gather w $n :: Nat.toU256 $n :: s, m⟩ Q) := by
+    induction k with
+    | zero =>
+      intro i hi
+      have h8 : i = $n := by omega
+      subst h8
+      exact Iff.rfl
+    | succ k ih =>
+      intro i hi
+      rw [← ih (i + 1) (by omega), gather, code $fn]
+      generalize gather w i = g
+      have hlt : ¬ i.toU256.ltCheck (Nat.toU256 $n) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
+      have h8 : (i.toU256 <<< 3).toNat = 8 * i := by
+        rw [U256.toNat_shiftLeft, toNat_word (by omega), Nat.shiftLeft_eq]; omega
+      steps [hlt, ↓reduceIte, Nat.toU256_add_toU256, h8, toNat_word (show i < 2 ^ 256 by omega)])
+
 gather_of 32 219 gather202 c
 gather_of 8 304 gather297 c
 gather_of 8 342 gather316 c

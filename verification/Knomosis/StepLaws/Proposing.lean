@@ -8,6 +8,7 @@
 -/
 
 import Knomosis.StepLaws.Copies
+import Knomosis.StepLaws.EffectValid
 import Knomosis.StepLaws.Tally
 
 /-!
@@ -120,7 +121,7 @@ theorem rule_end {M0 : Memory} {fr f' q u : Nat} {E A B : List UInt8} {l : List 
     (hv : v 0 = A ++ (num n ++ B)) (hA : A.length = 88) (hn : n < 2 ^ 64) (hw : now < 2 ^ 64) (hu : u = E.length + 108)
     (hl : l.length = 12) (hf : f' + 2 ^ 16 < 2 ^ 64)
     (hQ : ∀ m', Table m' f' C (fun j => if j = 2 then q else P j) (upd v 2 (E ++ nums ((l.set 6 now).set 7 n))) → Q (.returned ⟨Nat.toU256 1 :: s, m'⟩)) :
-    Enter prog ctx 250 ⟨Nat.toU256 54 :: w :: (P 0).toU256 :: now.toU256 :: u.toU256 :: e5 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 250 ⟨Nat.toU256 54 :: w :: (P 0).toU256 :: now.toU256 :: u.toU256 :: (P 0 + 121).toU256 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
   subst hu
   have hh := hm.high
   rw [List.length_append, nums_length, hl] at hh
@@ -151,7 +152,7 @@ theorem rule_loop {M0 : Memory} {fr f' q o u : Nat} {E A B : List UInt8} {r : Vo
     (hu : u = E.length + 108) (hf : f' + 2 ^ 16 < 2 ^ 64)
     (hQ : ∀ m', Table m' f' C (fun j => if j = 2 then q else P j) (upd v 2 (E ++ nums (ruleNums r ++ [now, n, 0, 0, 0, 0]))) →
       Q (.returned ⟨Nat.toU256 1 :: s, m'⟩)) :
-    Enter prog ctx 56 ⟨o.toU256 :: (P 0).toU256 :: now.toU256 :: u.toU256 :: e4 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 56 ⟨o.toU256 :: (P 0).toU256 :: now.toU256 :: u.toU256 :: (P 0 + 121).toU256 :: C.toU256 :: E.length.toU256 :: q.toU256 :: ret :: s, m⟩ Q := by
   have at_loop {q : St} : Ends prog ctx t_1d59_c56 q Q ↔ Enter prog ctx 250 q Q := (code 250).symm
   have hR := t.held 0 (by omega)
   have h0 := t.free.low
@@ -166,17 +167,32 @@ theorem rule_loop {M0 : Memory} {fr f' q o u : Nat} {E A B : List UInt8} {r : Vo
 
 set_option maxRecDepth 4000 in
 /-- The part that makes the proposal's record. -/
-theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} (t : Table m f C P v) (hv : v 0 = cellBytes (some room))
+theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} {id number : UInt64} (t : Table m f C P v) (hv : v 0 = cellBytes (some room))
     (hs : room.charterHash.size = 32) (he : Effect.fieldsBounded effect) (h : BytesIn ctx d xs) (h18 : Has xs 18 (Encodable.encode effect))
+    (hx : xs = Encoding.Codec.roomAction.encodeFields (.propose id number effect))
+    (hno : ¬ effect.valid room.members = true → ∀ m', Table m' f C P v → Q (.returned ⟨Nat.toU256 0 :: s, m'⟩))
     (hxl : xs.length = 18 + (Encodable.encode effect).length) (hf : f + 2 ^ 20 < 2 ^ 64)
-    (hQ : ∀ m' f' P', Table m' f' C P' (upd v 2 (Encodable.encode effect ++ nums (tally ⟨effect, room.ruleFor effect, now, room.members, 0, 0, 0, .pending⟩))) →
+    (hQ : effect.valid room.members = true → ∀ m' f' P', Table m' f' C P' (upd v 2 (Encodable.encode effect ++ nums (tally ⟨effect, room.ruleFor effect, now, room.members, 0, 0, 0, .pending⟩))) →
       f' ≤ f + 4096 → Q (.returned ⟨Nat.toU256 1 :: s, m'⟩)) :
-    Enter prog ctx 55 ⟨e0 :: (P 0).toU256 :: d :: C.toU256 :: now.toNat.toU256 :: xs.length.toU256 :: ret :: s, m⟩ Q := by
+    Enter prog ctx 55 ⟨Nat.toU256 0 :: (P 0).toU256 :: d :: C.toU256 :: now.toNat.toU256 :: xs.length.toU256 :: ret :: s, m⟩ Q := by
   have hlow := t.low
   have hhigh := t.high
   obtain ⟨e1, e2⟩ := effect_length he
   have hdl := h.high
   have hds := h.short
+  obtain ⟨A, B, hA, hB, -, -, hb⟩ := room_split room hs
+  have hv0 := hv.trans (hb room.members)
+  have h0 := t.held 0 (by omega)
+  have hh0 := h0.high
+  have hl0 : (v 0).length = 205 := by rw [hv0]; simp only [List.length_append, num_length, hA, hB]
+  have hw := num_word h0.str (hv0 ▸ num_after hA room.members.toNat_lt)
+  rw [show P 0 + 33 + 88 = P 0 + 121 by omega] at hw
+  have hm := room.members.toNat_lt
+  have hk : Num xs 18 (effectTag effect) := ⟨(effect_tag effect).1, by
+    cases effect <;> exact Has.left h18⟩
+  have lt := effectTag_lt effect
+  have e18 {st : List U256} {M' : Memory} {r : U256} {Q' : Res → Prop} := readUint18_at (Q := Q') (m := M') (s := st) (ret := r) h hk
+  have h' := h
   obtain ⟨D, hD, rfl⟩ : ∃ D : Nat, (Nat.toU256 D).toNat = D ∧ d = D.toU256 := ⟨d.toNat, toNat_word d.toNat_lt, eq_word rfl⟩
   rw [hD] at hdl
   have sE := slice h (o := 18) (n := (Encodable.encode effect).length) (a := 18 + D) (by omega) (by rw [hD]; omega)
@@ -198,9 +214,18 @@ theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} (t
   have rm {M : Memory} {r : U256} {s' : List U256} {Q' : Res → Prop} :=
     room_enter (ctx := ctx) (m := M) (n := f + 160 + (18 + e) + 108 + 14 - (f + 160)) (ret := r) (s := s') (Q := Q') (p := f + 160) (by omega)
   have at21 {q : St} : Ends prog ctx t_1d57_c56 q Q ↔ Enter prog ctx 56 q Q := (code 56).symm
-  steps_mem [code 55, ↓at21, hxl, hz, t.free.ptr, r160, yes_gt, yes_eq_zero, lit_sub', sub_lit, wordAt_below, word_sub, sE, Nat.add_sub_cancel_left, read_below, read_extend, read_here, hy, rm]
+  steps_mem [code 55, e18, hw, reverse_enter, and_mask, and_mask', low64 (show effectTag effect < 2 ^ 64 by omega)]
+  refine effectValid_enter h' he hx ?_
+  by_cases hval : effect.valid room.members = true
+  on_goal 2 =>
+    steps_mem [hval, yes_false, code 21]
+    exact hno hval _ t.extend
+  replace hQ := hQ hval
+  have t := t.extend (a := P 0 + 121) (n := 32)
+  rw [hval]
+  generalize m.extend (P 0 + 121) 32 = m at *
+  steps_mem [yes_true, ↓at21, hxl, hz, t.free.ptr, r160, yes_gt, yes_eq_zero, lit_sub', sub_lit, wordAt_below, word_sub, sE, Nat.add_sub_cancel_left, read_below, read_extend, read_here, hy, rm]
   obtain ⟨g, hm⟩ := record_made (Y := nums (List.replicate 12 0)) t.free hE e2 (by rw [ly]; rfl) hf _ rfl
-  obtain ⟨A, B, hA, -, -, -, hb⟩ := room_split room hs
   obtain ⟨r1, r2⟩ := room_rules room hs
   have hE' : f + 160 + (18 + e) + 108 + 14 - (f + 160) - 32 - 108 = (Encodable.encode effect).length := by omega
   have go {o : Nat} {r : VoteRule} (ho : o ≤ 151) (hr : RuleAt (v 0) o r) (hw : room.ruleFor effect = r) :=
@@ -210,10 +235,7 @@ theorem propose_made {v : Nat → List UInt8} {effect : Effect} {room : Room} (t
   rw [hE']
   rw [ite_eq_left (by omega), ite_eq_left (by omega)]
   cases effect with
-  | payout =>
-    rw [ite_eq_left (by simp only [effectTag]; decide +kernel)]
-    exact go (Nat.le_refl _) (hv ▸ r2) rfl
-  | deal =>
+  | payout | deal | agent | allowance | shares =>
     rw [ite_eq_left (by simp only [effectTag]; decide +kernel)]
     exact go (Nat.le_refl _) (hv ▸ r2) rfl
   | charter =>
@@ -262,7 +284,7 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
     change cellBytes c.room = _
     rw [hroom, ← hv]
   have hz0 : (c.values 0).length = 205 := by rw [hv0]; simp only [List.length_append, num_length, hA, hB]
-  have no (g : ¬ (c.role ≠ none ∧ c.proposal = none ∧ effect.valid)) :
+  have no (g : ¬ (c.role ≠ none ∧ c.proposal = none ∧ effect.valid r.members)) :
       roomLaw now signer c (.propose room number effect) = none := by
     simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, g, guard, ite_false]; rfl
   by_cases g1 : c.role = none
@@ -275,56 +297,20 @@ theorem propose_enter {room number : UInt64} {effect : Effect} (t : Table m f C 
   by_cases g2 : c.proposal = none
   on_goal 2 =>
     have hz : (c.values 2).length ≠ 0 := mt proposal_empty.1 g2
-    steps_mem [code 317, code 54, code 31, code 53, hp0, hp1, hp2, hlen0, hlen1, hlen2, hz0, hz1, hz, zero_test l1, zero_test l2, yes_not,
+    steps_mem [code 317, code 54, code 55, code 53, hp0, hp1, hp2, hlen0, hlen1, hlen2, hz0, hz1, hz, zero_test l1, zero_test l2, yes_not,
       yes_eq_zero, not_false_eq_true, not_true_eq_false]
     exact hQ.no (no fun g => g2 g.2.1) t.extend.extend.extend.extend.extend.extend (by omega)
   have hz2 : (c.values 2).length = 0 := proposal_empty.2 g2
-  have at20 {q : St} : Ends prog ctx t_1c99_c55 q Q ↔ Enter prog ctx 55 q Q := (code 55).symm
-  steps_mem [code 317, code 54, code 31, code 35, ↓at20, hp0, hp1, hp2, hlen0, hlen1, hlen2, hz0, hz1, hz2, zero_test l1, yes_not,
-      yes_eq_zero, not_false_eq_true, not_true_eq_false, e18, and_mask, and_mask']
-  have made (hvalid : effect.valid = true) (M : Memory) (tM : Table M f C P c.values) :=
-    propose_made (ret := ret) (s := s) (Q := Q) (now := now) tM (congrArg cellBytes hroom) (hr r hroom) he h h18 (hE ▸ hxl) hf fun m' f' P' t' hf' =>
+  have at55 {q : St} : Ends prog ctx t_1c99_c55 q Q ↔ Enter prog ctx 55 q Q := (code 55).symm
+  steps_mem [code 317, code 54, ↓at55, hp0, hp1, hp2, hlen0, hlen1, hlen2, hz0, hz1, hz2, zero_test l1, yes_not,
+    yes_eq_zero, not_false_eq_true, not_true_eq_false]
+  refine propose_made t.extend.extend.extend.extend.extend.extend (congrArg cellBytes hroom) (hr r hroom) he h h18 hx
+    (fun g _ t' => hQ.no (no fun g' => g g'.2.2) t' (by omega)) (hE ▸ hxl) hf fun hvalid m' f' P' t' hf' =>
       hQ.yes (c' := { c with proposal := some ⟨effect, r.ruleFor effect, now, r.members, 0, 0, 0, .pending⟩ }) (P := P') (by
         simp only [roomLaw, hroom, Option.bind_eq_bind, Option.bind_some, g1, g2, hvalid, ne_eq, not_false_eq_true, and_self, guard, ite_true]; rfl)
         (Eq.mp (congrArg (Table _ _ _ _) (funext fun i => by
           match i with
           | 2 => exact (proposal_bytes ⟨effect, r.ruleFor effect, now, r.members, 0, 0, 0, .pending⟩).symm
           | 0 | 1 | 3 | _ + 4 => rfl)) t') hf'
-  rw [Nat.mod_eq_of_lt (show effectTag effect < 2 ^ 64 by omega)]
-  cases effect with
-  | charter hash exit rule rule' =>
-    simp only [effectTag, not_true_eq_false, ite_false]
-    have hs : hash.size = 32 := he
-    have key : Has xs 97 (Encodable.encode rule ++ (Encodable.encode rule' ++ [])) := by
-      rw [show xs = (num room.toNat ++ (num number.toNat ++ (num 0 ++ (Encodable.encode hash ++ Encodable.encode exit)))) ++
-        (Encodable.encode rule ++ (Encodable.encode rule' ++ [])) by rw [hxe]; simp only [List.append_assoc, List.append_nil]; rfl]
-      exact has_after (by simp only [List.length_append, num_length, bytes_length, address_length, hs])
-    obtain ⟨r1, h2⟩ := rule_of key
-    have r2 := (rule_of h2).1
-    have at23 {q : St} : Ends prog ctx t_1711_c35 q Q ↔ Enter prog ctx 35 q Q := (code 35).symm
-    steps_mem [↓at23, rule97_enter h r1, rule151_enter h r2, yes_eq_zero]
-    by_cases g3 : rule.valid = true
-    on_goal 2 =>
-      simp only [g3]
-      steps_mem [code 35, code 55, code 34]
-      exact hQ.no (no fun g => g3 (Bool.and_eq_true_iff.1 g.2.2).1) t.extend.extend.extend.extend.extend.extend (by omega)
-    by_cases g4 : rule'.valid = true
-    on_goal 2 =>
-      simp only [g3, g4, not_true_eq_false, ite_false]
-      steps_mem [code 35, code 55, code 34]
-      exact hQ.no (no fun g => g4 (Bool.and_eq_true_iff.1 g.2.2).2) t.extend.extend.extend.extend.extend.extend (by omega)
-    simp only [g3, g4, yes_true, not_true_eq_false, ite_false]
-    have at20 {q : St} : Ends prog ctx t_1c99_c55 q Q ↔ Enter prog ctx 55 q Q := (code 55).symm
-    steps_mem [code 35, ↓at20]
-    exact made (Bool.and_eq_true_iff.2 ⟨g3, g4⟩) _ t.extend.extend.extend.extend.extend.extend
-  | officers =>
-    simp only [effectTag, show ¬ 1 = 0 by omega, not_false_eq_true, ite_true, ite_false]
-    exact made rfl _ t.extend.extend.extend.extend.extend.extend
-  | payout =>
-    simp only [effectTag, show ¬ 2 = 0 by omega, not_false_eq_true, ite_true, ite_false]
-    exact made rfl _ t.extend.extend.extend.extend.extend.extend
-  | deal =>
-    simp only [effectTag, show ¬ 3 = 0 by omega, not_false_eq_true, ite_true, ite_false]
-    exact made rfl _ t.extend.extend.extend.extend.extend.extend
 
 end Knomosis.StepLaws
