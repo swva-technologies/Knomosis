@@ -57,7 +57,7 @@ theorem copy_enter {a n e : Nat} (hf : Free m f) (hn : n < 2 ^ 32) (hp : f + n +
 /-! ### What the fields say -/
 
 /-- The kinds of the actions that are decided here. -/
-def gateKinds : List Nat := [31, 43, 45, 46, 47]
+def gateKinds : List Nat := [31, 43, 44, 45, 46, 47]
 
 set_option maxRecDepth 8000 in
 /-- **`actionFields`** gives the letters of the kind. -/
@@ -70,7 +70,7 @@ theorem actionText_enter (hf : Free m p) (hp : p + 128 < 2 ^ 64) (hk : k ∈ gat
   have lit {cs : List UInt8} {n : Nat} {w : U256} :=
     Text.lit (m := m) (p := p) (cs := cs) (n := n) (w := w) hf (by omega)
   simp only [gateKinds, List.mem_cons, List.not_mem_nil, or_false] at hk
-  rcases hk with rfl | rfl | rfl | rfl | rfl
+  rcases hk with rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
     steps_mem [code 96, code 21, code 80, code 109, hf.ptr, hroom]
     try rw [ite_eq_left (by decide +kernel)]

@@ -97,7 +97,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
       (∀ i x, FirstCell cs n (Nat.toU256 0, source.toNat.toU256, (treasuryOf room).toNat.toU256) i → amountOf (cs i).2 ≠ some x) → ∀ z, Q (.reverted z))
     (bal : ∀ room round source amount least, a = .trade room round source amount least →
       ∀ i x, FirstCell cs n (Nat.toU256 0, source.toNat.toU256, (treasuryOf room).toNat.toU256) i → amountOf (cs i).2 = some x → held = x)
-    (no : AgentAction.apply now signer held get a = none → ∀ M f' P' w, f' ≤ 2 ^ 34 → Table M f' 128 P' w → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
+    (no : AgentAction.apply now signer held get a = none → ∀ M f' P', f' ≤ 2 ^ 34 → Table M f' 128 P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (yes_ : ∀ L, AgentAction.apply now signer held get a = some L → ∀ M f' P' w, f' ≤ 2 ^ 34 + 128 → Table M f' 128 P' w → Written v w (Action.agent a).lawWrites L →
       Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
     Enter prog ctx 63 ⟨Nat.toU256 128 :: W.toU256 :: (kindOf (.agent a)).toU256 :: q.toU256 :: signer.toNat.toU256 :: now.toNat.toU256 ::
@@ -106,7 +106,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
   | pauseAgent room paused =>
     obtain ⟨v12, h12, -⟩ := S (.law (.agent room)) (by simp [Action.lawWrites])
     obtain ⟨-, h0, -⟩ := S (.room room) (by simp [Action.lawReads])
-    exact pause_enter T Rw D (by omega) h0 h12 v12 (fun e M hM => no e M _ _ _ (by omega) hM) fun L e M hM => yes_ L e M _ _ _ (by omega) hM
+    exact pause_enter T Rw D (by omega) h0 h12 v12 (fun e M hM => no e M _ _ (by omega) hM) fun L e M hM => yes_ L e M _ _ _ (by omega) hM
       ⟨fun k hk => by obtain rfl := List.mem_singleton.1 hk; rfl, fun i hi => ite_eq_right fun e => hi _ (List.mem_singleton.2 rfl) e.symm⟩
   | spend room number resource recipient amount =>
     obtain ⟨v13, h13, b13⟩ := S (.law (.allowance room number)) (by simp [Action.lawWrites])
@@ -118,7 +118,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
     have w13 := Rw.words 13 (by decide)
     replace h13 : gs 13 = _ := h13
     rw [h13] at w13
-    refine agent_enter (.inl rfl) T Rw hf h12 (fun hno M hM => no ?_ _ _ _ _ (by omega) hM) fun g hg hs hpa M hM TM RM => ?_
+    refine agent_enter (.inl rfl) T Rw hf h12 (fun hno M hM => no ?_ _ _ _ (by omega) hM) fun g hg hs hpa M hM TM RM => ?_
     · cases hg : get (.law (.agent room)) with
       | none => simp [AgentAction.apply, hg]
       | some g =>
@@ -130,7 +130,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
     refine spend_enter TM ⟨fun t n e => (hM _).trans (D'.listed t n e), (hM _).trans D'.size, D'.place⟩ ha (by omega) (by omega) hW (h13 ▸ RM.words 13 (by decide)) v13 b13
       (fun hno M hM => ?_) fun a ho hyes M hM => ?_
     · steps []
-      refine no ?_ _ _ _ _ (by omega) hM
+      refine no ?_ _ _ _ (by omega) hM
       cases ho : get (.law (.allowance room number)) with
       | none => simp [AgentAction.apply, hg, ho]
       | some a =>
@@ -146,7 +146,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
     have hW := Rw.low
     have hW' := Rw.high
     have hb := bal _ _ _ _ _ rfl
-    refine agent_enter (.inr rfl) T Rw hf h12 (fun hno M hM => no ?_ _ _ _ _ (by omega) hM) fun g hg hs hpa M hM TM RM => ?_
+    refine agent_enter (.inr rfl) T Rw hf h12 (fun hno M hM => no ?_ _ _ _ (by omega) hM) fun g hg hs hpa M hM TM RM => ?_
     · cases hg : get (.law (.agent room)) with
       | none => simp [AgentAction.apply, hg]
       | some g =>
@@ -160,7 +160,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
     refine trade_enter h hk hlen TM hf ⟨fun t n e => (hM _).trans (D'.listed t n e), (hM _).trans D'.size, D'.place⟩ w12 v12 (by omega) hW
       ha.1 (b12 g hg) (fun e => bad _ _ _ _ _ rfl e) (fun i x hi hx hno M f' hf' hM => ?_) fun i x hi hx hyes M f' hf' hM => ?_
     · steps []
-      refine no ?_ _ _ _ _ (by omega) hM
+      refine no ?_ _ _ _ (by omega) hM
       obtain rfl := hb i x hi hx
       simp only [AgentAction.apply, hg, Option.bind_eq_bind, Option.bind_some, guard]; rw [if_neg fun h => hno h.2.2]; rfl
     · steps []
@@ -183,7 +183,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
     | none =>
       have c14 : m.wordAt (R 14) = Nat.toU256 0 := by rw [w14.count, h14, hp]; rfl
       answer [code 63, p14, toNat_word (show W + 448 < 2 ^ 256 by omega), toNat_word (show R 14 < 2 ^ 256 by omega), c14]
-      exact no (by simp [AgentAction.apply, hp]) _ f _ _ (by omega) (by simpa only [table_extend] using T)
+      exact no (by simp [AgentAction.apply, hp]) _ f _ (by omega) (by simpa only [table_extend] using T)
     | some p =>
       have c14 : m.wordAt (R 14) = Nat.toU256 6 := by rw [w14.count, h14, hp]; rfl
       answer [code 63, p14, toNat_word (show W + 448 < 2 ^ 256 by omega), toNat_word (show R 14 < 2 ^ 256 by omega), c14]
@@ -191,7 +191,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
       refine share_enter (by simpa only [table_extend] using T) (by simpa only [rows_extend] using Rw) (by simpa only [words_extend] using D') (by omega) ha (b14 p hp) h1 h14 h15 v14
         (fun hno M hM => ?_) fun t ht hyes M f' P' hf' hM => ?_
       · steps [code 16]
-        refine no ?_ _ _ _ _ (by omega) hM
+        refine no ?_ _ _ _ (by omega) hM
         cases ho : get (.role room member) with
         | none => simp [AgentAction.apply, hp, ho]
         | some t =>
@@ -222,7 +222,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
     | none =>
       have c14 : m.wordAt (R 14) = Nat.toU256 0 := by rw [w14.count, h14, hp]; rfl
       answer [code 63, p14, toNat_word (show W + 448 < 2 ^ 256 by omega), toNat_word (show R 14 < 2 ^ 256 by omega), c14]
-      exact no (by simp [AgentAction.apply, hp]) _ f _ _ (by omega) (by simpa only [table_extend] using T)
+      exact no (by simp [AgentAction.apply, hp]) _ f _ (by omega) (by simpa only [table_extend] using T)
     | some p =>
       have c14 : m.wordAt (R 14) = Nat.toU256 6 := by rw [w14.count, h14, hp]; rfl
       answer [code 63, p14, toNat_word (show W + 448 < 2 ^ 256 by omega), toNat_word (show R 14 < 2 ^ 256 by omega), c14]
@@ -230,7 +230,7 @@ theorem run_enter {a : AgentAction} {signer now : UInt64} {held : Amount} {get :
       refine return_enter (by simpa only [table_extend] using T) (by simpa only [rows_extend] using Rw) (by simpa only [words_extend] using D') (by omega) ha (b14 p hp) h14
         (fun hno M hM => ?_) fun hyes M f' P' hf' hM => ?_
       · steps [code 107, code 16]
-        exact no (by simp only [AgentAction.apply, hp]; simpa using hno) _ _ _ _ (by omega) hM
+        exact no (by simp only [AgentAction.apply, hp]; simpa using hno) _ _ _ (by omega) hM
       · steps [code 107, code 16]
         refine yes_ (fun _ => none) (by simp [AgentAction.apply, hp, hyes]) _ _ _ _ (by omega) hM ?_
         exact ⟨fun k hk => by obtain rfl := List.mem_singleton.1 hk; rfl, fun i hi => ite_eq_right fun e => hi _ (List.mem_singleton.2 rfl) e.symm⟩

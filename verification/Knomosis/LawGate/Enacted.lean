@@ -26,7 +26,7 @@ theorem enact_enter {D : Nat} {room : RoomId} {number : ProposalId} {effect : Ef
     (hb : Effect.fieldsBounded effect) (hx : xs = Encoding.Codec.roomAction.encodeFields (.enact room number effect)) (h : BytesIn ctx D.toU256 xs) (hD : D < 2 ^ 32)
     (T : Table m f 128 P v) (Rw : Rows m f W R gs) (hf : f ≤ 2 ^ 33)
     (S : Stored get ((Action.room (.enact room number effect)).lawWrites.map .law ++ (Action.room (.enact room number effect)).lawReads) v gs)
-    (no : enactLaw now room number get effect = none → ∀ M f' P' w, f' ≤ 2 ^ 34 → Table M f' 128 P' w → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
+    (no : enactLaw now room number get effect = none → ∀ M f' P', f' ≤ 2 ^ 34 → Table M f' 128 P' v → Q (.returned ⟨Nat.toU256 0 :: s, M⟩))
     (yes_ : ∀ L, enactLaw now room number get effect = some L → ∀ M f' P' w, f' ≤ 2 ^ 34 + 128 → Table M f' 128 P' w →
       Written v w (Action.room (.enact room number effect)).lawWrites L → Q (.returned ⟨Nat.toU256 1 :: s, M⟩)) :
     Enter prog ctx 62 ⟨Nat.toU256 128 :: W.toU256 :: D.toU256 :: xs.length.toU256 :: now.toNat.toU256 :: ret :: s, m⟩ Q := by
@@ -79,7 +79,7 @@ theorem enact_enter {D : Nat} {room : RoomId} {number : ProposalId} {effect : Ef
     rw [num_length] at tN tC
     rw [lB] at tB
     refine newShares_enter (room := room) (number := number) T Rw h hl hD (by omega) ⟨by decide, t6⟩ ⟨window.toNat_lt, tW⟩ tN (tB.trans hB.symm) tC h2 h14
-      (fun hn M hM => no ?_ M f _ _ (by omega) hM) fun p hp hs hlt M P' f' hf' hM =>
+      (fun hn M hM => no ?_ M f _ (by omega) hM) fun p hp hs hlt M P' f' hf' hM =>
         yes_ (fun | .shares _ => some ⟨number, resource, each, p.opened, count, now + window⟩ | _ => none) ?_ M f' P' _ (by omega) hM ?_
     · cases hp : get (.proposal room number) with
       | none => simp only [enactLaw, hp]; rfl
