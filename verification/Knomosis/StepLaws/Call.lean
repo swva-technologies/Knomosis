@@ -122,7 +122,7 @@ theorem question_of {k : Nat} {xs : Bytes} {signer pos charge poster pay : Nat} 
     rw [← h]; exact has_self _
   have step {a : Nat} {ys zs : Bytes} {b : Nat} (h : Has ctx.calldata a (ys ++ zs)) (hb : a + ys.length = b) : Has ctx.calldata b zs := hb ▸ h.right
   have endOf {a : Nat} {ys : Bytes} (h : Has ctx.calldata a ys) (h0 : ys ≠ []) := h.length h0
-  unfold question at h0
+  unfold question request at h0
   have s0 := h0.left
   have h1 := step (b := 4) h0 rfl
   have w1 := word_has h1.left
@@ -151,7 +151,7 @@ theorem question_of {k : Nat} {xs : Bytes} {signer pos charge poster pay : Nat} 
   have b3 := step (b := cellsAt xs.length + 32 * n) b2 (by rw [hH])
   have total : cellsAt xs.length + 32 * n + (itemBytes (cellArg cs) n).length = ctx.calldata.length := by
     rw [h]
-    simp only [question, List.length_append, W, hA, hH, cellsAt, List.length_cons, List.length_nil]; omega
+    simp only [question, request, List.length_append, W, hA, hH, cellsAt, List.length_cons, List.length_nil]; omega
   have hcell (i : Nat) (hi : i < n) : Has ctx.calldata (cellPlace xs.length cs n i) (cellArg cs i) ∧
       cellPlace xs.length cs n i + (cellArg cs i).length ≤ ctx.calldata.length := by
     obtain ⟨ys, hy⟩ := itemBytes_split (cellArg cs) hi

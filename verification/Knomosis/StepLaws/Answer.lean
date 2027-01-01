@@ -20,7 +20,6 @@ namespace Knomosis.StepLaws
 open Jaune Blanc.Lift Knomosis.Evm Lift.KnomosisStepLaws LegalKernel.Encoding LegalKernel.FaultProof
 open Knomosis.StepVMRoot hiding prog code
 
-variable {e0 : U256}
 
 variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {f C : Nat} {P : Nat → Nat} {v : Nat → List UInt8}
   {E ok : Prop} [Decidable E] [Decidable ok]
@@ -28,7 +27,7 @@ variable {ctx : Env} {Q : Res → Prop} {m m' : Memory} {s : List U256} {f C : N
 /-- **The answer so far**: the two flags, the places of the first `i` values, and they. -/
 structure Answered (m : Memory) (f : Nat) (E ok : Prop) [Decidable E] [Decidable ok] (v : Nat → Bytes) (i : Nat) : Prop where
   /-- The flags and the places. -/
-  heads : Wrote m f ((yes E).toBytes ++ ((yes ok).toBytes ++ ((Nat.toU256 96).toBytes ++ itemHeads (fun j => bytesArg (v j)) 12 i)))
+  heads : Wrote m f ((yes E).toBytes ++ ((yes ok).toBytes ++ ((Nat.toU256 96).toBytes ++ itemHeads (fun j => bytesArg (v j)) 16 i)))
   /-- The values. -/
   items : Wrote m (f + 608) (itemBytes (fun j => bytesArg (v j)) i)
 
@@ -65,7 +64,7 @@ theorem Answered.next {M : Memory} {i l b q n : Nat} (a : Answered M f E ok v i)
     Same M (handed M (f + 96 + 32 * i) (f + 608 + l) q b n (512 + l).toU256 (v i)) 96 (f - 96) ∧
       Answered (handed M (f + 96 + 32 * i) (f + 608 + l) q b n (512 + l).toU256 (v i)) f E ok v (i + 1) := by
   have h32 {w : U256} : w.toBytes.length = 32 := U256.length_toBytes w
-  have h1 : ((yes E).toBytes ++ (yes ok).toBytes ++ (Nat.toU256 96).toBytes ++ itemHeads (fun j => bytesArg (v j)) 12 i).length = 96 + 32 * i := by
+  have h1 : ((yes E).toBytes ++ (yes ok).toBytes ++ (Nat.toU256 96).toBytes ++ itemHeads (fun j => bytesArg (v j)) 16 i).length = 96 + 32 * i := by
     simp only [List.length_append, h32, itemHeads_length]
   refine ⟨handed_same (.inl (by omega)) (by omega), ?_, ?_⟩
   · have a1 := a.heads
@@ -90,21 +89,21 @@ set_option maxRecDepth 8000 in
 theorem hand_enter (hv : ∀ i < 16, (v i).length < 2 ^ 34) (hf : f < 2 ^ 40) (t : ∀ i < 16, m.wordAt (C + 32 * i) = (P i).toU256)
     (hC : 128 ≤ C) (hCf : C + 512 ≤ f) (h : ∀ i < 16, Held m f (P i) (v i))
     (hQ : Q (.finished (reply E ok v))) {s : List U256} :
-    ∀ (r i l : Nat) (M : Memory), r + i = 12 → l = (itemBytes (fun j => bytesArg (v j)) i).length → l ≤ 2 ^ 35 * i → Same m M 96 (f - 96) →
+    ∀ (r i l : Nat) (M : Memory), r + i = 16 → l = (itemBytes (fun j => bytesArg (v j)) i).length → l ≤ 2 ^ 35 * i → Same m M 96 (f - 96) →
       Answered M f E ok v i →
-      Enter prog ctx 195 ⟨e0 :: (f + 96 + 32 * i).toU256 :: (C + 32 * i).toU256 :: (f + 608 + l).toU256 :: f.toU256 :: f.toU256 :: s, M⟩ Q := by
+      Enter prog ctx 195 ⟨i.toU256 :: (f + 96 + 32 * i).toU256 :: (C + 32 * i).toU256 :: (f + 608 + l).toU256 :: f.toU256 :: f.toU256 :: s, M⟩ Q := by
   intro r
   induction r with
   | zero =>
     intro i l M hi hl hb hs a
-    obtain rfl : i = 12 := by omega
+    obtain rfl : i = 16 := by omega
     refine (code 195).2 ?_
     steps_mem []
     have e : ((f + 608 + l).toU256 - f.toU256).toNat = 608 + l := by
       rw [U256.toNat_sub, toNat_word (by omega), toNat_word (by omega), Nat.lowBits_eq]; omega
     have hw : Wrote M f (reply E ok v) := by
-      have hx : Wrote M (f + 608) (itemBytes (fun j => bytesArg (v j)) 12) := a.items
-      have hh := a.heads.append (ys := itemBytes (fun j => bytesArg (v j)) 12) (by
+      have hx : Wrote M (f + 608) (itemBytes (fun j => bytesArg (v j)) 16) := a.items
+      have hh := a.heads.append (ys := itemBytes (fun j => bytesArg (v j)) 16) (by
         simp only [List.length_append, U256.length_toBytes, itemHeads_length]
         exact hx)
       simpa only [reply, List.append_assoc] using hh
@@ -117,8 +116,8 @@ theorem hand_enter (hv : ∀ i < 16, (v i).length < 2 ^ 34) (hf : f < 2 ^ 40) (t
     intro i l M hi hl hb hs a
     refine (code 195).2 ?_
     steps_mem []
-    have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 12) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
-    have i7 : i < 12 := by omega
+    have hlt : ¬ (Nat.toU256 i).ltCheck (Nat.toU256 16) = 0 := by rw [lt_zero (by omega) (by omega)]; omega
+    have i7 : i < 16 := by omega
     have hh := h i i7
     have h1 := hh.low
     have h2 := hh.high
@@ -149,7 +148,7 @@ theorem hand_enter (hv : ∀ i < 16, (v i).length < 2 ^ 34) (hf : f < 2 ^ 40) (t
 theorem answer_enter (t : Table m f C P v) (hf : f < 2 ^ 40) (hv : ∀ i < 16, (v i).length < 2 ^ 34) (hQ : (reply E ok v).length < 2 ^ 40 → Q (.finished (reply E ok v))) :
     Then prog ctx t_00b4_c0 Q (.returned ⟨C.toU256 :: yes ok :: yes E :: s, m⟩) := by
   have hlen : (reply E ok v).length < 2 ^ 40 := by
-    have sum : ∀ i ≤ 12, (itemBytes (fun j => bytesArg (v j)) i).length ≤ 2 ^ 35 * i := by
+    have sum : ∀ i ≤ 16, (itemBytes (fun j => bytesArg (v j)) i).length ≤ 2 ^ 35 * i := by
       intro i hi
       induction i with
       | zero => exact Nat.zero_le _
@@ -158,13 +157,13 @@ theorem answer_enter (t : Table m f C P v) (hf : f < 2 ^ 40) (hv : ∀ i < 16, (
         have := ih (by omega)
         rw [itemBytes_succ, List.length_append, bytesArg_length]
         omega
-    have := sum 12 (Nat.le_refl _)
+    have := sum 16 (Nat.le_refl _)
     rw [reply_length]; omega
   replace hQ := hQ hlen
   have at80 {q : St} : Ends prog ctx t_00da_c0 q Q ↔ Enter prog ctx 195 q Q := (code 195).symm
   steps_mem [t.free.ptr, ↓at80, yes_not, not_not]
   have hi : (itemBytes (fun j => bytesArg (v j)) 0).length = 0 := rfl
-  refine hand_enter hv hf t.ptr t.low t.high t.held hQ 12 0 0 _ rfl rfl (Nat.zero_le _) ?_ ⟨?_, nofun⟩
+  refine hand_enter hv hf t.ptr t.low t.high t.held hQ 16 0 0 _ rfl rfl (Nat.zero_le _) ?_ ⟨?_, nofun⟩
   · have := t.low; have := t.high; untouched
   refine .append (by wrote) ?_
   rw [U256.length_toBytes]

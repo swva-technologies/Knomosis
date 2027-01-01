@@ -37,6 +37,11 @@ def effectFields : Governance.Effect → List Field
   | .officers a b => [.tag 1, .num a.toNat, .num b.toNat]
   | .payout r x v => [.tag 2, .num r.toNat, .num x.toNat, .amount v]
   | .deal t => .tag 3 :: termsFields t
+  | .agent a l => [.tag 4, .num a.toNat, .amount l.mostEth, .amount l.mostBold, .amount l.keepEth, .amount l.keepBold,
+      .num l.interval.toNat]
+  | .allowance n t => [.tag 5, .num n.toNat, .num t.resource.toNat, .num t.recipient.toNat, .amount t.perPayment,
+      .amount t.perPeriod, .num t.period.toNat, .num t.last.toNat]
+  | .shares r v n w => [.tag 6, .num r.toNat, .amount v, .num n.toNat, .num w.toNat]
 
 /-- The action's. -/
 def roomFields : Governance.RoomAction → List Field
@@ -96,6 +101,7 @@ theorem effect_bytes {e : Governance.Effect} (h : Encoding.Effect.fieldsBounded 
   | officers => simp only [effectFields, List.flatMap_cons, List.flatMap_nil, List.append_nil]; rfl
   | payout => simp only [effectFields, List.flatMap_cons, List.flatMap_nil, List.append_nil]; rfl
   | deal => simp only [effectFields, List.flatMap_cons, ← terms_bytes h.1]; rfl
+  | agent | allowance | shares => simp only [effectFields, List.flatMap_cons, List.flatMap_nil, List.append_nil]; rfl
 
 /-- The action's encoding. -/
 theorem room_bytes {a : Governance.RoomAction} (h : Encoding.RoomAction.fieldsBounded a) :
@@ -176,6 +182,25 @@ theorem effect_ok {e : Governance.Effect} (h : Encoding.Effect.fieldsBounded e) 
     · obtain ⟨h1, h2, h3, h4⟩ := h
       have hs : Swaps.sizeLimit < 2 ^ 256 := by decide
       exact terms_ok ⟨h1, h2.trans hs, h3.trans hs, h4.trans hs⟩ _ hf
+  | agent a l =>
+    intro f hf
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    simp only [effectFields, List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [Nat.lt_of_lt_of_le (show 4 < 8 by decide) (Nat.pow_le_pow_right (n := 2) (by decide) (show 3 ≤ 64 by decide)), a.toNat_lt, h1, h2, h3, h4,
+      l.interval.toNat_lt]
+  | allowance n l =>
+    intro f hf
+    obtain ⟨h1, h2⟩ := h
+    simp only [effectFields, List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [Nat.lt_of_lt_of_le (show 5 < 8 by decide) (Nat.pow_le_pow_right (n := 2) (by decide) (show 3 ≤ 64 by decide)), n.toNat_lt, l.resource.toNat_lt,
+      l.recipient.toNat_lt, h1, h2, l.period.toNat_lt, l.last.toNat_lt]
+  | shares r v n w =>
+    intro f hf
+    simp only [effectFields, List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl | rfl
+    exacts [Nat.lt_of_lt_of_le (show 6 < 8 by decide) (Nat.pow_le_pow_right (n := 2) (by decide) (show 3 ≤ 64 by decide)), r.toNat_lt, h, n.toNat_lt, w.toNat_lt]
 
 /-- So do the action's. -/
 theorem fields_ok {a : Governance.RoomAction} (h : Encoding.RoomAction.fieldsBounded a) : ∀ f ∈ roomFields a, f.Ok := by
