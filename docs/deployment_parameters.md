@@ -103,7 +103,16 @@ deposits alone: a withdrawal never asks for it.
   block 2^63, which keeps every sum of deposits inside what the ledger can
   credit.
 
-The others (`knomosisVersionTag`, `inbox`, `boldTokenAddress`,
+**Two years of deposits.**  `DEPOSIT_TIME` is a constant of the contract, and
+`depositsEnd()` says when the last deposit is taken.  Nobody can change a
+deployment, so a better version is a new one, and users have to know when to
+move.  L1 changes its rules about twice a year, and each change was a reason
+to look at these contracts again: one year would make every room move too
+often, and after three the contracts would be four to six L1 upgrades old.
+Withdrawals, their sale, the exit, votes, swaps and sequencing never ask for
+the date.
+
+The others (`inbox`, `boldTokenAddress`,
 `erc20ResourceIds`/`erc20TokenAddrs`) say what the bridge is wired to and
 are not sized.  The
 `boldTokenAddress` is **chain-conditional** (a Genesis-Plan §13.6 amendment):

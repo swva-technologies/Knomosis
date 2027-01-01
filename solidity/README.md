@@ -412,7 +412,8 @@ claim with one transaction.  How to operate the contracts is in
   them (`LegalKernel/FaultProof/Refutation.lean`), with `BlobActionSource`
   for the slots, `KnomosisAdmission` for the ledger's rules and
   `KnomosisStepVMRoot` for the state root after an action, which calls
-  `KnomosisStepLaws` for the laws of rooms, swap rounds and deals.
+  `KnomosisStepLaws` for the laws of rooms, swap rounds and deals, and
+  `KnomosisLawGate` for those of a room's agent and of payments to all members.
 
 ## Production deployment notes
 

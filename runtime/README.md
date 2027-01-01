@@ -24,10 +24,7 @@ read it first.  This README is the day-to-day developer guide.
 ## Status
 
 Every Rust workstream RH-H, RH-A.1, RH-A.2, RH-C, RH-D, RH-E.0,
-RH-E.1 and RH-F is **Complete**.  One integration follow-up remains:
-`knomosis-indexer`'s `--verify-against-knomosis` wiring, which exits
-`NotImplemented` until knomosis-host grows the `getBalance` endpoint
-it needs.  Current state:
+RH-E.1 and RH-F is **Complete**.  Current state:
 
   * **`knomosis-amount`** — the workspace's 256-bit unsigned
     accounting scalar.  Sits below every other crate (it depends only
@@ -107,12 +104,13 @@ it needs.  Current state:
     Library.  Exposes the `Storage` / `StorageSnapshot` /
     `StorageTransaction` traits plus a SQLite-backed
     `SqliteStorage` implementation (WAL mode, deferred-read
-    snapshots, append-only migrations).  Used by
+    snapshots).  Used by
     `knomosis-indexer`.
   * **`knomosis-indexer`** — RH-E.1 SQLite event indexer.
     Library + binary.  Daemon mode reads the final entries of
-    the host's event stream and maintains a per-(actor,
-    resource) balance view, and the events themselves, in a `knomosis-storage` database;
+    the host's event stream and stores the cells of the ledger that each
+    entry changed, as the kernel sends them, and the events themselves, in a
+    `knomosis-storage` database;
     `knomosis-indexer query <actor> <resource>` provides ad-hoc
     lookups.  Idempotent restart via a stored cursor; each
     event-batch commits atomically with the cursor advance.
@@ -293,7 +291,7 @@ runtime/
 │   │   ├── lib.rs                   — umbrella + identifier constants
 │   │   ├── storage.rs               — Storage / Snapshot / Transaction traits
 │   │   ├── sqlite.rs                — SqliteStorage impl + pragma options
-│   │   └── migration.rs             — append-only MIGRATIONS table
+│   │   └── schema.rs                — the tables and their version
 │   └── tests/
 │       ├── integration.rs           — end-to-end persistence / concurrency
 │       └── property.rs              — random KV ops vs BTreeMap oracle
@@ -303,21 +301,14 @@ runtime/
 │   │   ├── lib.rs                   — umbrella + identifier constants
 │   │   ├── main.rs                  — daemon entry point + CLI dispatch
 │   │   ├── config.rs                — daemon/query CLI parsing
-│   │   ├── event.rs                 — typed Event enum (23 frozen tags, 0..22)
-│   │   ├── decoder.rs               — CBE Event decoder + matching encoder
-│   │   ├── balance.rs               — per-(actor, resource) balance view
+│   │   ├── cells.rs                 — the ledger's cells, as the kernel sends them
 │   │   ├── cursor.rs                — atomic seq tracker + identifier check
-│   │   ├── indexer.rs               — orchestration (atomic batch commit,
-│   │   │                              two-pass dispatch)
+│   │   ├── indexer.rs               — takes an entry in, in one commit
 │   │   ├── daemon.rs                — follows the host's event stream
 │   │   └── event_log.rs             — the final events, by entry
 │   └── tests/
-│       ├── integration.rs           — end-to-end pipeline scenarios
-│       ├── property.rs              — decoder roundtrips + balance oracle
-│       │                              + decoder fuzz
 │       ├── daemon_loop.rs           — the daemon against a mock host
-│       └── fault_injection.rs       — cursor-recovery / commit-failure /
-│                                      poisoning recovery via FaultyStorage
+│       └── fault_injection.rs       — recovery from failed commits
 ├── knomosis-bench/                     — RH-F (library + binary)
 │   ├── Cargo.toml
 │   ├── src/
@@ -471,7 +462,7 @@ Several Knomosis primitives are implemented in both Lean and Rust:
     pinned byte-for-byte by `knomosis-indexer`'s decoder and lifted
     to the gateway's §6.2 JSON envelope by
     `knomosis-gateway/tests/cross_stack_lean_event.rs` (every
-    frozen tag 0..=24).
+    live tag).
 
 Byte-equality across these stacks is the load-bearing contract.
 [`tests/cross-stack/README.md`](tests/cross-stack/README.md) lists each

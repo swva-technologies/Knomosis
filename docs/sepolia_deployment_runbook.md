@@ -204,7 +204,6 @@ real BOLD token, use `make deploy-local` (a live anvil node) or
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `KNOMOSIS_VERSION_TAG` | `keccak256("knomosis-sepolia-v1")` | deployment-namespacing tag |
 | `KNOMOSIS_ETH_LIMIT` / `_ETH_LIMIT_PER_BLOCK` | 100 ETH / start ÷ 72,000 | how much ETH the bridge may hold (`docs/deployment_parameters.md` §4) |
 | `KNOMOSIS_MIN_FEE_BPS` / `_MAX_FEE_BPS` | 0 / 5000 | the fees a depositor may choose |
 | `KNOMOSIS_BOLD_TOKEN` | 0 | BOLD leg (0 ⇒ ETH-only) |
@@ -230,7 +229,6 @@ in the repo consumed contract addresses from a file before):
   "network": "sepolia",
   "chainId": 11155111,
   "deploymentId": "0x…",
-  "knomosisVersionTag": "0x…",
   "deployedAtBlock": 1234567,
   "boldToken": "0x…",
   "policyTable": "0x…",
@@ -238,6 +236,7 @@ in the repo consumed contract addresses from a file before):
   "contracts": {
     "KnomosisBridge": "0x…",
     "KnomosisStepLaws": "0x…",
+    "KnomosisLawGate": "0x…",
     "KnomosisStepVMRoot": "0x…",
     "KnomosisAdmission": "0x…",
     "BlobActionSource": "0x…",

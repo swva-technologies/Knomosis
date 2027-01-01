@@ -19,7 +19,7 @@ contract DeploySepoliaLocal is DeploySepolia {
 
         DeployConfig memory cfg = _readConfig();
         cfg.boldToken = address(bold);
-        if (cfg.ammSeedRatioBps == 0) cfg.ammSeedRatioBps = 1_000;
+        if (cfg.ammSeedRatioBps == 0) cfg.ammSeedRatioBps = 1000;
         _deployAll(cfg);
     }
 }

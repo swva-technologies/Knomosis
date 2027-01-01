@@ -123,18 +123,13 @@ price that pays for a quiet turn overcharges a busy one:
 
 **Instead, the batch shares its cost.**
 
-    cost  = 80,000 gas · base fee + blobs · 131,072 · blob base fee
+    cost  = gas · base fee + blobs · 131,072 · blob base fee
     price = ⌈cost · 1.1 / slots⌉,  at least 1 budget unit
 
-`slots` is the number of slots the batch recorded.  80,000 gas is the
-posting and one sixtieth of the claims of a period, rounded up, at the
-prices of the Glamsterdam fork: 76,900 for the dearest posting, the first
-of its period, and 3,200.  Today they take 54,485 and 2,700 (measured, DG.7), so
-until the fork a poster gets back about a third more than it pays.  At
-today's prices the number would be 57,000, and after the fork every quiet
-turn would cost its poster money.  Since the draw is a transaction of its own
-(JL.6a) a posting takes 61,400 after the fork, and the rest helps to pay for
-that transaction; SQ.10 measures these figures instead of fixing them.  Of the 1.1, 1 pays the poster's cost
+`slots` is the number of slots the batch recorded.  `gas` is what recording it
+took: the inbox measures the call and adds a constant for what it cannot see
+(`contract_changes_design.md` §2).  So a poster is paid at L1's prices whatever they
+become.  Of the 1.1, 1 pays the poster's cost
 and 0.1 is its margin.  Watchers are paid from other fees
 (`watcher_pay_design.md` §4).
 
@@ -280,7 +275,7 @@ everybody else out for the price of a blob a turn.
 The fee is locked in the inbox.  It is also part of the batch's cost, so the
 actions that run share it like the rest:
 
-    cost  = 110,000 gas · base fee + 131,072 · blob base fee + fee for the place
+    cost  = gas · base fee + 131,072 · blob base fee + fee for the place
     price = ⌈cost · 1.1 / slots⌉,  and the relayer gets ⌊cost · 1.1 / slots⌋
 
 A relayer gets no more for slots that do nothing, so it pays for its own

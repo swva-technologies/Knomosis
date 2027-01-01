@@ -260,7 +260,7 @@ the committed baseline, which is why adjacent variant rows exist):
   fee, more with a backlog.
 * **Fee-split machinery overhead ≈ 4k gas.**  `depositETHWithFee`
   (first) minus the plain `depositETH` reference: the fee arithmetic,
-  the AMM seed split, the longer action and receipt, and the slightly
+  the AMM seed split, the longer action, and the slightly
   larger calldata, all-in.
 * **BOLD premium ≈ 28k gas.**  `depositERC20` of BOLD minus
   `depositETHWithFee`: the `transferFrom` pull, the two `balanceOf`
@@ -362,9 +362,8 @@ actions it posted (Genesis Plan §15E.6, `abi.md` §10.2.3).  Nobody claims
 anything, and no key guards the gas pool.
 
   * **How much.**  At most 1.1 times what the posting cost on L1, by a
-    formula: 80,000 gas at the block's base fee, and the blobs at its blob
-    base fee.  The formula has a margin for one sixtieth of a period's
-    claims.  A tip to the block's builder is not in it.
+    formula: the gas that recording it took, as the inbox measured it, at the
+    block's base fee, and the blobs at its blob base fee.  A tip to the block's builder is not in it.
   * **What lowers it.**  An action that does not run pays nothing, and its
     slots count.  `knomosis-l1` posts what the ledger ran, so that happens
     only when L1 had something else for the turn.  The pay for a slot is

@@ -100,7 +100,7 @@ contract DeploySepolia is Script {
         // of it more with each day of 7,200 blocks.
         cfg.ethLimit = _limit("KNOMOSIS_ETH_LIMIT", 100 ether);
         cfg.minFeeBps = _bps("KNOMOSIS_MIN_FEE_BPS", 0);
-        cfg.maxFeeBps = _bps("KNOMOSIS_MAX_FEE_BPS", 5_000);
+        cfg.maxFeeBps = _bps("KNOMOSIS_MAX_FEE_BPS", 5000);
         cfg.boldToken = vm.envOr("KNOMOSIS_BOLD_TOKEN", address(0));
         cfg.boldLimit = _limit("KNOMOSIS_BOLD_LIMIT", 250_000 ether);
         cfg.ammSeedRatioBps = _bps("KNOMOSIS_AMM_SEED_RATIO_BPS", 0);
@@ -110,9 +110,8 @@ contract DeploySepolia is Script {
         cfg.genesisStateCommit = vm.envBytes32("KNOMOSIS_GENESIS_STATE_COMMIT");
         cfg.policyTable = vm.envBytes("KNOMOSIS_POLICY_TABLE");
         cfg.network = _networkName(block.chainid);
-        cfg.outPath = vm.envOr(
-            "KNOMOSIS_MANIFEST_OUT", string.concat("deployments/", cfg.network, ".json")
-        );
+        cfg.outPath =
+            vm.envOr("KNOMOSIS_MANIFEST_OUT", string.concat("deployments/", cfg.network, ".json"));
     }
 
     function _bps(string memory key, uint256 otherwise) internal view returns (uint16) {
@@ -191,7 +190,9 @@ contract DeploySepolia is Script {
             new KnomosisClaimChain(d.inbox, d.refuter, cfg.claimBond, cfg.genesisStateCommit);
         vm.stopBroadcast();
 
-        require(address(d.inbox) == address(inboxAt), "the inbox is not where the bridge looks for it");
+        require(
+            address(d.inbox) == address(inboxAt), "the inbox is not where the bridge looks for it"
+        );
         require(address(d.sequencerBond) == address(seatsAt), "the inbox names another bond");
         require(address(d.claimChain) == address(chainAt), "the inbox names another chain");
         require(address(d.stepVM).codehash == PROVED_STEP_VM, "not the proved step verifier");

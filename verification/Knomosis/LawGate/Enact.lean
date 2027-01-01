@@ -65,11 +65,6 @@ theorem read_past {a b k : Nat} {zs : Bytes} (h : a + zs.length ≤ b) : ((m.wri
   rw [Memory.read_eq_map, Memory.read_eq_map]
   exact List.map_congr_left fun i hi => Memory.byteAt_write_of_ge (by omega)
 
-/-- Reading leaves it. -/
-theorem read_extend {a n b k : Nat} : ((m.extend a n).read b k).1 = (m.read b k).1 := by
-  rw [Memory.read_eq_map, Memory.read_eq_map]
-  exact List.map_congr_left fun i hi => Memory.byteAt_extend ..
-
 /-- No more than what there is. -/
 theorem within {a b : Nat} (h : a ≤ b) (hb : b < 2 ^ 256) : a.toU256.gtCheck b.toU256 = 0 := (gt_zero (by omega) hb).2 (by omega)
 
@@ -118,7 +113,7 @@ theorem newAgent_enter {D turn : Nat} (T : Table m f 128 P v) (h : BytesIn ctx D
   rw [hl]
   generalize (xs.drop 27).take 9 = A at *
   generalize (xs.drop 36).take 141 = B at *
-  steps_mem [code 104, last, low64, low64', is4, within, room_enter, T.free.ptr, sub, sub', past, sA, sB, tz, read_past, read_below, read_here, read_extend, Nat.reduceSub]
+  steps_mem [code 104, last, low64, low64', is4, within, room_enter, T.free.ptr, sub, sub', past, sA, sB, tz, read_past, StepVMRoot.read_below, read_here, StepVMRoot.read_extend, wordAt_below, hz, hz', lA, lB, Nat.reduceSub]
   skip
   done
 

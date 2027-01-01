@@ -1797,16 +1797,17 @@ what the runtime logs, along any trace from any replay point
 ```lean
 /-- No `(signer, nonce)` pair is logged twice. -/
 theorem nonce_never_reused (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List SignedAction) :
-    ((runtimeFoldLogged cfg p log).map fun st => (st.signer, st.nonce)).Nodup
+    (log : List (Nat × LedgerAction)) :
+    ((runtimeFoldLogged cfg p log).filterMap LedgerAction.usedNonce?).Nodup
 
-/-- No L1 deposit id is credited twice, nor one already consumed at
-    the start of the trace. -/
+/-- Along any run the credited deposits are the ones that come next, each
+    once and in order, and the ledger has counted them. -/
 theorem deposit_never_reapplied (cfg : RuntimeConfig) (p : ReplayPoint)
-    (log : List SignedAction) :
-    ((runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?).Nodup ∧
-      ∀ d ∈ (runtimeFoldLogged cfg p log).filterMap SignedAction.depositId?,
-        p.state.bridge.consumed.contains d = false
+    (log : List (Nat × LedgerAction)) :
+    let ids := (runtimeFoldLogged cfg p log).filterMap LedgerAction.depositId?
+    ids = List.range' p.state.bridge.nextDeposit ids.length ∧
+      (runtimeFold cfg p log).state.bridge.nextDeposit =
+        p.state.bridge.nextDeposit + ids.length
 ```
 
 `nonce_never_reused` is the headline theorem.  It says the runtime
@@ -2087,11 +2088,11 @@ that a browser wallet shows the user the action's own fields:
 
 ```
 message(action, signer, nonce, deploymentId) :=
-  0x19 0x01 ‖ keccak256(domain) ‖ keccak256(struct)
+  0x19 0x01 ‖ deploymentId ‖ keccak256(struct)
 
-domain :=
-  keccak256("EIP712Domain(string name,string version,bytes32 salt)") ‖
-  keccak256("Knomosis") ‖ keccak256("1") ‖ keccak256(deploymentId)
+deploymentId := keccak256(
+  keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)") ‖
+  keccak256("Knomosis") ‖ keccak256("1") ‖ chainId ‖ verifyingContract)
 
 struct :=
   keccak256(type of the action's kind) ‖
@@ -2099,11 +2100,10 @@ struct :=
 ```
 
 The members are the action's fields, the signer and the nonce; the types
-are listed in `docs/abi.md` §7.  The `deploymentId` is the domain's
-salt, so a signature valid for one deployment verifies in no other.
-The domain names no chain: a wallet would refuse a chain it is not
-connected to, and the deployment id already commits to the L1 chain and
-the bridge.
+are listed in `docs/abi.md` §7.  The `deploymentId` is the hash of the
+EIP-712 domain, which names L1's chain and the bridge there, so a
+signature valid for one deployment verifies in no other, and a wallet can
+find the description of the action's conditions by chain and contract.
 
 `signingInputWith_injective` (`Authority/TypedAction.lean`) proves that
 one message names one action, signer, nonce and deployment, for any
@@ -2424,6 +2424,43 @@ Eleven theorems say what the sides and the jurors can count on
 
 What is still trusted is who fills a pool with jurors
 (`docs/TRUST_MODEL.md`).  The full design is `docs/planning/jury_design.md`.
+
+### 8.14 A Room's Agent and Payments to All Members
+
+A vote names an account that acts for a room, its budgets and its trade
+limits.  Five laws (`Action` 43 to 47) act under them.  The agent's payments
+and trades are refused beyond the voted limits, while the steward has paused
+it, and after a budget's last turn.  A vote can also set aside one equal share
+for each member counted at its opening; each is paid once, and the rest
+returns to the treasury.
+
+The records are cells of the state root (kinds 27 to 30), in the one map that
+new laws share (`LegalKernel/Authority/Records.lean`): a law says which cells
+it reads and writes, and sees no others.  The laws are
+`LegalKernel/Agents/Action.lean`, the encoding is
+`LegalKernel/Encoding/Agents.lean`, and `nextLaws`
+(`LegalKernel/Authority/LawGate.lean`) runs them in the runtime and in the
+dispute verifier alike.  On L1 they are `AgentSteps.sol`, in a contract of their
+own, `KnomosisLawGate`, behind the same interface as `KnomosisStepLaws`.
+
+Money that is set aside for members lies in a second account of the room,
+`2^63 + 2^62 + room`, which has no key, as with the treasury.
+
+Seven theorems say what the members can count on, along every run of the
+runtime (`LegalKernel/Runtime/AgentReachable.lean`, `SharesReachable.lean`):
+
+  * Only an enacted proposal sets the agent, its budgets and its limits
+    (`agent_limits_only_by_vote`), and only an enacted payout and the agent take
+    money from a treasury (`treasury_outflow_requires_enactment`).
+  * In no period does the agent pay more than the budget allows
+    (`agent_spends_within_budget`), every trade is within the voted limits
+    (`agent_trades_within_limits`), and a stopped agent moves nothing
+    (`paused_agent_moves_nothing`).
+  * No member gets two shares of one payment (`share_paid_once`), and every
+    member who is owed one can be paid it (`share_always_paid`).
+
+The ledger cannot judge whether a payment is what its budget is for.  The full
+design is `docs/planning/agent_laws_design.md`.
 
 ---
 
@@ -4572,6 +4609,8 @@ L1 verifier; its soundness and completeness are theorems (§15B.2).
   * `KnomosisStepVMRoot`: the state root after one action.
   * `KnomosisStepLaws`: the laws of rooms, swap rounds and deals, which the
     contract above calls.
+  * `KnomosisLawGate`: the laws of a room's agent and of payments to all
+    members (§8.14), behind the same interface.
 
 None has an owner, and only the inbox, the sequencers' bond and the claim
 chain hold state beyond a refutation in progress.  All are immutable per Workstream-E §20
@@ -4914,7 +4953,7 @@ the existing pins (see `LegalKernel/Encoding/Action.lean` and
 `LegalKernel/Events/Types.lean`).
 
 ```
--- Action constructors (frozen indices 0..42)
+-- Action constructors (frozen indices 0..47)
 Action.transfer            := 0
 -- 1 to 3 (mint, burn, freezeResource) are RETIRED; never reuse.
 Action.replaceKey          := 4
@@ -4937,8 +4976,10 @@ Action.sellBudget           := 32 -- budget back into L2 ETH (§15E.5)
 -- 33 and 34: order, settle (§8.12; one Lean constructor, `Action.swap`).
 -- 35 to 42: openPool, setPlace, openDeal, accept, offer, ballot, appeal,
 -- close (§8.13; one Lean constructor, `Action.deal`).
+-- 43 to 47: spend, trade, pauseAgent, payShare, returnShares (§8.14; one
+-- Lean constructor, `Action.agent`).
 
--- Event constructors (frozen indices 0..42)
+-- Event constructors (frozen indices 0..47)
 Event.balanceChanged       := 0
 Event.nonceAdvanced        := 1
 Event.identityRegistered   := 2
@@ -4966,6 +5007,8 @@ Event.budgetSold                 := 32 -- budget turned back into ETH (§15E.5)
 -- 33 and 34: swapOrdered, swapSettled (§8.12; one Lean constructor, `swap`).
 -- 35 to 42: poolOpened, placeSet, dealOpened, dealAccepted, offerFiled,
 -- ballotCast, dealAppealed, dealClosed (§8.13; one Lean constructor, `deal`).
+-- 43 to 47: budgetSpent, agentTraded, agentPaused, sharePaid, sharesReturned
+-- (§8.14; one Lean constructor, `agent`).
 ```
 
 Per-constructor field shapes are recorded in `docs/abi.md`
@@ -4979,12 +5022,10 @@ regression at CI time.
 
   * `Action.deposit r recipient amount depositId` (index 13,
     **E-C**) — Credits `amount` of resource `r` to `recipient`'s
-    L2 balance and records `depositId` in
-    `BridgeState.consumed`.  Its authority is the
-    inbox's record of the deposit;
-    replay protection is structural via the `consumed` map
-    (re-applying the same `depositId` is rejected by
-    `BridgeAdmissibleWith`).
+    L2 balance.  Its authority is the inbox's record of the deposit.  Replay
+    protection is structural: L1 numbers deposits without gaps, and
+    `BridgeAdmissibleWith` admits only `BridgeState.nextDeposit`, which then
+    rises by one.
   * `Action.withdraw r sender amount recipientL1 maxFee` (index 14,
     **E-C**) — Debits `amount` of resource `r` from `sender`'s
     L2 balance and enqueues a `PendingWithdrawal` indexed by
@@ -5006,7 +5047,7 @@ regression at CI time.
     (after the finalisation window).
   * `Event.depositCredited r recipient amount depositId`
     (index 10) — emitted on a successful `Action.deposit`;
-    the deposit has been processed and the `consumed` map updated.
+    the deposit has been processed and counted in `nextDeposit`.
 
 ### 15D.4 Bridge state and accounting equation
 
@@ -5015,13 +5056,9 @@ The Bridge layer extends the kernel's `ExtendedState` with a
 
 ```
 structure BridgeState where
-  consumed : TreeMap DepositId DepositRecord compare
-  pending  : TreeMap WithdrawalId PendingWithdrawal compare
-  nextWdId : WithdrawalId
-
-structure DepositRecord where
-  resource : ResourceId
-  amount   : Amount       -- everything the deposit added to the ledger
+  nextDeposit : DepositId  -- the number of the next deposit to credit
+  pending     : TreeMap WithdrawalId PendingWithdrawal compare
+  nextWdId    : WithdrawalId
 
 structure PendingWithdrawal where
   resource    : ResourceId
@@ -5037,14 +5074,9 @@ own cell of the state tree: what the L1's `withdrawWithProof` opens.
 `appendWithdrawal` overwrites the field with the key it inserts at,
 so the two cannot disagree at the allocation site.
 
-`DepositId` is the canonical big-endian numeric form of the
-32-byte L1 deposit-receipt hash; `WithdrawalId` is an
-internal monotonically-increasing counter.  The `Audit-2`
-amendment widened `consumed`'s value type from `Unit` to
-`DepositRecord` so the bridge accounting theorem can compute
-`totalDeposited`.  A fee-split deposit records its two legs as one
-amount, because the L1 holds one escrow for both.  See
-`LegalKernel/Bridge/State.lean`.
+`DepositId` is the number the L1 inbox gave the deposit, and `WithdrawalId`
+counts withdrawals.  The state does not record each credited deposit: the log
+does, and the accounting below sums over it.  See `LegalKernel/Bridge/State.lean`.
 
 **Accounting equation.**  For every state the runtime reaches from a
 balanced genesis under a bridge-backed policy table, the following
@@ -5052,18 +5084,15 @@ identity holds at every bridged resource (`chain_accounting_equation`,
 `LegalKernel/Bridge/RuntimeAccounting.lean`):
 
 ```
-totalDeposited bs.consumed = totalWithdrawn bs.pending +
-                             bridgeEscrowBalance bs
+credited logged r = totalWithdrawn es r +
+                    bridgeEscrowBalance (credited logged r) es r
 ```
 
 where:
 
-  * `totalDeposited` sums each deposit's recorded `amount` (via
-    `DepositRecord.amountAt`) across the `consumed` map's values, per
-    resource.  The
-    Workstream-GP amendment (GP.4.2, §15E.11) splits this LHS term into
-    the per-leg sums `totalUserDeposited + totalPoolDeposited`, proved
-    equal to `totalDeposited` so the equation stays balanced;
+  * `credited` sums what the logged deposits added to the ledger at the
+    resource: the deposit itself, or both legs of a fee-split one, because
+    L1 holds one escrow for both;
   * `totalWithdrawn` sums `PendingWithdrawal.amount` across the
     `pending` map's values (per-resource);
   * `bridgeEscrowBalance` is the L2's `getBalance bridgeActor r`
@@ -5265,13 +5294,15 @@ full per-contract inventory lives in `solidity/README.md` and
     (§8.12).
   * `DealSteps.sol` — the deal records' encodings and the eight laws of deals
     and juries (§8.13).
+  * `AgentSteps.sol` — the records of a room's agent, its budgets and its
+    payments to all members, and their laws (§8.14).
 
 #### 15D.8.1 Cross-contract reference shape
 
 A contract holds the others it calls as immutables.  The bridge's
 `deploymentId()`,
-`keccak256(abi.encode(block.chainid, address(this), knomosisVersionTag))`,
-is the salt of every signed action, and `KnomosisAdmission` holds the same
+the hash of its EIP-712 domain (§8.8.5, `DeploymentId.sol`),
+is in every signed action, and `KnomosisAdmission` holds the same
 value.  Where two contracts name each other, the deployment computes the
 later address from the deployer's nonce and compares it once the contract is
 there (`solidity/script/DeploySepolia.s.sol`).
@@ -5409,7 +5440,7 @@ workstream.
      `UserOperation` over the existing EIP-712 envelope.
   5. **Cross-rollup interop.**  The `deploymentId` already
      gives cross-rollup replay rejection (TA-2.1 and the
-     signed message's salt, §8.8.5).  Bidirectional
+     signed message, §8.8.5).  Bidirectional
      cross-rollup bridges (synchronous message passing,
      asset-graph reconciliation) are deferred.
   6. **Native ETH gas market.**  The MVP's economic model
@@ -5602,12 +5633,10 @@ another actor needs that actor's prior consent:
 
 ### 15E.10 What the ledger records for a deposit
 
-The bridge ledger's `consumed` map holds one
-`DepositRecord = {resource, amount}` per credited L1 deposit.  `amount`
-is everything the deposit added to the L2 ledger: the deposit itself, or
-`userAmount + poolAmount` for a fee-split deposit.  The L1 holds one
-escrow for both legs, so the accounting equation of §15D.4 needs only
-the sum; the split is in the logged action.
+Only that it was credited: `BridgeState.nextDeposit` counts the L1 deposits,
+which are credited in the order of their numbers.  What each added, the deposit
+itself or `userAmount + poolAmount` for a fee-split one, is in the logged
+action, and the accounting equation of §15D.4 sums over the log.
 
 ### 15E.11 Reserved actor ids
 
@@ -5993,6 +6022,7 @@ one-line summary, and a link to the amending discussion.
 | 1.81     | 2026-12-28 | **The ledger says in English what it asks of an action** (unit LI.7 of the remediation plan).  Every check of an action has a name, the values it compares and one sentence, and `question_right` proves that the answer to "would this run now?" is what then happens (§15D.7).  The host's event listener and the gateway's `POST /v1/actions/check` pass the question on.  No law, byte, root or L1 contract changes. |
 | 1.82     | 2026-12-28 | **Nobody can choose a jury** (unit JL.6a of the remediation plan; `docs/planning/jury_design.md` section 12).  Who may judge a deal is fixed when it is opened (`jury_fixed_at_opening`), a place is one juror's for good, and the number that draws is that of one fixed L1 block, which the inbox checks by its header (`draw_from_fixed_block`).  Fifteen jurors decide an appeal, the jurors drawn first have seven days, and a deal ends within 24 days of its last turn.  A pool has one resource, and no limit on its open deals.  The inbox keeps 176 periods (§8.13). |
 | 1.83     | 2027-01-01 | **Six action kinds that nobody could use are deleted** (unit GL.9g of the remediation plan).  `mint`, `burn`, `reward`, `distributeOthers` and `proportionalDilute` changed the supply of an asset that L1 backs, so every deployment refused them, and `freezeResource` did nothing.  Tags 1, 2, 3, 5, 6 and 7, and event tag 8, are permanent holes.  Every action can now be run again on L1 and none creates or destroys bridged supply, so the policy table loses its `faultProofOnly` flag and fourteen main theorems lose a condition; what they conclude is unchanged.  The table's bytes change, and with them its hash. |
+| 1.84     | 2027-01-01 | **A room's agent, and the contract changes that go with it** (units GL.9b to GL.9i, RX.11, LI.9, SQ.9, SQ.10, DG.10, BF.9, BF.10 and CK.8 of the remediation plan; designs in `docs/planning/agent_laws_design.md` and `docs/planning/contract_changes_design.md`).  New §8.14: five laws (`Action` 43 to 47), four kinds of cell (27 to 30), three effects of a vote, and a contract of their own, `KnomosisLawGate`.  The ledger counts L1's deposits in one cell in place of a record for each.  A signed action's domain names the chain and the bridge, and its hash is the deployment id; the version tag goes.  Sequencers hold places without gaps, a batch is paid for the L1 gas it used, each safety window ends only when its blocks and its time have both passed, and a deployment takes deposits for a fixed time.  The bridge keeps no receipt of a deposit.  The indexer stores the cells the kernel sends and applies no law. |
 
 ---
 
