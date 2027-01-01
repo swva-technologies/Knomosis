@@ -5,7 +5,8 @@ Each changes contracts that nobody can change once they are deployed, so
 they are made together, before Sepolia, and the contracts' bytes are proved
 once.
 
-**Status: proposed, 2027-01-01.**
+**Status: approved by the owner, 2027-01-01.**  The length in section 4 is
+on a card of its own.
 
 | Unit | In one line |
 |---|---|
