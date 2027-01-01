@@ -96,7 +96,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
 
     /// Retired kinds and the first unassigned one revert.
     function test_unknown_and_retired_kinds_revert() public {
-        uint8[12] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 24, 25, 43];
+        uint8[12] memory refused = [8, 9, 10, 11, 17, 18, 21, 22, 23, 24, 25, 48];
         for (uint256 i = 0; i < refused.length; i++) {
             vm.expectRevert(
                 abi.encodeWithSelector(SignInput.UnknownActionKind.selector, refused[i])
@@ -147,12 +147,14 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         string memory types;
         string memory values;
         uint256 offset = 0;
+        bool tagged = StepWrites.isRoomAction(r.kind) || StepWrites.isDealAction(r.kind)
+            || StepWrites.isAgentAction(r.kind);
         for (uint256 i = 0; i < members.length; i++) {
             string[] memory m = vm.split(members[i], " ");
             string memory value;
             if (i + 5 >= members.length) {
                 value = _signed(r, i + 5 - members.length);
-            } else if (StepWrites.isRoomAction(r.kind) || StepWrites.isDealAction(r.kind)) {
+            } else if (tagged) {
                 // An effect's tag names no member: the type does.
                 if (i == 2 && (r.kind == 28 || r.kind == 31)) offset += 9;
                 (value, offset) = r.kind == 40 && _same(m[1], "choice")
@@ -202,7 +204,7 @@ contract SigningInputCrossCheck is CrossCheckFramework {
         return fields[offset + 1] == 0 ? "payer" : "payee";
     }
 
-    /// @dev The same for a room or deal action, whose fields are the ledger's own
+    /// @dev The same for an action of a room, a deal or an agent, whose fields are the ledger's own
     ///      encoding: a tag byte, then a number least significant byte
     ///      first, or a length in that form and the bytes.
     function _taggedField(bytes memory fields, uint256 offset, string memory t)

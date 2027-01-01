@@ -218,41 +218,50 @@ library RoomFields {
         uint256 offset;
         uint256 count;
         for (uint256 i = 0; i < list.length; i++) {
-            bytes1 field = list[i];
-            if (field == AMOUNT || field == SMALL) {
-                uint256 amount;
-                (amount, offset) = CBEDecode.readAmount(data, offset);
-                words[count++] = bytes32(amount);
-            } else if (field == HASH) {
-                bytes32 hash;
-                (hash, offset) = CBEDecode.readBytes32Exact(data, offset);
-                words[count++] = keccak256(abi.encode(hash));
-            } else if (field == ADDRESS) {
-                address account;
-                (account, offset) = CBEDecode.readAddressExact(data, offset);
-                words[count++] = bytes32(uint256(uint160(account)));
-            } else {
-                uint64 value;
-                (value, offset) = CBEDecode.readUint(data, offset);
-                if (field == BOOL || field == SIDE ? value > 1 : field == THIRD && value > 2) {
-                    revert RoomFieldOutOfRange(value);
-                }
-                if (field == THIRD) {
-                    // The word a voter reads in the wallet.
-                    words[count++] = keccak256(
-                        value == 0 ? bytes("approve") : value == 1 ? bytes("reject") : bytes("abstain")
-                    );
-                } else if (field == SIDE) {
-                    words[count++] = keccak256(value == 0 ? bytes("payer") : bytes("payee"));
-                } else if (field != TAG) {
-                    words[count++] = bytes32(uint256(value));
-                }
-            }
+            bytes32 word;
+            (word, offset) = _word(data, offset, list[i]);
+            // An effect's tag has no word of its own.
+            if (list[i] != TAG) words[count++] = word;
         }
         CBEDecode.assertFullyConsumed(data, offset);
-        // An effect's tag has no word of its own.
         assembly ("memory-safe") {
             mstore(words, count)
+        }
+    }
+
+    /// @dev The word of the field at `offset`, and where the next one starts.
+    function _word(bytes calldata data, uint256 offset, bytes1 field)
+        private
+        pure
+        returns (bytes32 word, uint256 next)
+    {
+        if (field == AMOUNT || field == SMALL) {
+            uint256 amount;
+            (amount, next) = CBEDecode.readAmount(data, offset);
+            return (bytes32(amount), next);
+        }
+        if (field == HASH) {
+            (word, next) = CBEDecode.readBytes32Exact(data, offset);
+            return (keccak256(abi.encode(word)), next);
+        }
+        if (field == ADDRESS) {
+            address account;
+            (account, next) = CBEDecode.readAddressExact(data, offset);
+            return (bytes32(uint256(uint160(account))), next);
+        }
+        uint64 value;
+        (value, next) = CBEDecode.readUint(data, offset);
+        if (field == BOOL || field == SIDE ? value > 1 : field == THIRD && value > 2) {
+            revert RoomFieldOutOfRange(value);
+        }
+        word = bytes32(uint256(value));
+        if (field == THIRD) {
+            // The word a voter reads in the wallet.
+            word = keccak256(
+                value == 0 ? bytes("approve") : value == 1 ? bytes("reject") : bytes("abstain")
+            );
+        } else if (field == SIDE) {
+            word = keccak256(value == 0 ? bytes("payer") : bytes("payee"));
         }
     }
 }
